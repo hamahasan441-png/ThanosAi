@@ -8,5 +8,5 @@ Phase 01 foundation.
 - Added the FastAPI application, settings validation, JSON logs, health and readiness routes, Alembic baseline, and pytest suite.
 - Added provider-independent AI contracts, an in-memory registry, and a non-network router.
 - Added the Android Gradle project skeleton. It was not compiled in this phase.
-- Added Compose, CI workflows, Dependabot, and the architecture and recovery documents.
+- CI on `e3da94b` passed backend tests, secret scan, Compose config, Android JVM tests, and debug assemble. `main` requires those checks.
 - Live trading cannot be enabled. No provider, agent, or broker integration was added.

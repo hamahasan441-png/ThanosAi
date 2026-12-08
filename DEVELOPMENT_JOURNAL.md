@@ -15,13 +15,17 @@ Local commands, from the repository root, using a virtualenv:
 - Direct ASGI call of `GET /api/v1/health` → `200 {'status': 'ok', 'service': 'thanos-ai', 'version': '0.1.0', 'environment': None}`
 - Direct ASGI call of `GET /api/v1/ready` → `200 {'status': 'ready', 'checks': {'config': 'ok', 'database': 'not_configured'}}`
 
-Not executed, because the tools were absent: Android Gradle tests, `assembleDebug`, and `docker compose config`.
+Not executed on the authoring machine, because the tools were absent: Android Gradle tests, `assembleDebug`, and `docker compose config`. GitHub Actions later ran them. See the entry below.
 
-Warnings observed, both from dependencies:
+Warnings observed locally, both from dependencies:
 
 - FastAPI imports deprecated `opentelemetry._logs`.
 - Starlette's `TestClient` warns that `httpx` should be replaced by `httpx2`.
 
 Assertions were not weakened to hide either warning.
+
+The first Actions run failed only `android-assemble`, because `android-actions/setup-android@v3` requested the removed `tools` package. Commit `e3da94b` installs platform 35 with the runner SDK manager. Run https://github.com/hamahasan441-png/ThanosAi/actions/runs/48092009391 succeeded for `backend-tests`, `secret-scan`, `compose-config`, `android-jvm`, and `android-assemble`.
+
+A repository ruleset named `main CI required` now requires those five checks on `main`, blocks deletion and force-push, and requires a pull request for actors who are not the owner. The owner can bypass.
 
 Phase 02 was not started.

@@ -27,7 +27,9 @@ THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 01 (foundation) i
 - Local, Python 3.10.22: `29 passed, 2 warnings in 0.72s` from `backend` pytest. Ruff clean.
 - Health probe: `200` with `status=ok`, service `thanos-ai`, version `0.1.0`.
 - Readiness probe without a database URL: `200`, database `not_configured`.
-- Docker, Gradle, and the Android SDK were not installed. Those checks were not run locally.
+- Docker, Gradle, and the Android SDK were not installed locally.
+- GitHub Actions on `e3da94b` passed backend tests, secret scan, Compose config, Android JVM tests, and `assembleDebug`: https://github.com/hamahasan441-png/ThanosAi/actions/runs/48092009391
+- Ruleset `main CI required` (id 29028986) requires those five checks.
 
 ## Where to resume
 

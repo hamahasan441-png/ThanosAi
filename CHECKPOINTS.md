@@ -22,6 +22,13 @@
 - Database migration: not applied. No database was configured. `alembic upgrade` was not run. The revision id `0001_baseline` was loaded by Alembic's script directory in a unit test.
 - Secrets committed: none found by `scripts/check_secrets.py` during pytest.
 - Recovery: revert the Phase 01 commit. There is no database volume to restore from this checkpoint. Do not force-push.
-- Not verified: GitHub Actions results. Those runs start after the push and are not marked green in this checkpoint until a later note says they finished.
+- Not verified on the first push (`c2e1b31`): `android-assemble` failed because `android-actions/setup-android@v3` tried to install the removed SDK package `tools`. `backend-tests`, `secret-scan`, `compose-config`, and `android-jvm` passed on that run: https://github.com/hamahasan441-png/ThanosAi/actions/runs/48091539193
+- Verified on `e3da94b` after the SDK install fix. Run https://github.com/hamahasan441-png/ThanosAi/actions/runs/48092009391 concluded success:
+  - `backend-tests` success
+  - `secret-scan` success
+  - `compose-config` success
+  - `android-jvm` success (domain and network unit tests)
+  - `android-assemble` success (`:app:assembleDebug`)
+- These CI passes do not move any module to `VERIFIED`. The Android result is a debug assemble and JVM tests of the skeleton, not a finished client.
 
 Phase 01 stops here.

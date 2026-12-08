@@ -9,9 +9,9 @@ Phase: 01 complete as a foundation. Phase 02 not started.
 | Backend API | Implemented for health and readiness | 29 pytest passes |
 | AI contracts | Scaffolded and unit-tested | `backend/tests/test_ai_contracts.py` |
 | AI providers | Not implemented | `IMPLEMENTED_PROVIDERS` is empty |
-| Android source | Scaffolded | Structure check passed. Gradle not run |
-| Compose | Written, not rendered locally | Docker missing |
-| CI workflows | Committed, not yet observed | They run after push |
+| Android source | Scaffolded, debug APK assembled in CI | `:app:assembleDebug` passed on `e3da94b`. Not a finished client. |
+| Compose | Rendered in CI | `compose-config` passed on `e3da94b`. Containers were not started. |
+| CI workflows | Green on `e3da94b` | https://github.com/hamahasan441-png/ThanosAi/actions/runs/48092009391 |
 | Security program | Policy plus fail-closed settings | Not a full auth system |
 | Observability | JSON logs and two routes | No metrics, no traces |
 | Migrations | Revision authored, not applied | `0001_baseline` head test only |
