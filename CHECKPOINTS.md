@@ -129,3 +129,18 @@ Phase 01 stops here.
 - Gradle: not run locally. `ResearchApiTest` is new and runs in `android-jvm`.
 - Postgres: not contacted. No migration was added.
 - Recovery: revert the review commit. There is no data migration to undo.
+
+## CP-011 — Phase 07 software engineering engine
+
+- Date: 2026-12-08
+- Parent: `2abb123` (squash merge of PR #23; same tree as `73f2045`)
+- Scope: `ai/engineering/`, `/api/v1/engineering`, engineering settings, sandbox Dockerfile, Phase 04 tool registry entries, `lookup_repo.pushed_at`, Android Engineering Center, docs. No new Python or Android dependency.
+- Ruff: `ruff check backend ai scripts research` → `All checks passed!`
+- Repository checks: `secret scan clean`, `module registry ok: 15 modules`, `android structure present (12 paths)`.
+- Backend tests: `cd backend && pytest -q` → `156 passed, 1 warning in 8.62s` on Python 3.13.18 (local). Python 3.10 is not installed here; the dependency inventory test skips without `tomllib`.
+- Real Docker: `pytest -q tests/test_phase07.py -k docker` → `2 passed, 41 deselected, 1 warning in 2.64s`, using a local image `thanos-sandbox-python:0.7` made with `docker commit` from `python:3.12-slim` plus `pytest==9.2.0` and `ruff==0.17.6`. The Dockerfile itself was not built here (PyPI unreachable from `docker build` through the session proxy).
+- End-to-end with real Docker and a scripted model caller: wrong patch failed in the sandbox, one repair, targeted and full tests passed, checkpoint committed, approved apply wrote the source without a commit, approved rollback reversed it, state reloaded.
+- Gradle 8.14.3, JDK 17, local: `gradle :domain:test :core:network:test` → BUILD SUCCESSFUL (8 tests, including 2 in `EngineeringApiTest`). `gradle :app:assembleDebug` → BUILD SUCCESSFUL. Both needed retries for Maven Central HTTP 429; `hilt-core-2.52.jar` came from `~/.m2` (SHA-1 checked) through an init script outside the repository. Not a device test. CI not yet run.
+- Live model provider: not called.
+- Postgres: not contacted. No migration was added.
+- Recovery: revert the Phase 07 commit. Engineering state is an optional JSON file (`THANOS_ENGINEERING_STATE_PATH`) and workspaces live under `THANOS_ENGINEERING_WORKSPACE_ROOT`; delete them if a rollback leaves them behind. No database migration to undo.

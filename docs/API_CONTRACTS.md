@@ -112,9 +112,41 @@ These routes are unauthenticated, like the rest of v1. They do not return system
 
 `POST /api/v1/web/fetch` reads one public URL or refuses it. Redirects are not followed. See `docs/WEB_INTELLIGENCE.md`.
 
+## Phase 07 engineering routes
 
-## Web boundary
+Prefix `/api/v1/engineering`. Not authenticated. Errors use the standard envelope with the engine's code (for example `outside_roots` 403, `project_not_found` 404, `workspace_busy` 409, `program_not_allowed` 403, `delete_requires_approval` 403, `source_dirty` 409, `patch_conflict` 409). See `docs/SOFTWARE_ENGINEERING_ENGINE.md`.
 
-`GET /api/v1/web/health` returns `search=not_implemented`, `browser=not_installed`, `playwright=not_installed`. It does not fetch a URL. There is no search route.
+| Method and path | Purpose |
+| --- | --- |
+| `GET /health` | roots configured, sandbox runtime and availability, model caller, memory, run statuses, allowed programs |
+| `GET /agents` | the 20 engineering agents and their schemas. `provider` is null |
+| `GET /workflows` | workflows A–J with stages |
+| `GET /projects`, `POST /projects {path}` | list; register a git repository under `THANOS_ENGINEERING_ROOTS` (201) |
+| `GET /projects/{id}`, `DELETE /projects/{id}` | details with HEAD, branch, dirty count; unregister (files untouched) |
+| `GET /projects/{id}/profile` | repository intelligence |
+| `GET /projects/{id}/instructions` | AGENTS.md / CLAUDE.md wrapped as untrusted |
+| `POST /projects/{id}/index?refresh=` | build or reuse the Python index; includes `stale` |
+| `GET /projects/{id}/query?kind=&q=` | `search`, `impact`, `definitions`, `callers`, `tests_for` (need `q`), `cycles`, `duplicates`, `dead_code`, `routes`, `models` |
+| `GET /projects/{id}/git` | status, branches, log. Read only |
+| `GET /projects/{id}/dependencies` | dependency inventory |
+| `POST /projects/{id}/review {operations}` | validate and review operations against the source without writing |
+| `POST /dependencies/assess` | checklist record with OSV advisories and optional GitHub metadata. `approved` and `installed` are always false |
+| `POST /plans` | deterministic plan; no model call |
+| `POST /runs` (202), `GET /runs`, `GET /runs/{id}` | start, list, poll |
+| `POST /runs/{id}/cancel` | stop; kills labelled containers |
+| `POST /runs/{id}/apply`, `POST /runs/{id}/rollback` | open an `apply_to_source` or `rollback_source` approval |
+| `GET /approvals?pending=`, `POST /approvals/{id} {decision, approver}` | list; decide |
+| `GET /workspaces`, `POST /workspaces {project_id}` (201) | list; create a clone |
+| `GET /workspaces/{id}`, `GET /workspaces/{id}/diff` | details with usage; diff from the base commit |
+| `POST /workspaces/{id}/changes {operations, allow_delete}` | operator edits after static review; a critical finding returns `applied: false` |
+| `POST /workspaces/{id}/reset`, `DELETE /workspaces/{id}` | discard changes; remove the clone |
+| `GET /workspaces/{id}/tests`, `POST /workspaces/{id}/tests {suite_id, targets, timeout_seconds}` | discover; run one suite in the sandbox and return a Test Evidence Record |
+| `POST /debug/analyze {project_id?, output}` | failure parse and ranked hypotheses |
+
+A Test Evidence Record has `status` in `passed`, `failed`, `not_run`, `timeout`, `error`. `not_run` is returned whenever the sandbox is unavailable. `coverage` is `not_measured`.
+
+## Earlier web boundary (superseded)
+
+Before Phase 06, `GET /api/v1/web/health` returned `search=not_implemented` and there was no search route. Phase 06 replaced that; see the Phase 06 section above.
 
 

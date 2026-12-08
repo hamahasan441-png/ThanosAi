@@ -48,6 +48,20 @@ The red checks on the open Dependabot PRs were not compile failures in the Phase
 | 28 | Web search | No Brave key is configured and no live search call is recorded. |
 | 29 | Browser automation | Playwright is not installed. Click, type, submit, and `browser.navigate` do not run. |
 
+## Phase 07 engineering engine
+
+- No live model provider was called. Patch, repair, and review steps were exercised with a scripted `ModelCaller`. A real model may return operations that do not apply; the run then fails with the engine's error code.
+- Only Python is indexed. Kotlin, TypeScript, Go, and other files are counted under `not_indexed_files`. tree-sitter is not installed.
+- Engineering approvals and routes are not authenticated. `approver` is a free-text label. Keep the API on localhost.
+- The sandbox image was built locally with `docker commit` (pinned pytest and ruff) because `docker build` could not reach PyPI through the session proxy. `infrastructure/docker/sandbox-python.Dockerfile` itself was not built here.
+- The backend container in Compose has no Docker CLI or socket, so the sandbox there reports `docker_not_found` and tests are `not_run`. This is intended.
+- No seccomp or AppArmor profile beyond Docker defaults, no gVisor, no disk quota on the workspace.
+- Builds that need network inside the sandbox (Gradle, npm install, Go modules) fail unless dependencies are vendored.
+- In-flight runs do not survive a restart: they are marked `failed` with `interrupted by a restart`, and pending approvals for them expire. The workspace files remain.
+- Repository-local `.git/config` of a registered source is trusted as the operator's own. Hooks, fsmonitor, ssh, external diff, and textconv are disabled; clean/smudge filters defined there would still run on `git status` and `git apply` in the source.
+- Coverage is never measured (`coverage: not_measured`).
+- Local Gradle needed retries for Maven Central rate limits (HTTP 429 from the session proxy) and one jar served from `~/.m2` through an init script outside the repository. CI on this commit has not run.
+
 ## Review after Phase 06
 
 - `web.fetch` ignores `HTTPS_PROXY` so the address check cannot be bypassed by a proxy's DNS. A deployment that can only reach the web through a proxy cannot fetch pages until a proxy-aware design exists.
