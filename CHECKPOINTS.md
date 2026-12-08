@@ -32,3 +32,21 @@
 - These CI passes do not move any module to `VERIFIED`. The Android result is a debug assemble and JVM tests of the skeleton, not a finished client.
 
 Phase 01 stops here.
+
+## CP-002 — before Phase 03.5
+
+- Date: 2026-12-08
+- Commit: `bd307f04bf42a38c14a97df7abb0678f0c820be7`
+- Branch created from it: `phase-03.5-ecosystem`
+- Recovery: this commit is the parent of the ecosystem audit. No database volume was created.
+
+## CP-003 — Phase 03.5 decisions, not installations
+
+- Scope: license audit, compatibility matrix, integration boundaries, security review, and `ai/ecosystem/registry.py`.
+- Installed candidates: none.
+- External processes started: none.
+- Local test of the registry only: `4 passed`.
+- Full backend pytest and Android assemble: not re-run for this phase.
+- Live trading: still hard-disabled. No order path.
+- Recovery: revert the Phase 03.5 commits. There is no service volume to delete.
+
