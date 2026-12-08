@@ -98,4 +98,14 @@ Phase 01 stops here.
 - Web research: `ai/web/boundary.py` still refuses search and browse. Phase 06 was not started.
 - Recovery: `5bf797c` stays in history. The factory fix is a later commit and must not be described as a green assemble until its own run says so.
 
+## CP-008 — assemble green, Phase 06 not started
+
+- Date: 2026-12-08
+- Commit: `f9e5ad0`
+- Actions: https://github.com/hamahasan441-png/ThanosAi/actions/runs/48117730565
+- Result: `backend-tests`, `secret-scan`, `compose-config`, `android-jvm`, and `android-assemble` passed.
+- Not claimed: a device run, a live model call, Postgres `alembic upgrade`, or any installed Phase 03.5 candidate.
+- Phase 06: not started. `ai/web/boundary.py` still refuses search and browse.
+
+
 

@@ -54,7 +54,7 @@ Phase: 04
 
 Phase 04 code: `ai/agents/` and `GET/POST /api/v1/agents`. Definitions are not processes. The planner is deterministic. Model steps use the Phase 03 gateway and fail with `provider_not_configured` when no model is configured. `consensus` is never `agreed`. LangGraph is not imported. MT5 orders stay denied. File deletion stays unimplemented after approval.
 
-Backend tests: `backend/tests/test_phase04.py` inside the Phase 04 pytest run. Android Agent Center is wired. Assemble on `5bf797c` failed before the factory fix. This module is not `VERIFIED`.
+Backend tests: `backend/tests/test_phase04.py` inside the Phase 04 pytest run. Android Agent Center compiled in the debug APK on `f9e5ad0` (Actions run 48117730565). That is not a device test. This module is not `VERIFIED`.
 
 ## MODULE 04 — Memory and Knowledge Engine
 
@@ -66,7 +66,7 @@ Depends on: PostgreSQL, the planned Qdrant collection, object storage, Module 13
 
 Phase: 05
 
-Phase 05 store is SQL via `THANOS_MEMORY_URL`. Tests used SQLite. Alembic `0002_memory` was not applied to Postgres. Qdrant and Graphiti are not installed. Embeddings are not generated. Keyword search and caller-supplied cosine search are tested. `owner_id` is not authentication. Backend tests are in `backend/tests/test_phase05.py`. The module is not `VERIFIED`.
+Phase 05 store is SQL via `THANOS_MEMORY_URL`. Tests used SQLite. Alembic `0002_memory` was not applied to Postgres. Qdrant and Graphiti are not installed. Embeddings are not generated. Keyword search and caller-supplied cosine search are tested. `owner_id` is not authentication. Backend tests are in `backend/tests/test_phase05.py`. The Memory screen is in the same debug APK as the agents screen (`f9e5ad0`, run 48117730565) and was not run on a device. The module is not `VERIFIED`.
 
 ## MODULE 05 — Web Intelligence
 

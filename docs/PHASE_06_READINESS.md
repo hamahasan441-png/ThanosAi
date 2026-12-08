@@ -1,6 +1,6 @@
 # Readiness for Phase 06
 
-Date: 2026-12-08. This audit commit is the starting point for Phase 06. It is pushed to `phase-05-memory` and to `main`.
+Date: 2026-12-08. Phase 06 starts from `main` after `f9e5ad0`. CI on that commit is green, including `android-assemble`: https://github.com/hamahasan441-png/ThanosAi/actions/runs/48117730565 .
 
 ## What is in the tree
 
@@ -17,8 +17,8 @@ Date: 2026-12-08. This audit commit is the starting point for Phase 06. It is pu
 
 ## What is not ready, and is not hidden
 
-- GitHub Actions on `5bf797c`: https://github.com/hamahasan441-png/ThanosAi/actions/runs/48116350607 . Four jobs passed. `android-assemble` failed. `:app:compileDebugKotlin` could not access `okhttp3.OkHttpClient` from `AgentCenterViewModel.kt` and `MemoryCenterViewModel.kt`.
-- The factories in `HealthApi.kt`, `AgentsApi.kt`, and `MemoryApi.kt` no longer take `OkHttpClient`. `:core:network` still uses `implementation` for OkHttp. The assemble of that fix is not recorded yet.
+- GitHub Actions on `f9e5ad0`: https://github.com/hamahasan441-png/ThanosAi/actions/runs/48117730565 . All five jobs passed, including `android-assemble`. That is a debug APK compile, not a device run and not a finished client.
+- The earlier failure remains: https://github.com/hamahasan441-png/ThanosAi/actions/runs/48116350607 on `5bf797c`. `:app` could not see `OkHttpClient`. The factories now build the client inside `create()`.
 - Postgres `alembic upgrade` was not run. `0002_memory` is the migration head only.
 - There is no authentication. Memory isolation is by a caller-supplied `owner_id`.
 - No live model call has been recorded.

@@ -1,5 +1,9 @@
 # Development journal
 
+## 2026-12-08 — Assemble recorded before Phase 06
+
+https://github.com/hamahasan441-png/ThanosAi/actions/runs/48117730565 on `f9e5ad0` finished green. All five jobs passed, including `android-assemble`. Local pytest was still `80 passed`. Phase 06 was not started. The APK was not installed on a device.
+
 ## 2026-12-08 — Assemble fix before Phase 06
 
 Run https://github.com/hamahasan441-png/ThanosAi/actions/runs/48116350607 on `5bf797c` passed `backend-tests`, `secret-scan`, `compose-config`, and `android-jvm`. `android-assemble` failed. The app module called `RetrofitAgentsApiFactory()` and `RetrofitMemoryApiFactory()`, whose constructors exposed `OkHttpClient`. `:core:network` does not re-export OkHttp. The three factories now construct the client inside `create()`. Local pytest stayed `80 passed`. This note does not claim the new assemble.

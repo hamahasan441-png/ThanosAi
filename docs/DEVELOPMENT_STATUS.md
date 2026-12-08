@@ -1,4 +1,4 @@
-Android assemble on `5bf797c` failed in run 48116350607. `:app` could not see `OkHttpClient` because the Retrofit factories put it on a public constructor and `:core:network` does not re-export OkHttp. The clients are now built inside `create()`. That fix is not assembled yet. Phase 06 was not started.
+CI on `f9e5ad0` passed all five jobs, including `android-assemble`, in run 48117730565. That closes the OkHttp visibility failure from `5bf797c`. It is a debug assemble, not a device test. Phase 06 was not started.
 Phase 05 adds a SQL memory store, keyword retrieval, and caller-supplied vectors. Qdrant is not installed. Local pytest: 78 passed. Postgres upgrade and Gradle were not run. Phase 06 was not started.
 Phase 04 adds the in-process agent control plane. LangGraph is not installed. Model steps fail closed without a provider. Local backend pytest: 64 passed. Gradle was not run. Phase 05 was not started.
 Phase 03.5 records open-source decisions only. No candidate was installed. No module is VERIFIED.
@@ -18,7 +18,7 @@ Current line: Phase 05 memory, plus a fail-closed web boundary. Phase 06 has not
 | Agents | Control plane tested. LangGraph is not installed | `backend/tests/test_phase04.py` |
 | Memory | SQL store tested. Qdrant is not installed | `backend/tests/test_phase05.py` |
 | Web research | Not implemented | `GET /api/v1/web/health` and `ai/web/boundary.py` |
-| Android | Agent and Memory screens are wired. Assemble of `5bf797c` failed: the app could not see `OkHttpClient`. Factories no longer expose that type. | https://github.com/hamahasan441-png/ThanosAi/actions/runs/48116350607 . The factory fix is not assembled yet. The skeleton assemble on `e3da94b` is not evidence for this tree. |
+| Android | Agent and Memory screens compiled in the debug APK | https://github.com/hamahasan441-png/ThanosAi/actions/runs/48117730565 on `f9e5ad0`. The failed assemble is https://github.com/hamahasan441-png/ThanosAi/actions/runs/48116350607 on `5bf797c`. Neither run is a device test. |
 | Migrations | Head is `0002_memory`. Not applied to Postgres | `backend/tests/test_migrations.py` |
 | Auth | Absent | `owner_id` is only a partition |
 | MT5 | Denied | `mt5.orders` |
