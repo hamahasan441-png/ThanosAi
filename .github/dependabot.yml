@@ -22,13 +22,15 @@ updates:
         versions: [">= 2.1.0"]
       - dependency-name: "org.jetbrains.kotlin.plugin.serialization"
         versions: [">= 2.1.0"]
-      # AGP 9.5 needs Gradle >= 9.6.
+      # AGP 8.11+ needs Gradle >= 8.13. CI pins Gradle 8.11.1.
+      # AGP 9.5 needs Gradle >= 9.6. AGP 8.10 is the newest that still
+      # accepts Gradle 8.11.1.
       - dependency-name: "com.android.application"
-        versions: [">= 9.0.0"]
+        versions: [">= 8.11.0"]
       - dependency-name: "com.android.library"
-        versions: [">= 9.0.0"]
+        versions: [">= 8.11.0"]
       - dependency-name: "com.android.tools.build:gradle"
-        versions: [">= 9.0.0"]
+        versions: [">= 8.11.0"]
       # Hilt 2.61 requires AGP >= 9.
       - dependency-name: "com.google.dagger:hilt-android"
         versions: [">= 2.61"]
@@ -39,3 +41,18 @@ updates:
       # navigation-compose 2.10 set Compose compileSdk 37 (AGP >= 9.2).
       - dependency-name: "androidx.navigation:navigation-compose"
         versions: [">= 2.10.0"]
+      # Compose BOM 2026.12.00 requires compileSdk 37. AGP 8.7.3 stops at 35.
+      - dependency-name: "androidx.compose:compose-bom"
+        versions: [">= 2026.01.00"]
+      # OkHttp 5.5.1 pulls Kotlin 2.2 metadata. The compiler is 2.0.21.
+      - dependency-name: "com.squareup.okhttp3:okhttp"
+        versions: [">= 5.0.0"]
+      # coroutines 1.11.0 is compiled with Kotlin 2.2.
+      - dependency-name: "org.jetbrains.kotlinx:kotlinx-coroutines-core"
+        versions: [">= 1.11.0"]
+      # Retrofit 3 is a breaking client change. The open PR never compiled;
+      # it died on the removed setup-android step.
+      - dependency-name: "com.squareup.retrofit2:retrofit"
+        versions: [">= 3.0.0"]
+      - dependency-name: "com.squareup.retrofit2:converter-kotlinx-serialization"
+        versions: [">= 3.0.0"]

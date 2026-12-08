@@ -27,6 +27,10 @@ The red checks on the open Dependabot PRs were not compile failures in the Phase
 | 8 | Hilt 2.61 | Not applied. The Hilt plugin refuses AGP 8.7.3. Dependabot will ignore Hilt >= 2.61. |
 | 9 | Navigation 2.10.2 | Not applied. Navigation 2.10 moved Compose `compileSdk` to API 37, which needs AGP >= 9.2. The old CI log never reached compilation. Dependabot will ignore navigation-compose >= 2.10. |
 | 10 | Kotlin 2.5.0 | Not applied. The Kotlin Gradle plugin requires Gradle >= 8.14, and KSP is pinned to the 2.0.21 compiler. Dependabot will ignore Kotlin >= 2.1. |
+| 13 | AGP 8.13.2 | Not applied. Requires Gradle >= 8.13. Dependabot ignores AGP >= 8.11. AGP 8.10 still accepts Gradle 8.11.1. |
+| 12 | Compose BOM 2026.12.00 | Not applied. `checkDebugAarMetadata` requires compileSdk 37. AGP 8.7.3 max is 35. |
+| 11 | OkHttp 5.5.1 | Not applied. Pulls Kotlin stdlib 2.2.21. The project compiler is 2.0.21. |
+| 14 | coroutines 1.11.0 | Not applied. Compiled with Kotlin 2.2 metadata. |
 
 ## AI providers
 
