@@ -1,16 +1,16 @@
 # Open-source compatibility matrix
 
-THANOS backend today: Python `>=3.10`, FastAPI, Pydantic v2, httpx, SQLAlchemy, PostgreSQL, Redis reserved in Compose, an OpenAI-compatible provider adapter, and `StrategyRouter`. Android is a separate Gradle project. No agent runtime, no vector database, no browser worker.
+THANOS backend today: Python `>=3.10`, FastAPI, Pydantic v2, httpx, SQLAlchemy, an OpenAI-compatible adapter, `StrategyRouter`, the Phase 04 planner, and a SQL memory store. PostgreSQL is the intended server and was not migrated here. Redis is reserved. Android is a separate Gradle project. LangGraph, Qdrant, and Playwright are not installed. There is no browser worker.
 
 No row below was installed. "Compatible on paper" means the language and license can fit later. It is not a passing test.
 
 | Project | Runtime | Overlap | Owner | Fit |
 | --- | --- | --- | --- | --- |
-| LangGraph | Python | None yet. Module 03 is design only. | LangGraph, later | Paper fit. Not imported. |
+| LangGraph | Python | THANOS already has a planner. LangGraph is not imported. | THANOS planner | Paper fit. Not imported. |
 | Pydantic AI | Python | Would duplicate LangGraph and THANOS contracts. | None | Rejected. |
 | LiteLLM | Python proxy | Overlaps provider adapters, not the router. | THANOS `StrategyRouter` stays the router. LiteLLM is an optional upstream. | Paper fit behind the existing adapter. |
 | Semantic Router | Go | Second router. | THANOS router | Rejected. |
-| Qdrant | Rust server | No vector store exists. | Qdrant, later | Needs its own process. Not added to Compose. |
+| Qdrant | Rust server | SQL keyword memory exists. Qdrant does not. | Qdrant, later | Needs its own process. Not added to Compose. |
 | Graphiti | Python | Would overlap Mem0. | Graphiti, later | One graph only. |
 | Mem0 | Python | Overlaps Qdrant and Graphiti. | None | Rejected. |
 | Playwright | Node or Python driver | No crawler exists. | Playwright, later | Do not put browsers in the API process. |

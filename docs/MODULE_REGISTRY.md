@@ -78,7 +78,7 @@ Depends on: Module 03, Module 07, Module 13 (SSRF and browser isolation).
 
 Phase: 06
 
-No crawler or browser driver is implemented.
+No crawler or browser driver is implemented. `ai/web/boundary.py` refuses `search` and `browse`. `GET /api/v1/web/health` reports that gap. This module is not started.
 
 ## MODULE 06 — Autonomous Software Engineering
 

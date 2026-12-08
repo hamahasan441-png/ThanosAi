@@ -1,10 +1,12 @@
 # Next actions
 
-Phase 05 memory is recorded on this branch. Do not start Phase 06.
+Ready for PROMPT 06. Do not start it until that prompt arrives.
 
-1. Confirm CI, including `test_phase05.py` and Android assemble. Gradle was not run here.
-2. Do not install Qdrant, Graphiti, LangGraph, or any other Phase 03.5 candidate without a pin, a startup test, and a license NOTICE.
-3. Do not treat `owner_id` as a user identity. Authentication is still absent.
-4. Do not generate embeddings in the API until Phase 03 has a real embedding call. Do not mix model ids in one project.
-5. Do not add an MT5 order path. Live trading stays hard-disabled.
-6. A live chat provider is still unverified.
+Phase 06 may begin from `ai/web/boundary.py`. `search` and `browse` raise `WebResearchNotEnabled`. `GET /api/v1/web/health` is the only web route. Playwright is not installed.
+
+Still true, and not blockers for reading the code:
+
+1. This audit commit is the Phase 06 base. It is pushed to `main`. CI for it has not been seen yet.
+2. CI for this commit, including Android assemble, has not been seen yet.
+3. Do not install Playwright, Qdrant, Graphiti, or LangGraph without a pin, a startup test, and a license NOTICE.
+4. Do not treat `owner_id` as a user. Do not place MT5 orders. Do not call a provider live and then claim it without recording the call.

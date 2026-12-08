@@ -8,27 +8,20 @@ Phase 02 Android foundation added. Gradle was not run in the authoring environme
 
 # Development status
 
-Phase: 01 complete as a foundation. Phase 02 not started.
+Current line: Phase 05 memory, plus a fail-closed web boundary. Phase 06 has not started. No module is VERIFIED.
 
 | Area | Status | Evidence |
 | --- | --- | --- |
-| Repository audit | Written | `docs/PROJECT_AUDIT.md` |
-| Module registry | 15 modules, none VERIFIED | `scripts/check_module_registry.py` inside pytest |
-| Backend API | Implemented for health and readiness | 29 pytest passes |
-| AI contracts | Scaffolded and unit-tested | `backend/tests/test_ai_contracts.py` |
-| AI providers | Not implemented | `IMPLEMENTED_PROVIDERS` is empty |
-| Android source | Scaffolded, debug APK assembled in CI | `:app:assembleDebug` passed on `e3da94b`. Not a finished client. |
-| Compose | Rendered in CI | `compose-config` passed on `e3da94b`. Containers were not started. |
-| CI workflows | Green on `e3da94b` | https://github.com/hamahasan441-png/ThanosAi/actions/runs/48092009391 |
-| Security program | Policy plus fail-closed settings | Not a full auth system |
-| Observability | JSON logs and two routes | No metrics, no traces |
-| Migrations | Revision authored, not applied | `0001_baseline` head test only |
-| Quant, AMQI X, MT5 | Design and boundaries | No calculations |
+| Backend tests | 80 passed on Python 3.10 after the web boundary | `cd backend && pytest -q` |
+| AI gateway | Implemented, not live-tested | `POST /api/v1/ai/chat` returns 409 without a provider |
+| Agents | Control plane tested. LangGraph is not installed | `backend/tests/test_phase04.py` |
+| Memory | SQL store tested. Qdrant is not installed | `backend/tests/test_phase05.py` |
+| Web research | Not implemented | `GET /api/v1/web/health` and `ai/web/boundary.py` |
+| Android | Agent and Memory screens are wired. Not assembled in this environment | Last recorded assemble is the skeleton on `e3da94b` |
+| Migrations | Head is `0002_memory`. Not applied to Postgres | `backend/tests/test_migrations.py` |
+| Auth | Absent | `owner_id` is only a partition |
+| MT5 | Denied | `mt5.orders` |
 
-Local test line, Python 3.10.22, 2026-12-08:
+Phase 01 local result, kept as history: `29 passed, 2 warnings in 0.72s` on Python 3.10.22. Do not quote that count as the current suite.
 
-`29 passed, 2 warnings in 0.72s`
-
-Ruff: `All checks passed!`
-
-Do not copy the module status `SCAFFOLDED` or `DESIGNED` into a release note as "shipped feature".
+Do not copy `SCAFFOLDED` or `DESIGNED` into a release note as a shipped feature.

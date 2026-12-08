@@ -1,5 +1,9 @@
 # Development journal
 
+## 2026-12-08 — Audit before Phase 06
+
+Corrected status text that still described Phase 01 or Phase 02 as current. Added `ai/web/boundary.py` and `GET /api/v1/web/health`. Both refuse to search or browse. Playwright was not installed. Phase 06 was not started.
+
 ## 2026-12-08 — Phase 05 memory
 
 Continued from `f68f740` on `phase-04-agents`. Qdrant and Graphiti stayed uninstalled. Memory is SQL behind `THANOS_MEMORY_URL`. Unset URL returns `not_configured` and HTTP 409 on writes.

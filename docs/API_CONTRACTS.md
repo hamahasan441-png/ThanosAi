@@ -104,4 +104,8 @@ These routes are unauthenticated, like the rest of v1. They do not return system
 
 `owner_id` is required on data routes and is not an authenticated identity. See `docs/MEMORY_API.md`. RAG with `generate=true` and no provider returns `answer: null`.
 
+## Web boundary
+
+`GET /api/v1/web/health` returns `search=not_implemented`, `browser=not_installed`, `playwright=not_installed`. It does not fetch a URL. There is no search route.
+
 

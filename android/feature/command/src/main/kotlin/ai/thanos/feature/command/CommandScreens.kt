@@ -45,8 +45,8 @@ private val sections = mapOf(
     "research" to PendingSection(
         title = "Research Center",
         purpose = "Create research tasks and inspect cited sources.",
-        status = "No search provider",
-        missing = "No web results are fabricated.",
+        status = "Not implemented",
+        missing = "GET /api/v1/web/health reports the gap. No page is fetched.",
     ),
     "coding" to PendingSection(
         title = "Coding Center",
@@ -63,8 +63,8 @@ private val sections = mapOf(
     "memory" to PendingSection(
         title = "Memory Center",
         purpose = "Inspect and delete stored knowledge when a store exists.",
-        status = "No memory store",
-        missing = "Repository Markdown is not this module.",
+        status = "Served by MemoryCenterScreen",
+        missing = "This pending card is not the Memory route.",
     ),
     "files" to PendingSection(
         title = "Multimodal Center",

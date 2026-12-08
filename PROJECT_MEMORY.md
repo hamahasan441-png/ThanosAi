@@ -1,6 +1,6 @@
 # Project memory
 
-THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 05 (memory) is the latest engineering phase on `phase-05-memory`. Do not start Phase 06 until the user sends that prompt.
+THANOS AI is the product in `hamahasan441-png/ThanosAi`. The current line is the pre-Phase-06 audit on `main`. Do not start Phase 06 until the user sends that prompt.
 
 ## Identity
 
@@ -14,10 +14,9 @@ THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 05 (memory) is th
 
 - FastAPI settings use the `THANOS_` environment prefix and do not open a dotenv file.
 - `live_trading_enabled` cannot be true in this build. Removing that check requires the risk and authorization design, not a flag flip.
-- AI calls go through `AIProvider`. The router in Phase 01 does not perform I/O.
-- `IMPLEMENTED_PROVIDERS` stays empty until an adapter has a test against a real or recorded response. Do not add a fake success client.
-- Qdrant is the planned vector store. It is not deployed.
-- SSE is the planned token-stream transport. It is not implemented. WebSockets are not selected for token streaming.
+- AI calls go through the Phase 03 gateway. `IMPLEMENTED_PROVIDERS` is `openai_compatible` only. That adapter is not live-tested. Do not add a fake success client.
+- Qdrant is the planned vector store. It is not deployed. Keyword memory does not replace it.
+- Chat streaming uses SSE on `POST /api/v1/ai/chat/stream`. It is not verified against a live provider. WebSockets are not used for tokens.
 - JSON logs on stdout are the only observability surface. There is no tracer.
 - Android HTTP is refused unless the URL is HTTPS or HTTP to localhost, 127.0.0.1, or 10.0.2.2, and it must not contain userinfo.
 - Cleartext is allowed only by the debug manifest.
