@@ -1,6 +1,6 @@
 # Project memory
 
-THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 01 (foundation) is the latest completed engineering phase. Do not start Phase 02 until the user sends that prompt.
+THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 04 (multi-agent control plane) is the latest completed engineering phase. Do not start Phase 05 until the user sends that prompt.
 
 ## Identity
 
@@ -21,6 +21,9 @@ THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 01 (foundation) i
 - JSON logs on stdout are the only observability surface. There is no tracer.
 - Android HTTP is refused unless the URL is HTTPS or HTTP to localhost, 127.0.0.1, or 10.0.2.2, and it must not contain userinfo.
 - Cleartext is allowed only by the debug manifest.
+- LangGraph is not the orchestrator. Phase 04 keeps it uninstalled. THANOS plans and authorizes; the model gateway only speaks when a provider is configured.
+- `mt5.orders` is a denied reserved tool. Agent instructions name the slot. They do not contain a server or a secret.
+- Agent consensus is not a vote. The engine does not emit `agreed`.
 
 ## Validation remembered from Phase 01
 

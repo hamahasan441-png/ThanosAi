@@ -14,7 +14,7 @@ The GitHub repository previously contained only this README, with the text `# Th
 
 ## What does not work yet
 
-Provider adapters, agents, memory, web research, workflows, market data, AMQI X signals, MT5, accounts, metrics, and tracing are not implemented. Do not treat design documents as features.
+Provider adapters are OpenAI-compatible and unverified against a live credential. Memory, web research, workflow workers, AMQI X calculations, MT5 orders, accounts, and tracing are not implemented. The multi-agent control plane plans tasks and calls the model gateway. Without a configured provider those steps fail and do not invent an answer. LangGraph is not installed. Do not treat design documents as features.
 
 ## Local backend
 

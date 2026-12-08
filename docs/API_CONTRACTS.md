@@ -71,3 +71,30 @@ WebSocket is not the token channel (ADR 006).
 `POST /api/v1/ai/chat/stream` — `text/event-stream` with `routing.completed`, `response.delta`, `response.completed`, `response.failed`. HTTP 409 when streaming is not declared for the selected model.
 
 `GET /api/v1/market/candles?symbol=&day=YYYY-MM-DD&limit=` — historical Dukascopy minutes for an allowlisted symbol. HTTP 502 when the archive does not return a file. No synthetic candles.
+
+## Phase 04 agent routes
+
+These routes are unauthenticated, like the rest of v1. They do not return system instructions.
+
+`GET /api/v1/agents` — definitions. `health` is `defined`. `langgraph` is `not_installed`. `instantiated` is 0.
+
+`GET /api/v1/agents/health` — orchestrator, in-process workers, queue `not_configured`, state `memory` or `file`, `mt5` `reserved_denied`, `live_trading` false.
+
+`GET /api/v1/agents/metrics` — counts from the process store. Not a tracing system.
+
+`GET /api/v1/agents/{agent_id}` — one definition. `instructions_exposed` is false.
+
+`PUT /api/v1/agents/{agent_id}` — body is only `model_strategy`. Extra fields, including `allowed_tools`, are HTTP 422. Permissions do not change.
+
+`POST /api/v1/agents/runs` — body `{objective, idempotency_key?}`. HTTP 200 with the run. `status=failed` and `final=null` when the model gateway has no provider. That is not a successful answer. HTTP 429 when the store holds 30 runs.
+
+`GET /api/v1/agents/runs` and `GET /api/v1/agents/runs/{run_id}` — stored runs. Unknown id is HTTP 404 `unknown_run`.
+
+`POST /api/v1/agents/runs/{run_id}/cancel` — only `waiting_approval` or `running`. A finished run is HTTP 409.
+
+`POST /api/v1/agents/runs/{run_id}/retry` — only a failed task marked retryable, and only once. Otherwise HTTP 409.
+
+`GET /api/v1/agents/approvals` — pending and decided approvals. `approver_authenticated` is false.
+
+`POST /api/v1/agents/approvals/{approval_id}` — body `{decision: approve|reject, approver}`. Approve still does not delete a file. The task error becomes `tool_not_implemented`.
+

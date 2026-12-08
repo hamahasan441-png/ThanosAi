@@ -20,7 +20,7 @@ Android -> THANOS API -> StrategyRouter -> OpenAI-compatible adapter
                                               |
                                               optional later base URL (LiteLLM or a provider)
 
-Phase 04 graph (LangGraph) is not wired.
+Phase 04 graph (LangGraph) is not wired. Phase 04 implemented a THANOS-owned planner instead of importing LangGraph.
 Memory (Qdrant, Graphiti) is not wired.
 Browser (Playwright) is not wired.
 Traces (Langfuse) are not wired.

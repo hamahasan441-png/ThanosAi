@@ -33,6 +33,26 @@
 
 Phase 01 stops here.
 
+## CP-003 — before Phase 04
+
+- Date: 2026-12-08
+- Commit: `14a9e766ab7bc3b4e1c2e4c545ae3a94c9c457ec`
+- Content: Phase 03.5 audit merged. No open-source candidate installed. Hilt ignore is `>= 2.53`.
+- Recovery: this commit remains on `main`. Do not reset it.
+
+## CP-004 — Phase 04 control plane
+
+- Date: 2026-12-08
+- Scope: `ai/agents/`, `/api/v1/agents`, Android Agent Center client, docs.
+- Backend tests: `cd backend && pytest -q` → `64 passed, 2 warnings in 0.96s` on Python 3.10.
+- Ruff: clean for the agent package, backend app, and `test_phase04.py`.
+- Live provider: not called.
+- Gradle and Android SDK: not installed in the authoring environment. Agent Center is not assembled here.
+- LangGraph: not imported.
+- MT5: tool denied. No order path.
+- Recovery: revert the Phase 04 commit. If `THANOS_AGENT_STATE_PATH` was used only in tests, there is no durable volume to restore.
+
+
 ## CP-002 — before Phase 03.5
 
 - Date: 2026-12-08

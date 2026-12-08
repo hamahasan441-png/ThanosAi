@@ -33,8 +33,8 @@ private val sections = mapOf(
     "agents" to PendingSection(
         title = "Agent Center",
         purpose = "Inspect registered agents and their permissions.",
-        status = "No agents registered",
-        missing = "No live agent activity is invented.",
+        status = "Served by AgentCenterScreen",
+        missing = "This pending card is not the Agent Center route.",
     ),
     "cognition" to PendingSection(
         title = "Cognition Center",

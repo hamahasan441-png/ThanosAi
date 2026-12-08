@@ -4,7 +4,7 @@
 | --- | --- | --- | --- | --- | --- |
 | Home | home | Scaffolded | Unprobed repository | GET /api/v1/health later | Existing domain test |
 | Chat | chat | Pending | None | Stream endpoint not defined | None |
-| Agents | agents | Pending | None | Agent registry later | None |
+| Agents | agents | Wired, not assembled here | GET /api/v1/agents, runs, approvals, health | Those four reads plus POST /api/v1/agents/runs | None in this environment |
 | Research | research | Pending | None | Search later | None |
 | Quant Lab | quant | Pending | None | Dukascopy/MT5 contract only | None |
 | Models | models | Pending | Empty registry | Model list later | None |

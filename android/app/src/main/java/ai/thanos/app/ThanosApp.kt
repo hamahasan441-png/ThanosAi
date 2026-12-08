@@ -1,6 +1,7 @@
 package ai.thanos.app
 
 import ai.thanos.core.design.ThanosTheme
+import ai.thanos.feature.command.AgentCenterScreen
 import ai.thanos.feature.command.PendingScreen
 import ai.thanos.feature.dashboard.DashboardScreen
 import androidx.compose.foundation.layout.padding
@@ -20,6 +21,16 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 
 private val primaryRoutes = listOf("home", "chat", "agents", "research", "quant")
+
+@Composable
+fun AgentCenterRoute(viewModel: AgentCenterViewModel = hiltViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    AgentCenterScreen(
+        state = state,
+        onObjective = viewModel::onObjective,
+        onSubmit = viewModel::submit,
+    )
+}
 
 @Composable
 fun DashboardRoute(viewModel: DashboardViewModel = hiltViewModel()) {
@@ -63,7 +74,7 @@ fun ThanosApp() {
             ) {
                 composable("home") { DashboardRoute() }
                 composable("chat") { PendingScreen("chat") }
-                composable("agents") { PendingScreen("agents") }
+                composable("agents") { AgentCenterRoute() }
                 composable("research") { PendingScreen("research") }
                 composable("quant") { PendingScreen("quant") }
                 composable("models") { PendingScreen("models") }

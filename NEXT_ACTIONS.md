@@ -1,10 +1,10 @@
 # Next actions
 
-Phase 03.5 recorded ecosystem decisions on `phase-03.5-ecosystem`. Do not start Phase 04 until that branch is merged and the user sends the next prompt.
+Phase 04 control plane is on this branch. Do not start Phase 05 until the user sends the next prompt.
 
-1. Merge the audit only after CI is green, including `test_ecosystem_phase035.py`.
-2. Do not pip-install LangGraph, LiteLLM, Qdrant, Playwright, Langfuse, Docling, or Optuna until a pin, a startup test, and a license NOTICE check exist.
-3. Do not import VectorBT, NautilusTrader, or Phoenix. Their licenses block a normal product embed.
-4. A live xAI or OpenRouter call is still unverified.
-5. Do not add an MT5 order path. Live trading stays hard-disabled.
-6. Adaptive routing weights stay absent. Semantic Router was rejected as a second router.
+1. Confirm CI is green, including `test_phase04.py` and the Android assemble. The authoring environment did not run Gradle.
+2. Do not pip-install LangGraph or any other Phase 03.5 candidate until a pin, a startup test, and a license NOTICE exist.
+3. Do not add an MT5 order path. The prompt slot stays empty. Live trading stays hard-disabled.
+4. A live xAI or OpenRouter call is still unverified. Do not mark a provider or an agent answer as verified without one.
+5. Approvals are not authenticated. Do not treat `approver` as an identity.
+6. Adaptive routing weights stay absent.

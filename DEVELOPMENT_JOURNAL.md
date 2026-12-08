@@ -1,5 +1,19 @@
 # Development journal
 
+## 2026-12-08 — Phase 04 multi-agent control plane
+
+Continued from `14a9e76`. Phase 03.5 had selected LangGraph for later and installed nothing. This phase did not install it. MT5 orders were left as a denied prompt slot.
+
+The orchestrator is `ai/agents/`. Plans are deterministic. Model steps use the existing gateway. With no provider, `POST /api/v1/agents/runs` returns status `failed`, `final` null, and error `provider_not_configured`. Quant and MT5 objectives do not call a model. Approval of `files.delete` does not delete anything. `consensus` is never `agreed`.
+
+Android Agent Center calls `GET /api/v1/agents`, runs, approvals, and health, and can submit an objective. Gradle was not installed here, so the screen is not assembled.
+
+Local, from `backend`, Python 3.10: `pytest -q` → `64 passed, 2 warnings in 0.96s`. Ruff on `ai/agents`, `backend/app`, and `backend/tests/test_phase04.py` → `All checks passed`.
+
+Not run: live provider, Gradle, `assembleDebug`, Docker.
+
+Phase 05 was not started.
+
 ## 2026-12-08 — Phase 01 foundation
 
 Inspected `hamahasan441-png/ThanosAi`. The default branch contained only `README.md` (19 bytes): a title and the word Trading. There was no Android project, backend, workflow, or secret material.

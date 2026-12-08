@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     api_v1_prefix: str = "/api/v1"
     database_url: str | None = None
     redis_url: str | None = None
+    agent_state_path: str | None = None
     # Parsed so a mistaken "true" fails closed. This build cannot honor it.
     live_trading_enabled: bool = False
     xai_api_key: SecretStr | None = None
@@ -45,7 +46,7 @@ class Settings(BaseSettings):
     declared_streaming_models: str = ""
     max_request_cost_usd: float | None = None
 
-    @field_validator("database_url", "redis_url", mode="before")
+    @field_validator("database_url", "redis_url", "agent_state_path", mode="before")
     @classmethod
     def blank_to_none(cls, value: object) -> object:
         if isinstance(value, str) and value.strip() == "":

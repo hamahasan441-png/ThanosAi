@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 — 2026-12-08
+
+Phase 04 agent control plane. No LangGraph install. No MT5 orders. No live provider call.
+
+- Deterministic planner, tool gateway, approvals, and run store.
+- `POST /api/v1/agents/runs` fails closed when no model is configured.
+- Android Agent Center calls the agent API. Gradle was not run for this commit.
 
 ## 0.3.2 — 2026-12-08
 

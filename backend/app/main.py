@@ -6,6 +6,7 @@ from app.core.errors import install_error_handlers
 from app.core.logging import configure_logging
 from app.core.version import APP_VERSION
 from app.middleware.request_id import RequestIdMiddleware
+from app.services.agent_runtime import build_orchestrator
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -19,6 +20,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
     )
     application.state.settings = resolved
+    application.state.agents = build_orchestrator(resolved)
     # Startup does not connect to Postgres. Readiness probes on demand and
     # reports not_configured when THANOS_DATABASE_URL is absent.
     application.add_middleware(RequestIdMiddleware)

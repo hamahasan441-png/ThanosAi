@@ -39,6 +39,9 @@ The red checks on the open Dependabot PRs were not compile failures in the Phase
 | 19 | KSP 2.3.15 | Closed. KSP must match Kotlin 2.0.21. Dependabot ignores KSP >= 2.0.22. |
 | 20 | Hilt 2.58 | Closed. Same failure as row 8: kotlin-stdlib 2.2.20, compiler 2.0.21. |
 | 21 | OkHttp 4.12.1 | Merged. Patch on the 4.12 line. android-jvm and android-assemble passed. OkHttp 5 stays ignored. |
+| 22 | LangGraph | Not installed. Phase 04 did not add the dependency. The orchestrator is in-process. |
+| 23 | Agent approvals | Not authenticated. `approver_authenticated` is false. Do not treat the name as an identity. |
+| 24 | Agent Center assemble | Not run here. The screen is wired. CI must assemble it. |
 
 ## AI providers
 

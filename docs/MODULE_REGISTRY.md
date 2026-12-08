@@ -44,7 +44,7 @@ Phase 01 code remains: `AIProvider`, `ModelRegistry`, `AIRequest`, `AIResponse`,
 
 ## MODULE 03 — Multi-Agent Intelligence
 
-Status: DESIGNED
+Status: TESTED
 
 Purpose: Supervisor, planner, research, coding, review, testing, security, data-analysis, and trading-research agents, with delegation, shared context, debate, consensus, verification, human approval, and execution history.
 
@@ -52,7 +52,9 @@ Depends on: Module 02, Module 04, Module 07, Module 13.
 
 Phase: 04
 
-No agent runtime is implemented.
+Phase 04 code: `ai/agents/` and `GET/POST /api/v1/agents`. Definitions are not processes. The planner is deterministic. Model steps use the Phase 03 gateway and fail with `provider_not_configured` when no model is configured. `consensus` is never `agreed`. LangGraph is not imported. MT5 orders stay denied. File deletion stays unimplemented after approval.
+
+Backend tests: `backend/tests/test_phase04.py` inside the Phase 04 pytest run. Android Agent Center is wired and was not assembled here. This module is not `VERIFIED`.
 
 ## MODULE 04 — Memory and Knowledge Engine
 
