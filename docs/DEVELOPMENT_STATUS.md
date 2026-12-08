@@ -1,3 +1,5 @@
+Phase 02 Android foundation added. Gradle was not run in the authoring environment. CI on the previous commit remains the last green assemble.
+
 # Development status
 
 Phase: 01 complete as a foundation. Phase 02 not started.

@@ -1,0 +1,120 @@
+package ai.thanos.feature.command
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+
+data class PendingSection(
+    val title: String,
+    val purpose: String,
+    val status: String,
+    val missing: String,
+)
+
+private val sections = mapOf(
+    "chat" to PendingSection(
+        title = "AI Chat",
+        purpose = "Conversation surface for future streaming responses.",
+        status = "Pending backend stream",
+        missing = "No model provider is connected. No messages are stored.",
+    ),
+    "models" to PendingSection(
+        title = "Model Center",
+        purpose = "Select a model once the backend registry returns real metadata.",
+        status = "Registry empty",
+        missing = "IMPLEMENTED_PROVIDERS is empty. No false availability is shown.",
+    ),
+    "agents" to PendingSection(
+        title = "Agent Center",
+        purpose = "Inspect registered agents and their permissions.",
+        status = "No agents registered",
+        missing = "No live agent activity is invented.",
+    ),
+    "cognition" to PendingSection(
+        title = "Cognition Center",
+        purpose = "Observe → Learn → Hypothesize → Experiment → Validate → Remember → Improve.",
+        status = "Interface only",
+        missing = "No local autonomous learning. Experiments require a future backend.",
+    ),
+    "research" to PendingSection(
+        title = "Research Center",
+        purpose = "Create research tasks and inspect cited sources.",
+        status = "No search provider",
+        missing = "No web results are fabricated.",
+    ),
+    "coding" to PendingSection(
+        title = "Coding Center",
+        purpose = "Propose repository changes after backend confirmation.",
+        status = "No coding agent",
+        missing = "A change is never marked successful before a recorded test.",
+    ),
+    "workflows" to PendingSection(
+        title = "Workflow Center",
+        purpose = "List scheduled jobs and approval gates.",
+        status = "No worker",
+        missing = "Redis is reserved. No jobs exist.",
+    ),
+    "memory" to PendingSection(
+        title = "Memory Center",
+        purpose = "Inspect and delete stored knowledge when a store exists.",
+        status = "No memory store",
+        missing = "Repository Markdown is not this module.",
+    ),
+    "files" to PendingSection(
+        title = "Multimodal Center",
+        purpose = "Pick files for future analysis.",
+        status = "Picker ready, analysis pending",
+        missing = "No OCR or transcription is claimed.",
+    ),
+    "quant" to PendingSection(
+        title = "Quant Lab",
+        purpose = "Research interface for market structure. Not a live terminal.",
+        status = "No bars loaded",
+        missing = "Historical data source planned: Dukascopy. No prices are shown.",
+    ),
+    "amqi" to PendingSection(
+        title = "AMQI X",
+        purpose = "Dedicated liquidity, structure, and sentiment reports.",
+        status = "Boundaries only",
+        missing = "No sweep detector and no fabricated sentiment.",
+    ),
+    "system" to PendingSection(
+        title = "System Center",
+        purpose = "Show health only from real probes.",
+        status = "Not probed",
+        missing = "A missing check is not a healthy backend.",
+    ),
+    "settings" to PendingSection(
+        title = "Settings",
+        purpose = "Theme, language, and connection status.",
+        status = "Local preferences later",
+        missing = "No API secrets are displayed or stored.",
+    ),
+)
+
+@Composable
+fun PendingScreen(route: String, modifier: Modifier = Modifier) {
+    val section = sections[route] ?: PendingSection(
+        title = route,
+        purpose = "Reserved destination.",
+        status = "Not implemented",
+        missing = "No data is invented for this route.",
+    )
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(text = section.title, style = MaterialTheme.typography.headlineMedium)
+        Text(text = section.purpose, style = MaterialTheme.typography.bodyLarge)
+        Text(text = section.status, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+        Text(text = section.missing, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}

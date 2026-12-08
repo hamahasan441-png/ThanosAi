@@ -31,7 +31,7 @@ data class DashboardUiState(
             }
             return DashboardUiState(
                 title = "THANOS AI",
-                phase = "Phase 01 — Foundation",
+                phase = "Phase 02 — Android foundation",
                 backendStatus = status,
                 detail = snapshot.message,
             )

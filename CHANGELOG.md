@@ -10,3 +10,12 @@ Phase 01 foundation.
 - Added the Android Gradle project skeleton. It was not compiled in this phase.
 - CI on `e3da94b` passed backend tests, secret scan, Compose config, Android JVM tests, and debug assemble. `main` requires those checks.
 - Live trading cannot be enabled. No provider, agent, or broker integration was added.
+
+## 0.2.0 — 2026-12-08
+
+Phase 02 Android foundation.
+
+- Command screens for chat, agents, research, quant, and secondary destinations.
+- Bottom navigation. Pending states only.
+- Dukascopy/MT5 data contract with no loaded series.
+- Android docs under `docs/android/`.

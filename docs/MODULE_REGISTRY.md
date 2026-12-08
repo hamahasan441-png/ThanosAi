@@ -10,6 +10,9 @@ Phase means the development phase that is expected to implement the module body.
 
 ## MODULE 01 — Android Application
 
+Phase 02 added `:feature:command`, bottom navigation, and pending screens. Still not a finished client. No prices, agents, or streams.
+
+
 Status: SCAFFOLDED
 
 Purpose: Native client for the dashboard, conversation, research, files, workflows, memory, plugins, trading research, monitoring, notifications, settings, authentication, and session sync.

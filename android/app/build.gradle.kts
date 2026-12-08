@@ -42,6 +42,7 @@ dependencies {
     implementation(project(":core:design"))
     implementation(project(":core:network"))
     implementation(project(":feature:dashboard"))
+    implementation(project(":feature:command"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)

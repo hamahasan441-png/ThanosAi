@@ -29,3 +29,9 @@ The first Actions run failed only `android-assemble`, because `android-actions/s
 A repository ruleset named `main CI required` now requires those five checks on `main`, blocks deletion and force-push, and requires a pull request for actors who are not the owner. The owner can bypass.
 
 Phase 02 was not started.
+
+## 2026-12-08 — Phase 02 Android foundation
+
+Owner sent PROMPT 02/15 and asked for MT5 plus Dukascopy live/chart/history data in the style of FixTrader.
+
+Added `:feature:command` with honest pending screens, bottom navigation for five primary destinations, and a Dukascopy/MT5 contract that loads no bars. Design tokens stay graphite/brass. No Gradle run in this environment. Security module was not expanded.

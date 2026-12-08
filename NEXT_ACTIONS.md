@@ -1,11 +1,8 @@
 # Next actions
 
-Do not start these until the user sends `PROMPT 02/15 — ANDROID APPLICATION FOUNDATION`.
+Phase 02 Android foundation is recorded. Do not start Phase 03 until the user sends `PROMPT 03/15 — AI CORE, MODEL ROUTER & MULTI-PROVIDER INTELLIGENCE`.
 
-1. Read `AGENTS.md`, this file, `PROJECT_MEMORY.md`, and the Android modules before editing.
-2. Do not treat the green `assembleDebug` as a finished app. Phase 02 deepens the existing client. Keep the dashboard honest: no fake connected backend.
-3. Dependabot opened dependency pull requests after the first push. Review them separately. Do not merge the Android Gradle Plugin 9 or Retrofit 3 bumps without a compile on that branch.
-4. Do not add Room, a chat UI, or a provider SDK unless Phase 02 asks for them.
-5. After Phase 02, stop again. The following prompt is not authorized by this file.
-
-The owner bypasses ruleset `main CI required`. Other contributors need a pull request and the five green checks: `backend-tests`, `secret-scan`, `compose-config`, `android-jvm`, `android-assemble`.
+1. Confirm CI is green on the Phase 02 commit. The new `:feature:command` module has not been assembled yet.
+2. Do not invent model lists, agent activity, or price bars.
+3. Dukascopy historical download and any MT5 bridge stay blocked until a later phase and an authorized data source. See `research/market_data/DUKASCOPY_CONTRACT.md`.
+4. Dependabot PRs remain separate. Do not merge AGP 9 or Retrofit 3 without a compile on that branch.

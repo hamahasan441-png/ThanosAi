@@ -1,14 +1,25 @@
 package ai.thanos.app
 
 import ai.thanos.core.design.ThanosTheme
+import ai.thanos.feature.command.PendingScreen
 import ai.thanos.feature.dashboard.DashboardScreen
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+
+private val primaryRoutes = listOf("home", "chat", "agents", "research", "quant")
 
 @Composable
 fun DashboardRoute(viewModel: DashboardViewModel = hiltViewModel()) {
@@ -19,10 +30,51 @@ fun DashboardRoute(viewModel: DashboardViewModel = hiltViewModel()) {
 @Composable
 fun ThanosApp() {
     val navController = rememberNavController()
+    val backStack by navController.currentBackStackEntryAsState()
+    val current = backStack?.destination?.route ?: "home"
+
     ThanosTheme {
-        NavHost(navController = navController, startDestination = "dashboard") {
-            composable("dashboard") {
-                DashboardRoute()
+        Scaffold(
+            bottomBar = {
+                NavigationBar {
+                    primaryRoutes.forEach { route ->
+                        NavigationBarItem(
+                            selected = current == route,
+                            onClick = {
+                                navController.navigate(route) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            label = { Text(route.replaceFirstChar { it.uppercase() }) },
+                            icon = {},
+                        )
+                    }
+                }
+            },
+        ) { padding ->
+            NavHost(
+                navController = navController,
+                startDestination = "home",
+                modifier = Modifier.padding(padding),
+            ) {
+                composable("home") { DashboardRoute() }
+                composable("chat") { PendingScreen("chat") }
+                composable("agents") { PendingScreen("agents") }
+                composable("research") { PendingScreen("research") }
+                composable("quant") { PendingScreen("quant") }
+                composable("models") { PendingScreen("models") }
+                composable("cognition") { PendingScreen("cognition") }
+                composable("coding") { PendingScreen("coding") }
+                composable("workflows") { PendingScreen("workflows") }
+                composable("memory") { PendingScreen("memory") }
+                composable("files") { PendingScreen("files") }
+                composable("amqi") { PendingScreen("amqi") }
+                composable("system") { PendingScreen("system") }
+                composable("settings") { PendingScreen("settings") }
             }
         }
     }
