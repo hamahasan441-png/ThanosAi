@@ -18,7 +18,7 @@ Current line: Phase 06 public HTTP read. Playwright is not installed. No module 
 | Agents | Control plane tested. LangGraph is not installed | `backend/tests/test_phase04.py` |
 | Memory | SQL store tested. Qdrant is not installed | `backend/tests/test_phase05.py` |
 | Web research | HTTP read and blocked search tested. No live provider call | `backend/tests/test_phase06.py` |
-| Android | Agent and Memory screens compiled on `f9e5ad0`. Research screen is not in that APK | https://github.com/hamahasan441-png/ThanosAi/actions/runs/48117730565 |
+| Android | Debug APK on `0e30bb4` includes the Research screen | https://github.com/hamahasan441-png/ThanosAi/actions/runs/48121352018 . Not a device test. |
 | Migrations | Head is `0002_memory`. Not applied to Postgres | `backend/tests/test_migrations.py` |
 | Auth | Absent | `owner_id` is only a partition |
 | MT5 | Denied | `mt5.orders` |
