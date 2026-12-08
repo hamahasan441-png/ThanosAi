@@ -1,0 +1,2 @@
+# ThanosAi
+Trading
