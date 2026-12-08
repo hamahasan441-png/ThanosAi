@@ -59,3 +59,15 @@ WebSocket is not the token channel (ADR 006).
 ## OpenAPI
 
 `/api/v1/openapi.json` and `/api/v1/docs` describe the implemented routes. Swagger UI is not an authentication bypass because those routes are public liveness checks. Revisit when private routes exist: docs should not become an open admin panel.
+
+## Phase 03 AI and market routes
+
+`GET /api/v1/ai/providers` — configuration flags only. `live_tested` is false. No secrets.
+
+`GET /api/v1/ai/models` — registered models. Empty when no `THANOS_*_MODELS` list is set.
+
+`POST /api/v1/ai/chat` — body `{model, messages, strategy, task, requires_vision}`. HTTP 409 `provider_not_configured` or `no_eligible_model` when nothing can be called. HTTP 402 when a known estimate exceeds `THANOS_MAX_REQUEST_COST_USD`. HTTP 502 on provider failure. The assistant text is the provider payload, never a local placeholder.
+
+`POST /api/v1/ai/chat/stream` — `text/event-stream` with `routing.completed`, `response.delta`, `response.completed`, `response.failed`. HTTP 409 when streaming is not declared for the selected model.
+
+`GET /api/v1/market/candles?symbol=&day=YYYY-MM-DD&limit=` — historical Dukascopy minutes for an allowlisted symbol. HTTP 502 when the archive does not return a file. No synthetic candles.

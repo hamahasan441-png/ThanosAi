@@ -100,4 +100,4 @@ def test_provider_protocol_is_explicit() -> None:
             yield StreamingChunk(delta="", done=True)
 
     assert isinstance(EchoProvider(), AIProvider)
-    assert IMPLEMENTED_PROVIDERS == ()
+    assert IMPLEMENTED_PROVIDERS == ("openai_compatible",)

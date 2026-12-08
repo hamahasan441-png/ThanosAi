@@ -30,6 +30,9 @@ class UsageMetadata:
             raise ContractError("estimated_cost_usd cannot be negative")
 
 
+CapabilitySource = Literal["verified", "declared", "unknown"]
+
+
 @dataclass(frozen=True)
 class ModelCapabilities:
     model_id: str
@@ -40,6 +43,12 @@ class ModelCapabilities:
     supports_audio: bool
     context_window: int | None = None
     max_output_tokens: int | None = None
+    capability_source: CapabilitySource = "declared"
+    priority: int | None = None
+    tags: tuple[str, ...] = ()
+    price_per_million_input_usd: float | None = None
+    price_per_million_output_usd: float | None = None
+    price_source: str | None = None
 
     def __post_init__(self) -> None:
         if not self.model_id.strip() or any(char.isspace() for char in self.model_id):
@@ -50,6 +59,13 @@ class ModelCapabilities:
             raise ContractError("context_window must be positive")
         if self.max_output_tokens is not None and self.max_output_tokens <= 0:
             raise ContractError("max_output_tokens must be positive")
+        if self.capability_source not in {"verified", "declared", "unknown"}:
+            raise ContractError("capability_source is invalid")
+        prices = (self.price_per_million_input_usd, self.price_per_million_output_usd)
+        if any(price is not None and price < 0 for price in prices):
+            raise ContractError("price cannot be negative")
+        if any(price is not None for price in prices) and not self.price_source:
+            raise ContractError("price_source is required when a price is set")
 
 
 @dataclass(frozen=True)
@@ -111,9 +127,13 @@ class AIRequest:
     temperature: float | None = None
     max_tokens: int | None = None
     stream: bool = False
+    task: str | None = None
+    requires_vision: bool = False
+    request_id: str | None = None
+    route: bool = False
 
     def __post_init__(self) -> None:
-        if not self.model.strip():
+        if not self.model.strip() and not self.route:
             raise ContractError("model is required")
         if not self.messages:
             raise ContractError("at least one message is required")

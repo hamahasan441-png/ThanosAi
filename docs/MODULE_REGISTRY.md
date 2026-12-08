@@ -27,19 +27,20 @@ Not built: streaming chat, auth, Room, WorkManager, voice, file pickers, instrum
 
 ## MODULE 02 — AI Core
 
-Status: SCAFFOLDED
+Status: IMPLEMENTED
 
-Purpose: Provider-independent completion and streaming contracts, model registry, router, usage metadata, and provider configuration that stores an environment-variable name instead of a secret.
+Purpose: Provider-independent completion and streaming contracts, model registry, strategy router, OpenAI-compatible adapter, and chat APIs that return an error when no provider is configured.
 
 Depends on: Module 13 for secret storage, Module 14 for usage and cost telemetry.
 
-Phase: 03 implements real adapters. Phase 01 stops at contracts.
+Phase: 03
 
-Phase 01 code: `AIProvider`, `ModelRegistry`, `ModelRouter`, `AIRequest`, `AIResponse`, `StreamingChunk`, `ProviderConfiguration`, `UsageMetadata`, `ModelCapabilities`, `InMemoryModelRegistry`, `CapabilityModelRouter`.
+Phase 03 code: `OpenAICompatibleProvider`, `StrategyRouter`, `complete_with_fallback`, `POST /api/v1/ai/chat`, `POST /api/v1/ai/chat/stream`, `GET /api/v1/ai/models`, `GET /api/v1/ai/providers`.
 
-Not built, and not to be described as working: OpenRouter, xAI, direct provider APIs, LiteLLM, Ollama, vLLM, streaming transport, token accounting against a live model, rate limits, retries, fallback, or cost reporting.
+Live provider calls are not marked verified. `live_tested` is false. Prices stay unknown unless `price_source` is set. Adaptive scoring is not implemented.
 
-`ai/providers.IMPLEMENTED_PROVIDERS` is empty.
+Phase 01 code remains: `AIProvider`, `ModelRegistry`, `AIRequest`, `AIResponse`, `InMemoryModelRegistry`, `CapabilityModelRouter`.
+
 
 ## MODULE 03 — Multi-Agent Intelligence
 
@@ -127,7 +128,7 @@ Redis is defined in Compose for a later queue. No worker process exists.
 
 ## MODULE 10 — Quantitative Research Lab
 
-Status: DESIGNED
+Status: SCAFFOLDED
 
 Purpose: Market data interfaces, indicators, backtesting, walk-forward, Monte Carlo, and research reports. Every result must name its source, timeframe, assumptions, and limitations.
 
@@ -135,7 +136,8 @@ Depends on: Module 11, Module 12 research boundary, stored market data that this
 
 Phase: 11
 
-No market data and no backtest engine are implemented.
+Phase 03 adds a historical Dukascopy `.bi5` reader for an allowlisted set of symbols (`research/market_data/dukascopy.py`, `GET /api/v1/market/candles`). One archive read on 2026-12-08 returned 1440 minute bars for XAUUSD on 2024-01-03. The host also returned HTTP 429 on an earlier attempt, so this is not a guaranteed feed. No bars are committed. No MT5 bridge, no orders, no backtest engine.
+
 
 ## MODULE 11 — AMQI X
 

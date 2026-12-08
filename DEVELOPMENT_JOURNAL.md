@@ -35,3 +35,10 @@ Phase 02 was not started.
 Owner sent PROMPT 02/15 and asked for MT5 plus Dukascopy live/chart/history data in the style of FixTrader.
 
 Added `:feature:command` with honest pending screens, bottom navigation for five primary destinations, and a Dukascopy/MT5 contract that loads no bars. Design tokens stay graphite/brass. No Gradle run in this environment. Security module was not expanded.
+
+
+## 2026-12-08 — Phase 03 AI core and Dukascopy history
+
+Read Foxtrader's Dukascopy path and added a Python reader for the public `.bi5` archive only.
+
+Pytest: 42 passed after the new tests. Ruff clean. A live archive GET for XAUUSD 2024-01-03 returned 1440 minute bars after an earlier HTTP 429. No bars were committed. No provider API key was used. Android catalog types were not assembled locally.

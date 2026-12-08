@@ -1,5 +1,14 @@
 # Changelog
 
+
+## 0.3.0 — 2026-12-08
+
+Phase 03 AI core and Dukascopy history.
+
+- OpenAI-compatible adapter, strategy router, fallback helper, chat and stream routes.
+- Models stay empty until configured. Costs stay unknown without a price source.
+- Historical Dukascopy `.bi5` reader. No MT5 orders.
+- Dependabot upgrade PRs that fail CI are documented and not merged.
 ## 0.1.0 — 2026-12-08
 
 Phase 01 foundation.

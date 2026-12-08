@@ -9,7 +9,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import field_validator, model_validator
+from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -28,6 +28,22 @@ class Settings(BaseSettings):
     redis_url: str | None = None
     # Parsed so a mistaken "true" fails closed. This build cannot honor it.
     live_trading_enabled: bool = False
+    xai_api_key: SecretStr | None = None
+    xai_base_url: str = "https://api.x.ai/v1"
+    xai_models: str = ""
+    openrouter_api_key: SecretStr | None = None
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
+    openrouter_models: str = ""
+    openai_api_key: SecretStr | None = None
+    openai_base_url: str | None = None
+    openai_models: str = ""
+    ollama_base_url: str | None = None
+    ollama_models: str = ""
+    vllm_base_url: str | None = None
+    vllm_api_key: SecretStr | None = None
+    vllm_models: str = ""
+    declared_streaming_models: str = ""
+    max_request_cost_usd: float | None = None
 
     @field_validator("database_url", "redis_url", mode="before")
     @classmethod
