@@ -54,7 +54,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "8.11.1"
       - name: Test JVM modules that do not need the Android SDK
@@ -78,7 +78,7 @@ jobs:
           test -n "$manager"
           yes | "$manager" --sdk_root="$sdk_root" --licenses >/dev/null || true
           "$manager" --sdk_root="$sdk_root" "platforms;android-35" "build-tools;35.0.0"
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "8.11.1"
       - name: Assemble debug APK
