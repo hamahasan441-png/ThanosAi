@@ -20,11 +20,11 @@ The red checks on the open Dependabot PRs were not compile failures in the Phase
 | --- | --- | --- |
 | 1 | setup-python 7 | Applied on main with the current SDK install step. |
 | 2 | checkout 7 | Applied on main. |
-| 3 | Retrofit 3.0.0 | Applied. 3.x keeps binary compatibility with 2.x. The app already uses OkHttp 4.12 and `suspend` functions. Not compiled in the authoring environment. |
+| 3 | Retrofit 3.0.0 | Applied. 3.x keeps binary compatibility with 2.x. OkHttp is 4.12.1 on main. Not compiled in the authoring environment. |
 | 4 | gradle/actions 6 | Applied. This PR was already green before the bump. |
 | 5 | setup-java 6 | Applied on main. |
 | 7 | AGP 9.5.3 | Not applied. That plugin requires Gradle >= 9.6. CI uses 8.11.1. Dependabot will ignore AGP >= 9. |
-| 8 | Hilt 2.61 | Not applied. Dagger 2.59 made AGP 9 a requirement for the Hilt plugin. Dependabot ignores Hilt >= 2.59. |
+| 8 | Hilt 2.61 | Not applied. 2.59+ requires AGP 9. 2.58 compiled against AGP 8.10.1, then `:app:kspDebugKotlin` failed because it pulled kotlin-stdlib 2.2.20. The compiler is 2.0.21. Dependabot ignores Hilt >= 2.53. The pin that assembles is 2.52. 2.53–2.57 were not assembled. |
 | 9 | Navigation 2.10.2 | Not applied. Navigation 2.10 moved Compose `compileSdk` to API 37, which needs AGP >= 9.2. The old CI log never reached compilation. Dependabot will ignore navigation-compose >= 2.10. |
 | 10 | Kotlin 2.5.0 | Not applied. The Kotlin Gradle plugin requires Gradle >= 8.14, and KSP is pinned to the 2.0.21 compiler. Dependabot will ignore Kotlin >= 2.1. |
 | 13 | AGP 8.13.2 | Not applied. Requires Gradle >= 8.13. Dependabot ignores AGP >= 8.11. AGP 8.10 still accepts Gradle 8.11.1. |
@@ -32,11 +32,13 @@ The red checks on the open Dependabot PRs were not compile failures in the Phase
 | 11 | OkHttp 5.5.1 | Not applied. Pulls Kotlin stdlib 2.2.21. The project compiler is 2.0.21. |
 | 14 | coroutines 1.11.0 | Not applied. 1.10.0 already moved the library to Kotlin 2.1.0. Dependabot ignores coroutines >= 1.10.0. |
 
-| 15 | AGP 8.10.1 | All five CI checks passed on Gradle 8.11.1. This is the newest AGP that still accepts that Gradle. The catalog bump stays in that pull request. |
+| 15 | AGP 8.10.1 | Merged. All five CI checks passed on Gradle 8.11.1. This is the newest AGP that still accepts that Gradle. |
 | 16 | hilt-navigation-compose 1.4.0 | Not applied. `checkDebugAarMetadata` requires AGP >= 9.1.0. 1.3.0 also moves `hiltViewModel()` out of the package `ThanosApp.kt` imports. Dependabot ignores >= 1.3.0. |
 | 17 | Hilt 2.60.1 | Not applied. The plugin refused AGP 8.7.3 and asked for AGP >= 9.0.0. Same ignore as PR 8. |
 | 18 | serialization-json 1.13.0 | Not applied. Kotlin metadata 2.4.0, compiler is 2.0.21. 1.8.0 is already Kotlin 2.1. Dependabot ignores serialization >= 1.8.0. |
 | 19 | KSP 2.3.15 | Closed. KSP must match Kotlin 2.0.21. Dependabot ignores KSP >= 2.0.22. |
+| 20 | Hilt 2.58 | Closed. Same failure as row 8: kotlin-stdlib 2.2.20, compiler 2.0.21. |
+| 21 | OkHttp 4.12.1 | Merged. Patch on the 4.12 line. android-jvm and android-assemble passed. OkHttp 5 stays ignored. |
 
 ## AI providers
 
