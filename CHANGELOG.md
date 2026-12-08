@@ -1,6 +1,17 @@
 # Changelog
 
 
+## 0.3.2 — 2026-12-08
+
+Dependabot ignores now match the failures that actually compiled, or failed to.
+
+- Hilt ignores start at 2.59, the release that requires AGP 9. 2.60.1 was not merged.
+- KSP ignores start at 2.0.22 so only the 2.0.21 line that matches the Kotlin pin can update.
+- Serialization ignores start at 1.8.0. Coroutines ignores start at 1.10.0. Both lines moved to Kotlin 2.1.
+- hilt-navigation-compose 1.3.0 and newer stay ignored. The app still calls the 1.2.0 `hiltViewModel()` import, and 1.4.0 requires AGP 9.1.
+- Retrofit 3.x patches are allowed again. The pin is already 3.0.0.
+- AGP 8.10.1 passed CI and is the only Dependabot Android bump merged in this pass.
+
 ## 0.3.1 — 2026-12-08
 
 CI pins and one library bump. No app-version change. Phase 04 was not started.

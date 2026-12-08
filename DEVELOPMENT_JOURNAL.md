@@ -49,3 +49,8 @@ Phase 03 CI on `3779ed8` was green (run 48098927651). The open Dependabot PRs we
 
 Applied the action bumps and Retrofit 3.0.0 on main. Left Kotlin 2.5, AGP 9.5.3, Hilt 2.61, and Navigation 2.10.2 unmerged and ignored them in Dependabot. Those four need Gradle or AGP versions this repository does not pin. No local Gradle run.
 
+
+
+## 2026-12-08 — Dependabot red pulls closed
+
+PRs 16, 17, and 18 failed on the current pins. PR 16 `checkDebugAarMetadata` requires AGP >= 9.1 for hilt-navigation-compose 1.4.0. PR 17's Hilt plugin 2.60.1 requires AGP >= 9.0. PR 18's serialization 1.13.0 brings Kotlin metadata 2.4.0. PR 19 (KSP 2.3.15) was already closed for the same class of mismatch. PR 15 (AGP 8.10.1) passed `backend-tests`, `secret-scan`, `compose-config`, `android-jvm`, and `android-assemble`. Ignores were narrowed to those proven cutoffs. Retrofit >= 3.0.0 is no longer ignored, because 3.0.0 is already the pin.

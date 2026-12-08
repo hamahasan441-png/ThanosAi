@@ -5,12 +5,12 @@
 3. Pytest emits two dependency warnings (FastAPI OpenTelemetry import path, Starlette `httpx` versus `httpx2`). The suite still passed. They are not product defects, and they were not suppressed.
 4. Development Redis in Compose has no password. It is not published on a host port. Do not reuse that service definition in production.
 5. HTTP from the Android client is limited to localhost, 127.0.0.1, and the emulator alias 10.0.2.2. A physical device on a LAN address cannot use cleartext with the current factory. That is intentional until a debug policy says otherwise.
-6. Dependency pins are conservative and known to exist: Android Gradle Plugin 8.7.3, Kotlin 2.0.21, Compose BOM 2024.12.01, Gradle 8.11.1 on CI. They are not a claim about the newest 2026 releases.
+6. Dependency pins are conservative and known to exist: Android Gradle Plugin 8.7.3 until the green AGP 8.10.1 pull request is merged, Kotlin 2.0.21, Compose BOM 2024.12.01, Gradle 8.11.1 on CI. They are not a claim about the newest 2026 releases.
 7. No `LICENSE` file. The repository is public. External use is not granted by default.
 8. The GitHub repository description was `Trading` at audit time. This phase did not change the description through the API. The README now states the full scope.
 9. Alembic revision `0001_baseline` has never been applied to PostgreSQL here.
 10. `THANOS_LIVE_TRADING_ENABLED=true` still fails process startup. There is no MT5 order path.
-11. CI check names confirmed on `3779ed8` are `backend-tests`, `secret-scan`, `compose-config`, `android-jvm`, and `android-assemble`. Checkout, setup-python, setup-java, and setup-gradle were still on major versions that target Node.js 20. Those pins are updated in the follow-up commit. Whether the Node warning is gone is only known after that Actions run.
+11. CI check names confirmed on `3779ed8` are `backend-tests`, `secret-scan`, `compose-config`, `android-jvm`, and `android-assemble`. Action majors were updated after that commit. Run https://github.com/hamahasan441-png/ThanosAi/actions/runs/48101282376 on `228710e` succeeded for the same five checks.
 
 ## Dependabot pull requests
 
@@ -24,13 +24,19 @@ The red checks on the open Dependabot PRs were not compile failures in the Phase
 | 4 | gradle/actions 6 | Applied. This PR was already green before the bump. |
 | 5 | setup-java 6 | Applied on main. |
 | 7 | AGP 9.5.3 | Not applied. That plugin requires Gradle >= 9.6. CI uses 8.11.1. Dependabot will ignore AGP >= 9. |
-| 8 | Hilt 2.61 | Not applied. The Hilt plugin refuses AGP 8.7.3. Dependabot will ignore Hilt >= 2.61. |
+| 8 | Hilt 2.61 | Not applied. Dagger 2.59 made AGP 9 a requirement for the Hilt plugin. Dependabot ignores Hilt >= 2.59. |
 | 9 | Navigation 2.10.2 | Not applied. Navigation 2.10 moved Compose `compileSdk` to API 37, which needs AGP >= 9.2. The old CI log never reached compilation. Dependabot will ignore navigation-compose >= 2.10. |
 | 10 | Kotlin 2.5.0 | Not applied. The Kotlin Gradle plugin requires Gradle >= 8.14, and KSP is pinned to the 2.0.21 compiler. Dependabot will ignore Kotlin >= 2.1. |
 | 13 | AGP 8.13.2 | Not applied. Requires Gradle >= 8.13. Dependabot ignores AGP >= 8.11. AGP 8.10 still accepts Gradle 8.11.1. |
 | 12 | Compose BOM 2026.12.00 | Not applied. `checkDebugAarMetadata` requires compileSdk 37. AGP 8.7.3 max is 35. |
 | 11 | OkHttp 5.5.1 | Not applied. Pulls Kotlin stdlib 2.2.21. The project compiler is 2.0.21. |
-| 14 | coroutines 1.11.0 | Not applied. Compiled with Kotlin 2.2 metadata. |
+| 14 | coroutines 1.11.0 | Not applied. 1.10.0 already moved the library to Kotlin 2.1.0. Dependabot ignores coroutines >= 1.10.0. |
+
+| 15 | AGP 8.10.1 | All five CI checks passed on Gradle 8.11.1. This is the newest AGP that still accepts that Gradle. The catalog bump stays in that pull request. |
+| 16 | hilt-navigation-compose 1.4.0 | Not applied. `checkDebugAarMetadata` requires AGP >= 9.1.0. 1.3.0 also moves `hiltViewModel()` out of the package `ThanosApp.kt` imports. Dependabot ignores >= 1.3.0. |
+| 17 | Hilt 2.60.1 | Not applied. The plugin refused AGP 8.7.3 and asked for AGP >= 9.0.0. Same ignore as PR 8. |
+| 18 | serialization-json 1.13.0 | Not applied. Kotlin metadata 2.4.0, compiler is 2.0.21. 1.8.0 is already Kotlin 2.1. Dependabot ignores serialization >= 1.8.0. |
+| 19 | KSP 2.3.15 | Closed. KSP must match Kotlin 2.0.21. Dependabot ignores KSP >= 2.0.22. |
 
 ## AI providers
 
