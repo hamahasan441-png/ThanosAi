@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import threading
 import uuid
 from collections.abc import Callable
 from pathlib import Path
@@ -32,6 +34,7 @@ class ResearchStore:
         self.path = path
         self.records: dict[str, dict[str, object]] = {}
         self.monitors: dict[str, dict[str, object]] = {}
+        self._lock = threading.Lock()
         if path:
             self._load()
 
@@ -148,10 +151,11 @@ class ResearchStore:
         }
 
     def watch(self, owner_id: str, url: str) -> dict[str, object]:
+        owner_id = _owner(owner_id)
         page = self.fetcher(url)
         monitor = {
             "id": uuid.uuid4().hex[:16],
-            "owner_id": _owner(owner_id),
+            "owner_id": owner_id,
             "url": page["url"],
             "content_hash": page["content_hash"],
             "checks": 1,
@@ -187,8 +191,12 @@ class ResearchStore:
             return
         target = Path(self.path)
         target.parent.mkdir(parents=True, exist_ok=True)
-        payload = {"records": self.records, "monitors": self.monitors}
-        target.write_text(json.dumps(payload), encoding="utf-8")
+        with self._lock:
+            payload = json.dumps({"records": self.records, "monitors": self.monitors})
+            # Write then rename so a crash mid-write does not leave a truncated file.
+            scratch = target.with_name(f"{target.name}.{os.getpid()}.tmp")
+            scratch.write_text(payload, encoding="utf-8")
+            os.replace(scratch, target)
 
     def _load(self) -> None:
         target = Path(self.path or "")

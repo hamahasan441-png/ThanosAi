@@ -12,6 +12,9 @@ COPY backend/pyproject.toml /app/pyproject.toml
 COPY backend/app /app/app
 COPY backend/migrations /app/migrations
 COPY backend/alembic.ini /app/alembic.ini
+# The API imports the repository-level ai/ and research/ packages.
+COPY ai /app/ai
+COPY research /app/research
 
 RUN pip install --no-cache-dir .
 

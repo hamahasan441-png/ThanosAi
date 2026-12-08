@@ -44,6 +44,10 @@ jobs:
       - uses: actions/checkout@v7
       - name: Render Compose without starting containers
         run: docker compose --env-file .env.example -f infrastructure/docker/compose.yaml config
+      - name: Build the backend image and import the app
+        run: |
+          docker build -f backend/Dockerfile -t thanos-backend:ci .
+          docker run --rm thanos-backend:ci python -c "import app.main"
 
   android-jvm:
     name: android-jvm

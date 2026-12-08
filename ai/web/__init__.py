@@ -1,1 +1,1 @@
-"""Phase 06 boundary. Search and browsing are refused until that phase is built."""
+"""Phase 06 web read path: SSRF-checked HTTP fetch, optional Brave search, no browser."""

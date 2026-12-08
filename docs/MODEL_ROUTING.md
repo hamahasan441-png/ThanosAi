@@ -10,6 +10,7 @@ Rules that keep the router honest:
 - Quality uses `priority` only when the operator set it. It does not rank models by name recognition.
 - Speed uses observed latency only when the caller passes measurements. None are stored yet.
 - Reasoning and coding require the matching tag. Research requires that tag or a known context window of at least 32000.
+- Tags come only from `THANOS_DECLARED_MODEL_TAGS` (`model=reasoning|coding;other=research`). Without it, agents on the reasoning, coding, or research strategy and memory RAG generation get `no_eligible_model`, even when a provider is configured.
 - Streaming and vision requests reject models whose flags are false.
 
 `automatic` maps vision requests to `multimodal`, tasks `reasoning` / `coding` / `research` to those strategies, and everything else to `balanced`.

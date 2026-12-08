@@ -20,6 +20,18 @@ def _ids(raw: str) -> tuple[str, ...]:
     return tuple(part.strip() for part in raw.split(",") if part.strip())
 
 
+def _tags(raw: str) -> dict[str, tuple[str, ...]]:
+    declared: dict[str, tuple[str, ...]] = {}
+    for entry in raw.split(";"):
+        model_id, sep, tags = entry.partition("=")
+        if not sep or not model_id.strip():
+            continue
+        declared[model_id.strip()] = tuple(
+            tag.strip().lower() for tag in tags.split("|") if tag.strip()
+        )
+    return declared
+
+
 def _secret(value: object) -> str | None:
     if value is None:
         return None
@@ -35,6 +47,7 @@ def build_runtime(
     settings: Settings,
 ) -> tuple[InMemoryModelRegistry, dict[str, OpenAICompatibleProvider]]:
     streaming = set(_ids(settings.declared_streaming_models))
+    tags = _tags(settings.declared_model_tags)
     registry = InMemoryModelRegistry()
     providers: dict[str, OpenAICompatibleProvider] = {}
     specs = (
@@ -79,7 +92,10 @@ def build_runtime(
                     supports_tools=False,
                     supports_vision=False,
                     supports_audio=False,
-                    capability_source="declared" if model_id in streaming else "unknown",
+                    capability_source=(
+                        "declared" if model_id in streaming or model_id in tags else "unknown"
+                    ),
+                    tags=tags.get(model_id, ()),
                 )
             )
     return registry, providers
@@ -223,7 +239,7 @@ def _sse(event: str, payload: dict[str, object]) -> bytes:
     return f"event: {event}\ndata: {json.dumps(payload)}\n\n".encode()
 
 
-async def stream_events(
+def stream_events(
     settings: Settings,
     *,
     model: str,
@@ -232,6 +248,13 @@ async def stream_events(
     task: str | None,
     requires_vision: bool,
 ) -> AsyncIterator[bytes]:
+    """Route first, then return the event iterator.
+
+    Routing and configuration errors raise ``AppError`` here, before the
+    response starts, so the client receives a JSON error with a real status
+    code instead of an empty 200 stream.
+    """
+
     provider, outbound, decision, _estimate = _prepare(
         settings,
         model=model,
@@ -241,6 +264,10 @@ async def stream_events(
         requires_vision=requires_vision,
         stream=True,
     )
+    return _relay(provider, outbound, decision)
+
+
+async def _relay(provider: object, outbound: AIRequest, decision: object) -> AsyncIterator[bytes]:
     yield _sse(
         "routing.completed",
         {"provider": decision.provider, "model": decision.model, "strategy": decision.strategy},  # type: ignore[attr-defined]
@@ -253,4 +280,3 @@ async def stream_events(
                 yield _sse("response.delta", {"text": chunk.delta})
     except ProviderCallError as exc:
         yield _sse("response.failed", {"code": exc.kind, "message": str(exc)})
-

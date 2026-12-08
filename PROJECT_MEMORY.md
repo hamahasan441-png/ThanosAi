@@ -25,6 +25,9 @@ THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 06 is a public HT
 - Agent consensus is not a vote. The engine does not emit `agreed`.
 - Qdrant and Graphiti stay uninstalled. Memory persistence is `THANOS_MEMORY_URL`. Embeddings are not generated here.
 - `owner_id` does not authenticate a person.
+- `web.fetch` connects to the vetted IP and ignores `HTTPS_PROXY`. Do not hand the fetch to a client that resolves the name again.
+- The backend image must copy `ai/` and `research/`. CI imports `app.main` inside the image.
+- Reasoning, coding, and research routing need `THANOS_DECLARED_MODEL_TAGS`.
 
 ## Validation remembered from Phase 01
 

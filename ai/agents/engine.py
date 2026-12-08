@@ -125,8 +125,8 @@ class Orchestrator:
                 existing = self.store.idempotency.get(idempotency_key)
                 if existing is not None:
                     return self.store.runs[existing]
-            if len(self.store.runs) >= _RUN_CAP:
-                raise OrchestratorError("run_limit", "run store is full", 429)
+            if len(self.store.runs) >= _RUN_CAP and not self._evict_finished():
+                raise OrchestratorError("run_limit", "run store is full of active runs", 429)
         try:
             mode, reason, tasks = build_plan(objective, max_tasks=self.limits.max_tasks)
         except ProtocolError as exc:
@@ -291,6 +291,25 @@ class Orchestrator:
             "queue": "not_configured",
         }
 
+    def _evict_finished(self) -> bool:
+        """Drop the oldest finished run. Active runs and their approvals stay."""
+        finished = [
+            run
+            for run in self.store.runs.values()
+            if run.status not in {"running", "waiting_approval"}
+        ]
+        if not finished:
+            return False
+        oldest = min(finished, key=lambda run: run.created_at)
+        del self.store.runs[oldest.run_id]
+        for key in [k for k, v in self.store.idempotency.items() if v == oldest.run_id]:
+            del self.store.idempotency[key]
+        for approval_id in [
+            k for k, v in self.store.approvals.items() if v.run_id == oldest.run_id
+        ]:
+            del self.store.approvals[approval_id]
+        return True
+
     def _require(self, run_id: str) -> Run:
         run = self.store.runs.get(run_id)
         if run is None:
@@ -374,7 +393,8 @@ class Orchestrator:
                 )
             )
             return
-        except TimeoutError:
+        except (TimeoutError, asyncio.TimeoutError):
+            # Python 3.10 raises asyncio.TimeoutError, which is not the builtin.
             task.status = "failed"
             task.error = "timeout"
             task.retryable = True

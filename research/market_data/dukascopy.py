@@ -113,8 +113,8 @@ async def fetch_day(
     day: date,
     client: httpx.AsyncClient,
 ) -> list[HistoricalCandle]:
+    path = day_path(symbol, day)  # raises DukascopyError for a symbol outside the allowlist
     spec = INSTRUMENTS[symbol.upper()]
-    path = day_path(symbol, day)
     try:
         response = await client.get(f"{ARCHIVE_ORIGIN}{path}")
     except httpx.HTTPError as exc:

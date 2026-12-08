@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     vllm_api_key: SecretStr | None = None
     vllm_models: str = ""
     declared_streaming_models: str = ""
+    # "model=tag|tag;other=tag". Reasoning, coding, and research routing only
+    # pick a model whose tag the operator declared here.
+    declared_model_tags: str = ""
     max_request_cost_usd: float | None = None
     brave_search_api_key: SecretStr | None = None
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import threading
 from dataclasses import asdict
 from pathlib import Path
@@ -29,7 +30,10 @@ class RunStore:
             "idempotency": self.idempotency,
         }
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(json.dumps(payload), encoding="utf-8")
+        # Write then rename so a crash mid-write does not leave a truncated file.
+        scratch = self.path.with_name(f"{self.path.name}.{os.getpid()}.tmp")
+        scratch.write_text(json.dumps(payload), encoding="utf-8")
+        os.replace(scratch, self.path)
 
     def _load(self, raw: str) -> None:
         data = json.loads(raw)

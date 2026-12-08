@@ -1,4 +1,3 @@
-from collections.abc import AsyncIterator
 from typing import Literal
 
 from fastapi import APIRouter, Request
@@ -73,18 +72,13 @@ async def chat(body: ChatIn, request: Request) -> dict[str, object]:
 
 @router.post("/chat/stream")
 async def chat_stream(body: ChatIn, request: Request) -> StreamingResponse:
-    settings = request.app.state.settings
-
-    async def events() -> AsyncIterator[bytes]:
-        async for event in stream_events(
-            settings,
-            model=body.model,
-            messages=[item.model_dump() for item in body.messages],
-            strategy=body.strategy,
-            task=body.task,
-            requires_vision=body.requires_vision,
-        ):
-            yield event
-
-    return StreamingResponse(events(), media_type="text/event-stream")
+    events = stream_events(
+        request.app.state.settings,
+        model=body.model,
+        messages=[item.model_dump() for item in body.messages],
+        strategy=body.strategy,
+        task=body.task,
+        requires_vision=body.requires_vision,
+    )
+    return StreamingResponse(events, media_type="text/event-stream")
 

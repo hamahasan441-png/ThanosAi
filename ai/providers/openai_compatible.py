@@ -129,6 +129,12 @@ class OpenAICompatibleProvider:
                     if delta:
                         yield StreamingChunk(delta=delta, done=False)
                 yield StreamingChunk(delta="", done=True)
+        except httpx.TimeoutException as exc:
+            raise ProviderCallError("provider timed out", retryable=True, kind="timeout") from exc
+        except httpx.TransportError as exc:
+            raise ProviderCallError(
+                "provider unreachable", retryable=True, kind="connection"
+            ) from exc
         finally:
             if owned:
                 await client.aclose()
