@@ -35,12 +35,11 @@ internal fun validateBaseUrl(baseUrl: String) {
     throw IllegalArgumentException("Refusing non-local HTTP base URL")
 }
 
-class RetrofitHealthApiFactory(
-    private val client: OkHttpClient = OkHttpClient.Builder()
-        .callTimeout(Duration.ofSeconds(10))
-        .build(),
-) {
+class RetrofitHealthApiFactory {
     fun create(baseUrl: String): HealthApi {
+        val client = OkHttpClient.Builder()
+            .callTimeout(Duration.ofSeconds(10))
+            .build()
         val normalized = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
         validateBaseUrl(normalized)
         val json = Json { ignoreUnknownKeys = true }

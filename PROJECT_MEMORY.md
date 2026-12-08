@@ -33,6 +33,7 @@ THANOS AI is the product in `hamahasan441-png/ThanosAi`. The current line is the
 - Readiness probe without a database URL: `200`, database `not_configured`.
 - Docker, Gradle, and the Android SDK were not installed locally.
 - GitHub Actions on `e3da94b` passed backend tests, secret scan, Compose config, Android JVM tests, and `assembleDebug`: https://github.com/hamahasan441-png/ThanosAi/actions/runs/48092009391
+- GitHub Actions on `5bf797c` failed only `android-assemble`: https://github.com/hamahasan441-png/ThanosAi/actions/runs/48116350607 . The app could not see `okhttp3.OkHttpClient`. That type must stay inside `:core:network`.
 - Ruleset `main CI required` (id 29028986) requires those five checks.
 
 ## Where to resume

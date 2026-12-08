@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.1 — 2026-12-08
+
+Android compile fix. No Phase 06 browser. No new dependency.
+
+- `RetrofitHealthApiFactory`, `RetrofitAgentsApiFactory`, and `RetrofitMemoryApiFactory` build `OkHttpClient` inside `create()`. The app module does not depend on OkHttp.
+- Actions run 48116350607 on `5bf797c` failed `:app:compileDebugKotlin` for that visibility gap. This note does not claim the follow-up assemble.
+
 ## 0.5.0 — 2026-12-08
 
 Phase 05 memory. No Qdrant. No generated embeddings. No Phase 06 browser.

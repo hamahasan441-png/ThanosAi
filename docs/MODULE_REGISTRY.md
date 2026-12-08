@@ -10,7 +10,7 @@ Phase means the development phase that is expected to implement the module body.
 
 ## MODULE 01 — Android Application
 
-Phase 02 added `:feature:command`, bottom navigation, and pending screens. Still not a finished client. No prices, agents, or streams.
+Phase 02 added `:feature:command`, bottom navigation, and pending screens. Still not a finished client. No prices and no streams. Agent and Memory screens are wired. Assemble of those screens failed on `5bf797c` and is not green yet.
 
 
 Status: SCAFFOLDED
@@ -54,7 +54,7 @@ Phase: 04
 
 Phase 04 code: `ai/agents/` and `GET/POST /api/v1/agents`. Definitions are not processes. The planner is deterministic. Model steps use the Phase 03 gateway and fail with `provider_not_configured` when no model is configured. `consensus` is never `agreed`. LangGraph is not imported. MT5 orders stay denied. File deletion stays unimplemented after approval.
 
-Backend tests: `backend/tests/test_phase04.py` inside the Phase 04 pytest run. Android Agent Center is wired and was not assembled here. This module is not `VERIFIED`.
+Backend tests: `backend/tests/test_phase04.py` inside the Phase 04 pytest run. Android Agent Center is wired. Assemble on `5bf797c` failed before the factory fix. This module is not `VERIFIED`.
 
 ## MODULE 04 — Memory and Knowledge Engine
 

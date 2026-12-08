@@ -90,12 +90,11 @@ interface AgentsApi {
     suspend fun start(@Body body: RunRequestDto): AgentRunDto
 }
 
-class RetrofitAgentsApiFactory(
-    private val client: OkHttpClient = OkHttpClient.Builder()
-        .callTimeout(Duration.ofSeconds(20))
-        .build(),
-) {
+class RetrofitAgentsApiFactory {
     fun create(baseUrl: String): AgentsApi {
+        val client = OkHttpClient.Builder()
+            .callTimeout(Duration.ofSeconds(20))
+            .build()
         val normalized = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
         validateBaseUrl(normalized)
         val json = Json { ignoreUnknownKeys = true }

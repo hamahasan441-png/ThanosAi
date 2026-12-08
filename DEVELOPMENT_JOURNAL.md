@@ -1,5 +1,9 @@
 # Development journal
 
+## 2026-12-08 — Assemble fix before Phase 06
+
+Run https://github.com/hamahasan441-png/ThanosAi/actions/runs/48116350607 on `5bf797c` passed `backend-tests`, `secret-scan`, `compose-config`, and `android-jvm`. `android-assemble` failed. The app module called `RetrofitAgentsApiFactory()` and `RetrofitMemoryApiFactory()`, whose constructors exposed `OkHttpClient`. `:core:network` does not re-export OkHttp. The three factories now construct the client inside `create()`. Local pytest stayed `80 passed`. This note does not claim the new assemble.
+
 ## 2026-12-08 — Audit before Phase 06
 
 Corrected status text that still described Phase 01 or Phase 02 as current. Added `ai/web/boundary.py` and `GET /api/v1/web/health`. Both refuse to search or browse. Playwright was not installed. Phase 06 was not started.

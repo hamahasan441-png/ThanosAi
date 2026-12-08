@@ -88,4 +88,14 @@ Phase 01 stops here.
 - Gradle: not run.
 - Recovery: revert the Phase 05 commit. Delete the SQLite file only if one was created outside the repository.
 
+## CP-007 — pre-Phase-06 audit, assemble red
+
+- Date: 2026-12-08
+- Commit: `5bf797c`
+- Actions: https://github.com/hamahasan441-png/ThanosAi/actions/runs/48116350607
+- Passed: `backend-tests`, `secret-scan`, `compose-config`, `android-jvm`
+- Failed: `android-assemble`. `:app` could not access `okhttp3.OkHttpClient`.
+- Web research: `ai/web/boundary.py` still refuses search and browse. Phase 06 was not started.
+- Recovery: `5bf797c` stays in history. The factory fix is a later commit and must not be described as a green assemble until its own run says so.
+
 

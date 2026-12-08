@@ -42,12 +42,11 @@ interface MemoryApi {
     suspend fun list(@Query("owner_id") ownerId: String): MemoryListDto
 }
 
-class RetrofitMemoryApiFactory(
-    private val client: OkHttpClient = OkHttpClient.Builder()
-        .callTimeout(Duration.ofSeconds(20))
-        .build(),
-) {
+class RetrofitMemoryApiFactory {
     fun create(baseUrl: String): MemoryApi {
+        val client = OkHttpClient.Builder()
+            .callTimeout(Duration.ofSeconds(20))
+            .build()
         val normalized = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
         validateBaseUrl(normalized)
         val json = Json { ignoreUnknownKeys = true }
