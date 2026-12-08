@@ -1,0 +1,8 @@
+.git
+.venv
+**/__pycache__
+**/.pytest_cache
+android/.gradle
+android/**/build
+*.md
+!backend/migrations/README.md

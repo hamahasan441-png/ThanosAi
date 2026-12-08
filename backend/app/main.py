@@ -1,0 +1,30 @@
+from fastapi import FastAPI
+
+from app.api.v1.router import api_router
+from app.config.settings import Settings, get_settings
+from app.core.errors import install_error_handlers
+from app.core.logging import configure_logging
+from app.core.version import APP_VERSION
+from app.middleware.request_id import RequestIdMiddleware
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    resolved = settings if settings is not None else get_settings()
+    configure_logging(resolved.log_level)
+    application = FastAPI(
+        title=resolved.app_name,
+        version=APP_VERSION,
+        docs_url="/api/v1/docs",
+        openapi_url="/api/v1/openapi.json",
+        redoc_url=None,
+    )
+    application.state.settings = resolved
+    # Startup does not connect to Postgres. Readiness probes on demand and
+    # reports not_configured when THANOS_DATABASE_URL is absent.
+    application.add_middleware(RequestIdMiddleware)
+    install_error_handlers(application)
+    application.include_router(api_router, prefix=resolved.api_v1_prefix)
+    return application
+
+
+app = create_app()

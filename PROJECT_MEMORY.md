@@ -1,0 +1,34 @@
+# Project memory
+
+THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 01 (foundation) is the latest completed engineering phase. Do not start Phase 02 until the user sends that prompt.
+
+## Identity
+
+- Repository: https://github.com/hamahasan441-png/ThanosAi
+- Default branch: `main`
+- Public repository. No license file yet. The owner must choose one before accepting external contributions.
+- Original tree was a 19-byte README (`# ThanosAi` / `Trading`) at commit `42b6e3b90358fa5ddc4bf8f846b8f967d80e1a84`. No application code existed.
+- Trading remains Modules 10–12. It is not the whole system.
+
+## Decisions that later phases must keep
+
+- FastAPI settings use the `THANOS_` environment prefix and do not open a dotenv file.
+- `live_trading_enabled` cannot be true in this build. Removing that check requires the risk and authorization design, not a flag flip.
+- AI calls go through `AIProvider`. The router in Phase 01 does not perform I/O.
+- `IMPLEMENTED_PROVIDERS` stays empty until an adapter has a test against a real or recorded response. Do not add a fake success client.
+- Qdrant is the planned vector store. It is not deployed.
+- SSE is the planned token-stream transport. It is not implemented. WebSockets are not selected for token streaming.
+- JSON logs on stdout are the only observability surface. There is no tracer.
+- Android HTTP is refused unless the URL is HTTPS or HTTP to localhost, 127.0.0.1, or 10.0.2.2, and it must not contain userinfo.
+- Cleartext is allowed only by the debug manifest.
+
+## Validation remembered from Phase 01
+
+- Local, Python 3.10.22: `29 passed, 2 warnings in 0.72s` from `backend` pytest. Ruff clean.
+- Health probe: `200` with `status=ok`, service `thanos-ai`, version `0.1.0`.
+- Readiness probe without a database URL: `200`, database `not_configured`.
+- Docker, Gradle, and the Android SDK were not installed. Those checks were not run locally.
+
+## Where to resume
+
+`NEXT_ACTIONS.md` and `docs/IMPLEMENTATION_ROADMAP.md`.

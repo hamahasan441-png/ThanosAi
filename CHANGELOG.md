@@ -1,0 +1,12 @@
+# Changelog
+
+## 0.1.0 — 2026-12-08
+
+Phase 01 foundation.
+
+- Replaced the 19-byte stub README with an accurate overview. The stub remains in git history.
+- Added the FastAPI application, settings validation, JSON logs, health and readiness routes, Alembic baseline, and pytest suite.
+- Added provider-independent AI contracts, an in-memory registry, and a non-network router.
+- Added the Android Gradle project skeleton. It was not compiled in this phase.
+- Added Compose, CI workflows, Dependabot, and the architecture and recovery documents.
+- Live trading cannot be enabled. No provider, agent, or broker integration was added.

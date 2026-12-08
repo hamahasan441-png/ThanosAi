@@ -1,0 +1,197 @@
+# Module registry
+
+Permanent registry for THANOS AI. Status values are only:
+
+`PLANNED`, `DESIGNED`, `SCAFFOLDED`, `IMPLEMENTED`, `TESTED`, `VERIFIED`, `BLOCKED`.
+
+`VERIFIED` is reserved for a module whose behavior was executed and recorded with a `Validation:` line in that module's section. No module is `VERIFIED` in Phase 01. Contract tests for the AI interfaces do not make Module 02 verified: provider adapters are not built.
+
+Phase means the development phase that is expected to implement the module body. Phase 01 only scaffolds or designs.
+
+## MODULE 01 — Android Application
+
+Status: SCAFFOLDED
+
+Purpose: Native client for the dashboard, conversation, research, files, workflows, memory, plugins, trading research, monitoring, notifications, settings, authentication, and session sync.
+
+Depends on: Module 02 for model selection, the backend HTTP API, Module 13 for credential storage rules.
+
+Phase: 02 deepens the foundation created in Phase 01. Later phases attach feature screens.
+
+Phase 01 scope that exists: Gradle modules (`app`, `domain`, `data`, `core:network`, `core:design`, `feature:dashboard`), Compose Material 3 theme, Navigation host with one dashboard route, Hilt module, Retrofit client factory that refuses non-local HTTP and credentialed URLs, and an unprobed status repository. The dashboard does not claim the backend is healthy.
+
+Not built: streaming chat, auth, Room, WorkManager, voice, file pickers, instrumented UI tests.
+
+## MODULE 02 — AI Core
+
+Status: SCAFFOLDED
+
+Purpose: Provider-independent completion and streaming contracts, model registry, router, usage metadata, and provider configuration that stores an environment-variable name instead of a secret.
+
+Depends on: Module 13 for secret storage, Module 14 for usage and cost telemetry.
+
+Phase: 03 implements real adapters. Phase 01 stops at contracts.
+
+Phase 01 code: `AIProvider`, `ModelRegistry`, `ModelRouter`, `AIRequest`, `AIResponse`, `StreamingChunk`, `ProviderConfiguration`, `UsageMetadata`, `ModelCapabilities`, `InMemoryModelRegistry`, `CapabilityModelRouter`.
+
+Not built, and not to be described as working: OpenRouter, xAI, direct provider APIs, LiteLLM, Ollama, vLLM, streaming transport, token accounting against a live model, rate limits, retries, fallback, or cost reporting.
+
+`ai/providers.IMPLEMENTED_PROVIDERS` is empty.
+
+## MODULE 03 — Multi-Agent Intelligence
+
+Status: DESIGNED
+
+Purpose: Supervisor, planner, research, coding, review, testing, security, data-analysis, and trading-research agents, with delegation, shared context, debate, consensus, verification, human approval, and execution history.
+
+Depends on: Module 02, Module 04, Module 07, Module 13.
+
+Phase: 04
+
+No agent runtime is implemented.
+
+## MODULE 04 — Memory and Knowledge Engine
+
+Status: DESIGNED
+
+Purpose: Short-term, long-term, episodic, semantic, and procedural memory, vector search, RAG, knowledge graph, provenance, versioning, export, and deletion.
+
+Depends on: PostgreSQL, the planned Qdrant collection, object storage, Module 13 for deletion rights.
+
+Phase: 05
+
+No memory store is implemented. Project memory for the repository itself is the Markdown recovery set, not this module.
+
+## MODULE 05 — Web Intelligence
+
+Status: DESIGNED
+
+Purpose: Search, crawl, extraction, Playwright browser automation, citations, and research reports.
+
+Depends on: Module 03, Module 07, Module 13 (SSRF and browser isolation).
+
+Phase: 06
+
+No crawler or browser driver is implemented.
+
+## MODULE 06 — Autonomous Software Engineering
+
+Status: DESIGNED
+
+Purpose: Repository inspection, code edits, review, tests, git operations, checkpoints, and rollback.
+
+Depends on: Module 03, Module 07, Module 13, Module 15.
+
+Phase: 07
+
+The system must not silently rewrite production code. This phase did not add an editing agent.
+
+## MODULE 07 — Tools and Plugins
+
+Status: DESIGNED
+
+Purpose: Tool and plugin registries, schemas, permissions, MCP, sandboxed execution, and health checks.
+
+Depends on: Module 13.
+
+Phase: 08
+
+No tool executor is implemented.
+
+## MODULE 08 — Multimodal Intelligence
+
+Status: DESIGNED
+
+Purpose: Images, OCR, office documents, audio, speech, video, and multimodal routing.
+
+Depends on: Module 02, object storage.
+
+Phase: 09
+
+No media parser is implemented.
+
+## MODULE 09 — Workflow and Automation Engine
+
+Status: DESIGNED
+
+Purpose: Workflows, schedules, workers, an event bus, retries, timeouts, and human approval gates.
+
+Depends on: Redis (planned queue), Module 03, Module 13.
+
+Phase: 10
+
+Redis is defined in Compose for a later queue. No worker process exists.
+
+## MODULE 10 — Quantitative Research Lab
+
+Status: DESIGNED
+
+Purpose: Market data interfaces, indicators, backtesting, walk-forward, Monte Carlo, and research reports. Every result must name its source, timeframe, assumptions, and limitations.
+
+Depends on: Module 11, Module 12 research boundary, stored market data that this phase does not vendor.
+
+Phase: 11
+
+No market data and no backtest engine are implemented.
+
+## MODULE 11 — AMQI X
+
+Status: DESIGNED
+
+Purpose: Dedicated quantitative subsystem for liquidity sweeps, divergence, multi-timeframe structure, sentiment, calendars, signal scoring, and validation. See `research/amqi_x/BOUNDARIES.md`.
+
+Depends on: Module 10. External data sources are not connected.
+
+Phase: 12
+
+No sweep detector, sentiment series, or broker dataset is implemented. Historical sentiment and prices must not be fabricated.
+
+## MODULE 12 — Trading and MT5
+
+Status: DESIGNED
+
+Purpose: MT5 bridge, paper trading, risk controls, and a live execution adapter that stays disabled until authorization, risk limits, and independent validation exist.
+
+Depends on: Module 10, Module 11, Module 13.
+
+Phase: 13
+
+Phase 01 hard-disables `THANOS_LIVE_TRADING_ENABLED`. The process refuses to start if it is true. There is no order path.
+
+## MODULE 13 — Security
+
+Status: SCAFFOLDED
+
+Purpose: Authentication, authorization, RBAC, sessions, secret management, encryption, API-key isolation, audit logs, input validation, rate limiting, SSRF protection, prompt-injection defense, browser isolation, tool permissions, sandboxing, network restrictions, and recovery.
+
+Depends on: the backend configuration boundary and future identity store.
+
+Phase: 01 lays the policy and fail-closed controls. Phase 14 hardens the rest.
+
+Present now: security policy, live-trading lock, production database requirement, log redaction, request validation, request IDs, secret scan, provider config that rejects raw secrets, Android URL policy, cleartext only in the debug manifest.
+
+Not present: accounts, RBAC, rate limiting, sandbox, SSRF filters, encryption at rest beyond what Postgres and the platform provide later.
+
+## MODULE 14 — Observability
+
+Status: SCAFFOLDED
+
+Purpose: Structured logs, metrics, traces, health of API, agents, models, queues, and databases, plus cost, token, error, and performance views.
+
+Depends on: backend process output. Collectors are not deployed.
+
+Phase: 15 for the full stack. Phase 01 has JSON logs, `/api/v1/health`, and `/api/v1/ready`.
+
+There is no metrics endpoint and no tracer. Readiness does not report a database as healthy unless `SELECT 1` succeeds.
+
+## MODULE 15 — Self-Improvement
+
+Status: DESIGNED
+
+Purpose: Evaluation of agents, models, and prompts, skill versioning, benchmarks, failure analysis, and reversible proposals.
+
+Depends on: Module 03, Module 06, Module 13, human approval.
+
+Phase: 15
+
+The system must not rewrite its own production code or security policy. No self-modification loop exists.

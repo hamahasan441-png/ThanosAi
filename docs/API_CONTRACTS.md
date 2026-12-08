@@ -1,0 +1,61 @@
+# API contracts
+
+Base path: `/api/v1`. Versioning is the path prefix. Breaking changes require `/api/v2` or a compatible field addition. Do not remove or rename a field in v1 once a client depends on it. Phase 01 has no external client calling these routes yet; the Android app does not.
+
+## Errors
+
+```json
+{
+  "error": {
+    "code": "not_found",
+    "message": "Not Found",
+    "request_id": "..."
+  }
+}
+```
+
+Validation uses code `validation_error`, HTTP 422, and a `details` array of `loc`, `msg`, and `type`. The raw input is not echoed. Application errors use `AppError`.
+
+`X-Request-ID` is accepted when it matches `[A-Za-z0-9._-]{1,64}`. Otherwise the server generates one. The response always sends the header.
+
+## Authentication
+
+None. Do not send a bearer token; nothing checks it. The next authenticated route must reject missing credentials. It must not default to a demo user.
+
+## Implemented routes
+
+### `GET /api/v1/health`
+
+Query `verbose` is an optional boolean.
+
+```json
+{"status": "ok", "service": "thanos-ai", "version": "0.1.0", "environment": null}
+```
+
+`environment` is set only when `verbose=true`. It is the app environment name, never a URL.
+
+### `GET /api/v1/ready`
+
+```json
+{"status": "ready", "checks": {"config": "ok", "database": "not_configured"}}
+```
+
+`database` is `not_configured`, `ok`, or `unavailable`. HTTP 503 when `status` is `not_ready`. `ready` with `not_configured` means the process is up and no database was configured. It does not mean PostgreSQL is healthy.
+
+## Streaming draft, not implemented
+
+A test asserts `POST /api/v1/ai/completions` is not registered.
+
+When Module 02 grows a real adapter, token streaming is SSE:
+
+- Request: `POST /api/v1/ai/completions`
+- `Accept: text/event-stream`
+- Event `chunk`, data `{"delta": "...", "done": false}`
+- Final event `done` with usage metadata that came from the provider, or nulls if the provider omitted usage
+- Errors use the JSON error object before the stream starts. A mid-stream failure is an SSE event named `error`, then close.
+
+WebSocket is not the token channel (ADR 006).
+
+## OpenAPI
+
+`/api/v1/openapi.json` and `/api/v1/docs` describe the implemented routes. Swagger UI is not an authentication bypass because those routes are public liveness checks. Revisit when private routes exist: docs should not become an open admin panel.
