@@ -1,5 +1,13 @@
 # Development journal
 
+## 2026-12-08 — Phase 05 memory
+
+Continued from `f68f740` on `phase-04-agents`. Qdrant and Graphiti stayed uninstalled. Memory is SQL behind `THANOS_MEMORY_URL`. Unset URL returns `not_configured` and HTTP 409 on writes.
+
+Keyword search, owner and project partitions, conflict rows, evidence-gated validation, working-memory expiry, chunk retention, and cosine over caller-supplied vectors are in `ai/memory/`. RAG wraps hits as untrusted and does not invent an answer when no provider is configured. Import cannot mark a fact validated. Sensitive memory is rejected.
+
+Local, from `backend`, Python 3.10: `pytest -q` → `78 passed, 2 warnings in 1.65s`. Ruff on `ai` and `backend` was clean. Alembic head is `0002_memory`. The revision was not applied to Postgres. Gradle was not run. Phase 06 was not started.
+
 ## 2026-12-08 — Phase 04 multi-agent control plane
 
 Continued from `14a9e76`. Phase 03.5 had selected LangGraph for later and installed nothing. This phase did not install it. MT5 orders were left as a denied prompt slot.

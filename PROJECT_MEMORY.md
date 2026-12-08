@@ -1,6 +1,6 @@
 # Project memory
 
-THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 04 (multi-agent control plane) is the latest completed engineering phase. Do not start Phase 05 until the user sends that prompt.
+THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 05 (memory) is the latest engineering phase on `phase-05-memory`. Do not start Phase 06 until the user sends that prompt.
 
 ## Identity
 
@@ -24,6 +24,8 @@ THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 04 (multi-agent c
 - LangGraph is not the orchestrator. Phase 04 keeps it uninstalled. THANOS plans and authorizes; the model gateway only speaks when a provider is configured.
 - `mt5.orders` is a denied reserved tool. Agent instructions name the slot. They do not contain a server or a secret.
 - Agent consensus is not a vote. The engine does not emit `agreed`.
+- Qdrant and Graphiti stay uninstalled. Memory persistence is `THANOS_MEMORY_URL`. Embeddings are not generated here.
+- `owner_id` does not authenticate a person.
 
 ## Validation remembered from Phase 01
 

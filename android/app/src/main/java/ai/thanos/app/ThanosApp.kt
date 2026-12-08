@@ -2,6 +2,7 @@ package ai.thanos.app
 
 import ai.thanos.core.design.ThanosTheme
 import ai.thanos.feature.command.AgentCenterScreen
+import ai.thanos.feature.command.MemoryCenterScreen
 import ai.thanos.feature.command.PendingScreen
 import ai.thanos.feature.dashboard.DashboardScreen
 import androidx.compose.foundation.layout.padding
@@ -30,6 +31,12 @@ fun AgentCenterRoute(viewModel: AgentCenterViewModel = hiltViewModel()) {
         onObjective = viewModel::onObjective,
         onSubmit = viewModel::submit,
     )
+}
+
+@Composable
+fun MemoryCenterRoute(viewModel: MemoryCenterViewModel = hiltViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    MemoryCenterScreen(state)
 }
 
 @Composable
@@ -81,7 +88,7 @@ fun ThanosApp() {
                 composable("cognition") { PendingScreen("cognition") }
                 composable("coding") { PendingScreen("coding") }
                 composable("workflows") { PendingScreen("workflows") }
-                composable("memory") { PendingScreen("memory") }
+                composable("memory") { MemoryCenterRoute() }
                 composable("files") { PendingScreen("files") }
                 composable("amqi") { PendingScreen("amqi") }
                 composable("system") { PendingScreen("system") }

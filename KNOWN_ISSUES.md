@@ -42,6 +42,9 @@ The red checks on the open Dependabot PRs were not compile failures in the Phase
 | 22 | LangGraph | Not installed. Phase 04 did not add the dependency. The orchestrator is in-process. |
 | 23 | Agent approvals | Not authenticated. `approver_authenticated` is false. Do not treat the name as an identity. |
 | 24 | Agent Center assemble | Not run here. The screen is wired. CI must assemble it. |
+| 25 | Memory authentication | `owner_id` is a partition, not a verified user. Any caller who can reach the API can choose an id. |
+| 26 | Qdrant and embeddings | Not installed and not generated. Cosine runs only on vectors the caller stores. |
+| 27 | Alembic 0002 | Authored. Not applied to a Postgres server in this phase. |
 
 ## AI providers
 

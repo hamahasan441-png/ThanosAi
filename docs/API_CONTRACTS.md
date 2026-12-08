@@ -98,3 +98,10 @@ These routes are unauthenticated, like the rest of v1. They do not return system
 
 `POST /api/v1/agents/approvals/{approval_id}` — body `{decision: approve|reject, approver}`. Approve still does not delete a file. The task error becomes `tool_not_implemented`.
 
+## Phase 05 memory routes
+
+`GET /api/v1/memory/health` works when the store is unset and returns `store=not_configured`. Writes then return HTTP 409 `memory_not_configured`.
+
+`owner_id` is required on data routes and is not an authenticated identity. See `docs/MEMORY_API.md`. RAG with `generate=true` and no provider returns `answer: null`.
+
+

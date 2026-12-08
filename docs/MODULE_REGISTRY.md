@@ -58,7 +58,7 @@ Backend tests: `backend/tests/test_phase04.py` inside the Phase 04 pytest run. A
 
 ## MODULE 04 — Memory and Knowledge Engine
 
-Status: DESIGNED
+Status: TESTED
 
 Purpose: Short-term, long-term, episodic, semantic, and procedural memory, vector search, RAG, knowledge graph, provenance, versioning, export, and deletion.
 
@@ -66,7 +66,7 @@ Depends on: PostgreSQL, the planned Qdrant collection, object storage, Module 13
 
 Phase: 05
 
-No memory store is implemented. Project memory for the repository itself is the Markdown recovery set, not this module.
+Phase 05 store is SQL via `THANOS_MEMORY_URL`. Tests used SQLite. Alembic `0002_memory` was not applied to Postgres. Qdrant and Graphiti are not installed. Embeddings are not generated. Keyword search and caller-supplied cosine search are tested. `owner_id` is not authentication. Backend tests are in `backend/tests/test_phase05.py`. The module is not `VERIFIED`.
 
 ## MODULE 05 — Web Intelligence
 

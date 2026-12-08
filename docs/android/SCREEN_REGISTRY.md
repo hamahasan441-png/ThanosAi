@@ -11,7 +11,7 @@
 | Cognition | cognition | Pending | None | Experiment API later | None |
 | Coding | coding | Pending | None | Patch API later | None |
 | Workflows | workflows | Pending | None | Job API later | None |
-| Memory | memory | Pending | None | Memory API later | None |
+| Memory | memory | Wired, not assembled here | GET /api/v1/memory/health and GET /api/v1/memory | Those reads | None in this environment |
 | Files | files | Pending | None | Upload later | None |
 | AMQI X | amqi | Pending | Boundaries doc | Signal API later | None |
 | System | system | Pending | Unprobed | Health/ready | None |

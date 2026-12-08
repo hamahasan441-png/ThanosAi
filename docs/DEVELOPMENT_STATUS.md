@@ -1,3 +1,4 @@
+Phase 05 adds a SQL memory store, keyword retrieval, and caller-supplied vectors. Qdrant is not installed. Local pytest: 78 passed. Postgres upgrade and Gradle were not run. Phase 06 was not started.
 Phase 04 adds the in-process agent control plane. LangGraph is not installed. Model steps fail closed without a provider. Local backend pytest: 64 passed. Gradle was not run. Phase 05 was not started.
 Phase 03.5 records open-source decisions only. No candidate was installed. No module is VERIFIED.
 Dependabot: AGP 8.10.1 CI is green. Hilt 2.60.1, hilt-navigation-compose 1.4.0, and serialization 1.13.0 failed compile and stay off main. Phase 04 was not started.

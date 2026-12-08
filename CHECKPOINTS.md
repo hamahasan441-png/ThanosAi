@@ -70,3 +70,22 @@ Phase 01 stops here.
 - Live trading: still hard-disabled. No order path.
 - Recovery: revert the Phase 03.5 commits. There is no service volume to delete.
 
+## CP-005 — before Phase 05
+
+- Date: 2026-12-08
+- Commit: `f68f740`
+- Branch: `phase-04-agents`
+- Content: Phase 04 agent control plane. LangGraph not installed. Not merged to `main` at the time this note was written.
+- Recovery: that commit remains on `phase-04-agents`.
+
+## CP-006 — Phase 05 memory
+
+- Date: 2026-12-08
+- Scope: `ai/memory/`, Alembic `0002_memory`, `/api/v1/memory`, Android Memory Center.
+- Backend tests: `cd backend && pytest -q` → `78 passed, 2 warnings in 1.65s` on Python 3.10.
+- Postgres upgrade: not run.
+- Qdrant and Graphiti: not installed.
+- Gradle: not run.
+- Recovery: revert the Phase 05 commit. Delete the SQLite file only if one was created outside the repository.
+
+

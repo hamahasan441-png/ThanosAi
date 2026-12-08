@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0 — 2026-12-08
+
+Phase 05 memory. No Qdrant. No generated embeddings. No Phase 06 browser.
+
+- SQL store behind `THANOS_MEMORY_URL`. Unset means not configured.
+- Keyword search, evidence-gated validation, and untrusted RAG context.
+- Alembic `0002_memory` authored and not applied here.
+- Android Memory Center calls the health and list routes. Gradle was not run.
+
 ## 0.4.0 — 2026-12-08
 
 Phase 04 agent control plane. No LangGraph install. No MT5 orders. No live provider call.
