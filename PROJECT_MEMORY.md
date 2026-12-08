@@ -1,6 +1,6 @@
 # Project memory
 
-THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 06 is a public HTTP read path. Playwright is not installed. Search without a provider returns no hits. Do not start Phase 07 until the user sends that prompt.
+THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 07 adds the software engineering engine (`ai/engineering/`, `/api/v1/engineering`). Phase 06 is a public HTTP read path; Playwright is not installed. Do not start Phase 08 until the user sends that prompt.
 
 ## Identity
 
@@ -28,6 +28,11 @@ THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 06 is a public HT
 - `web.fetch` connects to the vetted IP and ignores `HTTPS_PROXY`. Do not hand the fetch to a client that resolves the name again.
 - The backend image must copy `ai/` and `research/`. CI imports `app.main` inside the image.
 - Reasoning, coding, and research routing need `THANOS_DECLARED_MODEL_TAGS`.
+- Generated code runs only in Docker (`--network none`, no capabilities, read-only root, uid 65534). Without Docker, execution is `blocked` and tests are `not_run`. Never relabel a subprocess as a sandbox.
+- A workspace's git directory stays outside the sandbox mount. Host git calls pass `--git-dir`/`--work-tree`. Checkpoints stage only reviewed paths.
+- The engine never commits, pushes, or rewrites the source. `apply_to_source` needs an approval, a clean tree, and an unmoved HEAD.
+- `confirmed_root_cause` is never emitted. Engineering memory is written as `untested`.
+- Engineering agents name no provider. Model calls go through `GatewayCaller`.
 
 ## Validation remembered from Phase 01
 

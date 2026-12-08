@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.7.0 — 2026-12-08
+
+Phase 07 software engineering engine. No new Python or Android dependency. No live model call.
+
+- `ai/engineering/`: project registry confined to `THANOS_ENGINEERING_ROOTS`, repository intelligence, Python `ast` index (symbols, imports, callers, routes, models, test mapping, cycles, duplicates, dead-code candidates, impact, staleness), deterministic planner, workflows A–J, 20 engineering agent roles, validated create/replace/delete/move patches, static review, failure parsing with ranked hypotheses, test discovery and Test Evidence Records, dependency inventory with OSV advisories, safe git.
+- Runs execute in a private clone. Patches come from the Phase 03 gateway through the Phase 04 `ModelCaller`. Tests run in Docker with no network, no capabilities, a read-only root, and uid 65534; without Docker they are `not_run`. Self-repair stops after two attempts, a repeated patch, or a repeated failure. A checkpoint commits only reviewed paths and is refused when tests failed, a critical finding is open, or a reviewed file changed during tests.
+- The workspace git directory is outside the sandbox mount, so files written in the container cannot plant git config that the host would execute.
+- Approvals: `proceed`, `delete`, `accept_critical`, `apply_to_source`, `rollback_source`. Applying to the source refuses a dirty tree and never commits or pushes.
+- Engineering memory: one untested episodic record per run and a procedural record after a successful repair, scoped to the project and base commit.
+- `/api/v1/engineering/*` routes; settings `THANOS_ENGINEERING_*` and `THANOS_SANDBOX_*`; `infrastructure/docker/sandbox-python.Dockerfile`.
+- Phase 04 tool registry lists the four engineering tools with `implemented=False`. `shell.exec` stays denied.
+- `lookup_repo` returns `pushed_at`.
+- Android: Software Engineering Center on the `coding` route (projects, code, debug, tasks, review, test, git, sandbox) with loading, offline, error, approval, and blocked states. `EngineeringApiTest`.
+- Docs: `SOFTWARE_ENGINEERING_ENGINE.md`, `CODING_SANDBOX.md`, API contracts, security policy. A stale "no search route" paragraph in `API_CONTRACTS.md` is marked superseded.
+
 ## 0.6.1 — 2026-12-08
 
 Review of Phases 01–06. Bug fixes only. Phase 07 was not started. No dependency added.

@@ -42,5 +42,6 @@ def lookup_repo(owner: str, repo: str, client: httpx.Client) -> dict[str, object
         "archived": bool(payload.get("archived")),
         "default_branch": payload.get("default_branch"),
         "stars": payload.get("stargazers_count"),
+        "pushed_at": payload.get("pushed_at"),
         "executed": False,
     }

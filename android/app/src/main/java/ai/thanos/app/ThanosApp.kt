@@ -2,6 +2,7 @@ package ai.thanos.app
 
 import ai.thanos.core.design.ThanosTheme
 import ai.thanos.feature.command.AgentCenterScreen
+import ai.thanos.feature.command.EngineeringCenterScreen
 import ai.thanos.feature.command.MemoryCenterScreen
 import ai.thanos.feature.command.PendingScreen
 import ai.thanos.feature.command.ResearchCenterScreen
@@ -37,6 +38,21 @@ fun AgentCenterRoute(viewModel: AgentCenterViewModel = hiltViewModel()) {
         state = state,
         onObjective = viewModel::onObjective,
         onSubmit = viewModel::submit,
+    )
+}
+
+@Composable
+fun EngineeringCenterRoute(viewModel: EngineeringCenterViewModel = hiltViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    EngineeringCenterScreen(
+        state = state,
+        onSection = viewModel::onSection,
+        onRequest = viewModel::onRequest,
+        onSubmit = viewModel::submit,
+        onDebugInput = viewModel::onDebugInput,
+        onAnalyze = viewModel::analyze,
+        onDecide = viewModel::decide,
+        onRefresh = viewModel::refresh,
     )
 }
 
@@ -93,7 +109,7 @@ fun ThanosApp() {
                 composable("quant") { PendingScreen("quant") }
                 composable("models") { PendingScreen("models") }
                 composable("cognition") { PendingScreen("cognition") }
-                composable("coding") { PendingScreen("coding") }
+                composable("coding") { EngineeringCenterRoute() }
                 composable("workflows") { PendingScreen("workflows") }
                 composable("memory") { MemoryCenterRoute() }
                 composable("files") { PendingScreen("files") }

@@ -82,7 +82,7 @@ HTTP read, robots checks, SSRF refusal, and a Brave adapter tested with a mock a
 
 ## MODULE 06 — Autonomous Software Engineering
 
-Status: DESIGNED
+Status: TESTED
 
 Purpose: Repository inspection, code edits, review, tests, git operations, checkpoints, and rollback.
 
@@ -90,7 +90,7 @@ Depends on: Module 03, Module 07, Module 13, Module 15.
 
 Phase: 07
 
-The system must not silently rewrite production code. This phase did not add an editing agent.
+`ai/engineering/` holds the project registry, repository intelligence, a Python `ast` index, the deterministic planner, workflows A–J, 20 agent roles, validated patches, a Docker sandbox, test evidence, failure parsing, static review, dependency inventory and OSV lookup, and safe git. Runs work in private clones; the source changes only after an approved `apply_to_source`, which never commits or pushes. Backend tests: `backend/tests/test_phase07.py`, including one that runs real Docker when available. No live model provider was called; model steps were exercised with a scripted caller. Other languages are not indexed. tree-sitter and OpenHands are not installed. Approvals are not authenticated. The module is not `VERIFIED`. See `docs/SOFTWARE_ENGINEERING_ENGINE.md` and `docs/CODING_SANDBOX.md`.
 
 ## MODULE 07 — Tools and Plugins
 
@@ -102,7 +102,7 @@ Depends on: Module 13.
 
 Phase: 08
 
-No tool executor is implemented.
+No general tool executor is implemented. Phase 07 listed `repo.read`, `code.patch`, `code.exec`, and `git.apply_source` in the Phase 04 registry with `implemented=False`; they run only inside the engineering engine (Module 06), not from a Phase 04 run. The Docker sandbox in `ai/engineering/sandbox.py` is the only execution path.
 
 ## MODULE 08 — Multimodal Intelligence
 

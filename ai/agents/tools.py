@@ -63,6 +63,37 @@ TOOLS: dict[str, ToolSpec] = {
         "high",
         False,
     ),
+    # Phase 07 engineering tools. They run inside the engineering engine
+    # (/api/v1/engineering), not from a Phase 04 run, so ``implemented`` is
+    # False here and ``invoke`` returns tool_not_implemented for them.
+    "repo.read": ToolSpec(
+        "repo.read",
+        "Engineering engine only: read and index a registered repository.",
+        "READ_ONLY",
+        "low",
+        False,
+    ),
+    "code.patch": ToolSpec(
+        "code.patch",
+        "Engineering engine only: validated edits inside a task workspace clone.",
+        "LIMITED_WRITE",
+        "medium",
+        False,
+    ),
+    "code.exec": ToolSpec(
+        "code.exec",
+        "Engineering engine only: allowlisted programs in a Docker sandbox with no network.",
+        "LIMITED_WRITE",
+        "medium",
+        False,
+    ),
+    "git.apply_source": ToolSpec(
+        "git.apply_source",
+        "Engineering engine only: write an approved run diff to the source. Never commits.",
+        "APPROVAL_REQUIRED",
+        "high",
+        False,
+    ),
     "trading.live": ToolSpec(
         "trading.live",
         "Live trading is hard-disabled.",

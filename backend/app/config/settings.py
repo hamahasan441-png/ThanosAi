@@ -9,7 +9,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import SecretStr, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -29,6 +29,17 @@ class Settings(BaseSettings):
     memory_url: str | None = None
     web_state_path: str | None = None
     agent_state_path: str | None = None
+    # Engineering engine. Only repositories under these directories can be
+    # registered (separated by the OS path separator). Empty disables it.
+    engineering_roots: str = ""
+    engineering_state_path: str | None = None
+    engineering_workspace_root: str | None = None
+    sandbox_runtime: Literal["docker", "disabled"] = "docker"
+    sandbox_image: str = "thanos-sandbox-python:0.7"
+    sandbox_cpus: float = Field(default=1.0, gt=0, le=16)
+    sandbox_memory_mb: int = Field(default=1024, ge=128, le=65536)
+    sandbox_pids: int = Field(default=256, ge=16, le=4096)
+    sandbox_timeout_seconds: float = Field(default=600.0, gt=0, le=3600)
     # Parsed so a mistaken "true" fails closed. This build cannot honor it.
     live_trading_enabled: bool = False
     xai_api_key: SecretStr | None = None
@@ -58,6 +69,8 @@ class Settings(BaseSettings):
         "memory_url",
         "web_state_path",
         "agent_state_path",
+        "engineering_state_path",
+        "engineering_workspace_root",
         mode="before",
     )
     @classmethod

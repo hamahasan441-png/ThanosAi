@@ -1,5 +1,17 @@
 # Development journal
 
+## 2026-12-08 — Phase 07 software engineering engine
+
+Continued from `2abb123` (PR #23 squash merge of `73f2045`) on `ccr-f4dff11e-himdw7`. Reused the Phase 03 gateway, the Phase 04 `ModelCaller` and tool registry, Phase 05 memory, and Phase 06 `lookup_repo`. No second gateway or orchestrator was added.
+
+Built `ai/engineering/` and `/api/v1/engineering`. Indexing is Python `ast`; tree-sitter was evaluated and not installed (no pin, license not verified here). OpenHands-style runtimes were not installed because they bring their own model loop.
+
+Verified locally with real Docker (image built from `python:3.12-slim` plus pinned pytest and ruff through `docker commit`, because `docker build` could not reach PyPI through the session proxy): a planted bug failed in the sandbox, a scripted wrong patch failed, self-repair produced the right patch, tests passed, review was clean, the checkpoint committed, an approved apply wrote the fix to the source without a commit, and an approved rollback reversed it.
+
+A self-review found that code in the container could replace the workspace `.git` and plant a clean filter that a host `git add` would execute. The git directory now lives outside the mount and checkpoints stage only reviewed paths. A test plants the filter and checks it never runs.
+
+Local pytest on Python 3.13.18: 156 passed. Gradle 8.14.3 with JDK 17: `:domain:test :core:network:test` and `:app:assembleDebug` passed after retries for proxy rate limits; one `hilt-core-2.52.jar` was fetched from Maven Central directly and checked against its published SHA-1. No live model provider was called. Phase 08 was not started.
+
 ## 2026-12-08 — Phase 06 web read path
 
 Playwright, Browser Use, and Crawl4AI stayed uninstalled. Search without a Brave key returns `search_not_configured` and no hits. Public HTTP reads refuse redirects, private addresses, and robots disallow. Reports do not invent findings. Local pytest from `backend`: `89 passed, 2 warnings in 1.92s`. Gradle was not run. Phase 07 was not started.

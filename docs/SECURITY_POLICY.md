@@ -44,7 +44,20 @@ Future roles, not implemented:
 
 ## Rate limiting, SSRF, sandbox
 
-Not implemented. They are listed under Module 13 so they are not forgotten. Do not add a middleware that returns 200 and claims to rate-limit.
+Rate limiting is not implemented. It is listed under Module 13 so it is not forgotten. Do not add a middleware that returns 200 and claims to rate-limit.
+
+SSRF refusal for `web.fetch` exists since Phase 06 (`docs/WEB_INTELLIGENCE.md`).
+
+## Engineering engine (Phase 07)
+
+- Generated code runs only in Docker with no network, no capabilities, a read-only root, uid 65534, and resource limits (`docs/CODING_SANDBOX.md`). Without Docker, execution is blocked and tests are `not_run`. A plain subprocess is never called a sandbox.
+- The agent never receives the Docker socket, host secrets, or the source checkout. Only the task workspace is mounted.
+- Registration is confined to `THANOS_ENGINEERING_ROOTS`. Paths are resolved inside the workspace; `..`, absolute paths, `.git`, and symlink escapes are refused.
+- Git runs with hooks, fsmonitor, ssh, the ext protocol, credential helpers, external diff, and textconv disabled. The engine never pushes, force-pushes, deletes branches, or rewrites history. Writes to the source happen only through an approved `apply_to_source`, which refuses a dirty tree and never commits.
+- Changes to protected paths (this file, `AGENTS.md`, CI workflows, settings, routing, the tool gateway, the engineering review/sandbox/path/git modules, Docker files, `.env`) are critical review findings. They block the checkpoint until an operator accepts them.
+- Deleting a file needs an explicit `allow_delete` or an approved `delete` request.
+- Dependencies are assessed, never installed. `approved` is always false in the record.
+- Approvals are not authenticated in this build. Do not expose the engineering API beyond localhost until Module 13 adds authentication.
 
 ## Recovery
 
