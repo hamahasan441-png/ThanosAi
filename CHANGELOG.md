@@ -1,6 +1,14 @@
 # Changelog
 
 
+## 0.3.1 — 2026-12-08
+
+CI pins and one library bump. No app-version change. Phase 04 was not started.
+
+- GitHub Actions: checkout v7, setup-python v7, setup-java v6, gradle/actions v6.
+- Retrofit 3.0.0. Gradle was not run where this was written.
+- Kotlin 2.5, AGP 9.5, Hilt 2.61, and Navigation 2.10 stay off main. They need a newer Gradle or AGP than the pins that already assemble.
+
 ## 0.3.0 — 2026-12-08
 
 Phase 03 AI core and Dukascopy history.

@@ -10,21 +10,23 @@
 8. The GitHub repository description was `Trading` at audit time. This phase did not change the description through the API. The README now states the full scope.
 9. Alembic revision `0001_baseline` has never been applied to PostgreSQL here.
 10. `THANOS_LIVE_TRADING_ENABLED=true` still fails process startup. There is no MT5 order path.
-11. CI check names confirmed on `e3da94b` are `backend-tests`, `secret-scan`, `compose-config`, `android-jvm`, and `android-assemble`. Actions still warn that checkout, setup-python, setup-java, and setup-gradle target Node.js 20. That warning did not fail the run. `actions/setup-java@v4` also warns that v4 is deprecated.
+11. CI check names confirmed on `3779ed8` are `backend-tests`, `secret-scan`, `compose-config`, `android-jvm`, and `android-assemble`. Checkout, setup-python, setup-java, and setup-gradle were still on major versions that target Node.js 20. Those pins are updated in the follow-up commit. Whether the Node warning is gone is only known after that Actions run.
 
-## Dependabot pull requests are not safe to merge
+## Dependabot pull requests
 
-| PR | Change | Why it fails |
+The red checks on the open Dependabot PRs were not compile failures in the Phase 03 tree. They ran against an older workflow that still called `android-actions/setup-android` and asked sdkmanager for the removed `tools` package.
+
+| PR | Change | Decision |
 | --- | --- | --- |
-| 10 | Kotlin 2.5.0 | Kotlin Gradle plugin requires Gradle >= 8.14. CI uses 8.11.1. |
-| 9 | Navigation 2.10.2 | Android assemble failed on that branch. |
-| 8 | Hilt 2.61 | Android job failed on that branch. |
-| 7 | AGP 9.5.3 | Requires Gradle >= 9.6. |
-| 5 | setup-java 6 | CI failed on that branch. |
-| 3 | Retrofit 3.0.0 | Android job failed on that branch. |
-| 2 | checkout 7 | CI failed on that branch. |
-
-PR 4 (gradle/actions 6) later went green and is still unmerged. It is not required for Phase 03.
+| 1 | setup-python 7 | Applied on main with the current SDK install step. |
+| 2 | checkout 7 | Applied on main. |
+| 3 | Retrofit 3.0.0 | Applied. 3.x keeps binary compatibility with 2.x. The app already uses OkHttp 4.12 and `suspend` functions. Not compiled in the authoring environment. |
+| 4 | gradle/actions 6 | Applied. This PR was already green before the bump. |
+| 5 | setup-java 6 | Applied on main. |
+| 7 | AGP 9.5.3 | Not applied. That plugin requires Gradle >= 9.6. CI uses 8.11.1. Dependabot will ignore AGP >= 9. |
+| 8 | Hilt 2.61 | Not applied. The Hilt plugin refuses AGP 8.7.3. Dependabot will ignore Hilt >= 2.61. |
+| 9 | Navigation 2.10.2 | Not applied. Navigation 2.10 moved Compose `compileSdk` to API 37, which needs AGP >= 9.2. The old CI log never reached compilation. Dependabot will ignore navigation-compose >= 2.10. |
+| 10 | Kotlin 2.5.0 | Not applied. The Kotlin Gradle plugin requires Gradle >= 8.14, and KSP is pinned to the 2.0.21 compiler. Dependabot will ignore Kotlin >= 2.1. |
 
 ## AI providers
 

@@ -1,3 +1,4 @@
+Follow-up after Phase 03: GitHub Action majors and Retrofit 3.0.0 are pinned. Kotlin 2.5, AGP 9.5, Hilt 2.61, and Navigation 2.10 are not. Gradle was not run for this follow-up.
 Phase 03 adds the AI gateway and a historical Dukascopy reader. Live provider calls are not verified. Gradle was not run in the authoring environment for this commit.
 Phase 02 Android foundation added. Gradle was not run in the authoring environment. CI on the previous commit remains the last green assemble.
 

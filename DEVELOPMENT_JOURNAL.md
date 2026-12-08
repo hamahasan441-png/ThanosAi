@@ -42,3 +42,10 @@ Added `:feature:command` with honest pending screens, bottom navigation for five
 Read Foxtrader's Dukascopy path and added a Python reader for the public `.bi5` archive only.
 
 Pytest: 42 passed after the new tests. Ruff clean. A live archive GET for XAUUSD 2024-01-03 returned 1440 minute bars after an earlier HTTP 429. No bars were committed. No provider API key was used. Android catalog types were not assembled locally.
+
+## 2026-12-08 — Dependabot failures
+
+Phase 03 CI on `3779ed8` was green (run 48098927651). The open Dependabot PRs were still red because their branches used `android-actions/setup-android@v3`, which installs the removed `tools` package.
+
+Applied the action bumps and Retrofit 3.0.0 on main. Left Kotlin 2.5, AGP 9.5.3, Hilt 2.61, and Navigation 2.10.2 unmerged and ignored them in Dependabot. Those four need Gradle or AGP versions this repository does not pin. No local Gradle run.
+
