@@ -1,6 +1,7 @@
 package ai.thanos.core.network
 
 import java.time.Duration
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
@@ -15,13 +16,15 @@ data class WebHealthDto(
     val browser: String = "",
     val playwright: String = "",
     val crawl4ai: String = "",
-    val liveSearchTested: Boolean = false,
+    @SerialName("live_search_tested") val liveSearchTested: Boolean = false,
 )
 
 interface ResearchApi {
     @GET("web/health")
     suspend fun health(): WebHealthDto
 }
+
+internal val researchJson = Json { ignoreUnknownKeys = true }
 
 class RetrofitResearchApiFactory {
     fun create(baseUrl: String): ResearchApi {
@@ -30,11 +33,10 @@ class RetrofitResearchApiFactory {
             .build()
         val normalized = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
         validateBaseUrl(normalized)
-        val json = Json { ignoreUnknownKeys = true }
         val retrofit = Retrofit.Builder()
             .baseUrl(normalized)
             .client(client)
-            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+            .addConverterFactory(researchJson.asConverterFactory("application/json".toMediaType()))
             .build()
         return retrofit.create(ResearchApi::class.java)
     }

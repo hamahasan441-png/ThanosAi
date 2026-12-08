@@ -1,3 +1,4 @@
+Review after Phase 06 fixed the defects listed in CHANGELOG 0.6.1. Local pytest: 113 passed. Docker and Gradle were not run locally. Phase 07 was not started.
 Phase 06 reads public pages and refuses unconfigured search. Playwright is not installed. Local pytest: 89 passed. Gradle was not run for this phase. Phase 07 was not started.
 Phase 05 adds a SQL memory store, keyword retrieval, and caller-supplied vectors. Qdrant is not installed. Local pytest: 78 passed. Postgres upgrade and Gradle were not run. Phase 06 was not started.
 Phase 04 adds the in-process agent control plane. LangGraph is not installed. Model steps fail closed without a provider. Local backend pytest: 64 passed. Gradle was not run. Phase 05 was not started.
@@ -9,11 +10,11 @@ Phase 02 Android foundation added. Gradle was not run in the authoring environme
 
 # Development status
 
-Current line: Phase 06 public HTTP read. Playwright is not installed. No module is VERIFIED.
+Current line: Phase 06 public HTTP read, plus review fixes (0.6.1). Playwright is not installed. No module is VERIFIED.
 
 | Area | Status | Evidence |
 | --- | --- | --- |
-| Backend tests | 89 passed on Python 3.10 | `cd backend && pytest -q` |
+| Backend tests | 113 passed on Python 3.13.18 after the post-Phase-06 review | `cd backend && pytest -q` |
 | AI gateway | Implemented, not live-tested | `POST /api/v1/ai/chat` returns 409 without a provider |
 | Agents | Control plane tested. LangGraph is not installed | `backend/tests/test_phase04.py` |
 | Memory | SQL store tested. Qdrant is not installed | `backend/tests/test_phase05.py` |

@@ -10,7 +10,8 @@ from app.config.settings import Settings
 from app.core.errors import AppError
 from app.services.ai_gateway import complete_chat
 
-_RETRYABLE = {"timeout", "provider_unavailable", "rate_limit"}
+# ProviderCallError kinds that may succeed on a later attempt.
+_RETRYABLE = {"timeout", "connection", "unavailable", "rate_limit"}
 
 
 class GatewayCaller:

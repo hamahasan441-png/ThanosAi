@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 import uuid
+from collections.abc import Callable
 from datetime import datetime, timezone
 
 from sqlalchemy import create_engine, select
@@ -150,11 +152,16 @@ class MemoryEngine:
             raise MemoryError("bad_score", "confidence and importance must be between 0 and 1")
         if kind == "working" and not expires_at:
             raise MemoryError("working_needs_expiry", "working memory requires expires_at")
+        expires_at = _utc_timestamp(expires_at)
         if kind == "working":
             retention = "working"
         space = namespace or _namespace(kind, project_id)
         with Session(self.engine) as session:
-            count = session.query(MemoryRow).filter(MemoryRow.owner_id == owner_id).count()
+            count = (
+                session.query(MemoryRow)
+                .filter(MemoryRow.owner_id == owner_id, MemoryRow.status != "deleted")
+                .count()
+            )
             if count >= _CAP:
                 raise MemoryError("memory_limit", "owner memory cap reached", 429)
             duplicate = self._duplicate(session, owner_id, space, kind, cleaned)
@@ -283,8 +290,14 @@ class MemoryEngine:
             vector_note = "vector_not_used"
             fused: list[tuple[float, MemoryRow, list[str]]] = []
             if query_vector is not None:
+
+                def eligible(row: MemoryRow) -> bool:
+                    if not _visible(row, project_id, include_user, kind, now):
+                        return False
+                    return not trusted_only or _trusted(row)
+
                 vector_note = self._fuse_vectors(
-                    session, owner_id, query_vector, vector_model, keyword_hits, fused
+                    session, owner_id, query_vector, vector_model, keyword_hits, fused, eligible
                 )
             else:
                 fused = keyword_hits
@@ -342,7 +355,8 @@ class MemoryEngine:
                 select(MemoryRow).where(MemoryRow.owner_id == _owner(owner_id))
             ).all()
             for other in referenced:
-                if other.id == row.id:
+                # A row that is already deleted no longer holds this source.
+                if other.id == row.id or other.status == "deleted":
                     continue
                 if row.id in {part for part in other.evidence_ids.split(",") if part}:
                     raise MemoryError(
@@ -353,12 +367,23 @@ class MemoryEngine:
                 if other.source_id == row.id or other.parent_id == row.id:
                     raise MemoryError(
                         "source_retained",
-                        "a summary or chunk still points at this source",
+                        "a summary or chunk still points at this source; delete it first",
                         409,
                     )
             row.status = "deleted"
             row.text = ""
             row.summary = ""
+            # Vectors are derived from the deleted text. Edges stop being current.
+            for vector in session.scalars(
+                select(VectorRow).where(VectorRow.memory_id == row.id)
+            ).all():
+                session.delete(vector)
+            for edge in session.scalars(
+                select(EdgeRow).where(EdgeRow.owner_id == row.owner_id)
+            ).all():
+                if edge.current and row.id in {edge.src_id, edge.dst_id}:
+                    edge.current = False
+                    edge.valid_to = utc_now()
             self._audit(session, owner_id, "delete", row.id)
             session.commit()
             return {"id": row.id, "status": "deleted"}
@@ -407,6 +432,8 @@ class MemoryEngine:
     ) -> dict[str, object]:
         if not rel.strip():
             raise MemoryError("bad_relation", "relation is required")
+        if not 0 <= confidence <= 1:
+            raise MemoryError("bad_score", "confidence must be between 0 and 1")
         with Session(self.engine) as session:
             src = self._owned(session, owner_id, src_id)
             dst = self._owned(session, owner_id, dst_id)
@@ -455,8 +482,13 @@ class MemoryEngine:
     ) -> dict[str, object]:
         if not model_id.strip() or not vector:
             raise MemoryError("bad_vector", "model id and vector are required")
-        if any(not isinstance(value, (int, float)) for value in vector):
-            raise MemoryError("bad_vector", "vector values must be numeric")
+        if any(
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+            for value in vector
+        ):
+            raise MemoryError("bad_vector", "vector values must be finite numbers")
         dims = len(vector)
         with Session(self.engine) as session:
             row = self._owned(session, owner_id, memory_id)
@@ -516,21 +548,35 @@ class MemoryEngine:
 
     def import_owner(self, owner_id: str, memories: list[dict[str, object]]) -> dict[str, object]:
         stored = []
-        for item in memories:
+        rejected = []
+        for index, item in enumerate(memories):
             text = str(item.get("text") or "")
             kind = str(item.get("kind") or "episodic")
             if kind not in KINDS:
                 kind = "episodic"
-            created = self.add(
-                owner_id=owner_id,
-                kind=kind,
-                text=text,
-                trust="imported",
-                project_id=_optional(item.get("project_id")),
-                verification="untested",
-            )
+            try:
+                created = self.add(
+                    owner_id=owner_id,
+                    kind=kind,
+                    text=text,
+                    trust="imported",
+                    project_id=_optional(item.get("project_id")),
+                    expires_at=_optional(item.get("expires_at")),
+                    verification="untested",
+                )
+            except MemoryError as exc:
+                if exc.code in {"owner_required", "memory_limit"}:
+                    raise
+                # One bad row does not hide which rows were already stored.
+                rejected.append({"index": index, "code": exc.code})
+                continue
             stored.append(created["id"])
-        return {"ids": stored, "verification": "untested", "trust": "imported"}
+        return {
+            "ids": stored,
+            "rejected": rejected,
+            "verification": "untested",
+            "trust": "imported",
+        }
 
     def stats(self, owner_id: str) -> dict[str, object]:
         with Session(self.engine) as session:
@@ -607,29 +653,38 @@ class MemoryEngine:
         vector_model: str | None,
         keyword_hits: list[tuple[float, MemoryRow, list[str]]],
         fused: list[tuple[float, MemoryRow, list[str]]],
+        eligible: Callable[[MemoryRow], bool],
     ) -> str:
         if not vector_model:
             raise MemoryError("vector_model_required", "vector search requires the model id")
-        rows = session.scalars(select(VectorRow).where(VectorRow.owner_id == owner_id)).all()
+        # Projects may use different embedding models. Only vectors from the
+        # requested model are compared; others belong to another space.
+        rows = session.scalars(
+            select(VectorRow).where(
+                VectorRow.owner_id == owner_id, VectorRow.model_id == vector_model
+            )
+        ).all()
         if not rows:
             fused.extend(keyword_hits)
             return "no_vectors_stored"
         scored: dict[str, float] = {}
         for item in rows:
-            if item.model_id != vector_model or item.dimensions != len(query_vector):
+            if item.dimensions != len(query_vector):
                 raise MemoryError(
                     "incompatible_embedding",
                     "query vector does not match the stored embedding space",
                     409,
                 )
             stored = json.loads(item.vector)
-            scored[item.memory_id] = cosine(query_vector, stored)
+            scored[item.memory_id] = max(
+                scored.get(item.memory_id, -1.0), cosine(query_vector, stored)
+            )
         by_id = {row.id: matched for _, row, matched in keyword_hits}
         scores = {row.id: score for score, row, _matched in keyword_hits}
         ids = set(scored) | set(by_id)
         for memory_id in ids:
             row = session.get(MemoryRow, memory_id)
-            if row is None or row.owner_id != owner_id or row.status != "active":
+            if row is None or row.owner_id != owner_id or not eligible(row):
                 continue
             matched = by_id.get(memory_id, [])
             fused.append((scored.get(memory_id, 0.0) + scores.get(memory_id, 0.0), row, matched))
@@ -655,6 +710,20 @@ def _optional(value: object) -> str | None:
         return None
     text = str(value).strip()
     return text or None
+
+
+def _utc_timestamp(value: str | None) -> str | None:
+    """Normalize to the same UTC form as ``utc_now`` so string comparison is time order."""
+
+    if value is None or not value.strip():
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise MemoryError("bad_expiry", "expires_at must be an ISO 8601 timestamp") from exc
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc).replace(microsecond=0).isoformat()
 
 
 def _chunks(text: str) -> list[str]:

@@ -102,3 +102,9 @@ Local check of the new registry, outside CI: `pytest backend/tests/test_ecosyste
 No service was started. VectorBT (Commons Clause), NautilusTrader (LGPL-3.0), and Phoenix (Elastic-2.0) are blocked. Phase 04 was not started.
 
 Checkpoint before the branch: `bd307f04bf42a38c14a97df7abb0678f0c820be7`.
+
+## 2026-12-08 — Review after Phase 06
+
+Ran ruff and pytest, then probed the API with TestClient. Confirmed: the Docker image lacked `ai/` and `research/`; a stream with no provider answered 200 with an empty body; malformed URLs, an unreachable host, and an unlisted market symbol answered 500; `/web/github` with owner `..` reached the GitHub API root; the agent store refused every run after 30; a chunked memory could never be deleted, because its deleted chunks still blocked it; vector hits ignored project scope; reasoning, coding, and research routing had no way to find a model; Android read `liveSearchTested` under the wrong JSON key.
+
+Fixed each and added `backend/tests/test_review_fixes.py`. Kept the documented rule that a parent with live chunks returns 409. Local pytest on Python 3.13.18: 113 passed. One live `fetch_page("https://example.com/")` through the pinned connection returned the page title. Gradle and Docker were not run locally. Phase 07 was not started.

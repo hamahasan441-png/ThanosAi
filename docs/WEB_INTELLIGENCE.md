@@ -7,6 +7,9 @@ Phase 06. Playwright, Browser Use, and Crawl4AI are not installed. No search pro
 - `POST /api/v1/web/search` returns HTTP 409 `search_not_configured` and an empty body of hits when the key is absent.
 - The Brave adapter normalizes `https` results only. It was tested with a mocked response, not the live API.
 - `fetch_page` reads one public URL with `httpx`. Redirects are refused. Hosts that are private, loopback, link-local, or that resolve to those addresses are refused before the page request. `robots.txt` disallow is honored. A robots response other than 200, 404, or 410 refuses the fetch.
+- The TCP connection goes to the address that passed the public check. httpx does not resolve the name again, so a DNS answer that changes after the check (rebinding) is not reached. TLS still verifies the certificate against the hostname. The fetch client ignores `HTTPS_PROXY`, because a proxy would resolve the name itself.
+- At most 200 000 bytes of a body are read. Unreachable hosts return `fetch_failed` (502) and slow hosts `fetch_timeout` (504), not a 500. The robots request keeps the URL's port.
+- Search allows 10 provider calls per owner per hour. Cached answers do not count.
 - HTML extraction drops `script` and `style`. PDF and office files return `extraction_unsupported`.
 - A research run with no provider is `blocked`. The report says no page was inspected and cites nothing.
 - Two evidence rows with the same `claim_key` and different hashes are both kept.

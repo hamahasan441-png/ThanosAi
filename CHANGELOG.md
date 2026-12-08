@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.6.1 — 2026-12-08
+
+Review of Phases 01–06. Bug fixes only. Phase 07 was not started. No dependency added.
+
+- Docker image now copies `ai/` and `research/`. The image built from `backend/Dockerfile` could not import `app.main` since Phase 03. CI builds the image and imports the app.
+- `POST /ai/chat/stream` routes before the response starts. A missing provider is a 409 JSON error, not an empty 200 stream. Provider connection errors during a stream become `response.failed`.
+- `web.fetch` connects to the vetted IP (DNS rebinding), caps the body while reading, keeps the port for robots, escapes plain text before extraction, and maps malformed URLs, unreachable hosts, and timeouts to 400/502/504.
+- GitHub lookup rejects `.`, `..`, `?`, and `#` in names. Brave search maps transport errors and uses a one-hour rate window instead of a lifetime cap of 10.
+- `GET /market/candles` with an unlisted symbol returns 400 `unsupported_symbol`, not 500.
+- Agent run store evicts the oldest finished run at the 30-run cap instead of refusing every later run. Model timeouts are caught on Python 3.10. Retryable codes match the provider error kinds.
+- Memory: a parent can be deleted after its chunks; deleted rows no longer count toward the owner cap; vector search obeys project scope, `kind`, and `trusted_only` and compares only the requested embedding model; deleting a memory removes its vectors; `expires_at` must be ISO 8601; import reports rejected rows; RAG passes its filters through and skips a hit that does not fit the budget.
+- `THANOS_DECLARED_MODEL_TAGS` lets reasoning, coding, and research routing find a model.
+- Android: `WebHealthDto.liveSearchTested` reads `live_search_tested`.
+- Agent and web state files are written to a temporary file and renamed.
+
 ## 0.6.0 — 2026-12-08
 
 Phase 06 web read path. Playwright is not installed. Search without a provider returns no hits.

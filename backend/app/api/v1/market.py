@@ -6,7 +6,7 @@ import httpx
 from fastapi import APIRouter, Query
 
 from app.core.errors import AppError
-from research.market_data.dukascopy import DukascopyError, fetch_day
+from research.market_data.dukascopy import INSTRUMENTS, DukascopyError, fetch_day
 
 router = APIRouter(prefix="/market")
 
@@ -17,6 +17,12 @@ async def candles(
     day: date = Query(description="UTC day to read from the Dukascopy archive"),
     limit: int = Query(default=100, ge=1, le=500),
 ) -> dict[str, object]:
+    if symbol.upper() not in INSTRUMENTS:
+        raise AppError(
+            "unsupported_symbol",
+            f"{symbol.upper()} is not in the Dukascopy allowlist",
+            status_code=400,
+        )
     try:
         async with httpx.AsyncClient(timeout=20.0) as client:
             rows = await fetch_day(symbol, day, client)

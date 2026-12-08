@@ -117,6 +117,15 @@ Phase 01 stops here.
 - Gradle: not run. The Research screen is not in the `f9e5ad0` APK.
 - Phase 07: not started.
 
+## CP-010 — review fixes after Phase 06
 
-
-
+- Date: 2026-12-08
+- Parent: `5da0d1d`
+- Scope: bug fixes in the backend, `ai/`, `research/`, the Dockerfile, CI, and one Android DTO. No new phase work. No dependency added.
+- Ruff: `All checks passed!`
+- Backend tests: `cd backend && pytest -q` → `113 passed, 1 warning in 2.27s` on Python 3.13.18 (local). Not run on 3.10 here; that interpreter is not installed.
+- Live check: one `fetch_page("https://example.com/")` through the pinned connection returned `Example Domain`.
+- Docker build: not run locally (Docker is not installed). The new CI step builds the image and imports `app.main`.
+- Gradle: not run locally. `ResearchApiTest` is new and runs in `android-jvm`.
+- Postgres: not contacted. No migration was added.
+- Recovery: revert the review commit. There is no data migration to undo.

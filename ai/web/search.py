@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+import threading
+import time
 from collections.abc import Callable
 from datetime import datetime, timezone
 from urllib.parse import urlparse
@@ -11,6 +14,8 @@ import httpx
 from ai.web.errors import WebError
 
 BRAVE_URL = "https://api.search.brave.com/res/v1/web/search"
+SEARCHES_PER_WINDOW = 10
+WINDOW_SECONDS = 3600.0
 
 
 def utc_now() -> str:
@@ -66,14 +71,24 @@ class BraveSearch:
         self._client = client
 
     def search(self, query: str, *, limit: int = 5) -> list[dict[str, object]]:
-        response = self._client.get(
-            BRAVE_URL,
-            params={"q": query, "count": str(max(1, min(limit, 10)))},
-            headers={"X-Subscription-Token": self._key, "Accept": "application/json"},
-        )
+        try:
+            response = self._client.get(
+                BRAVE_URL,
+                params={"q": query, "count": str(max(1, min(limit, 10)))},
+                headers={"X-Subscription-Token": self._key, "Accept": "application/json"},
+            )
+        except httpx.HTTPError as exc:
+            raise WebError(
+                "search_failed", "the search provider could not be reached", 502
+            ) from exc
         if response.status_code != 200:
             raise WebError("search_failed", "the search provider did not return 200", 502)
-        payload = response.json()
+        try:
+            payload = response.json()
+        except json.JSONDecodeError as exc:
+            raise WebError(
+                "search_failed", "the search provider returned invalid JSON", 502
+            ) from exc
         web = payload.get("web") if isinstance(payload, dict) else None
         raw = web.get("results") if isinstance(web, dict) else None
         if not isinstance(raw, list):
@@ -88,10 +103,19 @@ class BraveSearch:
 
 
 class SearchRouter:
-    def __init__(self, providers: list[BraveSearch] | None = None) -> None:
+    def __init__(
+        self,
+        providers: list[BraveSearch] | None = None,
+        *,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
         self.providers = list(providers or [])
         self._cache: dict[str, list[dict[str, object]]] = {}
-        self._counts: dict[str, int] = {}
+        # Provider calls per owner inside the sliding window. Cached answers
+        # do not count because they do not reach the provider.
+        self._calls: dict[str, list[float]] = {}
+        self._clock = clock
+        self._lock = threading.Lock()
 
     def search(self, query: str, *, owner_id: str, limit: int = 5) -> dict[str, object]:
         cleaned = " ".join(query.split())
@@ -102,17 +126,23 @@ class SearchRouter:
                 "search_not_configured",
                 "No search provider is configured. No result is returned.",
             )
-        count = self._counts.get(owner_id, 0)
-        if count >= 10:
-            raise WebError("rate_limited", "search rate limit reached", 429)
-        if cleaned in self._cache:
-            cached = self._cache[cleaned]
-            return {"provider": self.providers[0].name, "cached": True, "hits": cached}
+        key = f"{limit}:{cleaned}"
+        with self._lock:
+            if key in self._cache:
+                cached = self._cache[key]
+                return {"provider": self.providers[0].name, "cached": True, "hits": cached}
+            now = self._clock()
+            recent = [t for t in self._calls.get(owner_id, []) if now - t < WINDOW_SECONDS]
+            if len(recent) >= SEARCHES_PER_WINDOW:
+                self._calls[owner_id] = recent
+                raise WebError("rate_limited", "search rate limit reached", 429)
+            recent.append(now)
+            self._calls[owner_id] = recent
         hits = self.providers[0].search(cleaned, limit=limit)
-        self._counts[owner_id] = count + 1
-        if len(self._cache) >= 32:
-            self._cache.clear()
-        self._cache[cleaned] = hits
+        with self._lock:
+            if len(self._cache) >= 32:
+                self._cache.clear()
+            self._cache[key] = hits
         return {"provider": self.providers[0].name, "cached": False, "hits": hits, "fallback": None}
 
 

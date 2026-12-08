@@ -48,6 +48,13 @@ The red checks on the open Dependabot PRs were not compile failures in the Phase
 | 28 | Web search | No Brave key is configured and no live search call is recorded. |
 | 29 | Browser automation | Playwright is not installed. Click, type, submit, and `browser.navigate` do not run. |
 
+## Review after Phase 06
+
+- `web.fetch` ignores `HTTPS_PROXY` so the address check cannot be bypassed by a proxy's DNS. A deployment that can only reach the web through a proxy cannot fetch pages until a proxy-aware design exists.
+- Research and agent JSON files are written atomically, but two API workers sharing one file still overwrite each other. Use one worker per state file.
+- Keyword search returns a chunked memory's parent and its chunks as separate hits.
+- Docker build and Android Gradle were not run locally for the review fixes. CI decides.
+
 ## AI providers
 
 No live credential test is recorded. `GET /api/v1/ai/providers` sets `live_tested` to false. An empty model list returns HTTP 409 on chat instead of a fabricated answer.

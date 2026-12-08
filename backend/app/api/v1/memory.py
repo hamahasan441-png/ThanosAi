@@ -28,13 +28,13 @@ class MemoryIn(BaseModel):
     trust: Literal["explicit", "inferred", "temporary", "external", "agent"] = "explicit"
     project_id: str | None = Field(default=None, max_length=80)
     fact_key: str | None = Field(default=None, max_length=120)
-    confidence: float = 0.5
-    importance: float = 0.5
+    confidence: float = Field(default=0.5, ge=0, le=1)
+    importance: float = Field(default=0.5, ge=0, le=1)
     verification: Literal["untested", "under_investigation"] = "untested"
-    retention: str = "durable"
-    expires_at: str | None = None
-    tags: str = ""
-    source_revision: str | None = None
+    retention: str = Field(default="durable", max_length=32)
+    expires_at: str | None = Field(default=None, max_length=40)
+    tags: str = Field(default="", max_length=400)
+    source_revision: str | None = Field(default=None, max_length=64)
     sensitive: bool = False
 
 
@@ -55,8 +55,8 @@ class SearchIn(BaseModel):
         "preference",
     ] = "fast_chat"
     trusted_only: bool = False
-    query_vector: list[float] | None = None
-    vector_model: str | None = None
+    query_vector: list[float] | None = Field(default=None, max_length=4096)
+    vector_model: str | None = Field(default=None, max_length=120)
 
 
 class PromoteIn(BaseModel):
@@ -88,19 +88,21 @@ class EdgeIn(BaseModel):
 class VectorIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     owner_id: str
-    model_id: str
-    vector: list[float]
+    model_id: str = Field(min_length=1, max_length=120)
+    vector: list[float] = Field(min_length=1, max_length=4096)
 
 
 class RagIn(SearchIn):
     generate: bool = False
-    budget_chars: int = 1200
+    budget_chars: int = Field(default=1200, ge=100, le=20_000)
+    # RAG always includes the owner's user-level memories unless told not to.
+    include_user: bool = True
 
 
 class ImportIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     owner_id: str
-    memories: list[dict[str, object]]
+    memories: list[dict[str, object]] = Field(max_length=200)
 
 
 def _engine(request: Request) -> MemoryEngine:
@@ -163,6 +165,11 @@ async def rag(body: RagIn, request: Request) -> dict[str, object]:
             project_id=body.project_id,
             profile=body.profile,
             budget_chars=body.budget_chars,
+            include_user=body.include_user,
+            kind=body.kind,
+            trusted_only=body.trusted_only,
+            query_vector=body.query_vector,
+            vector_model=body.vector_model,
         )
     except MemoryError as exc:
         _guard(exc)
