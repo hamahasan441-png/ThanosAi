@@ -104,6 +104,15 @@ These routes are unauthenticated, like the rest of v1. They do not return system
 
 `owner_id` is required on data routes and is not an authenticated identity. See `docs/MEMORY_API.md`. RAG with `generate=true` and no provider returns `answer: null`.
 
+## Phase 06 web routes
+
+`GET /api/v1/web/health` reports `search=not_configured` when no Brave key is set, and `playwright=not_installed`.
+
+`POST /api/v1/web/search` then returns HTTP 409 `search_not_configured`. It does not include hits.
+
+`POST /api/v1/web/fetch` reads one public URL or refuses it. Redirects are not followed. See `docs/WEB_INTELLIGENCE.md`.
+
+
 ## Web boundary
 
 `GET /api/v1/web/health` returns `search=not_implemented`, `browser=not_installed`, `playwright=not_installed`. It does not fetch a URL. There is no search route.

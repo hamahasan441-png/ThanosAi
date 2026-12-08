@@ -1,5 +1,9 @@
 # Development journal
 
+## 2026-12-08 — Phase 06 web read path
+
+Playwright, Browser Use, and Crawl4AI stayed uninstalled. Search without a Brave key returns `search_not_configured` and no hits. Public HTTP reads refuse redirects, private addresses, and robots disallow. Reports do not invent findings. Local pytest from `backend`: `89 passed, 2 warnings in 1.92s`. Gradle was not run. Phase 07 was not started.
+
 ## 2026-12-08 — Assemble recorded before Phase 06
 
 https://github.com/hamahasan441-png/ThanosAi/actions/runs/48117730565 on `f9e5ad0` finished green. All five jobs passed, including `android-assemble`. Local pytest was still `80 passed`. Phase 06 was not started. The APK was not installed on a device.

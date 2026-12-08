@@ -70,7 +70,7 @@ Phase 05 store is SQL via `THANOS_MEMORY_URL`. Tests used SQLite. Alembic `0002_
 
 ## MODULE 05 — Web Intelligence
 
-Status: DESIGNED
+Status: TESTED
 
 Purpose: Search, crawl, extraction, Playwright browser automation, citations, and research reports.
 
@@ -78,7 +78,7 @@ Depends on: Module 03, Module 07, Module 13 (SSRF and browser isolation).
 
 Phase: 06
 
-No crawler or browser driver is implemented. `ai/web/boundary.py` refuses `search` and `browse`. `GET /api/v1/web/health` reports that gap. This module is not started.
+HTTP read, robots checks, SSRF refusal, and a Brave adapter tested with a mock are in `ai/web/`. Search without `THANOS_BRAVE_SEARCH_API_KEY` returns no hits. Playwright, Browser Use, and Crawl4AI are not installed. Click, type, and submit are not executed. Backend tests are in `backend/tests/test_phase06.py`. The module is not `VERIFIED`. No live search call is recorded.
 
 ## MODULE 06 — Autonomous Software Engineering
 

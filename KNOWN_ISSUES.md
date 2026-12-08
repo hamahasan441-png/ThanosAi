@@ -45,6 +45,8 @@ The red checks on the open Dependabot PRs were not compile failures in the Phase
 | 25 | Memory authentication | `owner_id` is a partition, not a verified user. Any caller who can reach the API can choose an id. |
 | 26 | Qdrant and embeddings | Not installed and not generated. Cosine runs only on vectors the caller stores. |
 | 27 | Alembic 0002 | Authored. Not applied to a Postgres server in this phase. |
+| 28 | Web search | No Brave key is configured and no live search call is recorded. |
+| 29 | Browser automation | Playwright is not installed. Click, type, submit, and `browser.navigate` do not run. |
 
 ## AI providers
 

@@ -107,5 +107,16 @@ Phase 01 stops here.
 - Not claimed: a device run, a live model call, Postgres `alembic upgrade`, or any installed Phase 03.5 candidate.
 - Phase 06: not started. `ai/web/boundary.py` still refuses search and browse.
 
+## CP-009 — Phase 06 HTTP read, browser not installed
+
+- Date: 2026-12-08
+- Parent: `7d8e0d7`
+- Playwright, Browser Use, Crawl4AI: not installed.
+- Backend tests: `cd backend && pytest -q` → `89 passed, 2 warnings in 1.92s` on Python 3.10.
+- Live Brave call: not made.
+- Gradle: not run. The Research screen is not in the `f9e5ad0` APK.
+- Phase 07: not started.
+
+
 
 

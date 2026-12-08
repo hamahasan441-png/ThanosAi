@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0 — 2026-12-08
+
+Phase 06 web read path. Playwright is not installed. Search without a provider returns no hits.
+
 ## 0.5.1 — 2026-12-08
 
 Android compile fix. No Phase 06 browser. No new dependency.

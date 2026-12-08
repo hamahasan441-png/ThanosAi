@@ -5,7 +5,7 @@
 | Home | home | Scaffolded | Unprobed repository | GET /api/v1/health later | Existing domain test |
 | Chat | chat | Pending | None | Stream endpoint not defined | None |
 | Agents | agents | Compiled in the f9e5ad0 debug APK. Not run on a device | GET /api/v1/agents, runs, approvals, health | Those four reads plus POST /api/v1/agents/runs | Actions run 48117730565 |
-| Research | research | Pending | None | Search later | None |
+| Research | research | Wired to web health. Not assembled in this environment | GET /api/v1/web/health | That read | None here |
 | Quant Lab | quant | Pending | None | Dukascopy/MT5 contract only | None |
 | Models | models | Pending | Empty registry | Model list later | None |
 | Cognition | cognition | Pending | None | Experiment API later | None |

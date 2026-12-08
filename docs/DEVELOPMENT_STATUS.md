@@ -1,4 +1,4 @@
-CI on `f9e5ad0` passed all five jobs, including `android-assemble`, in run 48117730565. That closes the OkHttp visibility failure from `5bf797c`. It is a debug assemble, not a device test. Phase 06 was not started.
+Phase 06 reads public pages and refuses unconfigured search. Playwright is not installed. Local pytest: 89 passed. Gradle was not run for this phase. Phase 07 was not started.
 Phase 05 adds a SQL memory store, keyword retrieval, and caller-supplied vectors. Qdrant is not installed. Local pytest: 78 passed. Postgres upgrade and Gradle were not run. Phase 06 was not started.
 Phase 04 adds the in-process agent control plane. LangGraph is not installed. Model steps fail closed without a provider. Local backend pytest: 64 passed. Gradle was not run. Phase 05 was not started.
 Phase 03.5 records open-source decisions only. No candidate was installed. No module is VERIFIED.
@@ -9,16 +9,16 @@ Phase 02 Android foundation added. Gradle was not run in the authoring environme
 
 # Development status
 
-Current line: Phase 05 memory, plus a fail-closed web boundary. Phase 06 has not started. No module is VERIFIED.
+Current line: Phase 06 public HTTP read. Playwright is not installed. No module is VERIFIED.
 
 | Area | Status | Evidence |
 | --- | --- | --- |
-| Backend tests | 80 passed on Python 3.10 after the web boundary | `cd backend && pytest -q` |
+| Backend tests | 89 passed on Python 3.10 | `cd backend && pytest -q` |
 | AI gateway | Implemented, not live-tested | `POST /api/v1/ai/chat` returns 409 without a provider |
 | Agents | Control plane tested. LangGraph is not installed | `backend/tests/test_phase04.py` |
 | Memory | SQL store tested. Qdrant is not installed | `backend/tests/test_phase05.py` |
-| Web research | Not implemented | `GET /api/v1/web/health` and `ai/web/boundary.py` |
-| Android | Agent and Memory screens compiled in the debug APK | https://github.com/hamahasan441-png/ThanosAi/actions/runs/48117730565 on `f9e5ad0`. The failed assemble is https://github.com/hamahasan441-png/ThanosAi/actions/runs/48116350607 on `5bf797c`. Neither run is a device test. |
+| Web research | HTTP read and blocked search tested. No live provider call | `backend/tests/test_phase06.py` |
+| Android | Agent and Memory screens compiled on `f9e5ad0`. Research screen is not in that APK | https://github.com/hamahasan441-png/ThanosAi/actions/runs/48117730565 |
 | Migrations | Head is `0002_memory`. Not applied to Postgres | `backend/tests/test_migrations.py` |
 | Auth | Absent | `owner_id` is only a partition |
 | MT5 | Denied | `mt5.orders` |

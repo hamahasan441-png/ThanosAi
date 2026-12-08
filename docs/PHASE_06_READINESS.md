@@ -26,6 +26,5 @@ Date: 2026-12-08. Phase 06 starts from `main` after `f9e5ad0`. CI on that commit
 
 ## Phase 06 entry
 
-Start at `ai/web/boundary.py`. Do not replace `WebResearchNotEnabled` with a fabricated page or a search result. Playwright stays uninstalled until a pin, a startup test, and a license check exist. Retrieved pages, when they exist later, stay untrusted memory and must not become system instructions.
+This audit did not start Phase 06. The later implementation reads public HTTP pages and still does not install Playwright. `search` without a provider returns `search_not_configured` and no hits. Do not replace that with a fabricated result.
 
-Phase 06 was not started by this audit.

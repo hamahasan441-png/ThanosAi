@@ -49,6 +49,13 @@ TOOLS: dict[str, ToolSpec] = {
         "high",
         False,
     ),
+    "web.fetch": ToolSpec(
+        "web.fetch",
+        "Read one public HTTP page. Redirects are refused. Not a browser.",
+        "READ_ONLY",
+        "medium",
+        True,
+    ),
     "browser.navigate": ToolSpec(
         "browser.navigate",
         "Playwright is not installed.",
@@ -73,7 +80,12 @@ TOOLS: dict[str, ToolSpec] = {
 }
 
 
-def invoke(tool_id: str, *, approved: bool) -> dict[str, object]:
+def invoke(
+    tool_id: str,
+    *,
+    approved: bool,
+    payload: dict[str, object] | None = None,
+) -> dict[str, object]:
     spec = TOOLS.get(tool_id)
     if spec is None:
         raise ToolError("unknown_tool", "tool is not registered")
@@ -92,4 +104,24 @@ def invoke(tool_id: str, *, approved: bool) -> dict[str, object]:
         return {"tool_id": tool_id, "ok": True, "error": None}
     if tool_id == "workspace.write":
         return {"tool_id": tool_id, "ok": True, "error": None}
+    if tool_id == "web.fetch":
+        url = ""
+        if isinstance(payload, dict) and isinstance(payload.get("url"), str):
+            url = payload["url"]
+        if not url:
+            raise ToolError("url_required", "web.fetch requires a url")
+        from ai.web.errors import WebError
+        from ai.web.fetch import fetch_page
+
+        try:
+            page = fetch_page(url)
+        except WebError as exc:
+            return {"tool_id": tool_id, "ok": False, "error": exc.code}
+        return {
+            "tool_id": tool_id,
+            "ok": True,
+            "error": None,
+            "title": page["title"],
+            "trust": "external",
+        }
     raise ToolError("tool_not_implemented", f"{tool_id} has no handler")

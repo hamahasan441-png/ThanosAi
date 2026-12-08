@@ -1,6 +1,6 @@
 # Project memory
 
-THANOS AI is the product in `hamahasan441-png/ThanosAi`. The current line is the pre-Phase-06 audit on `main`. Do not start Phase 06 until the user sends that prompt.
+THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 06 is a public HTTP read path. Playwright is not installed. Search without a provider returns no hits. Do not start Phase 07 until the user sends that prompt.
 
 ## Identity
 

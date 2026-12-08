@@ -14,7 +14,7 @@ The GitHub repository previously contained only this README, with the text `# Th
 
 ## What does not work yet
 
-Provider adapters are OpenAI-compatible and unverified against a live credential. LangGraph, Qdrant, and Graphiti are not installed. Memory is a SQL store when `THANOS_MEMORY_URL` is set, and it does not generate embeddings. RAG does not invent an answer when no model provider is configured. Web research, workflow workers, AMQI X calculations, MT5 orders, accounts, and tracing are not implemented.
+Provider adapters are OpenAI-compatible and unverified against a live credential. LangGraph, Qdrant, Graphiti, and Playwright are not installed. Memory is a SQL store when `THANOS_MEMORY_URL` is set, and it does not generate embeddings. RAG does not invent an answer when no model provider is configured. Web search returns no hits unless a Brave key is configured, and that live call is not recorded. Workflow workers, AMQI X calculations, MT5 orders, accounts, and tracing are not implemented.
 
 ## Local backend
 

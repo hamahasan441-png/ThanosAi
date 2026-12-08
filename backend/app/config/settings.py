@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     database_url: str | None = None
     redis_url: str | None = None
     memory_url: str | None = None
+    web_state_path: str | None = None
     agent_state_path: str | None = None
     # Parsed so a mistaken "true" fails closed. This build cannot honor it.
     live_trading_enabled: bool = False
@@ -46,8 +47,16 @@ class Settings(BaseSettings):
     vllm_models: str = ""
     declared_streaming_models: str = ""
     max_request_cost_usd: float | None = None
+    brave_search_api_key: SecretStr | None = None
 
-    @field_validator("database_url", "redis_url", "memory_url", "agent_state_path", mode="before")
+    @field_validator(
+        "database_url",
+        "redis_url",
+        "memory_url",
+        "web_state_path",
+        "agent_state_path",
+        mode="before",
+    )
     @classmethod
     def blank_to_none(cls, value: object) -> object:
         if isinstance(value, str) and value.strip() == "":
