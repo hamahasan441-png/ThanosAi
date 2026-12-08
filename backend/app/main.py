@@ -7,6 +7,7 @@ from app.core.logging import configure_logging
 from app.core.version import APP_VERSION
 from app.middleware.request_id import RequestIdMiddleware
 from app.services.agent_runtime import build_orchestrator
+from app.services.discovery_runtime import build_discovery
 from app.services.engineering_runtime import build_engineering
 from app.services.memory_runtime import build_memory
 from app.services.web_runtime import build_research
@@ -27,6 +28,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.memory = build_memory(resolved)
     application.state.web = build_research(resolved)
     application.state.engineering = build_engineering(resolved, application.state.memory)
+    application.state.discovery = build_discovery(resolved)
     # Startup does not connect to Postgres. Readiness probes on demand and
     # reports not_configured when THANOS_DATABASE_URL is absent.
     application.add_middleware(RequestIdMiddleware)

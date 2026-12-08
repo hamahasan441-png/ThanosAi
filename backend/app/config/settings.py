@@ -40,6 +40,13 @@ class Settings(BaseSettings):
     sandbox_memory_mb: int = Field(default=1024, ge=128, le=65536)
     sandbox_pids: int = Field(default=256, ge=16, le=4096)
     sandbox_timeout_seconds: float = Field(default=600.0, gt=0, le=3600)
+    # Discovery engine (Phase 08): offline research over local datasets.
+    # Unset leaves it not_configured. research_url defaults to SQLite inside
+    # research_data_path.
+    research_data_path: str | None = None
+    research_url: str | None = None
+    research_parallel: int = Field(default=4, ge=1, le=32)
+    research_max_bars: int = Field(default=200_000, ge=1_000, le=5_000_000)
     # Parsed so a mistaken "true" fails closed. This build cannot honor it.
     live_trading_enabled: bool = False
     xai_api_key: SecretStr | None = None
@@ -71,6 +78,8 @@ class Settings(BaseSettings):
         "agent_state_path",
         "engineering_state_path",
         "engineering_workspace_root",
+        "research_data_path",
+        "research_url",
         mode="before",
     )
     @classmethod

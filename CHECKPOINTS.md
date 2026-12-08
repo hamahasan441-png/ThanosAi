@@ -144,3 +144,41 @@ Phase 01 stops here.
 - Live model provider: not called.
 - Postgres: not contacted. No migration was added.
 - Recovery: revert the Phase 07 commit. Engineering state is an optional JSON file (`THANOS_ENGINEERING_STATE_PATH`) and workspaces live under `THANOS_ENGINEERING_WORKSPACE_ROOT`; delete them if a rollback leaves them behind. No database migration to undo.
+
+## CP-012 — Phase 08 discovery and intelligence engine
+
+- Date: 2026-12-08
+- Parent: `ad3cd25` (squash merge of PR #24)
+- Scope:
+  - `research/discovery/`, `/api/v1/discovery` and research settings;
+  - Alembic `0003_research`;
+  - CI lint now covers `research/`;
+  - Android Quant Lab and `DiscoveryApi`;
+  - docs.
+- New dependency: `numpy>=2.0,<3` (backend). No Android dependency.
+- Ruff: `ruff check backend ai scripts research` → `All checks passed!`
+- Repository checks: `secret scan clean`, `module registry ok: 15 modules`, `android structure present (12 paths)`.
+- Backend tests: `cd backend && pytest -q` → `197 passed, 1 warning in 26.77s` on Python 3.13.18 (local). Phase 08 alone: `pytest -q tests/test_phase08.py` → `41 passed, 1 warning in 19.71s`.
+- What the tests show:
+  - A planted three-down-bars rule is discovered, validated and survives adversarial testing.
+  - Random walks produce no confident pattern, no validated strategy and no survivor.
+  - Corrupt data is rejected.
+  - Chart markers equal the trade records.
+  - Records refuse update and delete.
+  - Live promotion is refused.
+  - A failed cycle resumes from its checkpoint, and cancellation stops a cycle.
+- Alembic on SQLite: `upgrade head` to `0003_research` and `downgrade 0002_memory` both succeeded. Postgres: not contacted.
+- Gradle 8.14.3, JDK 17, local and offline:
+
+  | Command | Result |
+  | --- | --- |
+  | `gradle :core:network:test :app:assembleDebug` | BUILD SUCCESSFUL; `DiscoveryApiTest` 4 tests, 0 failures; debug APK 11,105,363 bytes |
+  | `gradle :domain:test :data:test :core:network:test` | BUILD SUCCESSFUL |
+  | `gradle testDebugUnitTest` | not completed: AARs missing from the offline cache, an environment gap |
+
+  Not a device test. CI not yet run.
+- Real market data: NOT RUN. `datafeed.dukascopy.com` returned HTTP 429 to both probes, so no real-market discovery result is recorded.
+- Live model provider: not used. The engine needs none.
+- Recovery: revert the Phase 08 commit.
+  - If `0003_research` was applied somewhere, run `alembic downgrade 0002_memory` first. It drops only the `research_*` tables.
+  - Datasets and the default SQLite store live under `THANOS_RESEARCH_DATA_PATH`; delete that directory if it is no longer wanted.

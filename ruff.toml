@@ -4,5 +4,9 @@ line-length = 100
 [lint]
 select = ["E", "F", "I", "UP"]
 
+[lint.per-file-ignores]
+# Embedded offline HTML and JavaScript template.
+"research/discovery/visual.py" = ["E501"]
+
 [lint.isort]
-known-first-party = ["app", "ai"]
+known-first-party = ["app", "ai", "research"]

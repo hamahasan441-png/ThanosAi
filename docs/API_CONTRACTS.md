@@ -145,6 +145,36 @@ Prefix `/api/v1/engineering`. Not authenticated. Errors use the standard envelop
 
 A Test Evidence Record has `status` in `passed`, `failed`, `not_run`, `timeout`, `error`. `not_run` is returned whenever the sandbox is unavailable. `coverage` is `not_measured`.
 
+## Phase 08 discovery routes
+
+Prefix `/api/v1/discovery`. See `docs/DISCOVERY_ENGINE.md`.
+
+| Route | Result |
+| --- | --- |
+| `GET /status`, `GET /agents` | configuration, limits, steps; the ten agents and their steps |
+| `GET /datasets`, `GET /datasets/{id}/{version}` | list; manifest with quality report and lineage |
+| `POST /datasets/csv` (201), `POST /datasets/synthetic` (201), `POST /datasets/resample` | import (quality-assessed, rejected versions stored); labelled synthetic walk; derived timeframe |
+| `POST /chart`, `POST /patterns`, `GET /patterns/stored` | pattern records with evidence; stored patterns |
+| `POST /causal` | relations graded `none`/`association`/`predictive`/`causal_candidate`, with assumptions |
+| `POST /backtests` | backtest, DNA registration, experiment record; `chart` plus `chart_matches_records` |
+| `POST /backtests/render`, `POST /replay` | offline HTML; step-wise frames from the same simulator |
+| `POST /adversarial`, `POST /portfolio` | adversarial report with `report_hash`; allocations and risk |
+| `GET /negative`, `GET /strategies`, `GET /strategies/{version_id}`, `GET /lineage/{strategy_id}` | negative knowledge search; DNA, status history, lineage |
+| `POST /strategies/{version_id}/promote {status, approver, reason}` | human transition; `live` → 403 `live_trading_disabled` |
+| `POST /cycles` (202), `GET /cycles`, `GET /cycles/{id}`, `POST /cycles/{id}/cancel`, `POST /cycles/{id}/resume` | sixteen-step loop with checkpoints |
+| `GET /experiments`, `GET /audit` | append-only records |
+
+Errors:
+
+| Code | Status | When |
+| --- | --- | --- |
+| `research_not_configured` | 503 | no data path is set |
+| `dataset_rejected` | 422 | the dataset failed the quality gate |
+| `dataset_too_large` | 413 | the dataset exceeds the size limit |
+| `invalid_research_request` | 400 | any other invalid request |
+
+NaN and infinity are returned as `null`.
+
 ## Earlier web boundary (superseded)
 
 Before Phase 06, `GET /api/v1/web/health` returned `search=not_implemented` and there was no search route. Phase 06 replaced that; see the Phase 06 section above.

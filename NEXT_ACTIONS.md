@@ -1,6 +1,20 @@
 # Next actions
 
-Phase 07 software engineering engine (0.7.0) is on this branch. Do not start Phase 08 until the user sends that prompt.
+Phase 08 discovery and intelligence engine (0.8.0) is on this branch. Do not start Phase 09 until the user sends that prompt.
+
+Phase 08 follow-ups:
+
+- Run one real-market cycle. Steps:
+  1. Import Dukascopy minute data for one symbol and a few months (`decode_bi5_bars` → CSV or `DatasetStore.save`) on a host that is not rate-limited.
+  2. Run `POST /api/v1/discovery/cycles` and record the report hash.
+
+  Do not claim real-market findings before that.
+- Confirm CI on the Phase 08 commit: `backend-tests` (41 new tests), the `research/` lint, and `android-jvm` with `DiscoveryApiTest`.
+- Apply `0003_research` to a real Postgres and record it. Until then it has run on SQLite only.
+- Do not expose `/api/v1/discovery` beyond localhost until Module 13 adds authentication: promotion to `paper_candidate` takes a free-text approver.
+- Do not add a `live` status or bypass `LivePromotionRefused`. Paper trading belongs to Module 12.
+
+Earlier follow-ups:
 
 1. Do not install Playwright, Crawl4AI, Browser Use, Qdrant, Graphiti, or LangGraph without a pin, a startup test, and a license NOTICE.
 2. Do not treat a missing Brave key as a successful search. Do not call Brave live and then claim it without recording the call.

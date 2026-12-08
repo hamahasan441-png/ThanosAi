@@ -1,5 +1,34 @@
 # Development journal
 
+## 2026-12-08 — Phase 08 discovery and intelligence engine
+
+Continued from `ad3cd25` (PR #24) on `ccr-f4dff11e-himdw7`. Reused the existing settings, error envelope, Alembic chain and SQLAlchemy store pattern, the Dukascopy decoder format and the Android network module. No second backtester, database or HTTP stack was added. numpy is the only new dependency.
+
+What the engine is:
+
+- built in `research/discovery/`;
+- every detector and strategy rule is written as a formula;
+- every result carries its dataset version and series label.
+
+Design choices made while building it:
+
+- Patterns are measured from their confirmation bar against a random-subset null. The permutation p-value floor of 1/(n+1) made BH impossible to pass, so the analytic CLT form is used and the permutation is kept as a cross-check.
+- The deflated Sharpe first rejected everything, for two reasons:
+  - annualised and per-bar units were mixed;
+  - near-duplicate genetic mutations were counted as independent trials.
+
+  Both were fixed: units are now per-bar, and the effective trial count comes from the mean pairwise correlation of train returns. With the fix, a planted rule (three down bars, then +1.5σ) is discovered and survives adversarial testing. Five random-walk seeds produce no validated strategy.
+
+Local results:
+
+| Check | Result |
+| --- | --- |
+| pytest, Python 3.13.18 | 197 passed |
+| Gradle JVM tests and `:app:assembleDebug` with Quant Lab | passed |
+| Alembic upgrade and downgrade on SQLite | passed |
+
+Dukascopy answered HTTP 429 to both probes, so no real-market discovery result exists. Postgres was not contacted. Phase 09 was not started.
+
 ## 2026-12-08 — Phase 07 software engineering engine
 
 Continued from `2abb123` (PR #23 squash merge of `73f2045`) on `ccr-f4dff11e-himdw7`. Reused the Phase 03 gateway, the Phase 04 `ModelCaller` and tool registry, Phase 05 memory, and Phase 06 `lookup_repo`. No second gateway or orchestrator was added.
