@@ -1,3 +1,4 @@
+Phase 08 adds the offline discovery and intelligence engine. Local pytest: 197 passed. Local Gradle JVM tests and `:app:assembleDebug` passed with Quant Lab. Real-market data NOT RUN (Dukascopy HTTP 429). Postgres not contacted. Phase 09 was not started.
 Phase 07 adds the software engineering engine. Code runs only in Docker with no network. Local pytest: 156 passed, including a real Docker isolation test. Local Gradle: JVM tests and `:app:assembleDebug` passed. No live model call. Phase 08 was not started.
 Review after Phase 06 fixed the defects listed in CHANGELOG 0.6.1. Local pytest: 113 passed. Docker and Gradle were not run locally. Phase 07 was not started.
 Phase 06 reads public pages and refuses unconfigured search. Playwright is not installed. Local pytest: 89 passed. Gradle was not run for this phase. Phase 07 was not started.
@@ -11,19 +12,20 @@ Phase 02 Android foundation added. Gradle was not run in the authoring environme
 
 # Development status
 
-Current line: Phase 07 software engineering engine (0.7.0). Model steps were exercised with a scripted caller, not a live provider. No module is VERIFIED.
+Current line: Phase 08 discovery and intelligence engine (0.8.0). Research ran on synthetic series only. No module is VERIFIED.
 
 | Area | Status | Evidence |
 | --- | --- | --- |
-| Backend tests | 156 passed on Python 3.13.18 after Phase 07 | `cd backend && pytest -q` |
+| Backend tests | 197 passed on Python 3.13.18 after Phase 08 | `cd backend && pytest -q` |
 | AI gateway | Implemented, not live-tested | `POST /api/v1/ai/chat` returns 409 without a provider |
 | Agents | Control plane tested. LangGraph is not installed | `backend/tests/test_phase04.py` |
 | Memory | SQL store tested. Qdrant is not installed | `backend/tests/test_phase05.py` |
 | Web research | HTTP read and blocked search tested. No live provider call | `backend/tests/test_phase06.py` |
 | Engineering | Engine, API, and Docker sandbox tested. Model steps scripted; no live provider | `backend/tests/test_phase07.py` |
+| Discovery | Engine, loop, store and API tested on planted and random-walk synthetic data. Real-market run NOT RUN (HTTP 429) | `backend/tests/test_phase08.py` |
 | Sandbox | Real Docker run: uid 65534, no network, read-only root | `test_docker_sandbox_isolation_for_real` (skips without Docker) |
-| Android | Local `:app:assembleDebug` and JVM tests passed with the Engineering Center (Gradle 8.14.3, JDK 17). CI not yet run on this commit | Not a device test. |
-| Migrations | Head is `0002_memory`. Not applied to Postgres | `backend/tests/test_migrations.py` |
+| Android | Local `:app:assembleDebug` and JVM tests (`:domain`, `:data`, `:core:network`) passed with Quant Lab (Gradle 8.14.3, JDK 17). CI not yet run on this commit | Not a device test. |
+| Migrations | Head is `0003_research`. Upgrade and downgrade run on SQLite only; not applied to Postgres | `backend/tests/test_migrations.py` |
 | Auth | Absent | `owner_id` is only a partition |
 | MT5 | Denied | `mt5.orders` |
 

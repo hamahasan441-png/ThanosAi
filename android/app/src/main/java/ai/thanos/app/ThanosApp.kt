@@ -5,6 +5,7 @@ import ai.thanos.feature.command.AgentCenterScreen
 import ai.thanos.feature.command.EngineeringCenterScreen
 import ai.thanos.feature.command.MemoryCenterScreen
 import ai.thanos.feature.command.PendingScreen
+import ai.thanos.feature.command.QuantLabScreen
 import ai.thanos.feature.command.ResearchCenterScreen
 import ai.thanos.feature.dashboard.DashboardScreen
 import androidx.compose.foundation.layout.padding
@@ -52,6 +53,21 @@ fun EngineeringCenterRoute(viewModel: EngineeringCenterViewModel = hiltViewModel
         onDebugInput = viewModel::onDebugInput,
         onAnalyze = viewModel::analyze,
         onDecide = viewModel::decide,
+        onRefresh = viewModel::refresh,
+    )
+}
+
+@Composable
+fun QuantLabRoute(viewModel: QuantLabViewModel = hiltViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    QuantLabScreen(
+        state = state,
+        onSelect = viewModel::onSelect,
+        onCreateDemo = viewModel::createDemo,
+        onSpec = viewModel::onSpec,
+        onBacktest = viewModel::backtest,
+        onReplay = viewModel::onReplay,
+        onStartCycle = viewModel::startCycle,
         onRefresh = viewModel::refresh,
     )
 }
@@ -106,7 +122,7 @@ fun ThanosApp() {
                 composable("chat") { PendingScreen("chat") }
                 composable("agents") { AgentCenterRoute() }
                 composable("research") { ResearchCenterRoute() }
-                composable("quant") { PendingScreen("quant") }
+                composable("quant") { QuantLabRoute() }
                 composable("models") { PendingScreen("models") }
                 composable("cognition") { PendingScreen("cognition") }
                 composable("coding") { EngineeringCenterRoute() }

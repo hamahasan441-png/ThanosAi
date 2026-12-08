@@ -74,9 +74,9 @@ private val sections = mapOf(
     ),
     "quant" to PendingSection(
         title = "Quant Lab",
-        purpose = "Research interface for market structure. Not a live terminal.",
-        status = "No bars loaded",
-        missing = "Historical data source planned: Dukascopy. No prices are shown.",
+        purpose = "Offline research and visual backtests. Not a live terminal.",
+        status = "Served by QuantLabScreen",
+        missing = "This pending card is not the Quant route.",
     ),
     "amqi" to PendingSection(
         title = "AMQI X",

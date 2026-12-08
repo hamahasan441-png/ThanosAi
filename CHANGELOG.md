@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.8.0 — 2026-12-08
+
+Phase 08 discovery and intelligence engine. New backend dependency: `numpy>=2.0,<3`. No Android dependency. No live data feed, no orders.
+
+- `research/discovery/`, which provides:
+  - versioned datasets and a quality gate;
+  - causal features with a look-ahead check;
+  - statistics: BH, Holm, deflated Sharpe and an analytic random-subset test;
+  - chart detectors with written definitions and measured evidence;
+  - causal research that never returns "causal";
+  - pattern discovery with a ten-step evaluation;
+  - a strategy spec with complexity limits, and ten generator families;
+  - a candle-by-candle backtester, a visual payload verified against trade records, and replay;
+  - adversarial testing, portfolio research;
+  - an append-only research store (negative knowledge, strategy DNA, experiments, patterns, audit);
+  - a sixteen-step discovery loop with ten agents, parallel steps, timeouts, retries, cancellation, checkpoints and resume.
+- `/api/v1/discovery/*` routes. Settings: `THANOS_RESEARCH_DATA_PATH`, `THANOS_RESEARCH_URL`, `THANOS_RESEARCH_PARALLEL`, `THANOS_RESEARCH_MAX_BARS`. Without a data path the routes return 503 `research_not_configured`.
+- Alembic `0003_research`.
+- Live promotion is refused with 403 `live_trading_disabled`. The highest status a human can set is `paper_candidate`.
+- CI lint now covers `research/`.
+- Android: Quant Lab on the `quant` route, which shows:
+  - candles with entry/exit markers and SL/TP lines;
+  - a replay slider and an equity curve;
+  - whether the chart matches the records;
+  - a synthetic-data warning and discovery cycle status.
+
+  Test: `DiscoveryApiTest`.
+- Docs: `DISCOVERY_ENGINE.md`; AMQI X boundaries updated.
+- Not done: a real-market run (Dukascopy returned HTTP 429), Postgres upgrade, device test.
+
 ## 0.7.0 — 2026-12-08
 
 Phase 07 software engineering engine. No new Python or Android dependency. No live model call.

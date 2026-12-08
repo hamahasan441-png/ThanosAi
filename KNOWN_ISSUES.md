@@ -62,6 +62,21 @@ The red checks on the open Dependabot PRs were not compile failures in the Phase
 - Coverage is never measured (`coverage: not_measured`).
 - Local Gradle needed retries for Maven Central rate limits (HTTP 429 from the session proxy) and one jar served from `~/.m2` through an init script outside the repository. CI on this commit has not run.
 
+## Phase 08 discovery engine
+
+- **Data and results**
+  - No real-market discovery run exists. Dukascopy returned HTTP 429 to both probes in this session. All recorded results use synthetic series labelled `synthetic`.
+- **Statistics and models**
+  - Effective trials for the deflated Sharpe use the mean pairwise correlation of train returns. This is a heuristic, not an exact count.
+  - Regime states are k-means with a transition matrix, not a fitted HMM. The RL generator is a tabular research policy.
+  - Static portfolio allocations are fitted in-sample and say so. Survivorship is checked only through dataset metadata.
+- **Runtime**
+  - A step timeout stops waiting, but the worker thread cannot be killed. Cancellation takes effect at the next step or loop boundary.
+  - Routes are not authenticated. The approver on promotion is free text. Keep the API on localhost.
+- **Verification gaps**
+  - `0003_research` has run upgrade and downgrade on SQLite only.
+  - Locally, `gradle testDebugUnitTest` could not resolve some AARs offline. `:domain:test :data:test :core:network:test` and `:app:assembleDebug` passed. CI has not run.
+
 ## Review after Phase 06
 
 - `web.fetch` ignores `HTTPS_PROXY` so the address check cannot be bypassed by a proxy's DNS. A deployment that can only reach the web through a proxy cannot fetch pages until a proxy-aware design exists.

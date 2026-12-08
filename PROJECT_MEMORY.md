@@ -1,6 +1,6 @@
 # Project memory
 
-THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 07 adds the software engineering engine (`ai/engineering/`, `/api/v1/engineering`). Phase 06 is a public HTTP read path; Playwright is not installed. Do not start Phase 08 until the user sends that prompt.
+THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 08 adds the offline discovery engine (`research/discovery/`, `/api/v1/discovery`, Android Quant Lab). Phase 07 adds the software engineering engine (`ai/engineering/`, `/api/v1/engineering`). Phase 06 is a public HTTP read path; Playwright is not installed. Do not start Phase 09 until the user sends that prompt.
 
 ## Identity
 
@@ -33,6 +33,13 @@ THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 07 adds the softw
 - The engine never commits, pushes, or rewrites the source. `apply_to_source` needs an approval, a clean tree, and an unmoved HEAD.
 - `confirmed_root_cause` is never emitted. Engineering memory is written as `untested`.
 - Engineering agents name no provider. Model calls go through `GatewayCaller`.
+- Discovery research rules:
+  - **Data:** research reads only stored, quality-accepted datasets. Rejected versions stay stored but cannot be loaded. Never repair data silently.
+  - **Look-ahead:** pattern evidence is measured from the confirmation bar. Higher timeframes use only closed bars (`align_closed`). Backtest fills happen at the next open or later, and the stop is assumed first when a bar touches both stop and target.
+  - **Claims:** causal claims stop at `causal_candidate`. Multiple testing uses BH, and deflated Sharpe uses effective trials.
+  - **Records:** experiments, negative knowledge, strategy DNA, patterns and audit rows are append-only (ORM hooks).
+  - **Promotion:** the top status is `paper_candidate`, set by a human after `adversarial_survived`. `live` raises `LivePromotionRefused`.
+  - **Charts:** markers come only from `BacktestResult.trades`, and every `/backtests` response carries `chart_matches_records`.
 
 ## Validation remembered from Phase 01
 

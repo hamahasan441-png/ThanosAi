@@ -14,7 +14,9 @@ The GitHub repository previously contained only this README, with the text `# Th
 
 ## What does not work yet
 
-Provider adapters are OpenAI-compatible and unverified against a live credential. LangGraph, Qdrant, Graphiti, and Playwright are not installed. Memory is a SQL store when `THANOS_MEMORY_URL` is set, and it does not generate embeddings. RAG does not invent an answer when no model provider is configured. Web search returns no hits unless a Brave key is configured, and that live call is not recorded. Workflow workers, AMQI X calculations, MT5 orders, accounts, and tracing are not implemented.
+Provider adapters are OpenAI-compatible and unverified against a live credential. LangGraph, Qdrant, Graphiti, and Playwright are not installed. Memory is a SQL store when `THANOS_MEMORY_URL` is set, and it does not generate embeddings. RAG does not invent an answer when no model provider is configured. Web search returns no hits unless a Brave key is configured, and that live call is not recorded. Workflow workers, AMQI X sentiment and calendar data, MT5 orders, accounts, and tracing are not implemented.
+
+Phase 08 adds an offline discovery engine (`research/discovery/`, `/api/v1/discovery`, `docs/DISCOVERY_ENGINE.md`). It researches stored historical bars, backtests candle by candle, and never promotes a strategy to live trading. Its recorded results use synthetic data only. No real-market run is recorded yet.
 
 ## Local backend
 

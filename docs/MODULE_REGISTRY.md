@@ -130,7 +130,7 @@ Redis is defined in Compose for a later queue. No worker process exists.
 
 ## MODULE 10 — Quantitative Research Lab
 
-Status: SCAFFOLDED
+Status: IMPLEMENTED
 
 Purpose: Market data interfaces, indicators, backtesting, walk-forward, Monte Carlo, and research reports. Every result must name its source, timeframe, assumptions, and limitations.
 
@@ -139,6 +139,15 @@ Depends on: Module 11, Module 12 research boundary, stored market data that this
 Phase: 11
 
 Phase 03 adds a historical Dukascopy `.bi5` reader for an allowlisted set of symbols (`research/market_data/dukascopy.py`, `GET /api/v1/market/candles`). One archive read on 2026-12-08 returned 1440 minute bars for XAUUSD on 2024-01-03. The host also returned HTTP 429 on an earlier attempt, so this is not a guaranteed feed. No bars are committed. No MT5 bridge, no orders, no backtest engine.
+
+Phase 08 adds `research/discovery/` (see `docs/DISCOVERY_ENGINE.md`):
+- versioned datasets with a quality gate;
+- a candle-by-candle backtester with a visual payload checked against its trade records;
+- walk-forward, Monte Carlo and adversarial testing;
+- strategy generators, strategy DNA, negative knowledge, portfolio research;
+- the sixteen-step discovery loop under `/api/v1/discovery`.
+
+Tested on planted and random-walk synthetic series (`backend/tests/test_phase08.py`). Not VERIFIED: no real-market run was recorded because the Dukascopy archive returned HTTP 429 during Phase 08, and the Postgres migration was not applied. Still no MT5 bridge and no orders.
 
 
 ## MODULE 11 — AMQI X
@@ -151,7 +160,7 @@ Depends on: Module 10. External data sources are not connected.
 
 Phase: 12
 
-No sweep detector, sentiment series, or broker dataset is implemented. Historical sentiment and prices must not be fabricated.
+Phase 08 implements the chart detectors as written, tested rules in `research/discovery/chart.py`: sweeps, BOS/CHoCH, divergence, order blocks, FVG, volume profile, Wyckoff spring and upthrust, and multi-timeframe alignment. Each reports measured evidence. No sentiment series, calendar, broker dataset or signal score exists. Historical sentiment and prices must not be fabricated. Status stays DESIGNED for the AMQI X product itself.
 
 ## MODULE 12 — Trading and MT5
 
