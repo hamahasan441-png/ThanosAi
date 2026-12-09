@@ -59,6 +59,17 @@ SSRF refusal for `web.fetch` exists since Phase 06 (`docs/WEB_INTELLIGENCE.md`).
 - Dependencies are assessed, never installed. `approved` is always false in the record.
 - Approvals are not authenticated in this build. Do not expose the engineering API beyond localhost until Module 13 adds authentication.
 
+## Workflow engine (Phase 10)
+
+- A workflow definition is data. It names registered task ids. The engine never imports modules or evaluates code or shell from a definition, and conditions use a fixed operator table.
+- The task registry refuses these permissions: `trading`, `order_execution`, `broker_settings`, `shell`, `code_execution`, `source_write`, `git_push` and `security_policy`. No workflow task can place an MT5 order, change broker settings, run code outside the Phase 07 sandbox, write or push source, or change this policy. `engineering.review` is a preview only.
+- `memory.add` requires an approval. An approval binds an `action_hash` of the execution, version hash, step, attempt, task, resolved inputs and spec. A decision for a changed action is refused as stale.
+- Approvals, operator resolution of uncertain steps, and signal publishing are accepted only from loopback or `THANOS_WORKFLOW_TRUSTED_NETWORKS`. That restriction is not authentication. The approver name is recorded as `unauthenticated:<name>@<ip>`. Do not expose `/api/v1/workflow-*` beyond a trusted network until Module 13 adds authentication and RBAC.
+- Inputs whose keys look like secrets are refused, and stored payloads are redacted. Do not put credentials in workflow inputs. Adapters read keys from settings.
+- The Compose `worker` service runs with `THANOS_SANDBOX_RUNTIME=disabled` and has no Docker socket and no published port.
+- Redis has no password on the internal Compose network. Do not publish its port. Production Redis needs authentication (Module 13).
+- Event chains deeper than 3, a workflow triggering itself, and subscriptions over `max_per_hour` are refused.
+
 ## Recovery
 
 - Code: `git revert` the offending commit. Do not force-push `main` as a cleanup.

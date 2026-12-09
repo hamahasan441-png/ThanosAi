@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.10.0 — 2026-12-09
+
+Phase 10 workflow and automation engine: Module 09 (see `docs/WORKFLOW_ENGINE.md`). One new Python dependency: `redis>=5.2,<7`. No new Android dependency. No orders, no shell, no source writes.
+
+- `ai/workflows/`:
+  - versioned immutable definitions with a SHA-256 content hash;
+  - eight step types (task, condition, parallel, join, delay, approval, emit_event, workflow_call);
+  - DAG validation with structured errors;
+  - bounded, redacted context and `$input`/`$steps` references.
+- Task registry with declared schemas, permissions, timeouts, retry and idempotency flags. Eight permissions are refused outright (trading, order execution, broker settings, shell, code execution, source write, git push, security policy). Adapters call the existing engines:
+  - agents, web search/fetch, memory search/add (approval required);
+  - engineering debug/review (preview only);
+  - Phase 08 discovery cycles and Phase 09 research/scan jobs, with pending/poll.
+- Execution:
+  - PostgreSQL-authoritative state with optimistic concurrency;
+  - explicit state machines with every transition persisted;
+  - a transactional outbox;
+  - Redis Streams with a consumer group, reclaim and dead letters, and a database fallback when Redis is down;
+  - workers with registration, heartbeat, leases, lease renewal and graceful shutdown;
+  - reconcile for expired leases, due retries, stale work, expired approvals and lost workers;
+  - uncertain outcomes of non-idempotent tasks stop in `recovery_required` until an operator resolves them.
+- Retries classify failures, apply exponential backoff with jitter, and honour `retry_after`. `Idempotency-Key` returns the existing run.
+- Approvals are bound to an action hash and checked for staleness. Decisions are accepted only from loopback or `THANOS_WORKFLOW_TRUSTED_NETWORKS` and recorded as unauthenticated.
+- Scheduler: `once`, `interval` and `cron` with IANA zones. The DST gap is skipped and the overlap fires once. Unique claims prevent duplicate runs. Missed runs follow `skip` or `run_once`.
+- Typed event bus with subscriptions, filters, deterministic ids, and loop prevention (chain depth, self-trigger, hourly cap).
+- `/api/v1/workflow-*` (29 routes). `AppError` responses can now carry `details`. New settings: `THANOS_WORKFLOW_URL`, `THANOS_WORKFLOW_CONCURRENCY`, `THANOS_WORKFLOW_TRUSTED_NETWORKS`.
+- Worker process `python -m app.workers.main`. Compose adds a `worker` service (no Docker socket, sandbox disabled) and Redis AOF on a named volume.
+- Alembic `0005_workflows`: 17 `wf_*` tables.
+- Android:
+  - Workflows screen replaces the pending placeholder. It shows system, queue and worker status; approvals; definitions; runs with steps; and schedules. Controls are run, pause, resume, cancel, approve and reject.
+  - Test: `WorkflowApiTest`.
+- `docs/IMPLEMENTATION_ROADMAP.md` now records what each prompt delivered. Module numbers are unchanged.
+- Not done:
+  - authentication (Module 13);
+  - a Compose run (no Docker daemon);
+  - a device test;
+  - cancelling a run does not cancel an already-submitted Phase 08/09 job.
+
 ## 0.9.0 — 2026-12-09
 
 Phase 09 chart intelligence and autonomous market learning. No new Python or Android dependency. No live data feed, no orders.

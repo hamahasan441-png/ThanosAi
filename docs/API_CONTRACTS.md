@@ -208,6 +208,35 @@ Errors:
 | `live_trading_disabled` | 403 | a live request reached the research interface |
 | `invalid_research_request` | 400 | any other invalid request, including a refused job transition or lineage link |
 
+## Phase 10 workflow routes
+
+Prefix `/api/v1`. See `docs/WORKFLOW_ENGINE.md`. Application errors may carry a `details` object (for example the validation report of a refused definition).
+
+| Route | Result |
+| --- | --- |
+| `GET /workflow-system`, `GET /workflow-tasks` | database, queue (`redis` with length/pending, `unavailable`, or `not_configured`), workers with heartbeat age, counts by status, outbox backlog, open dead letters, pending approvals, `authenticated: false`, `live_trading: "disabled"`; task declarations |
+| `GET /workflows`, `POST /workflows` (201), `POST /workflows/validate` | list; create version 1; validate a draft without saving (`valid`, `errors`, `warnings`, `order`) |
+| `GET /workflows/{id}[?version=n]`, `PUT /workflows/{id}`, `POST /workflows/{id}/validate` | one version with `content_hash` and definition; a new version only when the hash changes (`changed`); revalidate the stored version against today's registry |
+| `POST /workflows/{id}/execute\|enable\|disable` | execute takes `{inputs, version}` and an optional `Idempotency-Key` header; returns `{run, created}` |
+| `GET /workflow-runs[?workflow_id&status&limit&offset]`, `GET /workflow-runs/{id}`, `GET /workflow-runs/{id}/steps`, `GET /workflow-runs/{id}/events` | runs with `step_counts`; steps with attempts; events and stored transitions |
+| `POST /workflow-runs/{id}/pause\|resume\|cancel` | `{actor, reason}`; transitions checked |
+| `POST /workflow-runs/{id}/steps/{step}/resolve` | trusted networks only; `{outcome: completed\|failed\|retry, operator, note, output}` for a step whose outcome is uncertain |
+| `GET /workflow-approvals[?status&run_id]`, `GET /workflow-approvals/{id}`, `POST /workflow-approvals/{id}/approve\|reject` | decisions from trusted networks only; `{approver, note, action_hash}`; approver stored as `unauthenticated:<name>@<ip>` |
+| `GET /workflow-schedules`, `POST /workflow-schedules` (201), `GET /workflow-schedules/{id}`, `POST /workflow-schedules/{id}/enable\|disable` | `once`, `interval` (≥ 60 s) or `cron` with an IANA time zone and `missed_policy` `skip`\|`run_once`; get includes run history |
+| `GET /workflow-events[?run_id&type&limit]`, `POST /workflow-events` (201), `GET /workflow-events/{id}` | typed events; POST publishes only `workflow.signal.*`, from trusted networks |
+| `GET /workflow-subscriptions`, `POST /workflow-subscriptions` (201), `POST /workflow-subscriptions/{id}/enable\|disable` | event type or `workflow.signal.*` glob, filter, inputs from `$event.*`, `max_per_hour` |
+| `GET /workflow-dead-letters` | messages that exceeded five deliveries or could not be handled |
+
+Errors:
+
+| Code | Status | When |
+| --- | --- | --- |
+| `workflows_not_configured` | 503 | neither `THANOS_WORKFLOW_URL` nor `THANOS_DATABASE_URL` is set |
+| `untrusted_client` | 403 | an approval decision, resolve or signal from outside loopback and `THANOS_WORKFLOW_TRUSTED_NETWORKS` |
+| `unknown_workflow`, `unknown_version`, `unknown_execution`, `unknown_step`, `unknown_approval`, `unknown_schedule`, `unknown_event`, `unknown_subscription`, `unknown_action` | 404 | unknown id or action |
+| `invalid_definition`, `invalid_inputs`, `invalid_output`, `secret_in_inputs`, `id_mismatch`, `bad_decision`, `bad_outcome`, `bad_schedule`, `invalid_event`, `event_type`, `invalid_subscription`, `rate` | 422 | refused input |
+| `workflow_exists`, `workflow_disabled`, `definition_invalid_now`, `idempotency_conflict`, `call_depth`, `cannot_pause`, `cannot_resume`, `cannot_cancel`, `approval_not_pending`, `stale_approval`, `not_uncertain`, `conflict` | 409 | state does not allow it |
+
 ## Earlier web boundary (superseded)
 
 Before Phase 06, `GET /api/v1/web/health` returned `search=not_implemented` and there was no search route. Phase 06 replaced that; see the Phase 06 section above.

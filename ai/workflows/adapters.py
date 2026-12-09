@@ -1,0 +1,714 @@
+"""Tasks backed by the existing THANOS engines.
+
+Each adapter calls a capability that already exists (agents, web, memory,
+engineering, discovery, chart intelligence) instead of re-implementing it.
+Long jobs return ``Pending`` with the engine's own job id and are polled.
+Failures are raised as ``TaskError`` with a category; nothing here returns
+a success it did not observe.
+
+Boundaries:
+- No task places orders, changes broker settings, runs shell commands,
+  executes code, writes source files, commits, pushes or edits security
+  policy. The registry refuses those permissions outright.
+- Engineering tasks are read-only (debug analysis and review previews).
+- ``memory.add`` requires an approval for every run.
+- Cancelling a workflow does not cancel a Phase 08/09 job a step already
+  started; its id stays on the step so an operator can cancel it there.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+from ai.workflows.context import ExecutionContext
+from ai.workflows.contracts import FieldSpec
+from ai.workflows.registry import Completed, Pending, TaskError, TaskRegistry, TaskSpec
+
+_TEXT = 8_000
+
+
+def _f(kind: str, required: bool = True, **kw: Any) -> FieldSpec:
+    return FieldSpec(type=kind, required=required, **kw)  # type: ignore[arg-type]
+
+
+def _clip(text: Any, limit: int = _TEXT) -> str | None:
+    if text is None:
+        return None
+    text = str(text)
+    return text if len(text) <= limit else text[:limit] + " [truncated]"
+
+
+def _code_category(code: str) -> str:
+    code = code.lower()
+    if "not_configured" in code or "no_provider" in code:
+        return "not_configured"
+    if "rate" in code:
+        return "rate_limit"
+    if "timeout" in code:
+        return "timeout"
+    if "connect" in code or "unavailable" in code or "upstream" in code:
+        return "unavailable"
+    return "rejected"
+
+
+@dataclass
+class Capabilities:
+    """What this process can reach. ``None`` means not configured."""
+
+    agents: Any | None = None  # ai.agents.engine.Orchestrator (in-memory store)
+    web: Any | None = None  # ai.web.research.ResearchStore (in-memory)
+    fetch: Callable[[str], dict[str, Any]] | None = None  # ai.web.fetch.fetch_page
+    memory: Any | None = None  # ai.memory.engine.MemoryEngine
+    engineering: Callable[[], Any] | None = None  # fresh read-only EngineeringEngine
+    discovery: Any | None = None  # app DiscoveryRuntime (engine, store, intelligence)
+
+
+# ----------------------------------------------------------------- core
+def _map(ctx: ExecutionContext, inputs: dict[str, Any]) -> Completed:
+    return Completed(dict(inputs["fields"]))
+
+
+# --------------------------------------------------------------- agents
+def _agents_run(caps: Capabilities) -> Callable[..., Completed]:
+    def run(ctx: ExecutionContext, inputs: dict[str, Any]) -> Completed:
+        assert caps.agents is not None
+        from ai.agents.engine import OrchestratorError
+
+        try:
+            run = asyncio.run(
+                caps.agents.start(inputs["objective"], idempotency_key=f"wf:{ctx.idempotency_key}")
+            )
+        except OrchestratorError as exc:
+            category = "rate_limit" if exc.status_code == 429 else "rejected"
+            raise TaskError(category, str(exc), code=exc.code) from exc
+        failed = [t for t in run.tasks if t.status == "failed"]
+        if run.status == "waiting_approval":
+            raise TaskError(
+                "rejected",
+                "the agent run asked for its own approval; agent approvals are decided in the "
+                "agents API, not inside a workflow",
+                code="agent_approval_required",
+            )
+        events: list[tuple[str, dict[str, Any]]] = [
+            ("agent.task.completed", {"run_id": run.run_id, "status": run.status})
+        ]
+        providers = {str(t.error) for t in failed if t.error}
+        if any("not_configured" in p or "unavailable" in p for p in providers):
+            events.append(
+                (
+                    "provider.unavailable",
+                    {"component": "ai_gateway", "reason": sorted(providers)[0][:200]},
+                )
+            )
+        if run.status != "completed":
+            raise TaskError(
+                "agent_failed",
+                f"agent run {run.run_id} ended {run.status}"
+                + (f": {sorted(providers)[0][:300]}" if providers else ""),
+                details={"run_id": run.run_id},
+            )
+        return Completed(
+            {
+                "run_id": run.run_id,
+                "status": run.status,
+                "mode": run.mode,
+                "final": _clip(run.final),
+                "consensus": run.consensus,
+                "tasks": len(run.tasks),
+            },
+            tuple(events),
+        )
+
+    return run
+
+
+# ------------------------------------------------------------------ web
+def _web_search(caps: Capabilities) -> Callable[..., Completed]:
+    def run(ctx: ExecutionContext, inputs: dict[str, Any]) -> Completed:
+        assert caps.web is not None
+        from ai.web.errors import WebError
+
+        try:
+            record = caps.web.start("workflows", inputs["objective"], inputs.get("mode", "quick"))
+        except WebError as exc:
+            raise TaskError(_code_category(exc.code), str(exc), code=exc.code) from exc
+        if record["status"] == "blocked":
+            gaps = [str(g) for g in record.get("gaps", [])]
+            code = gaps[0] if gaps else "blocked"
+            raise TaskError(_code_category(code), f"web search blocked: {code}", code=code)
+        hits = [
+            {k: _clip(h.get(k), 500) for k in ("title", "url", "snippet")}
+            for h in record.get("hits", [])[:10]
+            if isinstance(h, dict)
+        ]
+        return Completed(
+            {
+                "research_id": record["id"],
+                "status": record["status"],
+                "queries": record.get("queries", []),
+                "hits": hits,
+                "gaps": record.get("gaps", []),
+            }
+        )
+
+    return run
+
+
+def _web_fetch(caps: Capabilities) -> Callable[..., Completed]:
+    def run(ctx: ExecutionContext, inputs: dict[str, Any]) -> Completed:
+        assert caps.fetch is not None
+        from ai.web.errors import WebError
+
+        try:
+            page = caps.fetch(inputs["url"])
+        except WebError as exc:
+            raise TaskError(_code_category(exc.code), str(exc), code=exc.code) from exc
+        text = str(page.get("text") or "")
+        return Completed(
+            {
+                "url": page.get("url"),
+                "host": page.get("host"),
+                "title": _clip(page.get("title"), 300),
+                "text": _clip(text, 20_000),
+                "sha256": hashlib.sha256(text.encode()).hexdigest(),
+                "trust": page.get("trust", "external"),
+                "verification": page.get("verification", "untested"),
+            }
+        )
+
+    return run
+
+
+# --------------------------------------------------------------- memory
+def _memory_error(exc: Exception) -> TaskError:
+    code = getattr(exc, "code", "memory_error")
+    return TaskError("rejected", str(exc), code=code)
+
+
+def _memory_search(caps: Capabilities) -> Callable[..., Completed]:
+    def run(ctx: ExecutionContext, inputs: dict[str, Any]) -> Completed:
+        assert caps.memory is not None
+        from ai.memory.engine import MemoryError
+
+        try:
+            found = caps.memory.search(
+                owner_id=inputs["owner_id"],
+                query=inputs["query"],
+                project_id=inputs.get("project_id"),
+                limit=inputs.get("limit", 5),
+            )
+        except MemoryError as exc:
+            raise _memory_error(exc) from exc
+        hits = []
+        for h in found.get("hits", found.get("results", []))[:20]:
+            if isinstance(h, dict):
+                hits.append(
+                    {
+                        "id": h.get("id"),
+                        "kind": h.get("kind"),
+                        "text": _clip(h.get("text"), 1000),
+                        "score": h.get("score"),
+                        "trust": h.get("trust"),
+                    }
+                )
+        return Completed({"count": len(hits), "hits": hits})
+
+    return run
+
+
+def _memory_add(caps: Capabilities) -> Callable[..., Completed]:
+    def run(ctx: ExecutionContext, inputs: dict[str, Any]) -> Completed:
+        assert caps.memory is not None
+        from ai.memory.engine import MemoryError
+
+        try:
+            item = caps.memory.add(
+                owner_id=inputs["owner_id"],
+                kind=inputs.get("kind", "semantic"),
+                text=inputs["text"],
+                trust="agent",
+                project_id=inputs.get("project_id"),
+                tags=f"workflow:{ctx.workflow_id}",
+            )
+        except MemoryError as exc:
+            raise _memory_error(exc) from exc
+        return Completed({"memory_id": item.get("id"), "status": "stored"})
+
+    return run
+
+
+# ---------------------------------------------------------- engineering
+def _eng_error(exc: Exception) -> TaskError:
+    code = getattr(exc, "code", "engineering_error")
+    return TaskError("rejected", str(exc), code=code)
+
+
+def _eng_debug(caps: Capabilities) -> Callable[..., Completed]:
+    def run(ctx: ExecutionContext, inputs: dict[str, Any]) -> Completed:
+        assert caps.engineering is not None
+        from ai.engineering.engine import EngineeringError
+
+        try:
+            out = caps.engineering().debug(inputs.get("project_id"), inputs["text"])
+        except EngineeringError as exc:
+            raise _eng_error(exc) from exc
+        return Completed(
+            {
+                "failure": out["failure"],
+                "hypotheses": list(out["hypotheses"])[:10],
+                "note": out["note"],
+            }
+        )
+
+    return run
+
+
+def _eng_review(caps: Capabilities) -> Callable[..., Completed]:
+    def run(ctx: ExecutionContext, inputs: dict[str, Any]) -> Completed:
+        assert caps.engineering is not None
+        from ai.engineering.engine import EngineeringError
+
+        project = inputs["project_id"]
+        try:
+            out = caps.engineering().preview_review(project, inputs["operations"])
+        except EngineeringError as exc:
+            raise _eng_error(exc) from exc
+        verdict = "blocked" if int(out.get("blocking", 0)) else "no_blocking_findings"
+        return Completed(
+            {
+                "project_id": project,
+                "verdict": verdict,
+                "counts": out.get("counts", {}),
+                "findings": list(out.get("findings", []))[:50],
+                "changes": list(out.get("changes", []))[:100],
+                "diff": _clip(out.get("diff"), 60_000),
+                "method": out.get("method"),
+                "note": "preview only: nothing was written, committed or pushed",
+            },
+            (("engineering.review.completed", {"project_id": project, "verdict": verdict}),),
+        )
+
+    return run
+
+
+# ------------------------------------------------------------- research
+def _cycle_id(ctx: ExecutionContext) -> str:
+    # Deterministic per step attempt, so a repeated run finds the same cycle.
+    return "cyc_wf" + hashlib.sha256(ctx.idempotency_key.encode()).hexdigest()[:16]
+
+
+def _discovery_run(caps: Capabilities) -> Callable[..., Pending]:
+    def run(ctx: ExecutionContext, inputs: dict[str, Any]) -> Pending:
+        rt = caps.discovery
+        assert rt is not None
+        from research.discovery.engine import CycleConfig
+
+        try:
+            rt.datasets.get(inputs["dataset_id"], inputs["version"])
+        except (KeyError, FileNotFoundError, ValueError) as exc:
+            raise TaskError(
+                "rejected", f"dataset not found: {exc}", code="dataset_not_found"
+            ) from exc
+        cycle_id = _cycle_id(ctx)
+        if rt.store.load_cycle(cycle_id) is None:
+            kwargs: dict[str, Any] = {
+                "dataset_id": inputs["dataset_id"],
+                "version": inputs["version"],
+                "seed": inputs.get("seed", 0),
+                "horizon": inputs.get("horizon", 10),
+            }
+            if inputs.get("generators"):
+                kwargs["generators"] = list(inputs["generators"])
+            rt.engine.start(CycleConfig(**kwargs), cycle_id)
+        return Pending({"cycle_id": cycle_id}, 15.0)
+
+    return run
+
+
+def _discovery_poll(caps: Capabilities) -> Callable[..., Completed | Pending]:
+    def poll(ctx: ExecutionContext, inputs: dict[str, Any], ref: dict[str, Any]) -> Any:
+        rt = caps.discovery
+        assert rt is not None
+        cycle_id = str(ref["cycle_id"])
+        cyc = rt.store.load_cycle(cycle_id)
+        if cyc is None:
+            raise TaskError("rejected", f"cycle {cycle_id} is gone", code="cycle_missing")
+        status = cyc["status"]
+        if status == "completed":
+            results = cyc["state"].get("results", {})
+            return Completed(
+                {
+                    "cycle_id": cycle_id,
+                    "status": status,
+                    "step": cyc["step"],
+                    "result_keys": sorted(results)[:50],
+                    "errors": cyc["state"].get("errors", [])[:20],
+                },
+                (("research.job.completed", {"job_id": cycle_id, "kind": "discovery_cycle"}),),
+            )
+        if status in ("failed", "cancelled"):
+            raise TaskError(
+                "research_failed",
+                f"discovery cycle {cycle_id} ended {status}",
+                details={"cycle_id": cycle_id},
+            )
+        # A cycle whose thread died with a previous worker resumes from its
+        # checkpoint; resume is a no-op while the thread is alive.
+        rt.engine.resume(cycle_id)
+        return Pending({"cycle_id": cycle_id}, 15.0)
+
+    return poll
+
+
+def _job_poll(kind: str) -> Callable[[Capabilities], Callable[..., Any]]:
+    def factory(caps: Capabilities) -> Callable[..., Any]:
+        def poll(ctx: ExecutionContext, inputs: dict[str, Any], ref: dict[str, Any]) -> Any:
+            rt = caps.discovery
+            assert rt is not None
+            job_id = str(ref["job_id"])
+            job = rt.store.job(job_id)
+            if job is None:
+                raise TaskError("rejected", f"job {job_id} is gone", code="job_missing")
+            if job["status"] == "completed":
+                result = job.get("result") or {}
+                return Completed(
+                    {
+                        "job_id": job_id,
+                        "kind": job["kind"],
+                        "status": "completed",
+                        "stage": job.get("stage"),
+                        "result_keys": sorted(result)[:50] if isinstance(result, dict) else [],
+                        "report_id": result.get("report_id") if isinstance(result, dict) else None,
+                    },
+                    (("research.job.completed", {"job_id": job_id, "kind": job["kind"]}),),
+                )
+            if job["status"] in ("failed", "cancelled"):
+                raise TaskError(
+                    "research_failed",
+                    f"{kind} job {job_id} ended {job['status']}: {_clip(job.get('error'), 300)}",
+                    details={"job_id": job_id},
+                )
+            rt.intelligence.start()
+            return Pending({"job_id": job_id}, 30.0)
+
+        return poll
+
+    return factory
+
+
+def _research_submit(kind: str) -> Callable[[Capabilities], Callable[..., Pending]]:
+    def factory(caps: Capabilities) -> Callable[..., Pending]:
+        def run(ctx: ExecutionContext, inputs: dict[str, Any]) -> Pending:
+            rt = caps.discovery
+            assert rt is not None
+            from research.intelligence.orchestrator import manual_config
+
+            try:
+                if kind == "manual":
+                    cfg = manual_config(
+                        dataset_id=inputs["dataset_id"],
+                        version=inputs["version"],
+                        timeframe=inputs.get("timeframe"),
+                        depth=inputs.get("depth", "standard"),
+                        objectives=inputs.get("objectives"),
+                        horizon=inputs.get("horizon", 10),
+                        seed=inputs.get("seed", 0),
+                    )
+                else:
+                    cfg = {
+                        "include": list(inputs.get("include") or []),
+                        "exclude": list(inputs.get("exclude") or []),
+                        "timeframes": [t.upper() for t in inputs.get("timeframes") or []],
+                        "depth": inputs.get("depth", "quick"),
+                        "max_instruments": inputs.get("max_instruments", 10),
+                        "horizon": inputs.get("horizon", 10),
+                        "seed": inputs.get("seed", 0),
+                        "child_priority": 0,
+                    }
+                # Unfinished jobs with the same config are reused, so a
+                # repeated submit does not start a second job.
+                job, _ = rt.intelligence.submit(
+                    kind, cfg, requested_by=f"workflow:{ctx.execution_id}"
+                )
+            except (KeyError, ValueError, FileNotFoundError) as exc:
+                raise TaskError("rejected", str(exc), code="invalid_research_request") from exc
+            rt.intelligence.start()
+            return Pending({"job_id": job["job_id"]}, 30.0)
+
+        return run
+
+    return factory
+
+
+def build_registry(caps: Capabilities) -> TaskRegistry:
+    reg = TaskRegistry()
+
+    def add(spec: TaskSpec, configured: bool) -> None:
+        reg.register(spec, configured=configured)
+
+    add(
+        TaskSpec(
+            id="data.map",
+            name="Map data",
+            description="Reshape values from inputs and earlier steps into a new object.",
+            version="1",
+            capability="core",
+            input_schema={"fields": _f("object")},
+            output_schema={},
+            permissions=("none",),
+            timeout_s=5,
+            retryable=False,
+            idempotent=True,
+            approval_required=False,
+            external_access=(),
+            run=_map,
+        ),
+        True,
+    )
+    add(
+        TaskSpec(
+            id="agents.run",
+            name="Agent run",
+            description="Run the multi-agent orchestrator on an objective through the AI gateway.",
+            version="1",
+            capability="agents",
+            input_schema={"objective": _f("string", max_length=4000)},
+            output_schema={"run_id": _f("string"), "status": _f("string")},
+            permissions=("model_call",),
+            timeout_s=300,
+            retryable=True,
+            idempotent=True,
+            approval_required=False,
+            external_access=("model_provider",),
+            run=_agents_run(caps),
+        ),
+        caps.agents is not None,
+    )
+    add(
+        TaskSpec(
+            id="web.search",
+            name="Web search",
+            description="Plan queries and list sources through the configured search provider.",
+            version="1",
+            capability="web",
+            input_schema={
+                "objective": _f("string", max_length=1000),
+                "mode": _f(
+                    "string",
+                    False,
+                    default="quick",
+                    enum=["quick", "standard", "deep", "technical"],
+                ),
+            },
+            output_schema={"status": _f("string"), "hits": _f("array")},
+            permissions=("network_read",),
+            timeout_s=60,
+            retryable=True,
+            idempotent=True,
+            approval_required=False,
+            external_access=("search_provider",),
+            run=_web_search(caps),
+        ),
+        caps.web is not None,
+    )
+    add(
+        TaskSpec(
+            id="web.fetch",
+            name="Fetch page",
+            description="Fetch one public page with the SSRF-checked fetcher.",
+            version="1",
+            capability="web",
+            input_schema={"url": _f("string", max_length=2000)},
+            output_schema={"url": _f("string"), "text": _f("string")},
+            permissions=("network_read",),
+            timeout_s=45,
+            retryable=True,
+            idempotent=True,
+            approval_required=False,
+            external_access=("public_web",),
+            run=_web_fetch(caps),
+        ),
+        caps.fetch is not None,
+    )
+    add(
+        TaskSpec(
+            id="memory.search",
+            name="Memory search",
+            description="Search stored memory for one owner.",
+            version="1",
+            capability="memory",
+            input_schema={
+                "owner_id": _f("string", max_length=64),
+                "query": _f("string", max_length=1000),
+                "project_id": _f("string", False, max_length=64),
+                "limit": _f("integer", False, default=5),
+            },
+            output_schema={"count": _f("integer"), "hits": _f("array")},
+            permissions=("memory_read",),
+            timeout_s=30,
+            retryable=True,
+            idempotent=True,
+            approval_required=False,
+            external_access=(),
+            run=_memory_search(caps),
+        ),
+        caps.memory is not None,
+    )
+    add(
+        TaskSpec(
+            id="memory.add",
+            name="Memory add",
+            description="Store one memory item labelled trust=agent. Every run needs approval.",
+            version="1",
+            capability="memory",
+            input_schema={
+                "owner_id": _f("string", max_length=64),
+                "text": _f("string", max_length=4000),
+                "kind": _f("string", False, default="semantic"),
+                "project_id": _f("string", False, max_length=64),
+            },
+            output_schema={"memory_id": _f("string")},
+            permissions=("memory_write",),
+            timeout_s=30,
+            retryable=False,
+            idempotent=False,
+            approval_required=True,
+            external_access=(),
+            run=_memory_add(caps),
+        ),
+        caps.memory is not None,
+    )
+    add(
+        TaskSpec(
+            id="engineering.debug",
+            name="Failure analysis",
+            description="Parse a failure log and list hypotheses. Reads the index only.",
+            version="1",
+            capability="engineering",
+            input_schema={
+                "text": _f("string", max_length=50_000),
+                "project_id": _f("string", False, max_length=64),
+            },
+            output_schema={"failure": _f("object"), "hypotheses": _f("array")},
+            permissions=("engineering_read",),
+            timeout_s=120,
+            retryable=False,
+            idempotent=True,
+            approval_required=False,
+            external_access=(),
+            run=_eng_debug(caps),
+        ),
+        caps.engineering is not None,
+    )
+    add(
+        TaskSpec(
+            id="engineering.review",
+            name="Review preview",
+            description="Static review of proposed operations against a project. Writes nothing.",
+            version="1",
+            capability="engineering",
+            input_schema={
+                "project_id": _f("string", max_length=64),
+                "operations": _f("array", max_length=200),
+            },
+            output_schema={"verdict": _f("string"), "findings": _f("array")},
+            permissions=("engineering_read",),
+            timeout_s=120,
+            retryable=False,
+            idempotent=True,
+            approval_required=False,
+            external_access=(),
+            run=_eng_review(caps),
+        ),
+        caps.engineering is not None,
+    )
+    research = caps.discovery is not None
+    add(
+        TaskSpec(
+            id="discovery.cycle",
+            name="Discovery cycle",
+            description="Run one Phase 08 offline discovery cycle on a local dataset version.",
+            version="1",
+            capability="discovery",
+            input_schema={
+                "dataset_id": _f("string", max_length=160),
+                "version": _f("string", max_length=64),
+                "seed": _f("integer", False, default=0),
+                "horizon": _f("integer", False, default=10),
+                "generators": _f("array", False, max_length=8),
+            },
+            output_schema={"cycle_id": _f("string"), "status": _f("string")},
+            permissions=("research_compute",),
+            timeout_s=6 * 3600,
+            retryable=True,
+            idempotent=True,
+            approval_required=False,
+            external_access=(),
+            run=_discovery_run(caps),
+            poll=_discovery_poll(caps),
+        ),
+        research,
+    )
+    add(
+        TaskSpec(
+            id="intelligence.research",
+            name="Chart research job",
+            description="Submit a Phase 09 manual research job and wait for its report.",
+            version="1",
+            capability="discovery",
+            input_schema={
+                "dataset_id": _f("string", max_length=160),
+                "version": _f("string", max_length=64),
+                "timeframe": _f("string", False, max_length=8),
+                "depth": _f(
+                    "string", False, default="standard", enum=["quick", "standard", "deep"]
+                ),
+                "objectives": _f("array", False, max_length=8),
+                "horizon": _f("integer", False, default=10),
+                "seed": _f("integer", False, default=0),
+            },
+            output_schema={"job_id": _f("string"), "status": _f("string")},
+            permissions=("research_compute",),
+            timeout_s=6 * 3600,
+            retryable=True,
+            idempotent=True,
+            approval_required=False,
+            external_access=(),
+            run=_research_submit("manual")(caps),
+            poll=_job_poll("manual")(caps),
+        ),
+        research,
+    )
+    add(
+        TaskSpec(
+            id="intelligence.scan",
+            name="Autonomous scan",
+            description="Submit a Phase 09 autonomous scan over local datasets and wait for it.",
+            version="1",
+            capability="discovery",
+            input_schema={
+                "include": _f("array", False, max_length=50),
+                "exclude": _f("array", False, max_length=50),
+                "timeframes": _f("array", False, max_length=8),
+                "depth": _f("string", False, default="quick", enum=["quick", "standard", "deep"]),
+                "max_instruments": _f("integer", False, default=10),
+                "horizon": _f("integer", False, default=10),
+                "seed": _f("integer", False, default=0),
+            },
+            output_schema={"job_id": _f("string"), "status": _f("string")},
+            permissions=("research_compute",),
+            timeout_s=12 * 3600,
+            retryable=True,
+            idempotent=True,
+            approval_required=False,
+            external_access=(),
+            run=_research_submit("autonomous_scan")(caps),
+            poll=_job_poll("autonomous_scan")(caps),
+        ),
+        research,
+    )
+    return reg

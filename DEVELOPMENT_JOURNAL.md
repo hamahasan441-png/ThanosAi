@@ -1,5 +1,37 @@
 # Development journal
 
+## 2026-12-09 — Phase 10 workflow and automation engine
+
+Continued on `ccr-f4dff11e-himdw7` from `f9a2606` (PR #26 squash merge). Module 09 was DESIGNED with only a Redis service in Compose. The roadmap's phase table no longer matched the prompts, so it now records what each prompt delivered. Module numbers are unchanged.
+
+Reused from earlier phases:
+
+- settings and the error envelope (`AppError` gained optional `details`);
+- the Phase 04 agent orchestrator;
+- the Phase 05 web reader with its SSRF guard;
+- Phase 04 memory;
+- the Phase 07 engineering engine (read-only and preview paths only);
+- the Phase 08 discovery loop and the Phase 09 research orchestrator, through adapters;
+- the Android network module patterns.
+
+Design choices:
+
+- PostgreSQL is authoritative. A transactional outbox feeds Redis Streams. Workers fall back to claiming from the database when Redis is unavailable, so a Redis outage delays work but does not lose it.
+- Optimistic concurrency on every row instead of row locks, so SQLite and PostgreSQL behave the same in tests.
+- A non-idempotent task whose lease expired is not retried. It is marked `outcome_uncertain` and the run waits for an operator.
+
+Defects found while testing:
+
+- A malformed `$steps.a` reference crashed validation instead of being reported.
+- Each step waited out the 2 s blocking read before the next was published. The worker now relays after finishing a step, and the API relays after a state change. A two-step run dropped from about 2.1 s to about 0.12 s.
+- One scheduler test assumed `run_once` fires for times before the schedule existed. The engine is right; the test scenario was corrected.
+
+Local results:
+
+- pytest: 276 passed, 1 skipped, with real Redis 7.0.15 and PostgreSQL 16.15.
+- Gradle: `:core:network:test` (18 tests, including 5 in `WorkflowApiTest`), `:domain:test` and `:app:assembleDebug` passed.
+- Compose: NOT RUN (no Docker daemon).
+
 ## 2026-12-09 — Phase 09 chart intelligence and market learning
 
 Continued from the Phase 08 work on `ccr-f4dff11e-himdw7`. PR #25 had been squash-merged as `5812ef5` before this phase. The Phase 09 commits were rebased onto it with identical trees.

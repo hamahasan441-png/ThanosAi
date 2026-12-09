@@ -6,6 +6,8 @@ import ai.thanos.feature.command.EngineeringCenterScreen
 import ai.thanos.feature.command.MarketIntelligenceScreen
 import ai.thanos.feature.command.MemoryCenterScreen
 import ai.thanos.feature.command.PendingScreen
+import ai.thanos.feature.command.WorkflowsActions
+import ai.thanos.feature.command.WorkflowsScreen
 import ai.thanos.feature.command.QuantLabScreen
 import ai.thanos.feature.command.ResearchCenterScreen
 import ai.thanos.feature.dashboard.DashboardScreen
@@ -71,6 +73,22 @@ fun QuantLabRoute(onOpenIntelligence: () -> Unit = {}, viewModel: QuantLabViewMo
         onStartCycle = viewModel::startCycle,
         onRefresh = viewModel::refresh,
         onOpenIntelligence = onOpenIntelligence,
+    )
+}
+
+@Composable
+fun WorkflowsRoute(viewModel: WorkflowsViewModel = hiltViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    WorkflowsScreen(
+        state = state,
+        actions = WorkflowsActions(
+            onRefresh = viewModel::refresh,
+            onOperator = viewModel::onOperator,
+            onExecute = viewModel::execute,
+            onSelectRun = viewModel::selectRun,
+            onRunAction = viewModel::runAction,
+            onDecide = viewModel::decide,
+        ),
     )
 }
 
@@ -150,7 +168,7 @@ fun ThanosApp() {
                 composable("models") { PendingScreen("models") }
                 composable("cognition") { PendingScreen("cognition") }
                 composable("coding") { EngineeringCenterRoute() }
-                composable("workflows") { PendingScreen("workflows") }
+                composable("workflows") { WorkflowsRoute() }
                 composable("memory") { MemoryCenterRoute() }
                 composable("files") { PendingScreen("files") }
                 composable("amqi") { PendingScreen("amqi") }

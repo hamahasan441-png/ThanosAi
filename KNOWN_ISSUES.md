@@ -48,6 +48,18 @@ The red checks on the open Dependabot PRs were not compile failures in the Phase
 | 28 | Web search | No Brave key is configured and no live search call is recorded. |
 | 29 | Browser automation | Playwright is not installed. Click, type, submit, and `browser.navigate` do not run. |
 
+## Phase 10 workflow engine
+
+1. No authentication. Approval decisions, step resolution and signals are accepted only from loopback or `THANOS_WORKFLOW_TRUSTED_NETWORKS`. The name is recorded as `unauthenticated:<name>@<ip>`. Run controls (pause, resume, cancel) and execute are not restricted. Do not expose `/api/v1/workflow-*` beyond a trusted network until Module 13 exists.
+2. Python threads cannot be killed. A task that overruns its timeout is failed and its slot is accounted as orphaned until the thread returns. A hung adapter keeps one thread alive.
+3. The worker builds its own in-memory agent and web stores. An `agents.run` started by a worker is not visible in the API process's `/api/v1/agents/runs`.
+4. Cancelling a workflow run does not cancel a Phase 08 discovery cycle or a Phase 09 research job that a step has already submitted. That job continues in its own engine.
+5. `intelligence.*` tasks use a dispatcher inside the worker process. Two processes that point at the same research store both dispatch.
+6. After execute, resume, cancel, decide, resolve or a signal, the API relays the outbox to Redis on a best-effort basis. If that fails, a worker relays it on its next tick (about 2 s). If no worker runs, nothing happens. Runs stay `queued`, which the system endpoint shows.
+7. A paused run is not settled. If a step that was already running fails while the run is paused, the run fails only after it is resumed. The deadline still applies, and reconcile times out a paused run whose deadline has passed.
+8. Compose with the new `worker` service was NOT RUN: no Docker daemon in the authoring environment. Real Redis 7 and PostgreSQL 16 were run as local processes instead.
+9. Without Redis AOF, a Redis restart loses stream entries. Compose enables AOF; reconcile republishes stale queued work after 60 s in any case.
+
 ## Phase 07 engineering engine
 
 - No live model provider was called. Patch, repair, and review steps were exercised with a scripted `ModelCaller`. A real model may return operations that do not apply; the run then fails with the engine's error code.

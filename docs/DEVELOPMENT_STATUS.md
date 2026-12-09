@@ -1,3 +1,4 @@
+Phase 10 adds the workflow engine (Module 09). Local pytest: 276 passed, 1 skipped, with real Redis and PostgreSQL 16. Local Gradle JVM tests and `:app:assembleDebug` passed with the Workflows screen. Compose NOT RUN (no Docker daemon). Phase 11 was not started.
 Phase 09 adds chart intelligence and market learning. Local pytest: 231 passed. Local Gradle JVM tests and `:app:assembleDebug` passed with Market Intelligence. One real-data run: BTCUSDT/ETHUSDT H1 from Binance's public archive; XAUUSD/FX NOT RUN (Dukascopy HTTP 429). Postgres not contacted. Phase 10 was not started.
 Phase 08 adds the offline discovery and intelligence engine. Local pytest: 197 passed. Local Gradle JVM tests and `:app:assembleDebug` passed with Quant Lab. Real-market data NOT RUN (Dukascopy HTTP 429). Postgres not contacted. Phase 09 was not started.
 Phase 07 adds the software engineering engine. Code runs only in Docker with no network. Local pytest: 156 passed, including a real Docker isolation test. Local Gradle: JVM tests and `:app:assembleDebug` passed. No live model call. Phase 08 was not started.
@@ -13,11 +14,12 @@ Phase 02 Android foundation added. Gradle was not run in the authoring environme
 
 # Development status
 
-Current line: Phase 09 chart intelligence and market learning (0.9.0). One real-data run (crypto, one public source); no FX or XAUUSD run. No module is VERIFIED.
+Current line: Phase 10 workflow and automation engine (0.10.0). Module 09 is IMPLEMENTED. No module is VERIFIED.
 
 | Area | Status | Evidence |
 | --- | --- | --- |
-| Backend tests | 231 passed, 1 skipped on Python 3.13.18 after Phase 09 | `cd backend && pytest -q` |
+| Backend tests | 276 passed, 1 skipped on Python 3.13 after Phase 10, with `THANOS_TEST_POSTGRES_URL` set | `cd backend && pytest -q` |
+| Workflows | Engine, worker, scheduler, events and API tested on SQLite, a real Redis server and PostgreSQL 16. Compose NOT RUN (no Docker daemon). No authentication | `backend/tests/test_phase10*.py`, `docs/WORKFLOW_ENGINE.md` |
 | AI gateway | Implemented, not live-tested | `POST /api/v1/ai/chat` returns 409 without a provider |
 | Agents | Control plane tested. LangGraph is not installed | `backend/tests/test_phase04.py` |
 | Memory | SQL store tested. Qdrant is not installed | `backend/tests/test_phase05.py` |
@@ -26,8 +28,8 @@ Current line: Phase 09 chart intelligence and market learning (0.9.0). One real-
 | Discovery | Engine, loop, store and API tested on planted and random-walk synthetic data. Real-market run NOT RUN (HTTP 429) | `backend/tests/test_phase08.py` |
 | Chart intelligence | Detectors, ladder, hypotheses, orchestrator, API tested on synthetic data; one real run on BTCUSDT/ETHUSDT H1 (Binance public klines). XAUUSD/FX NOT RUN | `backend/tests/test_phase09.py`, `docs/CHART_INTELLIGENCE.md` |
 | Sandbox | Real Docker run: uid 65534, no network, read-only root | `test_docker_sandbox_isolation_for_real` (skips without Docker) |
-| Android | Local `:app:assembleDebug` and JVM tests (`:domain`, `:data`, `:core:network`) passed with Quant Lab and Market Intelligence (Gradle 8.14.3, JDK 17). CI on the Phase 08 commit passed; Phase 09 CI not yet run | Not a device test. |
-| Migrations | Head is `0004_intelligence`. Upgrade and downgrade run on SQLite only; not applied to Postgres | `backend/tests/test_migrations.py` |
+| Android | Local `:app:assembleDebug` and JVM tests (`:domain`, `:data`, `:core:network`) passed with Quant Lab, Market Intelligence and Workflows (Gradle 8.14.3, JDK 17). CI on the Phase 09 PR passed before merge; Phase 10 CI not yet run | Not a device test. |
+| Migrations | Head is `0005_workflows`. Upgrade and downgrade run on SQLite; `0005_workflows` also upgraded and downgraded on local PostgreSQL 16 | `backend/tests/test_migrations.py` |
 | Auth | Absent | `owner_id` is only a partition |
 | MT5 | Denied | `mt5.orders` |
 

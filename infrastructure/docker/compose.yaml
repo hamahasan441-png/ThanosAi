@@ -18,7 +18,13 @@ services:
 
   redis:
     image: redis:7-alpine
-    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    # Append-only file with fsync once a second, on a named volume, so queued
+    # wake-up messages survive a restart. Redis is still not authoritative:
+    # the worker reconciles from PostgreSQL if this volume is lost. No port is
+    # published and there is no password; keep it on the Compose network.
+    command: ["redis-server", "--save", "", "--appendonly", "yes", "--appendfsync", "everysec"]
+    volumes:
+      - thanos_redis:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -36,6 +42,9 @@ services:
       THANOS_DATABASE_URL: postgresql+psycopg://thanos:${POSTGRES_PASSWORD}@postgres:5432/thanos
       THANOS_REDIS_URL: redis://redis:6379/0
       THANOS_LIVE_TRADING_ENABLED: "false"
+      # Approvals are accepted from loopback only unless this is set to the
+      # network your operator client connects from (no auth until Module 13).
+      THANOS_WORKFLOW_TRUSTED_NETWORKS: ${THANOS_WORKFLOW_TRUSTED_NETWORKS:-}
     ports:
       - "8000:8000"
     depends_on:
@@ -45,5 +54,34 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # Runs workflow steps, the outbox relay, schedules and reconciliation.
+  # Same image as the API. No Docker socket and no published port: workflow
+  # tasks cannot start containers, and the engineering sandbox stays off here.
+  worker:
+    build:
+      context: ../..
+      dockerfile: backend/Dockerfile
+    command: ["python", "-m", "app.workers.main"]
+    environment:
+      THANOS_APP_ENV: development
+      THANOS_LOG_LEVEL: INFO
+      THANOS_DATABASE_URL: postgresql+psycopg://thanos:${POSTGRES_PASSWORD}@postgres:5432/thanos
+      THANOS_REDIS_URL: redis://redis:6379/0
+      THANOS_LIVE_TRADING_ENABLED: "false"
+      THANOS_SANDBOX_RUNTIME: disabled
+      THANOS_WORKFLOW_CONCURRENCY: "4"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    # The image healthcheck probes the API port, which the worker does not
+    # serve. Worker liveness is its heartbeat in wf_workers (/workflow-system).
+    healthcheck:
+      disable: true
+    stop_grace_period: 40s
+    restart: unless-stopped
+
 volumes:
   thanos_pg:
+  thanos_redis:
