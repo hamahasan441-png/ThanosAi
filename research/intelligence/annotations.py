@@ -346,10 +346,16 @@ def render_html(payload: dict[str, Any], findings: list[dict[str, Any]] | None =
         f"{payload['instrument']} {payload['timeframe']} {payload['dataset']} "
         f"series={payload['series']} events_hash={payload['events_hash'][:16]}"
     )
+    note = (
+        '<p style="color:#b3261e">Synthetic series: this tests the pipeline and is not market '
+        "research.</p>"
+        if payload["series"] == "synthetic"
+        else ""
+    )
     return f"""<!DOCTYPE html><html><head><meta charset="utf-8"><title>{meta}</title>
 <style>body{{font-family:sans-serif;margin:12px}}#c{{overflow-x:auto;border:1px solid #ccc}}
 .hidden{{display:none}}</style></head><body><p>{meta}</p>
-<p>Series "synthetic" is test data, not market research.</p>
+{note}
 <ul id="legend">{legend}</ul>
 <div id="c"><svg width="{width}" height="{height}">{"".join(parts)}</svg></div>
 <h3>Findings</h3><ul id="f">{flist}</ul>

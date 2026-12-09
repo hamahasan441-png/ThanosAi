@@ -526,7 +526,9 @@ def test_annotations_separate_knowledge_times() -> None:
     payload = annotations.chart_payload(b, ev, anns, start=900, end=1100)
     assert payload["events_hash"] == events.events_hash(ev)
     html = annotations.render_html(payload, [{"index": 950, "label": "x"}])
-    assert "<svg" in html and 'src="http' not in html and "synthetic" in html
+    assert "<svg" in html and 'src="http' not in html and "Synthetic series" in html
+    real = annotations.render_html({**payload, "series": "historical"})
+    assert "Synthetic series" not in real
 
 
 # --- acquisition ---
