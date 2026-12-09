@@ -816,7 +816,7 @@ def test_api_status_without_configuration(tmp_path: Path) -> None:
 
 
 def test_api_controls_are_trusted_only(tmp_path: Path) -> None:
-    app = _app(tmp_path, mt5_bridge_secret=SECRET)
+    app = _app(tmp_path, mt5_bridge_secret=SECRET, mt5_legacy_v1=True)
     remote = TestClient(app, client=REMOTE)
     for path, body in (
         ("/api/v1/trading/strategies", {"package": {}}),
@@ -834,7 +834,7 @@ def test_api_controls_are_trusted_only(tmp_path: Path) -> None:
 
 
 def test_api_end_to_end_bridge_strategy_and_paper(tmp_path: Path) -> None:
-    app = _app(tmp_path, workflows=True, mt5_bridge_secret=SECRET)
+    app = _app(tmp_path, workflows=True, mt5_bridge_secret=SECRET, mt5_legacy_v1=True)
     c = TestClient(app, client=LOCAL)
     rt = app.state.trading
     # MT5 bridge through HTTP.

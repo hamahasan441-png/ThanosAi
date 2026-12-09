@@ -93,6 +93,40 @@ The red checks on the open Dependabot PRs were not compile failures in the Phase
   - `0004_intelligence` has run upgrade, downgrade and model parity on SQLite only. Postgres: NOT RUN.
   - Android: `:core:network:test`, `:domain:test` and `:app:assembleDebug` passed locally. No device test. CI had not run on the Phase 09 commits when this was written.
 
+## Phase 14 security and governance
+
+1. **Per-process limits.** Rate limits and provider circuit breakers live in process memory. With several API replicas, each replica limits on its own. Put a shared limiter at the reverse proxy before scaling out.
+2. **No request timeout for synchronous handlers.** A slow handler holds a worker thread until it finishes. Long work belongs in workflows.
+3. **Audit tail.** The hash chain detects edits, gaps, duplicates and reordering inside the chain. It does not detect:
+   - a truncated tail;
+   - a database owner who drops the append-only triggers and rewrites every record and hash consistently.
+
+   An external anchor for the chain head is not built. Off-host backups are the mitigation.
+4. **Notifier.** Incidents are written to the log only (`LogNotifier`). There is no pager, email or chat delivery.
+5. **Disaster recovery.**
+   - Restore tests load backups into a temporary SQLite database.
+   - A real restore into PostgreSQL is a manual procedure (`docs/PHASE14_BACKUP_RECOVERY.md`); no tool automates it, and it was never drilled.
+   - Backups exclude sessions, so every user signs in again after a restore.
+6. **Keys.** Removing a key from `THANOS_SECRET_KEYS` makes every backup encrypted under it unreadable. Keep retired keys offline for as long as their backups are retained.
+7. **Android:**
+   - `:app:assembleRelease` was NOT RUN to completion offline, because `androidx.core:core:1.13.1` is missing from the cache. The merged release manifest was inspected instead.
+   - The Security Center was never exercised on a device or emulator.
+   - The Keystore was not tested on hardware.
+8. **Compose and images.** `docker compose ... config` rendered here (exit 0), but no image was built and no stack was started, because there is no Docker daemon. CI builds the image.
+9. **bandit baseline.** Five pre-existing findings in the Phase 07 sandbox are recorded in `.bandit-baseline.json`:
+   - B103 chmod 0o777/0o666 on the sandbox share, at `ai/engineering/sandbox.py:68,74,77`;
+   - B108 at `sandbox.py:113` and `gitops.py:42`.
+
+   They were reviewed as intended, not fixed. Changing the sandbox share permissions needs a Docker run to verify, which was not possible here.
+10. **MT5.** Signature v2 is implemented in the EA but was never compiled or run in MetaTrader. No real terminal has connected.
+11. **Skipped test.** `tests/test_phase07.py:483` (the Docker sandbox) skips without a Docker daemon.
+12. **Approver names.**
+    - With authentication on, approvals and resolutions are recorded under the signed-in identity.
+    - With `THANOS_AUTH_MODE=disabled`, they are recorded as `unauthenticated:<name>`. The workflow API also appends `@<address>`.
+    - Records written before Phase 14 keep their old free-text names.
+13. **Earlier "Authentication: none" items.** They are superseded when `THANOS_AUTH_MODE=enforced`, which is the default. They still describe `disabled` mode.
+14. **CI.** Not yet run on the Phase 14 commits at the time of writing.
+
 ## Phase 13 trading and MT5
 
 1. **Truncated prompt:** the Prompt 13 text ends in §13 at "Keep external network access disabled unless a future se". Nothing after that point was built. Ask for the rest before extending the module.

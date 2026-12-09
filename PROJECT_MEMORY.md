@@ -1,6 +1,6 @@
 # Project memory
 
-THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 09 adds chart intelligence and market learning (`research/intelligence/`, `/api/v1/intelligence`, Android Market Intelligence). Phase 08 adds the offline discovery engine (`research/discovery/`, `/api/v1/discovery`, Android Quant Lab). Phase 07 adds the software engineering engine (`ai/engineering/`, `/api/v1/engineering`). Phase 06 is a public HTTP read path; Playwright is not installed. Phase 13 adds paper trading and the read-only MT5 bridge (`research/trading/`, `/api/v1/trading`, Android Trading Center). Do not start Phase 14 until the user sends that prompt.
+THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 09 adds chart intelligence and market learning (`research/intelligence/`, `/api/v1/intelligence`, Android Market Intelligence). Phase 08 adds the offline discovery engine (`research/discovery/`, `/api/v1/discovery`, Android Quant Lab). Phase 07 adds the software engineering engine (`ai/engineering/`, `/api/v1/engineering`). Phase 06 is a public HTTP read path; Playwright is not installed. Phase 13 adds paper trading and the read-only MT5 bridge (`research/trading/`, `/api/v1/trading`, Android Trading Center). Phase 14 adds zero-trust security and governance (`backend/app/security/`, six security APIs, Android Security Center). Do not start Phase 15 until the user sends that prompt.
 
 ## Identity
 
@@ -83,7 +83,15 @@ THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 09 adds chart int
   - **Risk:** 16 required limits, fail closed. Profiles are immutable versions written only through the trusted API with a reason. Unknown correlation counts as full.
   - **Bridge:** HMAC push from the EA, operator pairing, a per-field quality, no zero for a missing value, the login only as a hash, and a recorded time basis.
   - **Paper:** deterministic and causal, with a look-ahead guard. Recovery replays from saved state; never reconcile by inventing positions.
-  - Migration head is `0008_trading`.
+  - Migration head was `0008_trading` after Phase 13.
+- Security rules (Phase 14):
+  - **Every route has a policy.** Add a route only together with its entry in `backend/app/security/route_policy.py`. A missing entry is refused, and `test_route_inventory_equals_the_policy_table` fails.
+  - **Enforced by default.** `THANOS_AUTH_MODE=disabled` is for local development and the earlier-phase behaviour tests only. Production refuses it. Do not weaken the settings validator.
+  - **Agents.** Agents never gain a prohibited operation (`ai/core/governance.py`). Policies only narrow. Grants come from humans and expire. Engines call the governor before model calls and at workflow claims.
+  - **Secrets.** Never log passwords, tokens, keys or recovery codes. Store tokens as hashes and secrets in the SecretBox. Never store a one-time secret in an idempotency record.
+  - **Self-healing.** Only allowlisted, idempotent, bounded recovery actions may run, and none may change security, permissions, audit, code, trading rules or evidence. A real database restore stays manual.
+  - **Backups.** Encrypted, verified, and restore-tested in a temporary database. Retention never removes the newest verified backup.
+  - Migration head is `0009_security`.
 
 ## Validation remembered from Phase 01
 

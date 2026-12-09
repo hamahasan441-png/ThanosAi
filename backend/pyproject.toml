@@ -1,6 +1,6 @@
 [project]
 name = "thanos-ai-backend"
-version = "0.1.0"
+version = "0.14.0"
 description = "THANOS AI backend foundation"
 requires-python = ">=3.10"
 dependencies = [
@@ -14,6 +14,7 @@ dependencies = [
   "httpx>=0.28.0",
   "numpy>=2.0,<3",
   "redis>=5.2,<7",
+  "cryptography>=43.0",
 ]
 
 [project.optional-dependencies]
@@ -21,6 +22,9 @@ dev = [
   "pytest>=8.3.4",
   "ruff>=0.8.4",
   "httpx>=0.28.0",
+  "hypothesis>=6.100",
+  "bandit>=1.7.10",
+  "pip-audit>=2.7",
 ]
 
 [build-system]

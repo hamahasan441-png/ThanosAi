@@ -260,7 +260,7 @@ The eligibility ladder ends at `human_review_required`, and no state permits liv
 Status is IMPLEMENTED, not VERIFIED:
 
 - the EA was never compiled, and no real MT5 terminal has connected;
-- there is no authentication (trusted networks only);
+- authentication arrived in Phase 14 (Module 13); before it, only trusted networks were checked;
 - no device test was run;
 - the prompt was truncated in §13.
 
@@ -268,17 +268,42 @@ No ONNX model or Telegram bot exists in this repository.
 
 ## MODULE 13 — Security
 
-Status: SCAFFOLDED
+Status: IMPLEMENTED
 
 Purpose: Authentication, authorization, RBAC, sessions, secret management, encryption, API-key isolation, audit logs, input validation, rate limiting, SSRF protection, prompt-injection defense, browser isolation, tool permissions, sandboxing, network restrictions, and recovery.
 
-Depends on: the backend configuration boundary and future identity store.
+Depends on: the backend configuration boundary, PostgreSQL (the identity, audit and incident store), Module 09 (workers run the automatic recovery actions), and Module 12 (trading governance and the MT5 bridge).
 
-Phase: 01 lays the policy and fail-closed controls. Phase 14 hardens the rest.
+Phase: 01 laid the policy and the fail-closed controls. Phase 14 (0.14.0) implements the rest. See `docs/PHASE14_SECURITY_ARCHITECTURE.md`.
 
-Present now: security policy, live-trading lock, production database requirement, log redaction, request validation, request IDs, secret scan, provider config that rejects raw secrets, Android URL policy, cleartext only in the debug manifest.
+Present now (`backend/app/security/`, migration `0009_security`):
 
-Not present: accounts, RBAC, rate limiting, sandbox, SSRF filters, encryption at rest beyond what Postgres and the platform provide later.
+- **Requests:**
+  - a route policy for every route, enforced by default; a route without a policy is refused;
+  - bearer sessions with TTL and idle timeout, revocation, lockout, TOTP MFA with recovery codes, and scoped service tokens;
+  - RBAC with five roles plus ABAC escalation rules;
+  - idempotency keys;
+  - size limits, security headers and an exact-origin CORS allowlist;
+  - in-process rate limits.
+- **Records:** a hash-chained audit trail, with append-only triggers on PostgreSQL. Events, detectors and incidents.
+- **Encryption:** an AES-256-GCM SecretBox with key rotation and rewrap.
+- **Agents and models:**
+  - an agent registry with policies that can only be narrowed, human-only expiring grants, kill switches and budgets, checked at every model call and workflow claim;
+  - a provider guard with outbound redaction, circuit breakers and tool-proposal validation.
+- **Trading:** the trading governance engine, and MT5 bridge signature v2 with per-terminal keys.
+- **Recovery:** the recovery registry and encrypted backups with restore tests.
+- **Android:** a Keystore token store and the Security Center.
+- **From earlier phases:** SSRF filters (Phase 06) and the no-network Docker sandbox (Phase 07).
+
+Status is IMPLEMENTED, not VERIFIED:
+
+- rate limits and breakers are per process;
+- incidents only reach the log, with no external notifier;
+- no real disaster-recovery restore into PostgreSQL;
+- no device test;
+- the release APK was not assembled offline;
+- no real MT5 terminal;
+- encryption at rest of the database itself is left to PostgreSQL and the platform.
 
 ## MODULE 14 — Observability
 
@@ -290,7 +315,7 @@ Depends on: backend process output. Collectors are not deployed.
 
 Phase: 15 for the full stack. Phase 01 has JSON logs, `/api/v1/health`, and `/api/v1/ready`.
 
-There is no metrics endpoint and no tracer. Readiness does not report a database as healthy unless `SELECT 1` succeeds.
+There is no metrics endpoint and no tracer. Readiness does not report a database as healthy unless `SELECT 1` succeeds. Phase 14 adds security events, incidents, worker heartbeats, provider breaker state and recovery health (`/api/v1/security/*`, `/api/v1/recovery/health`). Metrics and traces are still absent, so the status stays SCAFFOLDED.
 
 ## MODULE 15 — Self-Improvement
 

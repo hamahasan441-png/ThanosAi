@@ -2,8 +2,9 @@
 //| ThanosBridge.mq5 - read-only telemetry bridge, protocol thanos.mt5/1
 //|
 //| Sends account, symbol, position, order, quote, bar, tick and depth
-//| data from this terminal to the local THANOS backend. Each body is
-//| signed with HMAC-SHA256 using the shared bridge secret.
+//| data from this terminal to the local THANOS backend. Each request is
+//| signed (signature v2) with HMAC-SHA256 using a per-terminal key that
+//| an administrator issues; it covers key id, time, nonce and body hash.
 //|
 //| This Expert Advisor never trades. It contains no OrderSend,
 //| OrderSendAsync, CTrade or position/order modification call, and the
@@ -13,9 +14,9 @@
 //| Setup (see docs/MT5_BRIDGE_PROTOCOL.md):
 //|  1. Tools > Options > Expert Advisors > "Allow WebRequest for listed
 //|     URL": add the backend origin, e.g. http://127.0.0.1:8000
-//|  2. Attach to any chart, set InpUrl and InpSecret (the same value as
-//|     THANOS_MT5_BRIDGE_SECRET). Keep the backend on loopback.
-//|  3. Pair the terminal from a trusted operator address.
+//|  2. Issue a key for InpTerminalId (POST /api/v1/security/mt5/keys).
+//|     Attach to any chart and set InpUrl, InpKeyId and InpSecret.
+//|  3. Pair the terminal as an authenticated operator.
 //|
 //| Times: MT5 bar and tick times are broker server time. They are sent
 //| as UTC using the current server offset (TimeTradeServer - TimeGMT).
@@ -23,11 +24,12 @@
 //| one hour; the payload says which offset was used.
 //+------------------------------------------------------------------+
 #property copyright "THANOS AI"
-#property version   "1.00"
+#property version   "2.00"
 #property description "Read-only THANOS telemetry bridge. Never trades."
 
 input string InpUrl          = "http://127.0.0.1:8000/api/v1/trading/mt5/bridge";
-input string InpSecret       = "";          // THANOS_MT5_BRIDGE_SECRET; never printed
+input string InpKeyId        = "";          // v2 key id from POST /api/v1/security/mt5/keys
+input string InpSecret       = "";          // v2 key secret shown once at issue; never printed
 input string InpTerminalId   = "mt5-main";  // letters, digits, _ . : - (max 64)
 input string InpSymbols      = "";          // comma list; empty = Market Watch
 input int    InpTimerSeconds = 5;           // heartbeat, account, quotes
@@ -102,6 +104,21 @@ string HmacSha256Hex(const string secret, const uchar &msg[])
    if(!Sha256(outer, oh))
       return "";
    return Hex(oh);
+  }
+
+ulong g_nonce_counter = 0;
+
+// Unique per request. Uniqueness, not secrecy, is what the server checks.
+string Nonce()
+  {
+   g_nonce_counter++;
+   uchar seed[];
+   Utf8(InpTerminalId + ":" + IntegerToString((long)GetMicrosecondCount()) + ":" +
+        IntegerToString((long)g_nonce_counter) + ":" + IntegerToString(MathRand()), seed);
+   uchar h[];
+   if(!Sha256(seed, h))
+      return IntegerToString((long)GetMicrosecondCount()) + IntegerToString((long)g_nonce_counter);
+   return StringSubstr(Hex(h), 0, 32);
   }
 
 //+------------------------------------------------------------------+
@@ -194,13 +211,27 @@ bool Post(const string kind, const string payload, string &reply, const string c
   {
    uchar body[];
    Utf8(Envelope(kind, payload, correlation), body);
-   string sig = HmacSha256Hex(InpSecret, body);
+   // Protocol v2 (Phase 14): the signature covers the key id, a timestamp,
+   // a one-time nonce and the SHA-256 of the body, so a captured request
+   // cannot be replayed and a key works only for the terminal it was issued to.
+   uchar bh[];
+   if(!Sha256(body, bh))
+     {
+      Print("ThanosBridge: hashing failed");
+      return false;
+     }
+   string ts = IntegerToString((long)TimeGMT());
+   string nonce = Nonce();
+   uchar msg[];
+   Utf8("v2\n" + InpKeyId + "\n" + ts + "\n" + nonce + "\n" + Hex(bh), msg);
+   string sig = HmacSha256Hex(InpSecret, msg);
    if(sig == "")
      {
       Print("ThanosBridge: signing failed");
       return false;
      }
-   string headers = "Content-Type: application/json\r\nX-Thanos-Signature: " + sig + "\r\n";
+   string headers = "Content-Type: application/json\r\nX-Thanos-Signature: v2 kid=" + InpKeyId +
+                    ",ts=" + ts + ",nonce=" + nonce + ",sig=" + sig + "\r\n";
    uchar result[];
    string rh;
    ResetLastError();
@@ -631,9 +662,9 @@ bool Hello()
 
 int OnInit()
   {
-   if(InpSecret == "" || StringLen(InpSecret) < 16)
+   if(InpKeyId == "" || InpSecret == "" || StringLen(InpSecret) < 32)
      {
-      Print("ThanosBridge: set InpSecret (16+ characters, same as THANOS_MT5_BRIDGE_SECRET)");
+      Print("ThanosBridge: set InpKeyId and InpSecret from the issued v2 bridge key");
       return INIT_PARAMETERS_INCORRECT;
      }
    if(MQLInfoInteger(MQL_TESTER))

@@ -1,6 +1,29 @@
 # Next actions
 
-Phase 13 trading, MT5 bridge and paper trading (0.13.0) is on this branch. Do not start Phase 14 until the user sends that prompt.
+Phase 14 security and governance (0.14.0) is on this branch. Do not start Phase 15 until the user sends that prompt.
+
+Phase 14 follow-ups:
+
+- **CI.** Confirm CI on the Phase 14 commits:
+  - `backend-tests` now runs against a PostgreSQL service, so the Postgres tests no longer skip;
+  - the new `security-scan` job runs bandit with the baseline, and pip-audit;
+  - `android-jvm` with `SecurityApiTest`;
+  - `android-assemble` with the Security Center.
+- **Deploy.**
+  1. Set `THANOS_SECRET_KEYS` (from `python -m app.security.cli generate-key`).
+  2. Apply `0009_security` with `alembic upgrade head`.
+  3. Run `python -m app.security.cli bootstrap-owner`.
+  4. Sign in from the Android app.
+  5. Create named users with the least role they need.
+- **MT5.** Issue a per-terminal key (`POST /api/v1/security/mt5/keys`), put it in the EA inputs, and compile the EA. Leave `THANOS_MT5_LEGACY_V1` off.
+- **Backups.** Copy the `thanos_backups` volume off the host on a schedule. Drill a real restore into a new PostgreSQL database, following `docs/PHASE14_BACKUP_RECOVERY.md`, and record it.
+- **Notifier.** Connect a real incident notifier (webhook or pager) behind `Notifier.notify`.
+- **Scaling out.** Before running several API replicas, move rate limits and breaker state to a shared store, or to the reverse proxy.
+- **Audit anchor.** Publish the audit chain head somewhere a database owner cannot rewrite, such as a signed file or an external log.
+- **Restore tool.** Add a production restore tool that targets PostgreSQL. Today a restore is a manual procedure.
+- **Android.** Assemble the release APK with network access, and exercise the Security Center on a device (sign-in, read-only observer, an owner action).
+- **Live trading.** Keep it disabled. Phase 14 adds the authentication and governance that an order path would need, but no order path, independent check or human decision exists.
+
 
 Phase 13 follow-ups:
 
@@ -14,7 +37,7 @@ Phase 13 follow-ups:
 - Put the backend behind a TLS reverse proxy on port 443 for MT5 WebRequest, on a private network only.
 - Run a forward paper account on MT5 bars for a strategy that reaches `paper_eligible` on real data. None does today.
 - Move `evaluate` into a worker workflow if tuning grids make it slow.
-- Keep live trading disabled. Adding an order path needs authentication (Module 13), an independent check and a human decision, none of which exist.
+- Keep live trading disabled. Adding an order path needs authentication (added in Phase 14), an independent check and a human decision; the last two do not exist.
 
 Phase 12 AMQI X (0.12.1) follow-ups:
 

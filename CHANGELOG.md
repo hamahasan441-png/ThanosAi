@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.14.0 — 2026-12-09
+
+Phase 14: zero-trust security, autonomous governance, reliability, adversarial defence and self-healing for Module 13 (see `docs/PHASE14_SECURITY_ARCHITECTURE.md`). **Live trading stays hard-disabled, and there is still no order path.** New Python dependency: `cryptography`. New dev tools: `hypothesis`, `bandit`, `pip-audit`.
+
+- `backend/app/security/`:
+  - **Cryptography.** scrypt passwords, RFC 6238 TOTP, an AES-256-GCM SecretBox with key ids, rotation and rewrap, HMAC and constant-time compares.
+  - **Identity.** Users, sessions with TTL, idle timeout and revocation, lockout, MFA with recovery codes, and scoped service tokens. Tokens are stored as hashes.
+  - **Authorization.** RBAC with five roles and ABAC escalation rules.
+  - **Route policy.** `route_policy.py` covers all 322 routes. A route without a policy is refused, and a test fails the build.
+  - **Enforcement middleware.** Size limits (content-length and chunked), security headers, cookie stripping, exact-origin CORS, per-IP and per-identity rate limits, idempotency keys with secret withholding, and mutation audit.
+  - **Records.** A hash-chained audit trail, with append-only PostgreSQL triggers. Events, 18 detectors and incidents with a lifecycle.
+  - **Governance.** An agent registry with policies that can only be narrowed, human-only expiring grants, kill switches and daily budgets, checked at every model call, tool call and workflow claim. A tampered policy fails closed.
+  - **Provider guard.** Outbound redaction, per-provider circuit breakers, and tool-proposal validation.
+  - **MT5 keys.** Per-terminal keys with signature v2 (key id, time window, nonce, terminal binding). The EA was updated to sign v2. v1 is off by default and refused in production.
+  - **Recovery registry.** Seven allowlisted, idempotent, bounded actions. Four of them run automatically from the worker.
+  - **Backups.** Encrypted, verified and restore-tested in a temporary database. They include security and trading records and dataset metadata. Retention never drops the newest verified backup.
+  - **CLI.** `bootstrap-owner`, `generate-key`, `verify-audit`, `backup`.
+- `research/trading/governance.py`: an independent trading governance check before every paper create, start, resume and step. It re-derives the package, profile, eligibility and journal hashes.
+- **APIs.** `/api/v1/security`, `/identity`, `/governance`, `/incidents`, `/recovery`, `/audit` (51 routes).
+- **Decisions.** Workflow approvals and resolutions, discovery promotion and pattern review are now recorded under the authenticated identity, not a name from the request body.
+- **Migration.** Alembic `0009_security` adds 18 tables and the triggers.
+- **Settings.** `THANOS_AUTH_MODE` (default `enforced`), `THANOS_SECURITY_URL`, `THANOS_SECRET_KEYS`, session and lockout limits, `THANOS_CORS_ORIGINS`, `THANOS_MAX_REQUEST_BYTES`, rate limits, `THANOS_MT5_LEGACY_V1`, `THANOS_MT5_SIGNATURE_WINDOW_SECONDS`, `THANOS_BACKUP_PATH`, `THANOS_BACKUP_KEEP`. Production refuses: disabled auth, missing keys, legacy v1, and non-https CORS.
+- **Android.**
+  - A Keystore-encrypted token store, one authenticated OkHttp client (bearer token, no cookies, idempotency keys), and 401 sign-out.
+  - Release builds allow no cleartext; debug allows it only to local hosts. Backups are excluded, and `FLAG_SECURE` is set.
+  - A sign-in form and the Security & Governance Center (sections A–P), which shows only the actions the identity may take.
+- **Compose and CI.**
+  - Compose passes the new variables and adds a backup volume.
+  - CI runs the backend tests against a PostgreSQL service, and a new `security-scan` job runs bandit (with `.bandit-baseline.json`) and pip-audit.
+- **Tests.** 81 Phase 14 tests: unit, API and authz, governance and live-trading proof, recovery and backup, Hypothesis fuzz, and PostgreSQL migration. Seven Android JVM tests.
+
 ## 0.13.0 — 2026-12-09
 
 Phase 13: trading intelligence, the read-only MT5 bridge, paper trading and risk-governed simulated execution for Module 12 (see `docs/TRADING.md`). **Live trading stays hard-disabled, and there is no broker order path.** No new Python or Android dependency. The trading core imports no model provider.

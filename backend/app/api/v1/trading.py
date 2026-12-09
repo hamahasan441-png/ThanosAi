@@ -57,6 +57,25 @@ _BRIDGE_STATUS = {
     "not_paired": 403,
     "unknown_session": 409,
     "request_refused": 400,
+    # Signature v2 (Phase 14)
+    "stale_timestamp": 401,
+    "unknown_key": 401,
+    "revoked_key": 401,
+    "expired_key": 401,
+    "replay": 409,
+    "terminal_mismatch": 403,
+}
+# Bridge refusals that are security events (the detector table decides
+# when repeated events become an incident).
+_BRIDGE_EVENTS = {
+    "bad_signature": "invalid_signature",
+    "stale_timestamp": "invalid_signature",
+    "unknown_key": "invalid_signature",
+    "expired_key": "invalid_signature",
+    "revoked_key": "unexpected_terminal",
+    "terminal_mismatch": "unexpected_terminal",
+    "unknown_terminal": "unexpected_terminal",
+    "replay": "replay",
 }
 
 
@@ -278,8 +297,22 @@ async def mt5_bridge(request: Request) -> dict[str, Any]:
     _trusted(request, "MT5 bridge messages are")
     rt = _rt(request)
     body = await request.body()
-    with _guard():
-        return rt.bridge.ingest(body, request.headers.get("x-thanos-signature"))
+    try:
+        with _guard():
+            return rt.bridge.ingest(body, request.headers.get("x-thanos-signature"))
+    except AppError as exc:
+        kind = _BRIDGE_EVENTS.get(exc.code)
+        sec = getattr(request.app.state, "security", None)
+        if kind and sec is not None:
+            client = request.client.host if request.client else "unknown"
+            sec.record(
+                kind,
+                subject=f"mt5:{client}",
+                actor="bridge",
+                request_id=str(getattr(request.state, "request_id", "")),
+                detail={"code": exc.code},
+            )
+        raise
 
 
 @router.post("/mt5/connect")
@@ -780,8 +813,23 @@ def set_kill_switch(body: KillIn, request: Request) -> dict[str, Any]:
     actor = _trusted(request, CONTROL)
     rt = _rt(request)
     target = "*" if body.scope == "global" else body.target
+    if not body.engaged:
+        # Engaging is an operator action; releasing needs its own permission.
+        who = getattr(request.state, "principal", None)
+        if who is None or not who.can("trading:kill_release"):
+            raise AppError("forbidden", "releasing a kill switch needs trading:kill_release", 403)
     with _guard():
-        return rt.store.set_kill(body.scope, target, body.engaged, body.reason, f"api:{actor}")
+        out = rt.store.set_kill(body.scope, target, body.engaged, body.reason, f"api:{actor}")
+    sec = getattr(request.app.state, "security", None)
+    if sec is not None:
+        sec.record(
+            "kill_switch_change",
+            subject=f"trading:{body.scope}:{target}",
+            actor=str(actor),
+            detail={"engaged": body.engaged},
+            severity="medium" if not body.engaged else "low",
+        )
+    return out
 
 
 # ------------------------------------------------------------------ execution

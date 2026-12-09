@@ -301,7 +301,13 @@ def approvals(request: Request, pending: bool = False) -> dict[str, object]:
 @router.post("/approvals/{approval_id}")
 def decide(approval_id: str, body: DecisionIn, request: Request) -> dict[str, object]:
     with _guard():
-        return _engine(request).decide(approval_id, body.decision, body.approver)
+        who = getattr(request.state, "principal", None)
+        authed = who is not None and who.kind == "user"
+        approver = who.id if authed else body.approver
+        out = _engine(request).decide(approval_id, body.decision, approver)
+        if authed and isinstance(out, dict):
+            out["approver_authenticated"] = True
+        return out
 
 
 @router.get("/workspaces")

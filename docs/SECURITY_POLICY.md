@@ -9,14 +9,28 @@
 
 ## Permissions
 
-No user accounts and no RBAC exist yet. There is one implicit local operator. That is acceptable only while the API exposes health and readiness and does not mutate user data.
+Since Phase 14 (0.14.0), every route except `/health`, `/ready`, `POST /identity/login` and the non-production OpenAPI docs requires a bearer session or a service token, and a permission from `backend/app/security/rbac.py`. Roles:
 
-Future roles, not implemented:
+| Role | Can do |
+| --- | --- |
+| observer | Read research, agents, memory, web, engineering, workflows, trading and governance. No mutation. |
+| researcher | Observer, plus research and data work, model calls, agent runs, memory writes, web fetches, workflow runs, strategy registration and simulation. |
+| operator | Observer, plus workflow runs and approvals, paper trading, simulation, engaging trading and agent kill switches, security overview, incidents, and reading recovery. |
+| administrator | The operational permissions, including user management, audit, recovery runs and backups. Not the owner-only permissions. |
+| owner | Everything, including the owner-only permissions: `security:admin`, `governance:manage`, `trading:risk`, `trading:kill_release` and `trading:governance`. |
 
-- Owner: policy, secrets, live-trading arming
-- Operator: research and paper trading
-- Agent: tool calls inside an allowlist
-- Viewer: read-only
+Invariants that bind every role, the owner included:
+
+- **Live trading and orders:** nobody can enable live trading or place an order. No such permission or route exists.
+- **Audit:** nobody can disable or edit the audit trail.
+- **Self-change:** nobody can change their own role.
+- **Rank:** only the owner can grant a role at or above their own rank.
+- **Last owner:** the last active owner cannot be demoted or disabled.
+- **Service tokens:** they never hold `security:admin`, `identity:manage`, `governance:manage`, `trading:risk`, `trading:kill_release` or `engineering:approve`.
+
+Agents are not users. They are governed by `docs/PHASE14_AGENT_GOVERNANCE.md`.
+
+The per-route table is `docs/PHASE14_API_SECURITY_MATRIX.md`. A route without a policy is refused, and a test fails the build.
 
 ## Secrets
 
@@ -28,7 +42,7 @@ Future roles, not implemented:
 ## Isolation
 
 - Live trading is a startup error if enabled.
-- Android cleartext is debug-manifest only.
+- Android cleartext is allowed only in debug builds, and only to `10.0.2.2`, `localhost` and `127.0.0.1` (network security config).
 - The HTTP client refuses public `http://` URLs and URLs with usernames.
 - Redis in Compose is unauthenticated and unpublished. Production must set a password and a network policy before Redis is reachable.
 - Postgres is unpublished on the host. The password comes from `POSTGRES_PASSWORD`.
@@ -44,7 +58,7 @@ Future roles, not implemented:
 
 ## Rate limiting, SSRF, sandbox
 
-Rate limiting is not implemented. It is listed under Module 13 so it is not forgotten. Do not add a middleware that returns 200 and claims to rate-limit.
+Rate limiting is implemented since Phase 14: per client IP for unauthenticated requests (`THANOS_RATE_LIMIT_AUTH_PER_MINUTE`) and per identity (`THANOS_RATE_LIMIT_PER_MINUTE`). The counters are in process memory, so each API replica limits on its own. Put a shared limiter at the reverse proxy before running several replicas.
 
 SSRF refusal for `web.fetch` exists since Phase 06 (`docs/WEB_INTELLIGENCE.md`).
 
@@ -125,11 +139,31 @@ SSRF refusal for `web.fetch` exists since Phase 06 (`docs/WEB_INTELLIGENCE.md`).
   - Trade events, eligibility events, holdout access and messages are append-only. UPDATE and DELETE are refused.
   - Paper recovery replays deterministically from saved state and never invents positions.
 
+## Security and governance (Phase 14)
+
+- **Earlier phases.** The trusted-network notes in the Phase 07, 10, 11 and 12 sections above describe the state before Phase 14. Those routes now also need authentication and a permission. The trusted-network check now applies only to the MT5 bridge and to local development with `THANOS_AUTH_MODE=disabled`. An authenticated user with the right permission is trusted from any address.
+- **Fail closed.**
+  - `THANOS_AUTH_MODE=enforced` is the default, and production refuses `disabled`.
+  - Without a security database, enforced routes answer 503.
+  - A tampered agent policy row refuses the agent.
+  - Unconfigured backups answer `not_configured`.
+- **Secrets.**
+  - `THANOS_SECRET_KEYS` holds AES-256-GCM keys and is required in production. Generate a key with `python -m app.security.cli generate-key`.
+  - Rotation: add the new key first, call `POST /api/v1/security/keys/rewrap`, then remove the old key, but only once no retained backup needs it.
+  - Session and service tokens are stored as SHA-256 hashes. TOTP and MT5 key secrets are encrypted.
+  - One-time secrets are never stored in idempotency records.
+- **Never logged:** passwords, API keys, access tokens, HMAC keys, recovery codes, full provider payloads. Redaction applies to logs, audit summaries, incident evidence and outbound prompts. A test asserts it.
+- **MT5 bridge.** Signature v2 with per-terminal keys, a nonce and a time window. v1 (`THANOS_MT5_LEGACY_V1`) is refused in production.
+- **Android.** No secret is stored in the APK. The session token is encrypted with an AndroidKeyStore key. Release builds allow no cleartext, backups are excluded, and `FLAG_SECURE` is set.
+- **Self-healing.** Only allowlisted, idempotent, bounded actions can run (`docs/PHASE14_BACKUP_RECOVERY.md`). No action changes security, permissions, authentication, audit, code, installed software, trading rules or evidence, and none runs a shell.
+- **Incidents.** See `docs/PHASE14_INCIDENT_RESPONSE.md`. The notifier only writes to the log; connect a pager before relying on it.
+- **Threat model.** See `docs/PHASE14_THREAT_MODEL.md`.
+
 ## Recovery
 
-- Code: `git revert` the offending commit. Do not force-push `main` as a cleanup.
-- Database: no backup job exists. Before production data, add a documented dump and a restore drill. Phase 01 has no data to back up.
-- Secrets: rotate the environment value. Nothing in git should need rotation because of this phase.
+- **Code:** `git revert` the offending commit. Do not force-push `main` as a cleanup.
+- **Database:** encrypted backups with verification and isolated restore tests (`POST /api/v1/recovery/backups`). A real restore is a manual procedure (`docs/PHASE14_BACKUP_RECOVERY.md`) and is never an automatic action. Copy the backup volume off the host.
+- **Secrets:** rotate the environment value, and rewrap as described above. Nothing in git should need rotation because of this phase.
 
 ## Reporting
 

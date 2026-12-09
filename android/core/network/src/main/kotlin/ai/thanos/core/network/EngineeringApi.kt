@@ -225,7 +225,7 @@ internal val engineeringJson = Json { ignoreUnknownKeys = true }
 
 class RetrofitEngineeringApiFactory {
     fun create(baseUrl: String): EngineeringApi {
-        val client = OkHttpClient.Builder()
+        val client = secureClientBuilder()
             .callTimeout(Duration.ofSeconds(30))
             .build()
         val normalized = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"

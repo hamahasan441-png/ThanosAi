@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Debug only. Release does not set usesCleartextTraffic. -->
-    <application android:usesCleartextTraffic="true" />
+    <!-- Debug only. Cleartext is limited to the emulator host and loopback by
+         src/debug/res/xml/network_security_config.xml; release allows none. -->
 </manifest>

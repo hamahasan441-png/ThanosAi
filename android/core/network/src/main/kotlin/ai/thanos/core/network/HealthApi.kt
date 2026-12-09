@@ -37,7 +37,7 @@ internal fun validateBaseUrl(baseUrl: String) {
 
 class RetrofitHealthApiFactory {
     fun create(baseUrl: String): HealthApi {
-        val client = OkHttpClient.Builder()
+        val client = secureClientBuilder()
             .callTimeout(Duration.ofSeconds(10))
             .build()
         val normalized = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"

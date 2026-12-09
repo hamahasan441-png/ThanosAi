@@ -1,3 +1,4 @@
+0.14.0 adds Phase 14 (Module 13): zero-trust authentication and authorization on every route, the hash-chained audit trail, agent and trading governance, MT5 bridge signature v2 with per-terminal keys, incidents, the recovery registry, encrypted backups with restore tests, and the Android Security & Governance Center (A–P). Live trading stays hard-disabled. Local pytest: 441 passed, 1 skipped, with PostgreSQL 16. Local Gradle JVM tests and `:app:assembleDebug` passed; `:app:assembleRelease` NOT RUN (offline cache). Compose config rendered; image build NOT RUN (no Docker daemon). Device UI and a real MT5 terminal NOT RUN. Phase 15 was not started.
 0.13.0 adds Phase 13 (Module 12): paper trading, risk, the eligibility ladder and the read-only MT5 bridge. Live trading stays hard-disabled. Local pytest: 360 passed, 1 skipped, with PostgreSQL 16. Local Gradle JVM tests and `:app:assembleDebug` passed with the Trading Center. Four pre-declared rules on real BTC/ETH H1 were all rejected at purged CV. MQL5 compile and a real terminal NOT RUN. Compose NOT RUN. Phase 14 was not started.
 0.12.1 adds the AMQI X validation gates (purged CV, embargoed walk-forward, untouched-holdout confirmation and budget) and an experiment registry that records every study run, failed ones included, with reproduction. Local pytest: 333 passed, 1 skipped, with PostgreSQL 16. Android unchanged; Gradle not re-run. Compose NOT RUN.
 Phase 12 adds AMQI X (Module 11). Local pytest: 327 passed, 1 skipped, with PostgreSQL 16. Local Gradle JVM tests and `:app:assembleDebug` passed with Quant Lab section F. Real-data programs on Binance BTCUSDT/ETHUSDT H1 and Dukascopy EURUSD M1 recorded; no real-data finding reached `statistically_supported`. Narration against a live provider NOT RUN. Compose NOT RUN. Phase 13 was not started.
@@ -18,27 +19,28 @@ Phase 02 Android foundation added. Gradle was not run in the authoring environme
 
 # Development status
 
-Current line: Phase 13 trading (0.13.0). Module 12 is IMPLEMENTED (paper only). No module is VERIFIED.
+Current line: Phase 14 security and governance (0.14.0). Module 13 is IMPLEMENTED. No module is VERIFIED.
 
 | Area | Status | Evidence |
 | --- | --- | --- |
-| Backend tests | 360 passed, 1 skipped on Python 3.13 after Phase 13, with `THANOS_TEST_POSTGRES_URL` set | `cd backend && pytest -q` |
-| Workflows | Engine, worker, scheduler, events and API tested on SQLite, a real Redis server and PostgreSQL 16. Compose NOT RUN (no Docker daemon). No authentication | `backend/tests/test_phase10*.py`, `docs/WORKFLOW_ENGINE.md` |
+| Backend tests | 441 passed, 1 skipped on Python 3.13 after Phase 14, with `THANOS_TEST_POSTGRES_URL` set | `cd backend && pytest -q` |
+| Security (Phase 14) | Route policy for all 322 routes, enforcement, identity (sessions, MFA, lockout, service tokens), RBAC/ABAC, audit chain with PostgreSQL append-only triggers, incidents, agent governance, provider guard, trading governance, MT5 v2 keys, recovery registry, encrypted backups (81 tests in `backend/tests/test_phase14_*.py`, including Hypothesis fuzzing). External notifier, multi-replica limits and a real DR restore NOT RUN | `docs/PHASE14_VERIFICATION_REPORT.md` |
+| Workflows | Engine, worker, scheduler, events and API tested on SQLite, a real Redis server and PostgreSQL 16. Compose NOT RUN (no Docker daemon) | `backend/tests/test_phase10*.py`, `docs/WORKFLOW_ENGINE.md` |
 | AI gateway | Implemented, not live-tested | `POST /api/v1/ai/chat` returns 409 without a provider |
 | Agents | Control plane tested. LangGraph is not installed | `backend/tests/test_phase04.py` |
 | Memory | SQL store tested. Qdrant is not installed | `backend/tests/test_phase05.py` |
 | Web research | HTTP read and blocked search tested. No live provider call | `backend/tests/test_phase06.py` |
 | Engineering | Engine, API, and Docker sandbox tested. Model steps scripted; no live provider | `backend/tests/test_phase07.py` |
-| AMQI X | Director, engines, hypothesis lab, causal ladder, evolution, adversarial tests, time machine, synthetic calibration, knowledge store and API tested (`backend/tests/test_phase12.py`, 37 tests). Purged CV, embargoed walk-forward and holdout gates; every study run registered and reproducible (CP-017). Null calibration passed; real-data programs on BTC/ETH H1 and EURUSD M1. Narration with a live provider NOT RUN. Prompt truncated at 15.1. No authentication | `docs/AMQI_X.md` |
-| Trading | Packages, eligibility ladder, risk, portfolio, simulator, paper engine, journal, MT5 bridge protocol and API tested (`backend/tests/test_phase13.py`, 27 tests). Real BTC/ETH H1: four pre-declared rules rejected at purged CV. EA not compiled; no real MT5 terminal. Live trading hard-disabled. No authentication | `docs/TRADING.md` |
-| Quant lab | Providers, acquisition, quality, lineage, experiments, analytics and API tested (`backend/tests/test_phase11.py`, 20 tests). Real acquisitions: Binance BTCUSDT/ETHUSDT H1, Dukascopy EURUSD M1. No bid/ask or tick source; MT5 import tested on fixtures only. No authentication | `docs/QUANT_LAB.md` |
+| AMQI X | Director, engines, hypothesis lab, causal ladder, evolution, adversarial tests, time machine, synthetic calibration, knowledge store and API tested (`backend/tests/test_phase12.py`, 37 tests). Purged CV, embargoed walk-forward and holdout gates; every study run registered and reproducible (CP-017). Null calibration passed; real-data programs on BTC/ETH H1 and EURUSD M1. Narration with a live provider NOT RUN. Prompt truncated at 15.1 | `docs/AMQI_X.md` |
+| Trading | Packages, eligibility ladder, risk, portfolio, simulator, paper engine, journal, MT5 bridge protocol and API tested (`backend/tests/test_phase13.py`, 27 tests). Real BTC/ETH H1: four pre-declared rules rejected at purged CV. EA not compiled; no real MT5 terminal. Live trading hard-disabled | `docs/TRADING.md` |
+| Quant lab | Providers, acquisition, quality, lineage, experiments, analytics and API tested (`backend/tests/test_phase11.py`, 20 tests). Real acquisitions: Binance BTCUSDT/ETHUSDT H1, Dukascopy EURUSD M1. No bid/ask or tick source; MT5 import tested on fixtures only | `docs/QUANT_LAB.md` |
 | Discovery | Engine, loop, store and API tested on planted and random-walk synthetic data. Real-market run NOT RUN (HTTP 429) | `backend/tests/test_phase08.py` |
 | Chart intelligence | Detectors, ladder, hypotheses, orchestrator, API tested on synthetic data; one real run on BTCUSDT/ETHUSDT H1 (Binance public klines). XAUUSD/FX NOT RUN | `backend/tests/test_phase09.py`, `docs/CHART_INTELLIGENCE.md` |
 | Sandbox | Real Docker run: uid 65534, no network, read-only root | `test_docker_sandbox_isolation_for_real` (skips without Docker) |
-| Android | Local `:app:assembleDebug` and JVM tests (`:domain`, `:data`, `:core:network`) passed with Quant Lab (sections A–F, F = AMQI X), the Trading Center (A–S), Market Intelligence and Workflows (Gradle 8.14.3, JDK 17). Phase 13 CI not yet run | Not a device test. |
-| Migrations | Head is `0008_trading`. Upgrade and downgrade run on SQLite; `0005_workflows` through `0008_trading` also upgraded and downgraded on local PostgreSQL 16 | `backend/tests/test_migrations.py` |
-| Auth | Absent | `owner_id` is only a partition |
-| MT5 | Read-only telemetry bridge; orders denied | `mt5.orders`, `docs/MT5_BRIDGE_PROTOCOL.md` |
+| Android | Local `:app:assembleDebug` and JVM tests (`:domain`, `:data`, `:core:network`) passed with Quant Lab (sections A–F, F = AMQI X), the Trading Center (A–S), the Security Center (A–P), Market Intelligence and Workflows (Gradle 8.14.3, JDK 17). Keystore token storage, one authenticated client, release without cleartext. Release assemble NOT RUN offline | Not a device test. |
+| Migrations | Head is `0009_security` (upgrade from `0008` with data, downgrade and clean install tested on PostgreSQL 16). Before it, head was `0008_trading`. Upgrade and downgrade run on SQLite; `0005_workflows` through `0008_trading` also upgraded and downgraded on local PostgreSQL 16 | `backend/tests/test_migrations.py` |
+| Auth | Enforced by default on every route except `/health`, `/ready`, login and non-production docs. Production refuses `THANOS_AUTH_MODE=disabled` | `docs/PHASE14_SECURITY_ARCHITECTURE.md` |
+| MT5 | Read-only telemetry bridge; orders denied. Signature v2 with per-terminal keys, nonce and time window; v1 refused unless enabled outside production. EA not compiled; no real terminal | `mt5.orders`, `docs/MT5_BRIDGE_PROTOCOL.md` |
 
 Phase 01 local result, kept as history: `29 passed, 2 warnings in 0.72s` on Python 3.10.22. Do not quote that count as the current suite.
 

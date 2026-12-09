@@ -13,6 +13,22 @@ jobs:
   backend-tests:
     name: backend-tests
     runs-on: ubuntu-latest
+    # Real PostgreSQL for the migration, trigger and concurrency tests that
+    # skip without THANOS_TEST_POSTGRES_URL. Trust auth on the job network only.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: thanos
+          POSTGRES_DB: wftest
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U thanos -d wftest"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      THANOS_TEST_POSTGRES_URL: postgresql+psycopg://thanos@127.0.0.1:5432/wftest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -25,6 +41,23 @@ jobs:
       - name: Test
         working-directory: backend
         run: pytest -q
+
+  security-scan:
+    name: security-scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install backend and scanners
+        run: python -m pip install -e "./backend[dev]"
+      # The baseline holds five reviewed findings in the engineering sandbox
+      # (docs/PHASE14_VERIFICATION_REPORT.md). Any new medium or high finding fails.
+      - name: Static analysis (bandit)
+        run: bandit -q -r backend/app ai research -ll -b .bandit-baseline.json
+      - name: Dependency vulnerabilities (pip-audit)
+        run: pip-audit --skip-editable
 
   secret-scan:
     name: secret-scan

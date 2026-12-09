@@ -281,7 +281,7 @@ fun reportLines(report: IntelReportDto, maxChars: Int = 600): List<Pair<String, 
 class RetrofitIntelligenceApiFactory {
     fun create(baseUrl: String): IntelligenceApi {
         // Chart payloads and rankings are computed on request; allow a minute.
-        val client = OkHttpClient.Builder()
+        val client = secureClientBuilder()
             .callTimeout(Duration.ofSeconds(60))
             .build()
         val normalized = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"

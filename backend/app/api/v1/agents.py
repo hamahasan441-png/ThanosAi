@@ -141,7 +141,14 @@ def list_approvals(request: Request) -> dict[str, object]:
 @router.post("/approvals/{approval_id}")
 def decide_approval(approval_id: str, body: DecisionIn, request: Request) -> dict[str, object]:
     try:
-        approval = _engine(request).decide(approval_id, body.decision, body.approver)
+        who = getattr(request.state, "principal", None)
+        authed = who is not None and who.kind == "user"
+        approval = _engine(request).decide(
+            approval_id,
+            body.decision,
+            who.id if authed else body.approver,
+            authenticated=authed,
+        )
     except OrchestratorError as exc:
         _guard(exc)
         raise

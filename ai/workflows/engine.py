@@ -25,6 +25,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
+from ai.core.governance import GovernanceDenied, Governor
 from ai.workflows import events as bus
 from ai.workflows.context import (
     MAX_INPUT_BYTES,
@@ -139,9 +140,13 @@ class WorkflowEngine:
         clock: Any = time.time,
         rng: random.Random | None = None,
         lease_s: float = LEASE_S,
+        governor: Governor | None = None,
     ) -> None:
         self.store = store
         self.registry = registry
+        # Phase 14: every claim (first run, retry, resume, reassignment to
+        # another worker) asks the governor first; a denial fails the step.
+        self.governor = governor
         self.clock = clock
         self.rng = rng or random.Random()
         self.lease_s = lease_s
@@ -1355,6 +1360,30 @@ class WorkflowEngine:
                 )
                 self._outbox(s, "advance", ex.id)
                 return None
+            if self.governor is not None:
+                try:
+                    self.governor.check(
+                        f"task:{task.id}",
+                        "workflow.task",
+                        {
+                            "resource": f"{ex.id}/{row.step_id}",
+                            "run_id": ex.id,
+                            "step_id": row.step_id,
+                            "worker": worker[:80],
+                            "attempt": row.attempt + 1,
+                        },
+                    )
+                except GovernanceDenied as exc:
+                    self._fail_step(
+                        s,
+                        ex,
+                        row,
+                        "permission_denied",
+                        f"governance: {exc.code}: {exc.message}",
+                        worker,
+                    )
+                    self._outbox(s, "advance", ex.id)
+                    return None
             rows = {
                 r.step_id: r
                 for r in s.scalars(select(StepRow).where(StepRow.execution_id == ex.id)).all()

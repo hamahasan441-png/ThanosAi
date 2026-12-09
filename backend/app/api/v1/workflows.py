@@ -3,11 +3,12 @@
 Definitions are data: steps name registered tasks; no code, shell command or
 module path is accepted. Task steps run in the worker process, not here.
 
-There is no user authentication yet (Module 13). Approval decisions, step
-resolution and signal publishing are accepted only from loopback or from
-THANOS_WORKFLOW_TRUSTED_NETWORKS, and the approver name in the request is
-recorded as ``unauthenticated:<name>@<address>``: it identifies, it does not
-authenticate.
+Since Phase 14 every route needs an authenticated identity with the route's
+permission, and approvals and resolutions are recorded under that identity.
+With THANOS_AUTH_MODE=disabled (local development only) the Phase 10 rule
+remains: decisions are accepted only from loopback or
+THANOS_WORKFLOW_TRUSTED_NETWORKS, and the name in the request is recorded as
+``unauthenticated:<name>@<address>``: it identifies, it does not authenticate.
 """
 
 from __future__ import annotations
@@ -55,14 +56,27 @@ def _kick(rt: WorkflowRuntime, value: dict[str, Any]) -> dict[str, Any]:
 
 
 def _client(request: Request) -> str:
+    """The acting identity: the authenticated principal, else the address."""
+    principal = getattr(request.state, "principal", None)
+    if principal is not None and principal.kind not in ("insecure_dev", "anonymous"):
+        return principal.id
     return request.client.host if request.client else "unknown"
 
 
-def _trusted(
-    request: Request, what: str = "approvals and recovery decisions are"
-) -> str:
-    """Return the caller address when it may make a consequential decision."""
-    host = _client(request)
+def _trusted(request: Request, what: str = "approvals and recovery decisions are") -> str:
+    """Return who may make a consequential decision.
+
+    With authentication enforced (Phase 14) the route policy has already
+    authorized an identity, and that identity is the actor: the caller's
+    network address grants nothing. With authentication disabled (local
+    development and the legacy tests only) the Phase 10 loopback or
+    THANOS_WORKFLOW_TRUSTED_NETWORKS restriction still applies. The MT5
+    bridge is not a person: its HMAC signature authenticates each message,
+    and the network restriction stays as a second layer in every mode."""
+    principal = getattr(request.state, "principal", None)
+    if principal is not None and principal.kind not in ("insecure_dev", "anonymous", "bridge"):
+        return principal.id
+    host = request.client.host if request.client else "unknown"
     try:
         addr = ipaddress.ip_address(host)
     except ValueError as exc:
@@ -167,6 +181,17 @@ def system(request: Request) -> dict[str, Any]:
         "live_trading": "disabled",
         **status,
     }
+
+
+def _decider(request: Request, claimed: str) -> str:
+    """Who is recorded on an approval or resolution. An authenticated
+    principal is recorded as itself; the free-text name in the body is kept
+    only in local development, labelled unauthenticated with the address."""
+    who = _trusted(request)
+    principal = getattr(request.state, "principal", None)
+    if principal is not None and principal.kind not in ("insecure_dev", "anonymous", "bridge"):
+        return who
+    return f"unauthenticated:{claimed}@{who}"
 
 
 @router.get("/workflow-tasks")
@@ -286,7 +311,7 @@ def run_events(run_id: str, request: Request) -> dict[str, Any]:
 
 @router.post("/workflow-runs/{run_id}/steps/{step_id}/resolve")
 def resolve_step(run_id: str, step_id: str, body: ResolveIn, request: Request) -> dict[str, Any]:
-    host = _trusted(request)
+    actor = _decider(request, body.operator)
     with _guard():
         rt = _rt(request)
         return _kick(
@@ -295,7 +320,7 @@ def resolve_step(run_id: str, step_id: str, body: ResolveIn, request: Request) -
                 run_id,
                 step_id,
                 body.outcome,
-                f"unauthenticated:{body.operator}@{host}",
+                actor,
                 body.output,
                 body.note,
             ),
@@ -339,7 +364,7 @@ def get_approval(approval_id: str, request: Request) -> dict[str, Any]:
 def decide(approval_id: str, decision: str, body: DecisionIn, request: Request) -> dict[str, Any]:
     if decision not in ("approve", "reject"):
         raise AppError("unknown_action", "decision must be approve or reject", 404)
-    host = _trusted(request)
+    actor = _decider(request, body.approver)
     with _guard():
         rt = _rt(request)
         return _kick(
@@ -347,7 +372,7 @@ def decide(approval_id: str, decision: str, body: DecisionIn, request: Request) 
             rt.engine.decide(
                 approval_id,
                 decision,
-                f"unauthenticated:{body.approver}@{host}",
+                actor,
                 body.note,
                 body.action_hash,
             ),
