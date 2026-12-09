@@ -6,6 +6,7 @@ from app.api.v1.amqi import router as amqi_router
 from app.api.v1.discovery import router as discovery_router
 from app.api.v1.engineering import router as engineering_router
 from app.api.v1.health import router as health_router
+from app.api.v1.infinity import router as infinity_router
 from app.api.v1.intelligence import router as intelligence_router
 from app.api.v1.market import router as market_router
 from app.api.v1.memory import router as memory_router
@@ -28,6 +29,7 @@ api_router.include_router(intelligence_router, tags=["intelligence"])
 api_router.include_router(workflows_router, tags=["workflows"])
 api_router.include_router(quant_router, tags=["quant"])
 api_router.include_router(amqi_router, tags=["amqi"])
+api_router.include_router(infinity_router, tags=["infinity"])
 api_router.include_router(trading_router, tags=["trading"])
 for _r in security_routers:
     api_router.include_router(_r, tags=["security"])

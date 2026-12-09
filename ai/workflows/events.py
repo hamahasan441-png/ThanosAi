@@ -38,6 +38,7 @@ EVENT_TYPES: dict[str, tuple[str, ...]] = {
     "quant.dataset.registered": ("acquisition_id", "dataset_id", "dataset_version"),
     "quant.experiment.completed": ("experiment_id", "run_id", "status"),
     "amqi.program.finished": ("program_id", "status", "studies"),
+    "infinity.cycle.finished": ("cycle_id", "questions_run", "candidates"),
     "trading.paper.finished": ("account_id", "status"),
     "provider.unavailable": ("component", "reason"),
     "system.health.degraded": ("component", "reason"),

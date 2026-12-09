@@ -1,6 +1,6 @@
 # Project memory
 
-THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 09 adds chart intelligence and market learning (`research/intelligence/`, `/api/v1/intelligence`, Android Market Intelligence). Phase 08 adds the offline discovery engine (`research/discovery/`, `/api/v1/discovery`, Android Quant Lab). Phase 07 adds the software engineering engine (`ai/engineering/`, `/api/v1/engineering`). Phase 06 is a public HTTP read path; Playwright is not installed. Phase 13 adds paper trading and the read-only MT5 bridge (`research/trading/`, `/api/v1/trading`, Android Trading Center). Phase 14 adds zero-trust security and governance (`backend/app/security/`, six security APIs, Android Security Center). Do not start Phase 15 until the user sends that prompt.
+THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 09 adds chart intelligence and market learning (`research/intelligence/`, `/api/v1/intelligence`, Android Market Intelligence). Phase 08 adds the offline discovery engine (`research/discovery/`, `/api/v1/discovery`, Android Quant Lab). Phase 07 adds the software engineering engine (`ai/engineering/`, `/api/v1/engineering`). Phase 06 is a public HTTP read path; Playwright is not installed. Phase 13 adds paper trading and the read-only MT5 bridge (`research/trading/`, `/api/v1/trading`, Android Trading Center). Phase 14 adds zero-trust security and governance (`backend/app/security/`, six security APIs, Android Security Center). THANOS Infinity adds bounded scientific-discovery cycles over the AMQI X knowledge store (`research/infinity/`, `/api/v1/infinity`); its directive was truncated in section 12. Do not start Phase 15 until the user sends that prompt.
 
 ## Identity
 
@@ -92,6 +92,12 @@ THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 09 adds chart int
   - **Self-healing.** Only allowlisted, idempotent, bounded recovery actions may run, and none may change security, permissions, audit, code, trading rules or evidence. A real database restore stays manual.
   - **Backups.** Encrypted, verified, and restore-tested in a temporary database. Retention never removes the newest verified backup.
   - Migration head is `0009_security`.
+- THANOS Infinity rules (after Phase 14, from the "THANOS ∞" directive):
+  - **Reuse:** Infinity (`research/infinity/`, `/api/v1/infinity`, workflow `infinity.cycle`) writes to the AMQI X `KnowledgeStore`. New kinds and relations go into `KINDS` and `LINEAGE_RELATIONS`. Infinity has no tables and no migration of its own.
+  - **Evidence:** levels 0–2 only; the directive was truncated after LEVEL 2, so do not invent higher levels. A positive classification needs the method's own validation, cycle-wide BH, no passing negative control, and (for `reproduced` or `independently_validated`) a fixed-structure replication on another dataset. A cycle never assigns `robust_under_stress` or `economically_relevant`, and never writes `fact`.
+  - **Records:** a contradiction adds a record linking both claims; no conclusion is overwritten. "Novel" means novel to this store.
+  - **Meta-research:** may tune only registered search parameters. Validation thresholds are protected. Every adoption is a version; rollback adds a version. The allocation is a recommendation and is never applied automatically.
+  - **Boundaries:** no import of trading, broker, provider or security-policy code from `research/infinity/`.
 
 ## Validation remembered from Phase 01
 

@@ -73,6 +73,7 @@ class Capabilities:
     quant: Any | None = None  # app QuantRuntime (acquisitions, experiments)
     amqi: Any | None = None  # app AmqiRuntime (knowledge store, programs)
     trading: Any | None = None  # app TradingRuntime (paper accounts; no broker access)
+    infinity: Any | None = None  # app InfinityRuntime (discovery cycles; no provider)
 
 
 # ----------------------------------------------------------------- core
@@ -595,6 +596,33 @@ def _amqi_program(caps: Capabilities) -> Callable[..., Any]:
     return step
 
 
+# ------------------------------------------------------------- infinity
+def _infinity_cycle(caps: Capabilities) -> Callable[..., Completed]:
+    def step(ctx: ExecutionContext, inputs: dict[str, Any]) -> Completed:
+        rt = caps.infinity
+        assert rt is not None
+        from research.amqi_x.knowledge import KnowledgeError
+
+        try:
+            out = rt.cycle(
+                [str(d) for d in inputs["datasets"]],
+                max_questions=int(inputs.get("max_questions") or 4),
+                seed=int(inputs.get("seed") or 0),
+            )
+        except (KnowledgeError, ValueError) as exc:
+            raise TaskError("rejected", str(exc), code="infinity_cycle") from exc
+        summary = {
+            "cycle_id": out["cycle_id"],
+            "questions_run": out["questions_run"],
+            "candidates": out["candidates"],
+            "by_classification": out["by_classification"],
+            "seconds": out["seconds"],
+        }
+        return Completed(summary, (("infinity.cycle.finished", summary),))
+
+    return step
+
+
 # -------------------------------------------------------------- trading
 def _trading_paper(caps: Capabilities) -> Callable[..., Any]:
     def step(ctx: ExecutionContext, inputs: dict[str, Any], ref: Any = None) -> Any:
@@ -984,6 +1012,30 @@ def build_registry(caps: Capabilities) -> TaskRegistry:
             poll=program,
         ),
         caps.amqi is not None,
+    )
+    add(
+        TaskSpec(
+            id="infinity.cycle.run",
+            name="Run a THANOS Infinity discovery cycle",
+            description="One bounded discovery cycle over stored datasets (offline, no model "
+            "provider): questions, experiments, replication, knowledge-graph records.",
+            version="1",
+            capability="infinity",
+            input_schema={
+                "datasets": _f("array"),
+                "max_questions": _f("integer", required=False),
+                "seed": _f("integer", required=False),
+            },
+            output_schema={"cycle_id": _f("string"), "questions_run": _f("integer")},
+            permissions=("research_compute",),
+            timeout_s=120,
+            retryable=True,
+            idempotent=True,
+            approval_required=False,
+            external_access=(),
+            run=_infinity_cycle(caps),
+        ),
+        caps.infinity is not None,
     )
     paper = _trading_paper(caps)
     add(

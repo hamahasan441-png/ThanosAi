@@ -1,5 +1,11 @@
 # Next actions
 
+THANOS Infinity M1–M8 is on this branch (see `docs/INFINITY_NEXT_ACTIONS.md`). Next for Infinity:
+
+- Receive the rest of the directive after §12 "LEVEL 2 — INITIAL EXPERIMENT" before defining higher evidence levels.
+- Run a cycle against PostgreSQL and record it.
+- M9 onwards in `docs/INFINITY_MASTER_PLAN.md`: stress and cost checks, agents with separate validators, strategy evolution in research only.
+
 Phase 14 security and governance (0.14.0) is on this branch. Do not start Phase 15 until the user sends that prompt.
 
 Phase 14 follow-ups:

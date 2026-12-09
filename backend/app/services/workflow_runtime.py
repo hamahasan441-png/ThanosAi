@@ -38,6 +38,7 @@ from app.services.agent_runtime import GatewayCaller
 from app.services.amqi_runtime import build_amqi
 from app.services.discovery_runtime import build_discovery
 from app.services.engineering_runtime import build_engineering
+from app.services.infinity_runtime import build_infinity
 from app.services.memory_runtime import build_memory
 from app.services.quant_runtime import build_quant
 from app.services.trading_runtime import build_trading
@@ -86,6 +87,7 @@ def api_capabilities(settings: Settings, state: Any) -> Capabilities:
         quant=getattr(state, "quant", None),
         amqi=getattr(state, "amqi", None),
         trading=getattr(state, "trading", None),
+        infinity=getattr(state, "infinity", None),
     )
 
 
@@ -99,6 +101,7 @@ def worker_capabilities(settings: Settings) -> Capabilities:
             return build_engineering(settings, memory)
 
     discovery = build_discovery(settings)
+    amqi = build_amqi(settings, discovery)
     return Capabilities(
         agents=Orchestrator(RunStore(None), GatewayCaller(settings), Limits()),
         web=ResearchStore(router_from_key(key), fetch_page, None) if key else None,
@@ -107,8 +110,9 @@ def worker_capabilities(settings: Settings) -> Capabilities:
         engineering=engineering,
         discovery=discovery,
         quant=build_quant(settings, discovery),
-        amqi=build_amqi(settings, discovery),
+        amqi=amqi,
         trading=build_trading(settings, discovery),
+        infinity=build_infinity(settings, amqi),
     )
 
 

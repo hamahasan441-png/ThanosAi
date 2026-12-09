@@ -224,3 +224,12 @@ No live credential test is recorded. `GET /api/v1/ai/providers` sets `live_teste
 ## Dukascopy
 
 The archive rate-limits. A 429 is returned to the client as `market_data_unavailable`. The reader does not fill the gap with generated OHLC. One successful read of XAUUSD 2024-01-03 is recorded in `research/market_data/DUKASCOPY_CONTRACT.md`.
+
+## THANOS Infinity
+
+- The directive's §12 was received only up to "LEVEL 2 — INITIAL EXPERIMENT". Evidence levels above 2 are not defined, and no record claims one.
+- Infinity cycles were run on SQLite knowledge stores. Writing Infinity records into PostgreSQL was NOT RUN.
+- Real-data findings are volatility clustering, a known effect. Next-return equations were all rejected. Nothing is tradable, and no cycle assigns `robust_under_stress` or `economically_relevant`.
+- Novelty is relative to this knowledge store only, not to the literature.
+- Meta-research allocation is a recommendation; it does not change running cycles. Protected parameters (alpha, nulls, splits) cannot be tuned.
+- Agents (§11) and the compute universe (§8) beyond budgets and the CPU path are not built. See `docs/INFINITY_KNOWN_LIMITATIONS.md`.

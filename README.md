@@ -68,6 +68,8 @@ Phase 14 adds zero-trust security and governance (`backend/app/security/`, `docs
 - encrypted backups with restore tests;
 - the Android Security & Governance Center.
 
+THANOS Infinity (unreleased, M1–M8) adds an autonomous discovery cycle over the research data (`research/infinity/`, `/api/v1/infinity`, `docs/INFINITY_MASTER_PLAN.md`): information-theoretic scans, a dimension-checked equation lab, hypotheses with evidence levels, a knowledge graph that keeps contradictions, and meta-research. Findings are research records, never trading signals.
+
 After deploying, create the first owner inside the backend container with `python -m app.security.cli bootstrap-owner --username <name>`. The password is read from the terminal. Then sign in with `POST /api/v1/identity/login`.
 
 ## Local backend
@@ -101,4 +103,4 @@ The project is `android/`. JVM modules are `:domain` and `:core:network`. The UI
 
 ## Next phase
 
-Phase 14 is the current line. Phase 15 starts only when its prompt is sent. Read `AGENTS.md` and `NEXT_ACTIONS.md` before changing the repository.
+Phase 14 is the current line, with THANOS Infinity M1–M8 on top. Phase 15 starts only when its prompt is sent. Read `AGENTS.md` and `NEXT_ACTIONS.md` before changing the repository.

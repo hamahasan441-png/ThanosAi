@@ -1,5 +1,24 @@
 # Development journal
 
+## 2026-12-09 — THANOS Infinity M1–M8
+
+Continued on `ccr-f4dff11e-himdw7` after the Phase 14 commits. The THANOS ∞ directive arrived truncated in §12, after "LEVEL 2 — INITIAL EXPERIMENT". Only the received text was built; evidence levels stop at 2.
+
+The audit of Phases 08–14 (`docs/INFINITY_MASTER_PLAN.md`) showed the AMQI knowledge store, dataset store, trial ledger and workflow engine could carry the new work, so Infinity reuses them instead of adding tables.
+
+Built `research/infinity/` (information scans, equation lab, hypotheses, novelty, graph, meta-research, cycle engine), the runtime, a workflow and 11 routes.
+
+Defects found while testing and fixed in the same change:
+
+- Planted sparse and GP equations were missed and noise slipped through until the pipeline-level null and the tail refinement were added.
+- A planted transfer entropy was missed until the shift null used the Gaussian-tail refinement.
+- The workflow schema used FieldSpec keys that do not exist; validation moved into the runtime.
+- The cycle event type was missing from `EVENT_TYPES`.
+
+Real data: two cycles on Binance BTCUSDT and ETHUSDT H1, with replication on the other crypto pair and Dukascopy EURUSD M1. Volatility-clustering equations replicated across all three (a known effect, used as a positive control). Every next-return equation was rejected. No negative control passed. Nothing here is tradable.
+
+Verified here: ruff clean; `460 passed, 1 skipped, 1 warning in 273.32s (0:04:33)` with PostgreSQL 16; module registry ok. NOT RUN: Android Gradle (no Android change), Compose, Infinity records in PostgreSQL.
+
 ## 2026-12-09 — Phase 14 security, governance and self-healing
 
 Continued on `ccr-f4dff11e-himdw7` from `main` at `60252d5` (Phase 13 merged as PR #30). The audit before the work found:
