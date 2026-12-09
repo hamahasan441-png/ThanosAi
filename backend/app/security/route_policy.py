@@ -523,6 +523,25 @@ POLICY: dict[tuple[str, str], R] = {
         "authenticated", "research:write", "write", "heavy", True
     ),
     ("POST", "/amqi/narrate"): R("authenticated", "research:write", "write", "heavy", True),
+    ("GET", "/infinity/status"): R("authenticated", "research:read", "read", "default", False),
+    ("POST", "/infinity/cycles"): R("authenticated", "research:write", "write", "heavy", True),
+    ("GET", "/infinity/cycles"): R("authenticated", "research:read", "read", "default", False),
+    ("GET", "/infinity/questions"): R("authenticated", "research:read", "read", "default", False),
+    ("GET", "/infinity/hypotheses"): R("authenticated", "research:read", "read", "default", False),
+    ("GET", "/infinity/records/{record_id}"): R(
+        "authenticated", "research:read", "read", "default", False
+    ),
+    ("GET", "/infinity/search"): R("authenticated", "research:read", "read", "default", False),
+    ("GET", "/infinity/contradictions"): R(
+        "authenticated", "research:read", "read", "default", False
+    ),
+    ("GET", "/infinity/as-of"): R("authenticated", "research:read", "read", "default", False),
+    ("GET", "/infinity/meta/performance"): R(
+        "authenticated", "research:read", "read", "default", False
+    ),
+    ("POST", "/infinity/meta/allocation"): R(
+        "authenticated", "research:write", "compute", "default", True
+    ),
     ("GET", "/trading/status"): R("authenticated", "trading:read", "read", "default", False),
     ("GET", "/trading/mt5/status"): R("authenticated", "trading:read", "read", "default", False),
     ("POST", "/trading/mt5/bridge"): R("bridge", None, "write", "bridge", False),

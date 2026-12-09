@@ -74,6 +74,12 @@ class Settings(BaseSettings):
     amqi_max_studies: int = Field(default=20, ge=1, le=100)
     # Seconds of research per worker call; the workflow step timeout is 120 s.
     amqi_batch_seconds: float = Field(default=40.0, ge=5, le=90)
+    # THANOS Infinity: discovery cycles over the AMQI X knowledge store. One
+    # cycle is one worker call; questions start only while this budget lasts
+    # (the workflow step timeout is 120 s). Unanswered questions stay open
+    # for the next cycle, so cycles continue the agenda instead of repeating.
+    infinity_cycle_seconds: float = Field(default=45.0, ge=10, le=70)
+    infinity_max_rows: int = Field(default=20_000, ge=1_000, le=200_000)
     # Trading (Phase 13): paper trading, risk and the read-only MT5 bridge.
     # Without a bridge secret the bridge is not_configured and refuses every
     # message. The secret is shared with the MQL5 EA and never returned.

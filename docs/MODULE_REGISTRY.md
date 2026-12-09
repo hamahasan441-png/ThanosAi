@@ -234,6 +234,22 @@ Phase 12 builds the research core on those engines (`research/amqi_x/`, `/api/v1
 - the prompt was truncated at 15.1, so its later sections were not built;
 - no device test was run.
 
+THANOS Infinity extends this module (`research/infinity/`, `/api/v1/infinity`, workflow `infinity.cycle`; see `docs/INFINITY_ARCHITECTURE.md`). It adds:
+
+- hypotheses with 18 required fields and evidence levels 0–2;
+- information-theoretic discovery (MI and transfer entropy with shift nulls and FDR);
+- a mathematical lab (dimension-checked sparse regression and GP, a pipeline-level null, and fixed-structure replication);
+- novelty assessment;
+- a knowledge graph with epistemic statuses and contradiction records;
+- meta-research with protected validation parameters.
+
+It writes to the same knowledge store, and no migration was added. Real-data cycles on BTCUSDT and ETHUSDT H1, replicated on EURUSD M1, are recorded in CHECKPOINTS CP-020. It remains IMPLEMENTED, not VERIFIED:
+
+- the directive was truncated in section 12;
+- there is no section-12 verification suite on Infinity candidates;
+- there is no Android screen;
+- the 22 agents, the compute universe, strategy invention and code self-improvement are not built.
+
 ## MODULE 12 — Trading and MT5
 
 Status: IMPLEMENTED

@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased — THANOS Infinity M1–M8
+
+The first milestones of the THANOS ∞ directive (see `docs/INFINITY_MASTER_PLAN.md`). `APP_VERSION` stays 0.14.0. No migration; records go into the existing AMQI knowledge store. Live trading stays hard-disabled.
+
+- `research/infinity/`:
+  - `information.py`: Miller–Madow entropy, mutual information, conditional MI and transfer entropy, with circular-shift nulls and a BH-controlled scan that re-tests survivors on a later split.
+  - `mathlab.py`: dimension-checked sparse regression (STLSQ with the one-standard-error rule) and genetic programming, 60/20/20 splits, pipeline-level shift nulls, and `replicate()` with a fixed structure on another dataset.
+  - `hypothesis.py`: 18-field hypotheses, evidence levels 0–2 (the directive's text ends there), 10 classifications, the Sellke Bayes-factor bound, priority scoring and budgeted selection.
+  - `novelty.py`: a structural novelty archive (relative to this knowledge store only).
+  - `graph.py`: a knowledge graph over the AMQI store with epistemic statuses, automatic contradiction records that keep both sides, search, neighbourhood and as-of queries.
+  - `meta.py`: method performance, Thompson-sampling allocation (a recommendation only), versioned and reversible parameter experiments that refuse protected parameters (alpha, nulls, splits).
+  - `engine.py`: the discovery cycle — questions, experiments, a placebo feature, cycle-wide BH, negative controls, replication, novelty and records.
+- `research/amqi_x/knowledge.py`: six record kinds and five lineage relations.
+- Backend: `infinity_runtime.py`, the `infinity.cycle` workflow and task, 11 routes under `/api/v1/infinity` with route policies, and settings `THANOS_INFINITY_CYCLE_SECONDS` and `THANOS_INFINITY_MAX_ROWS`.
+- Tests: `backend/tests/test_infinity.py` (19 tests).
+- Docs: the 15 `docs/INFINITY_*.md` files.
+
 ## 0.14.0 — 2026-12-09
 
 Phase 14: zero-trust security, autonomous governance, reliability, adversarial defence and self-healing for Module 13 (see `docs/PHASE14_SECURITY_ARCHITECTURE.md`). **Live trading stays hard-disabled, and there is still no order path.** New Python dependency: `cryptography`. New dev tools: `hypothesis`, `bandit`, `pip-audit`.

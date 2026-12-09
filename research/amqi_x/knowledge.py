@@ -52,6 +52,13 @@ KINDS = (
     "challenge",
     "calibration",
     "report",
+    # THANOS Infinity (research/infinity): the scientific knowledge graph.
+    "research_question",
+    "equation",
+    "information_relation",
+    "method_run",
+    "contradiction",
+    "meta_experiment",
 )
 # Evidence grades reuse the Phase 09 ladder; descriptive records are not graded.
 GRADES = (
@@ -100,6 +107,12 @@ LINEAGE_RELATIONS = (
     "uses_dataset",
     "parent_strategy",
     "retires",
+    # THANOS Infinity: claims are never overwritten, they are related.
+    "contradicts",
+    "supports",
+    "replicates",
+    "similar_to",
+    "revises",
 )
 PROGRAM_STATES = ("queued", "running", "paused", "completed", "failed", "cancelled")
 PROGRAM_TRANSITIONS = {

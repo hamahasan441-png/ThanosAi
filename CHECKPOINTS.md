@@ -638,3 +638,36 @@ Phase 01 stops here.
 - **Recovery:** revert the Phase 14 commits. If `0009_security` was applied somewhere, first run `alembic downgrade 0008_trading` there. That drops the 18 `sec_*` tables, the audit chain and incidents included, so take an encrypted backup first if you need to keep them.
   - Reverting restores the Phase 13 behaviour, in which the API is unauthenticated. Keep it on a trusted network until the revert is itself replaced.
   - Android: revert the same commits. A stored session token simply becomes unused.
+
+## CP-020 — THANOS Infinity M1–M8 (unreleased)
+
+- Date: 2026-12-09
+- Parent: `bacfbd8` (Phase 14). Branch `ccr-f4dff11e-himdw7`.
+- **Scope:**
+  - `research/infinity/` (`information.py`, `mathlab.py`, `hypothesis.py`, `novelty.py`, `graph.py`, `meta.py`, `engine.py`);
+  - `research/amqi_x/knowledge.py` (six record kinds, five lineage relations);
+  - `backend/app/services/infinity_runtime.py`, `backend/app/api/v1/infinity.py` (11 routes), route policies and the security matrix rows, settings, the `infinity.cycle` workflow, task and event;
+  - `backend/tests/test_infinity.py` (19 tests);
+  - the 15 `docs/INFINITY_*.md` files and the recovery set.
+- **Ruff:** `ruff check backend ai scripts research` → `All checks passed!`
+- **Repository checks:** `module registry ok: 15 modules`.
+- **Backend tests** (local, Python 3.13, PostgreSQL 16):
+
+  | Command | Result |
+  | --- | --- |
+  | `THANOS_TEST_POSTGRES_URL=postgresql+psycopg://thanos@127.0.0.1:55432/wftest pytest -q` (in `backend/`) | `460 passed, 1 skipped, 1 warning in 273.32s (0:04:33)` |
+
+  The skip is the Phase 07 Docker sandbox test.
+- **Real-data run** (stored datasets: Binance BTCUSDT and ETHUSDT H1, 13,127 rows each; Dukascopy EURUSD M1, 17,280 rows):
+  - BTC cycle: 8 questions, 103 candidates; 60 statistically interesting, 32 rejected, 11 inconclusive; 0 of 12 negative controls passed.
+  - ETH cycle: 8 questions, 103 candidates; 58 statistically interesting, 33 rejected, 12 inconclusive; 0 of 12 negative controls passed.
+  - `next_range ≈ 0.0026 + 0.494·(absret + rv20)`: test R² 0.313 on BTC, replicated on ETH (0.307) and EURUSD (0.358). Volatility clustering, a known effect.
+  - Every `next_ret` equation was rejected. Nothing is tradable.
+  - Details: `docs/INFINITY_EXECUTION_STATUS.md`.
+- **NOT RUN:**
+  - Android Gradle (no Android change);
+  - Compose (no Docker daemon);
+  - Infinity records written to PostgreSQL;
+  - evidence levels above 2 (directive text truncated in §12);
+  - CI, which had not run on this commit at the time of writing.
+- **Recovery:** revert the Infinity commit. There is no migration. Infinity records already written to a knowledge store stay there as ordinary append-only records; the reverted code no longer reads them.

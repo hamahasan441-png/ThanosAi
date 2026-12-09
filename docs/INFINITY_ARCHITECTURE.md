@@ -1,0 +1,79 @@
+# THANOS Infinity: architecture
+
+THANOS Infinity is the scientific-discovery layer of THANOS AI. It sits on the research stack built in Phases 08–14 and does not replace any of it. This file describes what exists in the code today. Planned parts are listed in `docs/INFINITY_MASTER_PLAN.md`, and none of them is described here as present.
+
+## Layers
+
+```mermaid
+flowchart TB
+  subgraph Data["Data (Phase 08 / 11)"]
+    DS["DatasetStore<br/>versioned bars + quality"]
+    ACQ["Acquisition<br/>Binance, Dukascopy"]
+  end
+  subgraph Store["Knowledge substrate (Phase 12)"]
+    KS["KnowledgeStore<br/>append-only records, lineage,<br/>trials, decisions"]
+    NEG["Phase 08 negative knowledge"]
+  end
+  subgraph Infinity["research/infinity"]
+    HY["hypothesis.py<br/>18-field spec, levels 0–2,<br/>classifications, priority, Bayes bound"]
+    INF["information.py<br/>MI, TE, shift nulls, BH"]
+    ML["mathlab.py<br/>dimensions, STLSQ, GP,<br/>pipeline null, replication"]
+    NOV["novelty.py<br/>syntax, structure, behaviour"]
+    GR["graph.py<br/>epistemic status, claims,<br/>contradictions, search, as-of"]
+    META["meta.py<br/>method registry, performance,<br/>allocation, meta-experiments"]
+    ENG["engine.py<br/>bounded discovery cycle"]
+  end
+  subgraph Run["Execution (Phase 10)"]
+    WF["workflow infinity.cycle<br/>task infinity.cycle.run"]
+    API["/api/v1/infinity<br/>11 routes, Phase 14 policy"]
+  end
+  ACQ --> DS --> ENG
+  ENG --> HY & INF & ML & NOV
+  ENG --> GR --> KS
+  ENG --> META --> KS
+  KS --> NEG
+  API --> WF --> ENG
+  API --> GR & META
+```
+
+## Modules
+
+| File | Responsibility | Depends on |
+| --- | --- | --- |
+| `research/infinity/hypothesis.py` | The 18-field hypothesis contract, evidence levels 0–2, the ten discovery classifications, priority scoring, budgeted selection, question generation, and the Sellke–Bayarri–Berger bound on belief | standard library |
+| `research/infinity/information.py` | Mutual information and transfer entropy (plug-in estimator with the Miller–Madow correction), circular-shift nulls, Benjamini–Hochberg control, and one re-test on a later split | `research.discovery.stats` |
+| `research/infinity/mathlab.py` | Physical dimensions, sparse model discovery (STLSQ), genetic programming, the pipeline-level null control, coefficient stability, and fixed-structure replication | NumPy |
+| `research/infinity/novelty.py` | Canonical forms, operator skeletons, behavioural similarity, and an archive of previous results | `mathlab` |
+| `research/infinity/graph.py` | The knowledge graph over the AMQI X store: epistemic statuses, claim keys, contradiction records, neighbourhood, search, as-of views | `research.amqi_x.knowledge` |
+| `research/infinity/meta.py` | Method registry, run records, performance posteriors, the allocation recommendation, meta-experiments with protected parameters, and rollback | `research.amqi_x.knowledge` |
+| `research/infinity/engine.py` | One bounded discovery cycle, from questions to records | all of the above, `research.discovery.features` |
+| `backend/app/services/infinity_runtime.py` | Wiring and the `infinity.cycle` workflow | AMQI X runtime |
+| `backend/app/api/v1/infinity.py` | HTTP API | runtime, graph, meta |
+| `ai/workflows/adapters.py` (`infinity.cycle.run`) | Runs a cycle in the worker | runtime |
+
+## Persistence
+
+Infinity adds no tables and no migration. It writes to the AMQI X tables, which Alembic `0007_amqi` creates on PostgreSQL. The `kind` and `relation` columns are free strings without CHECK constraints, so the new kinds need no schema change. The new kinds are `research_question`, `equation`, `information_relation`, `method_run`, `contradiction` and `meta_experiment`. The new relations are `contradicts`, `supports`, `replicates`, `similar_to` and `revises`. The vocabulary is enforced in `KnowledgeStore` (`KINDS`, `LINEAGE_RELATIONS`).
+
+Records are immutable: SQLAlchemy listeners refuse UPDATE and DELETE. Each record carries a SHA-256 hash of its body, which `KnowledgeStore.verify` checks. A record is idempotent on (kind, configuration hash), so a retried cycle writes nothing twice.
+
+## Execution and budgets
+
+- A cycle is one call of the worker task `infinity.cycle.run`, inside the 120-second workflow step timeout.
+- A cycle starts a question only while `THANOS_INFINITY_CYCLE_SECONDS` (10–70 s, default 45) remains. A question that has started runs to completion.
+- Questions are selected under a cost budget and a count budget (`hypothesis.select`).
+- A question that was already asked is skipped. The next cycle therefore continues the agenda rather than repeating it, and a retry after a timeout does not duplicate work.
+- Only the most recent `THANOS_INFINITY_MAX_ROWS` bars of each dataset are used.
+- Everything runs on the CPU with NumPy. Nothing assumes a GPU.
+
+The full compute universe of section 8 is not built: per-job CPU, RAM and GPU quotas, worker isolation per job, and parallel scheduling across workers. Today's guarantees are the Phase 10 queue (claims, leases, retries, idempotency keys and dead letters) plus the budgets above.
+
+## What it does not touch
+
+Infinity has no code path to:
+
+- orders, broker accounts or the MT5 bridge;
+- security policy, RBAC, agent grants or the route policy;
+- model providers.
+
+`meta.py` can change only the search parameters registered as tunable. The validation parameters are protected and refused. See `docs/INFINITY_SECURITY_GOVERNANCE.md`.
