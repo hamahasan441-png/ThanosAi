@@ -620,6 +620,31 @@ class ResearchStore:
                 for r in s.scalars(q)
             ]
 
+    def experiment(self, experiment_id: str) -> dict[str, Any] | None:
+        with Session(self.engine) as s:
+            r = s.get(ExperimentRow, experiment_id)
+            if r is None:
+                return None
+            return {
+                "id": r.id,
+                "kind": r.kind,
+                "subject": r.subject,
+                "dataset": r.dataset,
+                "dataset_hash": r.dataset_hash,
+                "series": r.series,
+                "split": json.loads(r.split),
+                "params": json.loads(r.params),
+                "seed": r.seed,
+                "code_version": r.code_version,
+                "model": json.loads(r.model),
+                "metrics": json.loads(r.metrics),
+                "verdict": r.verdict,
+                "reasons": json.loads(r.reasons),
+                "record_hash": r.record_hash,
+                "agent": r.agent,
+                "created_at": r.created_at,
+            }
+
     def verify_experiment(self, experiment_id: str) -> bool:
         """Recompute the content hash; False means the row was altered outside the ORM."""
         with Session(self.engine) as s:

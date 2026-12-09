@@ -2,7 +2,7 @@
 
 Reads are open like the other research APIs. Controls that start long
 computation or write data (programs and their pause/resume/cancel, saving a
-synthetic dataset) are accepted only from loopback or
+synthetic dataset, reproducing a registered experiment) are accepted only from loopback or
 THANOS_WORKFLOW_TRUSTED_NETWORKS until authentication exists (Module 13).
 Programs run in the Phase 10 worker through the built-in workflow
 ``amqi.program``.
@@ -495,6 +495,47 @@ def calibration(request: Request, limit: int = Query(default=10, ge=1, le=50)) -
         ],
         "how_to_run": "POST /amqi/programs with calibrate=true",
     }
+
+
+# ------------------------------------------------------------- experiments
+@router.get("/experiments")
+def experiments(
+    request: Request,
+    study: str | None = Query(default=None, max_length=32),
+    limit: int = Query(default=50, ge=1, le=200),
+) -> dict[str, Any]:
+    """Every study run, completed or failed, from the Phase 08 registry."""
+    rt = _rt(request)
+    return {"experiments": director.experiments(rt.store, study=study, limit=limit)}
+
+
+@router.get("/experiments/{experiment_id}")
+def experiment(request: Request, experiment_id: str) -> dict[str, Any]:
+    rt = _rt(request)
+    neg = rt.store.negative
+    exp = neg.experiment(experiment_id) if neg is not None else None
+    if exp is None or exp["kind"] not in (director.EXPERIMENT_KIND, director.REPRODUCTION_KIND):
+        raise AppError("unknown_experiment", f"no AMQI X experiment {experiment_id}", 404)
+    return {
+        **exp,
+        "integrity": neg.verify_experiment(experiment_id),
+        "reproductions": [
+            r
+            for r in neg.experiments(subject=f"reproduce:{experiment_id}", limit=20)
+            if r["kind"] == director.REPRODUCTION_KIND
+        ],
+    }
+
+
+@router.post("/experiments/{experiment_id}/reproduce")
+def reproduce_experiment(request: Request, experiment_id: str) -> dict[str, Any]:
+    """Re-run one registered study against the knowledge state it started
+    from and record whether the result hash matches. Runs in the request
+    (one study, bounded by the study's own size limits)."""
+    _trusted(request, CONTROL)
+    rt = _rt(request)
+    with _guard():
+        return director.reproduce(rt.store, experiment_id, rt.load, others=rt.others)
 
 
 # ---------------------------------------------------------------- narrate

@@ -214,7 +214,9 @@ Purpose: an offline market scientist. It includes:
 - a causal ladder, cross-market and MTF studies;
 - multi-objective strategy discovery (candidates only);
 - adversarial tests, a historical time machine and a synthetic universe;
-- an immutable knowledge library with provenance.
+- an immutable knowledge library with provenance;
+- purged CV, embargoed walk-forward and an untouched-holdout gate on grades;
+- every study run (failed ones included) in the Phase 08 experiment registry, with reproduction.
 
 Research needs no model provider; a model may only narrate. See `docs/AMQI_X.md` and `research/amqi_x/BOUNDARIES.md`.
 
@@ -234,15 +236,35 @@ Phase 12 builds the research core on those engines (`research/amqi_x/`, `/api/v1
 
 ## MODULE 12 — Trading and MT5
 
-Status: DESIGNED
+Status: IMPLEMENTED
 
-Purpose: MT5 bridge, paper trading, risk controls, and a live execution adapter that stays disabled until authorization, risk limits, and independent validation exist.
+Purpose: paper trading only. Strategy packages with a validation ladder; a read-only MT5 bridge; paper trading on simulated fills; risk controls, portfolio exposure, a kill switch and an append-only journal. A live execution adapter stays out of the build until authorization, risk limits and independent validation exist.
 
-Depends on: Module 10, Module 11, Module 13.
+Depends on: Module 10 (datasets, backtests), Module 11 (rigor helpers), Module 09 (paper accounts run as workflows), Module 13.
 
 Phase: 13
 
-Phase 01 hard-disables `THANOS_LIVE_TRADING_ENABLED`. The process refuses to start if it is true. There is no order path. Phase 09's `research_context` is advisory only: `consume(..., mode="live")` raises `LivePromotionRefused`, and `production_eligible` needs a named human approval plus non-synthetic data. That approval permits only an integration review. No MT5 EA, ONNX model or Telegram bot exists in this repository.
+Phase 01 hard-disables `THANOS_LIVE_TRADING_ENABLED`. The process refuses to start if it is true. There is no order path. Phase 09's `research_context` is advisory only: `consume(..., mode="live")` raises `LivePromotionRefused`, and `production_eligible` needs a named human approval plus non-synthetic data. That approval permits only an integration review.
+
+Phase 13 builds, as described in `docs/TRADING.md`:
+
+- `research/trading/`;
+- the read-only MQL5 EA `research/trading/mql5/ThanosBridge.mq5` (no order calls) with `docs/MT5_BRIDGE_PROTOCOL.md`;
+- `/api/v1/trading` (46 routes);
+- Alembic `0008_trading`;
+- the workflow task `trading.paper.run` with the new `paper_trading` permission;
+- the Android Trading Center (sections A–S).
+
+The eligibility ladder ends at `human_review_required`, and no state permits live orders. Real Binance H1 data: four pre-declared rules were all rejected at purged CV (CHECKPOINTS CP-018).
+
+Status is IMPLEMENTED, not VERIFIED:
+
+- the EA was never compiled, and no real MT5 terminal has connected;
+- there is no authentication (trusted networks only);
+- no device test was run;
+- the prompt was truncated in §13.
+
+No ONNX model or Telegram bot exists in this repository.
 
 ## MODULE 13 — Security
 

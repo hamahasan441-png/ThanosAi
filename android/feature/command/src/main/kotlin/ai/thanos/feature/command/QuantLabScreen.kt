@@ -179,6 +179,7 @@ fun QuantLabScreen(
     onStartCycle: () -> Unit,
     onRefresh: () -> Unit,
     onOpenIntelligence: () -> Unit = {},
+    onOpenTrading: () -> Unit = {},
     actions: QuantWorkspaceActions = QuantWorkspaceActions(),
 ) {
     Column(
@@ -208,6 +209,7 @@ fun QuantLabScreen(
             OutlinedButton(onClick = onCreateDemo) { Text("Synthetic demo data") }
             OutlinedButton(onClick = onOpenIntelligence) { Text("Market Intelligence") }
         }
+        OutlinedButton(onClick = onOpenTrading) { Text("Trading Center (paper only)") }
         state.datasets.forEach { ds ->
             TextButton(onClick = { onSelect(ds) }) {
                 Text((if (ds == state.selected) "> " else "") + ds.label)

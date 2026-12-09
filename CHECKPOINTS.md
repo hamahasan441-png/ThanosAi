@@ -468,3 +468,115 @@ Phase 01 stops here.
 - Recovery: revert the Phase 12 commit.
   - If `0007_amqi` was applied, run `alembic downgrade 0006_quant` first. It drops only the `amqi_*` tables.
   - Rejections that AMQI X mirrored into the Phase 08 negative-knowledge table carry the tag `amqi_x`. They stay after a downgrade, as ordinary negative records.
+
+## CP-017 — AMQI X validation gates and experiment registry (0.12.1)
+
+- Date: 2026-12-09
+- Parent: `b2b76c9` (CP-016, same branch, PR #29).
+- Scope:
+  - `research/amqi_x/study.py`: purged k-fold of the selection procedure, embargoed frozen-rule walk-forward, holdout budget refusal and confirmation gate;
+  - `research/amqi_x/hypothesis_lab.py`: per-fold threshold refit;
+  - `research/amqi_x/genome.py`: novelty reads only the research region;
+  - `research/amqi_x/knowledge.py`: `holdout_seen`, `snapshot`;
+  - `research/amqi_x/director.py`: registers every study run, failed ones included, and adds `reproduce`;
+  - `research/discovery/store.py`: `ResearchStore.experiment`;
+  - three routes in `backend/app/api/v1/amqi.py`;
+  - six tests in `backend/tests/test_phase12.py`;
+  - docs.
+- No migration: the registry is the Phase 08 `research_experiments` table. No new dependency. Android was not changed.
+- Ruff: `ruff check backend ai scripts research` → `All checks passed!`
+- Repository checks: `secret scan clean`, `module registry ok: 15 modules`, `android structure present (12 paths)`.
+- Backend tests (local, Python 3.13):
+
+  | Command | Result |
+  | --- | --- |
+  | `THANOS_TEST_POSTGRES_URL=postgresql+psycopg://thanos@127.0.0.1:55432/wftest pytest -q` (in `backend/`) | `333 passed, 1 skipped, 1 warning in 128.85s (0:02:08)` |
+  | `tests/test_phase12.py tests/test_migrations.py` with the same URL | `38 passed, 1 warning in 44.25s` |
+
+  The skip is the Phase 07 Docker sandbox test.
+- What the new tests show:
+  - **Purged CV:** a planted edge passes, and noise fails. The refit callback runs once per fold, and its training mask never contains the fold or the embargo on either side.
+  - **Walk-forward:** a planted edge passes. The windows are separated by exactly the embargo, and each counts only events whose outcome ends inside it. The wrong sign fails, noise fails, and a short region is `not_applicable`.
+  - **Holdout:** past 25 configurations, a new configuration gets `budget_exhausted` and is neither read nor counted. A configuration that already read it may read it again without adding to the count.
+  - `evaluate` reports both gates, and a random walk stays below `out_of_sample_validated`.
+  - **Registry:** a program with one planted failing study registers both runs: `done` and `failed`, with the error and the bar digest, both rows hash-verified.
+  - **Reproduction:** `reproduce` returns `reproduced` for the done run and for the failure. The original store gains no records. A different dataset gives `data_changed`, and a different code version gives `code_changed`. All 5 reproductions are registered.
+  - **API:** list, detail (integrity and reproductions), 403 from an untrusted client, 200 `reproduced` locally, 404 and 409 for an unknown id.
+- **Positive control after the gates** (measured while building them; the synthetic test is unchanged): a planted 0.3 ATR edge on a 4000-bar walk gives 9 `walk_forward_validated` and 7 `out_of_sample_validated`; on 12000 bars, 21 `walk_forward_validated`.
+- **Real-data re-run** (2026-12-09): the same three stored datasets as CP-016 (BTCUSDT and ETHUSDT H1, EURUSD M1), an empty knowledge store, through the API and a Phase 10 worker.
+  - 26 of 26 studies in 63 s. The grade counts are identical to the CP-016 second program; the best is `preliminary`.
+  - No record reached `statistically_supported`, so the new gates had nothing to act on in this data.
+  - The calibration program passed: 992 tests, 0 false out-of-sample findings, positive control detected (18 of 60).
+  - `GET /amqi/experiments`: 48 study runs registered (26 from the program, 22 from the calibration program), all `done`. No study failed in this run, so failed-run registration on real data was not exercised; it is covered by the test above.
+  - `POST /experiments/{id}/reproduce` on 6 of them (hypotheses, grammar and evolution across the three datasets): 6 `reproduced`, 1.5–4.7 s each.
+  - The code version recorded was `b2b76c999245` with uncommitted changes on top. `reproduce` compares commits, not working trees (`KNOWN_ISSUES.md`).
+- NOT RUN:
+  - Gradle, because Android was not changed;
+  - `docker compose`, because there is no Docker daemon;
+  - CI, which had not run on this commit at the time of writing.
+- Recovery: revert this commit. There is no migration. Rows it wrote to `research_experiments` (kinds `amqi_x.study` and `amqi_x.reproduction`) stay as ordinary experiment rows.
+
+## CP-018 — Phase 13 trading, MT5 bridge and paper trading (0.13.0)
+
+- Date: 2026-12-09
+- Parent: `0735e55` (CP-017). Branch `ccr-f4dff11e-himdw7`. PR #29 was squash-merged as `87090a6` before CP-017 was pushed, so CP-017 and CP-018 reach main together in the next PR.
+- Scope:
+  - `research/trading/` (11 modules) and the MQL5 EA;
+  - `backend/app/services/{trading,mt5,risk}_runtime.py` and `backend/app/api/v1/trading.py` (46 routes);
+  - settings, `main.py`, `router.py`, `workflow_runtime.py`;
+  - `ai/workflows` (permission `paper_trading`, task `trading.paper.run`, event `trading.paper.finished`);
+  - migration `0008_trading` (12 tables);
+  - `backend/tests/test_phase13.py` (27 tests);
+  - Android `TradingApi.kt`, `TradingApiTest.kt` (11 tests), `TradingCenterScreen.kt`, `TradingCenterViewModel.kt`, the `trading` route and the Quant Lab button;
+  - docs `TRADING.md` and `MT5_BRIDGE_PROTOCOL.md`.
+- Ruff: `ruff check backend ai scripts research` → `All checks passed!`
+- Repository checks: `secret scan clean: .`, `module registry ok: 15 modules`, `android structure present (12 paths)`.
+- Backend tests (local, Python 3.13, PostgreSQL 16):
+
+  | Command | Result |
+  | --- | --- |
+  | `THANOS_TEST_POSTGRES_URL=postgresql+psycopg://thanos@127.0.0.1:55432/wftest pytest -q` (in `backend/`) | `360 passed, 1 skipped, 1 warning in 184.33s (0:03:04)` |
+  | `tests/test_phase13.py tests/test_migrations.py` with the same URL | `28 passed, 1 warning in 33.58s` |
+
+  The skip is the Phase 07 Docker sandbox test (`docker daemon or sandbox image unavailable`).
+- Android (local, Gradle offline, JDK 17): `:domain:test :core:network:test :app:assembleDebug` exit 0. JVM tests: 44 in `:core:network` (11 new in `TradingApiTest`) and 2 in `:domain`, 0 failures. The debug APK was built. This is not a device test.
+- What the new tests show:
+  - **Settings:** live trading still refuses to start; a short bridge secret is refused; a blank one is unset; the secret never appears in `repr` or a dump.
+  - **Contracts:** a package carrying code, a URL, missing limits, missing limitations or unsupported capabilities is refused, and the version is the body hash.
+  - **Risk:** a missing profile, a missing limit or stale data rejects, and every check is reported. Unknown correlations count as full.
+  - **Simulator:** the stop wins when both levels are in one candle, and a gap fills at the open.
+  - **Records:** append-only rows refuse UPDATE and DELETE, and journal tampering is detected.
+  - **Bridge:** it refuses without a secret, with a bad signature, or before pairing. Duplicates, reorders, gaps (7) and stale messages are counted, and the time basis is recorded. The EA source has no `OrderSend` or `CTrade`.
+  - **Positive control:** a planted hour edge reaches `paper_eligible` and replays as `reproduced`. Noise fails at purged CV and its holdout is never read. A regime break (`edge_until=5000`) gives `holdout_failed`, and a retuned version is then refused on that holdout.
+  - **Provenance:** synthetic or mismatched provenance is rejected.
+  - **Paper:**
+    - the trades hash is identical across batch sizes;
+    - crash recovery gives the same trades;
+    - pause, stop, halt and the kill switch flatten the account;
+    - the look-ahead guard halts a non-causal rule;
+    - review refuses to promote replayed bars.
+  - **Workflow:** the task needs `paper_trading`, and `trading` and `order_execution` stay forbidden.
+  - **API:** `not_configured` without a data path; 403 from an untrusted client. End to end: bridge, strategy, evaluate, paper run through a worker, aggregate routes, simulate, kill switch and journal, with no secret in any response.
+  - **Migrations:** `0008_trading` upgrades and downgrades on PostgreSQL 16 (test). On SQLite, `alembic upgrade head`, `downgrade 0007_amqi`, `upgrade head` and `downgrade base` were run by hand and succeeded; no SQLite test covers it.
+- **Real data** (2026-12-09, scratch copy of the CP-016 store): four rules declared before any result was seen, on Binance BTCUSDT and ETHUSDT H1 (13,127 bars each). Discovery used the first 60 %; the reserved holdout is the tail. Specs were operator-declared; costs were about 1 bp spread plus 0.1 % commission per side.
+
+  | Rule | Symbol | Pooled CV mean R | p (one-sided) | State |
+  | --- | --- | --- | --- | --- |
+  | RSI(14) < 30 | BTCUSDT | −0.420 | 0.9999 | rejected at purged CV |
+  | close > EMA200 and z20 < −1.5 | BTCUSDT | +0.056 | 0.33 | rejected at purged CV |
+  | RSI(14) < 30 | ETHUSDT | −0.120 | 0.86 | rejected at purged CV |
+  | close > EMA200 and z20 < −1.5 | ETHUSDT | −0.196 | 0.94 | rejected at purged CV |
+
+  - All four reproduced, with identical result hashes.
+  - Both holdout reservations are `untouched`.
+  - No strategy was paper-eligible, so no real-data paper account was run.
+  - EURUSD M1 was not evaluated.
+- NOT RUN:
+  - MQL5 compile (no MetaEditor here);
+  - a real MT5 terminal: the bridge was exercised only by a Python test terminal that speaks the protocol;
+  - `docker compose` (no Docker daemon);
+  - a device test;
+  - `0008_trading` on a deployment database;
+  - CI, which had not run on this commit at the time of writing.
+- Recovery: revert this commit. If `0008_trading` was applied somewhere, run `alembic downgrade 0007_amqi` there first, which drops the 12 `trading_*` tables. Experiment rows of kind `trading.validation` in `research_experiments`, and `mt5.*` dataset versions, stay as ordinary rows and files.
+

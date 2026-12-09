@@ -264,13 +264,14 @@ def similar(target: dict[str, float | None], library: list[dict[str, Any]], top:
 
 
 def novelty(ctx: StudyContext, genome: dict[str, Any]) -> dict[str, Any]:
-    """Is the newest window of the full dataset unlike every regime seen in
-    the research region? Uses only bars up to the dataset end."""
+    """Is the newest window of the research region unlike the regimes found
+    before it? The final holdout is not described: it stays untouched."""
     reg = genome.get("regimes") or {}
     if not reg.get("available"):
         return {"available": False}
     w = genome["window"]
-    latest = vector(ctx.bars.slice(max(0, len(ctx.bars) - w), len(ctx.bars)))
+    bars = ctx.research
+    latest = vector(bars.slice(max(0, len(bars) - w), len(bars)))
     cols = reg["features_used"]
     if any(latest.get(c) is None for c in cols):
         return {"available": False, "reason": "latest window lacks features"}

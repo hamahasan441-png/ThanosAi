@@ -93,13 +93,33 @@ The red checks on the open Dependabot PRs were not compile failures in the Phase
   - `0004_intelligence` has run upgrade, downgrade and model parity on SQLite only. Postgres: NOT RUN.
   - Android: `:core:network:test`, `:domain:test` and `:app:assembleDebug` passed locally. No device test. CI had not run on the Phase 09 commits when this was written.
 
+## Phase 13 trading and MT5
+
+1. **Truncated prompt:** the Prompt 13 text ends in §13 at "Keep external network access disabled unless a future se". Nothing after that point was built. Ask for the rest before extending the module.
+2. **MQL5 not compiled:** `ThanosBridge.mq5` was written against the documented MQL5 API but never compiled (NOT RUN: no MetaEditor or terminal here). No real MT5 terminal has connected; the bridge was tested only with a Python test terminal that speaks the protocol.
+3. **WebRequest:** the terminal must allow the backend URL under Tools → Options → Expert Advisors. MT5 WebRequest accepts only ports 80 and 443, so the backend needs a reverse proxy on one of them (`docs/MT5_BRIDGE_PROTOCOL.md`).
+4. **Time basis:** the EA converts server time with the current server UTC offset. Bars from before a DST change can be off by one hour. Such data is marked `utc_from_current_server_offset`, not exact UTC.
+5. **Candle limits:**
+   - The simulator does not know the intra-bar path: the stop is assumed first when both levels are touched, which is conservative but not exact.
+   - Without depth, fills are whole.
+   - OHLC volume is tick volume.
+6. **Authentication:** none. Writes, pairing, the kill switch and risk profiles accept only loopback or trusted networks (Module 13). The bridge also needs its HMAC secret.
+7. **Synchronous evaluation:** `POST /strategies/{version}/evaluate` runs the ladder inside the request: about 0.1–1 s on 13k H1 bars, longer with a tuning grid. Paper accounts run in the worker.
+8. **Paper review:** `paper_validated` needs forward bars received after the package was registered, which only an MT5 feed provides. No real forward paper run exists yet.
+9. **Real data:** only BTCUSDT and ETHUSDT H1 with four pre-declared rules, all rejected at purged CV. The symbol specs and costs for them were operator-declared estimates, not broker data.
+10. **Not run:**
+    - Compose (no Docker daemon);
+    - a device test;
+    - `0008_trading` on a deployment (local PostgreSQL 16 only);
+    - CI had not run on this commit at the time of writing.
+
 ## Phase 12 AMQI X
 
 1. **Truncated prompt:** the Prompt 12 text ends at "15.1 Negative Knowledge Engine". Nothing after that heading was built. Negative knowledge reuses the Phase 08 table (`record_negative`, `known_failure`). Ask for the rest before extending it.
 2. **Authentication:** none. Program controls and synthetic saves accept only loopback or trusted networks (Module 13).
 3. **Narration:** tested only for refusal, route mismatch and the verifier. No live provider or local model was called here.
 4. **Adversarial coverage:** the challenge measures a signed edge. Direction-free (magnitude) findings are not challenged, so they cannot reach `robust_under_adversarial_testing`. They can still reach `walk_forward_validated` on statistics alone. Read such a grade as statistical, not adversarial.
-5. **Holdout:** a holdout result that is not significant is reported but does not lower the grade. With a 15% holdout, its power is low.
+5. **Holdout:** `walk_forward_validated` now needs the untouched holdout to confirm, and after 25 configurations a new one is refused without reading it. With a 15% holdout the confirmation has low power, so real edges can stay at `out_of_sample_validated`. Once the budget is spent, a dataset needs a newer version before anything else on it can reach `walk_forward_validated`.
 6. **Methods:**
    - "Causal" stops at a causal hypothesis that survives the ladder; observational bars cannot prove a cause.
    - k-means regimes, not an HMM.
@@ -110,7 +130,13 @@ The red checks on the open Dependabot PRs were not compile failures in the Phase
 9. **Scale:**
    - Matrix profiles cover the most recent 8000 training windows of a long series.
    - Each worker call runs at least one whole study, so a single study must fit in the 120 s step timeout. The largest measured was 28 s (calibration).
-10. **Not run:**
+10. **Validation gates and reproducibility:**
+    - Purged CV refits only hypothesis-lab threshold rules. Motif, grammar, genome and symbolic rules are fixed, and only their direction is re-chosen per fold.
+    - The CV and walk-forward thresholds (60% positive folds; 0.75 same-sign windows with Fisher p < 0.05) are choices, checked only against the calibration scenarios and the positive control.
+    - `reproduce` checks the git commit, not the working tree. A run from uncommitted code can match a later different edit of the same commit.
+    - A reproduction runs one study inside the HTTP request, up to about 30 s. The snapshot is limited to 500,000 rows.
+    - Experiments from before this change (the first `b2b76c9` runs) were not registered.
+11. **Not run:**
     - Compose (no Docker daemon);
     - a device test;
     - `0007_amqi` on a deployment (local PostgreSQL 16 only);

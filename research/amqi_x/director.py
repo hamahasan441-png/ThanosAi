@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
@@ -43,8 +44,8 @@ from research.amqi_x import (
     synthetic,
 )
 from research.amqi_x import study as st
-from research.amqi_x.knowledge import KnowledgeError, KnowledgeStore, digest
-from research.discovery.bars import Bars
+from research.amqi_x.knowledge import KnowledgeError, KnowledgeStore, digest, snapshot
+from research.discovery.bars import Bars, dataset_label
 from research.intelligence import validation
 
 VERSION = "12.0"
@@ -784,6 +785,230 @@ def create_program(
     return prog, True
 
 
+# ------------------------------------------------------- experiment registry
+EXPERIMENT_KIND = "amqi_x.study"
+REPRODUCTION_KIND = "amqi_x.reproduction"
+
+
+def engine_versions() -> dict[str, str]:
+    return {
+        m.__name__.rsplit(".", 1)[-1]: m.VERSION
+        for m in (
+            adversarial,
+            anomalies,
+            causal_ladder,
+            evolution,
+            genome,
+            grammar,
+            hypothesis_lab,
+            markets,
+            motifs,
+            synthetic,
+        )
+    } | {"director": VERSION}
+
+
+@dataclass
+class _Run:
+    item: dict[str, Any]
+    program_id: str
+    cfg: dict[str, Any]
+    started_at: float
+    label: str = ""
+    data_hash: str = ""
+    series: str = "unknown"
+    others: list[str] = field(default_factory=list)
+    others_hash: str = ""
+    split: dict[str, Any] = field(default_factory=dict)
+
+
+def _prepare(
+    item: dict[str, Any],
+    cfg: dict[str, Any],
+    store: KnowledgeStore,
+    load: Loader,
+    others: Callable[[dict[str, Any]], list[Bars]] | None,
+    run: _Run,
+) -> tuple[Bars, st.StudyContext, dict[str, Any]]:
+    if item["study"] == "calibration":
+        bars = synthetic.scenario("random_walk", 300, seed=cfg.get("seed", 0))[0]
+    else:
+        bars = load(item["dataset_id"], item["version"])
+    # The run is described before the study starts, so a failure is still
+    # registered with the exact data it was given.
+    run.label = dataset_label(bars)
+    run.data_hash = bars.content_hash()
+    run.series = bars.series
+    ctx = st.context(bars, horizon=cfg.get("horizon", 10), seed=cfg.get("seed", 0), store=store)
+    run.split = {
+        "bars": len(bars),
+        "research": [0, ctx.holdout_start],
+        "holdout": [ctx.holdout_start, len(bars)],
+    }
+    other = others({**item, "program_datasets": cfg.get("datasets", [])}) if others else []
+    run.others = [dataset_label(b) for b in other]
+    run.others_hash = digest(sorted(b.content_hash() for b in other))
+    extra = {"others": other, "others_by_symbol": {b.instrument: b for b in other}}
+    return bars, ctx, extra
+
+
+def result_hash(recs: list[dict[str, Any]] | None, error: str | None = None) -> str:
+    """What a run concluded, independent of when or how often it ran:
+    the configs it graded, their grades and rounded confidences (or the error)."""
+    if recs is None:
+        return digest({"error": error})
+    rows = sorted(
+        (r["kind"], r["config_hash"], r["evidence_grade"], digest(_rounded(r["confidence"])))
+        for r in recs
+    )
+    return digest(rows)
+
+
+def _rounded(v: Any) -> Any:
+    # Rounded so a last-bit float difference between platforms is not a
+    # failed reproduction.
+    if isinstance(v, float):
+        return round(v, 6)
+    if isinstance(v, dict):
+        return {k: _rounded(x) for k, x in v.items()}
+    if isinstance(v, list | tuple):
+        return [_rounded(x) for x in v]
+    return v
+
+
+def register(store: KnowledgeStore, run: _Run, summary: dict[str, Any]) -> str | None:
+    """Record one study run in the Phase 08 experiment registry."""
+    if store.negative is None:
+        return None
+    item = run.item
+    rec = store.negative.record_experiment(
+        kind=EXPERIMENT_KIND,
+        # Column widths of the Phase 08 registry (subject 64, dataset 160).
+        subject=f"{item['study']}:{run.label or item.get('dataset')}"[:64],
+        dataset=(run.label or str(item.get("dataset")))[:160],
+        dataset_hash=run.data_hash,
+        series=run.series,
+        split=run.split,
+        params={
+            "study": item["study"],
+            "item": item,
+            "program_id": run.program_id,
+            "horizon": run.cfg.get("horizon", 10),
+            "program_datasets": run.cfg.get("datasets", []),
+            "others": run.others,
+            "others_hash": run.others_hash,
+            "versions": engine_versions(),
+            "started_at": run.started_at,
+        },
+        seed=int(run.cfg.get("seed", 0)),
+        metrics=dict(summary),
+        verdict=summary["status"],
+        reasons=[summary["error"]] if summary.get("error") else [],
+        agent="amqi_x",
+    )
+    return rec["id"]
+
+
+def experiments(
+    store: KnowledgeStore, *, study: str | None = None, limit: int = 100
+) -> list[dict[str, Any]]:
+    if store.negative is None:
+        return []
+    rows = store.negative.experiments(kind=EXPERIMENT_KIND, limit=max(limit * 4, limit))
+    if study:
+        rows = [r for r in rows if r["params"].get("study") == study]
+    return rows[:limit]
+
+
+def reproduce(
+    store: KnowledgeStore,
+    experiment_id: str,
+    load: Loader,
+    *,
+    others: Callable[[dict[str, Any]], list[Bars]] | None = None,
+) -> dict[str, Any]:
+    """Re-run a registered study against a snapshot of the knowledge state
+    as it stood when the run started, and compare the result hashes.
+
+    Verdicts: ``reproduced``; ``not_reproduced`` (same code and data, different
+    result); ``code_changed`` / ``data_changed`` (the inputs are no longer the
+    same, so the comparison would prove nothing and is not run)."""
+    if store.negative is None:
+        raise KnowledgeError("no experiment registry configured")
+    exp = store.negative.experiment(experiment_id)
+    if exp is None or exp["kind"] != EXPERIMENT_KIND:
+        raise KnowledgeError(f"unknown study experiment {experiment_id}")
+    params = exp["params"]
+    item = params["item"]
+    cfg = {
+        "horizon": params["horizon"],
+        "seed": exp["seed"],
+        "datasets": params.get("program_datasets", []),
+    }
+    reasons: list[str] = []
+    out: dict[str, Any] = {
+        "experiment_id": experiment_id,
+        "study": item["study"],
+        "dataset": exp["dataset"],
+        "original": exp["metrics"].get("result_hash"),
+        "integrity": store.negative.verify_experiment(experiment_id),
+    }
+    if not out["integrity"]:
+        reasons.append("the registered experiment row fails its content hash")
+    current = store.negative._code_version
+    if exp["code_version"] != current or params.get("versions") != engine_versions():
+        verdict = "code_changed"
+        reasons.append(f"code {exp['code_version']} -> {current}")
+        out["replayed"] = None
+    else:
+        run = _Run(item=item, program_id=params["program_id"], cfg=cfg, started_at=time.time())
+        scratch = snapshot(store, before=params["started_at"])
+        try:
+            _, ctx, extra = _prepare(item, cfg, scratch, load, others, run)
+        except Exception as exc:  # noqa: BLE001 - reported, not raised
+            run.data_hash = run.data_hash or f"unavailable: {type(exc).__name__}"
+            ctx = extra = None
+            prep_error = f"{type(exc).__name__}: {exc}"[:500]
+        else:
+            prep_error = None
+        if prep_error is not None and not exp["dataset_hash"]:
+            # The original run failed before its data was described; the
+            # replay is compared on that failure.
+            out["replayed"] = result_hash(None, prep_error)
+            verdict = "reproduced" if out["replayed"] == out["original"] else "not_reproduced"
+        elif run.data_hash != exp["dataset_hash"] or run.others_hash != params.get("others_hash"):
+            verdict = "data_changed"
+            reasons.append(prep_error or "the bars (or the comparison datasets) differ")
+            out["replayed"] = None
+        else:
+            try:
+                recs = STUDIES[item["study"]][0](ctx, scratch, extra)
+                out["replayed"] = result_hash(recs)
+            except Exception as exc:  # noqa: BLE001 - a failure can reproduce a failure
+                out["replayed"] = result_hash(None, f"{type(exc).__name__}: {exc}"[:500])
+            verdict = "reproduced" if out["replayed"] == out["original"] else "not_reproduced"
+            if verdict == "not_reproduced":
+                reasons.append("same code and data, different result")
+    out["verdict"] = verdict
+    out["reasons"] = reasons
+    rec = store.negative.record_experiment(
+        kind=REPRODUCTION_KIND,
+        subject=f"reproduce:{experiment_id}",
+        dataset=exp["dataset"],
+        dataset_hash=exp["dataset_hash"],
+        series=exp["series"],
+        split=exp["split"],
+        params={"of": experiment_id, "versions": engine_versions()},
+        seed=exp["seed"],
+        metrics={k: v for k, v in out.items() if k != "reasons"},
+        verdict=verdict,
+        reasons=reasons,
+        agent="amqi_x",
+    )
+    out["reproduction_id"] = rec["id"]
+    return out
+
+
 def step(
     store: KnowledgeStore,
     program_id: str,
@@ -811,27 +1036,17 @@ def step(
         first = False
         item = plan_[cursor]
         t0 = time.time()
+        run = _Run(item=item, program_id=program_id, cfg=cfg, started_at=t0)
         try:
-            if item["study"] == "calibration":
-                bars = synthetic.scenario("random_walk", 300, seed=cfg.get("seed", 0))[0]
-            else:
-                bars = load(item["dataset_id"], item["version"])
-            ctx = st.context(
-                bars, horizon=cfg.get("horizon", 10), seed=cfg.get("seed", 0), store=store
-            )
-            other = others({**item, "program_datasets": cfg.get("datasets", [])}) if others else []
-            extra = {
-                "others": other,
-                "others_by_symbol": {b.instrument: b for b in other},
-            }
-            runner = STUDIES[item["study"]][0]
-            recs = runner(ctx, store, extra)
+            bars, ctx, extra = _prepare(item, cfg, store, load, others, run)
+            recs = STUDIES[item["study"]][0](ctx, store, extra)
             summary = {
                 "status": "done",
                 "records": len(recs),
                 "new": sum(1 for r in recs if r.get("created")),
                 "grades": _count(r["evidence_grade"] for r in recs),
                 "seconds": round(time.time() - t0, 2),
+                "result_hash": result_hash(recs),
             }
             store.decide(
                 kind="study",
@@ -842,7 +1057,13 @@ def step(
                 program_id=program_id,
             )
         except Exception as exc:  # noqa: BLE001 - one study must not end the program
-            summary = {"status": "failed", "error": f"{type(exc).__name__}: {exc}"[:500]}
+            error = f"{type(exc).__name__}: {exc}"[:500]
+            summary = {
+                "status": "failed",
+                "error": error,
+                "seconds": round(time.time() - t0, 2),
+                "result_hash": result_hash(None, error),
+            }
             store.decide(
                 kind="study",
                 subject=f"{item['study']} on {item['dataset']}",
@@ -850,10 +1071,14 @@ def step(
                 reason=summary["error"],
                 program_id=program_id,
             )
+        # Every run is registered, the failed ones too, so the trial count and
+        # the reproduction check see the whole history.
+        exp_id = register(store, run, summary)
         results[item["opportunity_id"]] = {
             **summary,
             "study": item["study"],
             "dataset": item["dataset"],
+            "experiment_id": exp_id,
         }
         cursor += 1
         prog = store.update_program(program_id, cursor=cursor, results=results)

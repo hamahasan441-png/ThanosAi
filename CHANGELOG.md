@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.13.0 — 2026-12-09
+
+Phase 13: trading intelligence, the read-only MT5 bridge, paper trading and risk-governed simulated execution for Module 12 (see `docs/TRADING.md`). **Live trading stays hard-disabled, and there is no broker order path.** No new Python or Android dependency. The trading core imports no model provider.
+
+- `research/trading/`:
+  - **Strategy packages:** typed data; the version is the hash of the body.
+  - **Eligibility ladder:** research_candidate → reproduced → purged_cv_validated → embargoed_walk_forward_validated → untouched_holdout_validated → adversarial_validated → cost_robust_validated → paper_eligible → paper_testing → paper_validated → human_review_required. The holdout reservation has a 5-read budget and an access log, and a failed structure is refused on that holdout again.
+  - **Data capability levels** (OHLC … ORDER_FLOW), checked against what the data actually is.
+  - **Risk:** 16 required limits, a fail-closed pre-trade check, portfolio exposure with unknown correlations counted as full, and a kill switch at global, account and strategy scope.
+  - **Execution simulator:** conservative candle assumptions, with the limitations returned on every result.
+  - **Paper engine:** deterministic and causal, with a look-ahead guard, crash recovery by replay, idempotent trade events, and halt or stop flattening the account.
+  - **Store:** an append-only hash-chained journal, immutable rows, and every evaluation recorded as an experiment with replay.
+- **MT5 bridge:**
+  - the read-only MQL5 EA `ThanosBridge.mq5`, not compiled, with no order calls;
+  - HMAC-signed push messages, operator pairing, and stale, duplicate and out-of-order detection;
+  - per-field quality, a recorded time basis, and an account login sent only as a hash;
+  - closed MT5 bars appended to `mt5.*` datasets.
+- **Backend:**
+  - `/api/v1/trading` (46 routes), with writes accepted only from a trusted network;
+  - `trading_runtime`, `mt5_runtime`, `risk_runtime`;
+  - Alembic `0008_trading` (12 tables).
+- **Workflows:** the task `trading.paper.run`, workflow `trading.paper` and event `trading.paper.finished`. The new permission `paper_trading` is the only new one; `trading`, `order_execution` and `broker_settings` stay forbidden.
+- **Settings:** `THANOS_MT5_BRIDGE_SECRET` (a SecretStr of at least 16 characters), `THANOS_MT5_STALE_SECONDS`, `THANOS_MT5_HEARTBEAT_TIMEOUT_SECONDS`, `THANOS_TRADING_MAX_PAPER_ACCOUNTS`, `THANOS_TRADING_BATCH_BARS`, `THANOS_TRADING_BATCH_SECONDS`.
+- **Android:** a Trading Center (sections A–S) opened from Quant Lab, with a fixed paper-only banner, data-source labels, stale and alert warnings, and loading, offline, error, partial and empty states. `TradingApi` DTOs and helpers in `:core:network`.
+- **Real data:** four pre-declared rules on Binance BTCUSDT and ETHUSDT H1 were all rejected at purged CV, and the holdouts stayed untouched (CP-018).
+
+## 0.12.1 — 2026-12-09
+
+AMQI X validation and experiment registry (see `docs/AMQI_X.md` section 4).
+
+- **Purged cross-validation** of the selection procedure: 5 contiguous folds, with an embargo of max(split embargo, horizon) around each fold. Hypothesis-lab thresholds are refit per fold, and outcomes are purged at fold edges. It gates `out_of_sample_validated`. Before, purged CV was computed and only reported.
+- **Embargoed walk-forward** with a frozen rule over the bars after the training split: 4 windows separated by the embargo, outcomes purged at window ends, and a Fisher-combined p. It gates `walk_forward_validated`. The Phase 09 walk-forward included the training region and had no embargo.
+- **Untouched final holdout:**
+  - A new configuration is refused without reading the bars once 25 configurations have read it.
+  - `walk_forward_validated` needs the holdout to confirm.
+  - Magnitude tests count as their own configuration.
+  - Genome novelty no longer reads holdout bars.
+- **Experiment registry:** every study run, completed or **failed**, is registered in the Phase 08 `research_experiments` table. Each row holds the bar digest, split, seed, parameters, engine and code versions, and a result hash. Program results carry the `experiment_id`.
+- **Reproducibility:** `director.reproduce` replays a run against a snapshot of the knowledge state at its start. The verdict is `reproduced`, `not_reproduced`, `code_changed` or `data_changed`, and every reproduction is registered too.
+- **API:** `GET /amqi/experiments`, `GET /amqi/experiments/{id}` (integrity and reproductions) and `POST /amqi/experiments/{id}/reproduce` (trusted-only). There are 24 routes.
+- `ResearchStore.experiment(id)`, `KnowledgeStore.holdout_seen`, `knowledge.snapshot`.
+
 ## 0.12.0 — 2026-12-09
 
 Phase 12: AMQI X, the offline market scientist for Module 11 (see `docs/AMQI_X.md`). It runs on the Phase 08 discovery, Phase 09 intelligence, Phase 10 workflow and Phase 11 data layers. No new Python or Android dependency. No orders, no signals, and no provider is required.
