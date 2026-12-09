@@ -116,6 +116,23 @@ data class QuantWorkspaceState(
     val report: List<String> = emptyList(),
     val comparison: List<String> = emptyList(),
     val message: String = "",
+    val amqi: AmqiState = AmqiState(),
+)
+
+data class AmqiProgramItem(val id: String, val label: String, val results: List<String>, val actions: List<String>)
+
+data class AmqiRecordItem(val id: String, val label: String, val weak: Boolean)
+
+/** Section F: AMQI X. Research runs without a model provider; the screen says so. */
+data class AmqiState(
+    val status: List<String> = emptyList(),
+    val configured: Boolean = false,
+    val opportunities: List<String> = emptyList(),
+    val recommendations: List<String> = emptyList(),
+    val programs: List<AmqiProgramItem> = emptyList(),
+    val records: List<AmqiRecordItem> = emptyList(),
+    val recordDetail: List<String> = emptyList(),
+    val calibration: List<String> = emptyList(),
 )
 
 class QuantWorkspaceActions(
@@ -132,6 +149,10 @@ class QuantWorkspaceActions(
     val onReport: (String) -> Unit = {},
     val onToggleCompare: (String) -> Unit = {},
     val onCompare: () -> Unit = {},
+    val onAmqiProgram: () -> Unit = {},
+    val onAmqiCalibrate: () -> Unit = {},
+    val onAmqiControl: (String, String) -> Unit = { _, _ -> },
+    val onAmqiRecord: (String) -> Unit = {},
 )
 
 const val DEFAULT_SPEC =
@@ -416,5 +437,45 @@ private fun QuantWorkspace(ws: QuantWorkspaceState, actions: QuantWorkspaceActio
             Lines(ws.report)
             Lines(ws.comparison)
         }
+        "AMQI X" -> AmqiSection(ws.amqi, ws.view, actions)
     }
+}
+
+@Composable
+private fun AmqiSection(a: AmqiState, view: String, actions: QuantWorkspaceActions) {
+    Heading("F. AMQI X research director")
+    Text(
+        "Offline market science. Findings are graded evidence, never trade signals; nothing here places orders.",
+        style = MaterialTheme.typography.bodySmall,
+    )
+    ViewNotice(if (view == "ready" && a.status.isEmpty()) "empty" else view, "AMQI status")
+    Lines(a.status)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = actions.onAmqiProgram, enabled = a.configured && a.opportunities.isNotEmpty()) {
+            Text("Run top studies")
+        }
+        OutlinedButton(onClick = actions.onAmqiCalibrate, enabled = a.configured) { Text("Null calibration") }
+    }
+    Lines(a.calibration)
+    Heading("Research opportunities (ranked without profit)")
+    if (a.opportunities.isEmpty()) Text("No opportunities: register datasets first.")
+    Lines(a.opportunities)
+    Lines(a.recommendations)
+    Heading("Programs")
+    a.programs.forEach { p ->
+        Text(p.label, fontFamily = Mono, style = MaterialTheme.typography.bodySmall)
+        Lines(p.results)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            p.actions.forEach { act ->
+                TextButton(onClick = { actions.onAmqiControl(p.id, act) }) { Text(act.replaceFirstChar(Char::uppercase)) }
+            }
+        }
+    }
+    Heading("Knowledge library")
+    a.records.forEach { r ->
+        TextButton(onClick = { actions.onAmqiRecord(r.id) }) {
+            Text(r.label, color = if (r.weak) Color.Gray else Color.Unspecified)
+        }
+    }
+    Lines(a.recordDetail)
 }

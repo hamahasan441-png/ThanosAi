@@ -93,6 +93,29 @@ The red checks on the open Dependabot PRs were not compile failures in the Phase
   - `0004_intelligence` has run upgrade, downgrade and model parity on SQLite only. Postgres: NOT RUN.
   - Android: `:core:network:test`, `:domain:test` and `:app:assembleDebug` passed locally. No device test. CI had not run on the Phase 09 commits when this was written.
 
+## Phase 12 AMQI X
+
+1. **Truncated prompt:** the Prompt 12 text ends at "15.1 Negative Knowledge Engine". Nothing after that heading was built. Negative knowledge reuses the Phase 08 table (`record_negative`, `known_failure`). Ask for the rest before extending it.
+2. **Authentication:** none. Program controls and synthetic saves accept only loopback or trusted networks (Module 13).
+3. **Narration:** tested only for refusal, route mismatch and the verifier. No live provider or local model was called here.
+4. **Adversarial coverage:** the challenge measures a signed edge. Direction-free (magnitude) findings are not challenged, so they cannot reach `robust_under_adversarial_testing`. They can still reach `walk_forward_validated` on statistics alone. Read such a grade as statistical, not adversarial.
+5. **Holdout:** a holdout result that is not significant is reported but does not lower the grade. With a 15% holdout, its power is low.
+6. **Methods:**
+   - "Causal" stops at a causal hypothesis that survives the ladder; observational bars cannot prove a cause.
+   - k-means regimes, not an HMM.
+   - Survivorship is `not_applicable` because no delisted instruments are held.
+   - The source-change test needs the same instrument from two providers, which no dataset here has.
+7. **Inputs:** OHLCV bars only. There is no sentiment, news, calendar, order flow, bid/ask or tick data. A market-event anomaly has an unknown cause.
+8. **Real-data fixes after looking at data:** the inactive-bar rule, ATR floor and hour-of-day baseline were added after the first real run showed artefacts. The null calibration still passes with them, but they are post-hoc choices. The EURUSD window is 9 trading days, too short to support any intraday claim.
+9. **Scale:**
+   - Matrix profiles cover the most recent 8000 training windows of a long series.
+   - Each worker call runs at least one whole study, so a single study must fit in the 120 s step timeout. The largest measured was 28 s (calibration).
+10. **Not run:**
+    - Compose (no Docker daemon);
+    - a device test;
+    - `0007_amqi` on a deployment (local PostgreSQL 16 only);
+    - CI had not run on this commit at the time of writing.
+
 ## Phase 11 quantitative research lab
 
 1. **Authentication:** none. Acquisition and run controls accept only loopback or `THANOS_WORKFLOW_TRUSTED_NETWORKS`, which is not authentication (Module 13).

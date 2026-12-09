@@ -1,6 +1,19 @@
 package ai.thanos.app
 
+import ai.thanos.core.network.AmqiProgramRequestDto
 import ai.thanos.core.network.BacktestResponseDto
+import ai.thanos.core.network.RetrofitAmqiApiFactory
+import ai.thanos.core.network.amqiStatusLines
+import ai.thanos.core.network.calibrationLine
+import ai.thanos.core.network.controlProgram
+import ai.thanos.core.network.gradeIsWeak
+import ai.thanos.core.network.opportunityLine
+import ai.thanos.core.network.programActions
+import ai.thanos.core.network.programLine
+import ai.thanos.core.network.programResultLines
+import ai.thanos.core.network.recommendationLine
+import ai.thanos.core.network.recordDetailLines
+import ai.thanos.core.network.recordLine
 import ai.thanos.core.network.CycleRequestDto
 import ai.thanos.core.network.ExperimentKinds
 import ai.thanos.core.network.QuantAcquisitionRequestDto
@@ -26,6 +39,9 @@ import ai.thanos.core.network.reportLines
 import ai.thanos.core.network.statusLines
 import ai.thanos.core.network.workflowErrorMessage
 import ai.thanos.feature.command.AcquisitionForm
+import ai.thanos.feature.command.AmqiProgramItem
+import ai.thanos.feature.command.AmqiRecordItem
+import ai.thanos.feature.command.AmqiState
 import ai.thanos.feature.command.QuantAcquisitionItem
 import ai.thanos.feature.command.QuantExperimentItem
 import ai.thanos.feature.command.QuantCandle
@@ -48,6 +64,7 @@ import kotlinx.coroutines.launch
 class QuantLabViewModel @Inject constructor() : ViewModel() {
     private val api = RetrofitDiscoveryApiFactory().create(BuildConfig.API_BASE_URL)
     private val quant = RetrofitQuantApiFactory().create(BuildConfig.API_BASE_URL)
+    private val amqi = RetrofitAmqiApiFactory().create(BuildConfig.API_BASE_URL)
     private val _state = MutableStateFlow(
         QuantLabUiState(workspace = QuantWorkspaceState(sections = QuantSections, experimentKinds = ExperimentKinds)),
     )
@@ -198,6 +215,12 @@ class QuantLabViewModel @Inject constructor() : ViewModel() {
             val datasets = if (configured) attempt { quant.datasets().datasets } else null
             val acquisitions = if (configured) attempt { quant.acquisitions().acquisitions } else null
             val experiments = if (configured) attempt { quant.experiments().experiments } else null
+            val amqiStatus = attempt { amqi.status() }
+            val amqiOn = amqiStatus?.status == "configured"
+            val opps = if (amqiOn) attempt { amqi.opportunities() } else null
+            val programs = if (amqiOn) attempt { amqi.programs().programs } else null
+            val records = if (amqiOn) attempt { amqi.knowledge().records } else null
+            val calibrations = if (amqiOn) attempt { amqi.calibration().calibrations } else null
             val allFailed = failures > 0 && status == null
             ws { cur ->
                 cur.copy(
@@ -229,6 +252,19 @@ class QuantLabViewModel @Inject constructor() : ViewModel() {
                                 (it.repeatOf?.let { r -> " repeat of $r" } ?: ""),
                         )
                     },
+                    amqi = cur.amqi.copy(
+                        status = amqiStatus?.let(::amqiStatusLines).orEmpty(),
+                        configured = amqiOn,
+                        opportunities = opps?.opportunities.orEmpty().map(::opportunityLine),
+                        recommendations = opps?.dataRecommendations.orEmpty().map(::recommendationLine),
+                        programs = programs.orEmpty().map {
+                            AmqiProgramItem(it.programId, programLine(it), programResultLines(it), programActions(it))
+                        },
+                        records = records.orEmpty().map {
+                            AmqiRecordItem(it.recordId, recordLine(it), gradeIsWeak(it.evidenceGrade))
+                        },
+                        calibration = calibrations.orEmpty().take(1).map(::calibrationLine),
+                    ),
                     message = when {
                         offline && allFailed -> ""
                         firstError != null -> firstError.orEmpty()
@@ -370,6 +406,48 @@ class QuantLabViewModel @Inject constructor() : ViewModel() {
             } catch (error: Exception) {
                 ws { it.copy(message = describe(error)) }
             }
+        }
+    }
+
+    // ------------------------------------------------------------ section F: AMQI X
+    private fun startAmqi(request: AmqiProgramRequestDto) {
+        viewModelScope.launch {
+            try {
+                val created = amqi.createProgram(request)
+                val verb = if (created.created) "Queued" else "Already known:"
+                ws { it.copy(message = "$verb ${programLine(created.program)}") }
+                loadWorkspace()
+            } catch (error: Exception) {
+                ws { it.copy(message = describe(error)) }
+            }
+        }
+    }
+
+    /** The director picks the studies; the app does not choose by profit or by anything else. */
+    fun startAmqiProgram() = startAmqi(AmqiProgramRequestDto(name = "android"))
+
+    fun startAmqiCalibration() = startAmqi(AmqiProgramRequestDto(name = "android-calibration", calibrate = true))
+
+    fun controlAmqi(id: String, action: String) {
+        viewModelScope.launch {
+            try {
+                val p = amqi.controlProgram(id, action)
+                ws { it.copy(message = "${action.replaceFirstChar(Char::uppercase)}: ${programLine(p)}") }
+                loadWorkspace()
+            } catch (error: Exception) {
+                ws { it.copy(message = describe(error)) }
+            }
+        }
+    }
+
+    fun openAmqiRecord(id: String) {
+        viewModelScope.launch {
+            val lines = try {
+                recordDetailLines(amqi.record(id))
+            } catch (error: Exception) {
+                listOf("Record unavailable: ${describe(error)}")
+            }
+            ws { it.copy(amqi = it.amqi.copy(recordDetail = lines)) }
         }
     }
 

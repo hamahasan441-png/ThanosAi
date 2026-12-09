@@ -62,7 +62,17 @@ THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 09 adds chart int
   - **Records:** raw files are write-once and hash-verified. Provenance is immutable. Anomalous records are reported, never deleted. Synthetic series are never research-eligible.
   - **Evidence:** a dataset must pass its eligibility gate before an experiment uses it. Repeats (same config hash) are not independent evidence. Tradability stays `not_assessed`. Significance is not profitability.
   - **Controls:** acquisition and run controls accept loopback or trusted networks only, until Module 13.
-  - Migration head is `0006_quant`.
+- AMQI X rules (Phase 12):
+  - **Provider independence:** `research/amqi_x/` never imports a provider or the gateway. A model may only narrate a stored record through the selected registry route, which is checked before and after the call. No provider is ever required.
+  - **Reuse:** Phase 08 datasets, backtester, statistics and negative knowledge; Phase 09 detectors, ladder and challenge; Phase 10 workflows; Phase 11 acquisition. Do not add a second store, backtester or detector set.
+  - **Rigor:** discovery sees the training split only. The sealed 15% holdout confirms findings and its reads are registered. The BH family is max(batch, effective ledger trials), so repeats never raise a grade.
+    - Events are thinned to one per horizon.
+    - Inactive (flat, zero-volume) bars are not events.
+    - The magnitude baseline is per volatility state and UTC hour.
+  - **Grades:** synthetic data is capped at `experimental`. Signed findings at `statistically_supported` or above are adversarially challenged before they are stored. `robust` needs the challenge.
+  - **Calibration:** null scenarios must give no out-of-sample finding, and the positive control must be found. Re-run calibration after changing an engine.
+  - **Records:** immutable, hashed, with lineage. Strategy results are candidates and never promoted.
+  - Migration head is `0007_amqi`.
 
 ## Validation remembered from Phase 01
 

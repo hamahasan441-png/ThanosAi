@@ -204,15 +204,33 @@ Real acquisitions were run on 2026-12-09: Binance BTCUSDT/ETHUSDT H1 and Dukasco
 
 ## MODULE 11 — AMQI X
 
-Status: DESIGNED
+Status: IMPLEMENTED
 
-Purpose: Dedicated quantitative subsystem for liquidity sweeps, divergence, multi-timeframe structure, sentiment, calendars, signal scoring, and validation. See `research/amqi_x/BOUNDARIES.md`.
+Purpose: an offline market scientist. It includes:
 
-Depends on: Module 10. External data sources are not connected.
+- a deterministic research director;
+- motif, grammar and genome engines, and anomaly classification;
+- a hypothesis lab with a recorded lifecycle;
+- a causal ladder, cross-market and MTF studies;
+- multi-objective strategy discovery (candidates only);
+- adversarial tests, a historical time machine and a synthetic universe;
+- an immutable knowledge library with provenance.
+
+Research needs no model provider; a model may only narrate. See `docs/AMQI_X.md` and `research/amqi_x/BOUNDARIES.md`.
+
+Depends on: Module 10 (datasets and acquisition), Module 09 (programs run as workflows), Module 02 (narration only). There is no sentiment, calendar or news source.
 
 Phase: 12
 
-Phase 08 implements the chart detectors as written, tested rules in `research/discovery/chart.py`: sweeps, BOS/CHoCH, divergence, order blocks, FVG, volume profile, Wyckoff spring and upthrust, and multi-timeframe alignment. Each reports measured evidence. No sentiment series, calendar, broker dataset or signal score exists. Historical sentiment and prices must not be fabricated. Phase 09 adds the liquidity, zone, structure and multi-timeframe intelligence those detectors feed (`research/intelligence/`). There is still no sentiment, calendar or signal score. Status stays DESIGNED for the AMQI X product itself.
+Phase 08 implements the chart detectors as written, tested rules in `research/discovery/chart.py`: sweeps, BOS/CHoCH, divergence, order blocks, FVG, volume profile, Wyckoff spring and upthrust, and multi-timeframe alignment. Each reports measured evidence. No sentiment series, calendar, broker dataset or signal score exists. Historical sentiment and prices must not be fabricated. Phase 09 adds the liquidity, zone, structure and multi-timeframe intelligence those detectors feed (`research/intelligence/`). There is still no sentiment, calendar or signal score.
+
+Phase 12 builds the research core on those engines (`research/amqi_x/`, `/api/v1/amqi`, Alembic `0007_amqi`, and the Android Quant Lab section F). It was run on real Binance BTCUSDT/ETHUSDT H1 and Dukascopy EURUSD M1 bars (CHECKPOINTS CP-016). Status is IMPLEMENTED, not VERIFIED:
+
+- no authentication;
+- no sentiment, news or calendar data;
+- direction-free (magnitude) findings are not adversarially challenged;
+- the prompt was truncated at 15.1, so its later sections were not built;
+- no device test was run.
 
 ## MODULE 12 — Trading and MT5
 

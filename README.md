@@ -41,6 +41,19 @@ Phase 11 adds the quantitative research lab (`research/quant/`, `/api/v1/quant`,
 
 Partial data is never registered, and spreads or ticks are never derived from candles. Acquisition and run controls are accepted only from loopback or trusted networks.
 
+Phase 12 adds AMQI X, an offline market scientist (`research/amqi_x/`, `/api/v1/amqi`, `docs/AMQI_X.md`). It covers:
+
+- a deterministic research director that never ranks by profit;
+- motif (matrix profile), grammar, genome and anomaly engines;
+- a hypothesis lab with a recorded 12-state lifecycle;
+- a causal ladder, cross-market and multi-timeframe studies;
+- multi-objective strategy discovery (candidates only);
+- adversarial tests, a historical time machine and a labelled synthetic universe with null calibration;
+- an immutable knowledge library;
+- the Android Quant Lab section F.
+
+No model provider is needed. In the default `full_offline` mode, narration is off.
+
 ## Local backend
 
 ```bash

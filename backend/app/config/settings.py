@@ -62,6 +62,18 @@ class Settings(BaseSettings):
     quant_raw_max_mb: int = Field(default=512, ge=16, le=16_384)
     # Seconds of work per worker call; the workflow step timeout is 120 s.
     quant_batch_seconds: float = Field(default=40.0, ge=5, le=90)
+    # AMQI X (Phase 12): offline-first research over the same research database
+    # and dataset store. The mode only governs narration; research never needs a
+    # provider. A selected provider is never swapped for another one.
+    amqi_mode: Literal["full_offline", "local_ai", "selected_provider", "hybrid"] = (
+        "full_offline"
+    )
+    amqi_provider: str | None = None
+    amqi_model: str | None = None
+    amqi_max_programs: int = Field(default=2, ge=1, le=8)
+    amqi_max_studies: int = Field(default=20, ge=1, le=100)
+    # Seconds of research per worker call; the workflow step timeout is 120 s.
+    amqi_batch_seconds: float = Field(default=40.0, ge=5, le=90)
     # Workflow engine (Phase 10). Unset falls back to THANOS_DATABASE_URL;
     # neither leaves workflows not_configured. Redis (THANOS_REDIS_URL) only
     # carries wake-up messages; without it the worker reads the outbox table.
@@ -105,6 +117,8 @@ class Settings(BaseSettings):
         "research_url",
         "workflow_url",
         "quant_import_path",
+        "amqi_provider",
+        "amqi_model",
         mode="before",
     )
     @classmethod
@@ -134,6 +148,8 @@ class Settings(BaseSettings):
                 raise ValueError(
                     f"THANOS_WORKFLOW_TRUSTED_NETWORKS has a bad entry {net!r}"
                 ) from exc
+        if self.amqi_mode == "local_ai" and self.amqi_provider not in (None, "ollama", "vllm"):
+            raise ValueError("THANOS_AMQI_MODE=local_ai needs THANOS_AMQI_PROVIDER ollama or vllm")
         if self.app_env == "production" and not self.database_url:
             raise ValueError("THANOS_DATABASE_URL is required when THANOS_APP_ENV=production")
         return self

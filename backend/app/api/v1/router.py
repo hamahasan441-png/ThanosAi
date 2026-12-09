@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from app.api.v1.agents import router as agents_router
 from app.api.v1.ai import router as ai_router
+from app.api.v1.amqi import router as amqi_router
 from app.api.v1.discovery import router as discovery_router
 from app.api.v1.engineering import router as engineering_router
 from app.api.v1.health import router as health_router
@@ -24,3 +25,4 @@ api_router.include_router(discovery_router, tags=["discovery"])
 api_router.include_router(intelligence_router, tags=["intelligence"])
 api_router.include_router(workflows_router, tags=["workflows"])
 api_router.include_router(quant_router, tags=["quant"])
+api_router.include_router(amqi_router, tags=["amqi"])

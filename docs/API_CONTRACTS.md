@@ -262,6 +262,34 @@ Prefix `/api/v1/quant`. The full table and error codes are in `docs/QUANT_LAB.md
 - A refused dataset gate answers 422 `dataset_gate_failed` with `details.items`, one entry per dataset.
 - Without `THANOS_RESEARCH_DATA_PATH` the lab answers 503 `quant_not_configured`. Static instrument metadata stays readable.
 
+## Phase 12 AMQI X routes
+
+Prefix `/api/v1/amqi`. Details are in `docs/AMQI_X.md`, section 8.
+
+- Reads:
+  - `status`, `policy`, `opportunities`;
+  - `programs[/{id}]`;
+  - `knowledge[/{id}]`;
+  - `hypotheses/{id}/transitions`;
+  - `lifecycle`, `trials`, `decisions`, `genomes/similar`;
+  - `synthetic/scenarios`, `calibration`.
+- Writes:
+  - `POST programs` (202);
+  - `POST programs/{id}/pause|resume|cancel`;
+  - `POST time-machine`;
+  - `POST synthetic` (only a trusted client may set `save`);
+  - `POST narrate`.
+- Program create and controls answer 403 `untrusted_client` outside loopback and `THANOS_WORKFLOW_TRUSTED_NETWORKS`.
+  - 429 `too_many_programs` above `THANOS_AMQI_MAX_PROGRAMS` active programs.
+  - 503 without the workflow engine.
+  - 409 `amqi_rejected` for a control the program state does not allow.
+- `narrate` answers:
+  - 409 `amqi_narration_disabled` in `full_offline`, or when no provider and model are selected;
+  - 409 `amqi_provider_mismatch` when the registry would route elsewhere;
+  - 502 when the gateway reports a different route.
+  The model is never switched.
+- Without `THANOS_RESEARCH_DATA_PATH`, `status` answers `not_configured` and the data routes answer 503 `amqi_not_configured`.
+
 ## Earlier web boundary (superseded)
 
 Before Phase 06, `GET /api/v1/web/health` returned `search=not_implemented` and there was no search route. Phase 06 replaced that; see the Phase 06 section above.

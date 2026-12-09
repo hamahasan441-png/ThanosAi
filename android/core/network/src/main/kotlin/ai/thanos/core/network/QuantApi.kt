@@ -331,7 +331,7 @@ val ExperimentKinds = listOf(
 )
 
 /** Workspace sections of the Quant Lab screen, in display order. */
-val QuantSections = listOf("Backtest", "Data", "Datasets", "Acquire", "Experiments", "Reports")
+val QuantSections = listOf("Backtest", "Data", "Datasets", "Acquire", "Experiments", "Reports", "AMQI X")
 
 fun quantSectionOrDefault(name: String?): String = QuantSections.firstOrNull { it == name } ?: QuantSections.first()
 

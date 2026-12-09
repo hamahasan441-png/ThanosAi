@@ -85,6 +85,24 @@ SSRF refusal for `web.fetch` exists since Phase 06 (`docs/WEB_INTELLIGENCE.md`).
 - Acquisition create, cancel and resume, experiment run, and run cancel are accepted only from loopback or `THANOS_WORKFLOW_TRUSTED_NETWORKS`. That is not authentication. Do not expose `/api/v1/quant` beyond a trusted network until Module 13 adds authentication and RBAC.
 - No provider in this build needs a key. A future key belongs in settings, never in a request or a stored record.
 
+## AMQI X (Phase 12)
+
+- Research runs without any model provider. `research/amqi_x/` imports no provider SDK and no gateway module, and a test checks this.
+- A model may only narrate a stored record, through the Module 02 registry and the configured provider and model. The route is checked before and after the call; it is never switched silently. The narration is checked for numbers the record does not hold and for promotional phrases. It never changes a record.
+- Records, lineage, transitions, trials, holdout reads and decisions are immutable rows, refused on UPDATE or DELETE. Each record carries a SHA-256 that `verify` recomputes.
+- Studies run fixed engines over stored bars. No route accepts code, a URL or a file path. Programs are Phase 10 workflow executions with permission `research_compute` and no external access.
+- Limits:
+  - active programs, set by `THANOS_AMQI_MAX_PROGRAMS`;
+  - studies per program;
+  - seconds per worker call;
+  - bars per dataset;
+  - matrix-profile windows;
+  - hypotheses;
+  - evolution population and generations;
+  - a time-machine window.
+- Program create and controls, and saving a synthetic series, are accepted only from loopback or `THANOS_WORKFLOW_TRUSTED_NETWORKS`. That is not authentication. Do not expose `/api/v1/amqi` beyond a trusted network until Module 13.
+- No result is a trade instruction. Strategy candidates are research records; nothing is promoted to paper or live trading.
+
 ## Recovery
 
 - Code: `git revert` the offending commit. Do not force-push `main` as a cleanup.

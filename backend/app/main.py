@@ -7,6 +7,7 @@ from app.core.logging import configure_logging
 from app.core.version import APP_VERSION
 from app.middleware.request_id import RequestIdMiddleware
 from app.services.agent_runtime import build_orchestrator
+from app.services.amqi_runtime import build_amqi
 from app.services.discovery_runtime import build_discovery
 from app.services.engineering_runtime import build_engineering
 from app.services.memory_runtime import build_memory
@@ -32,6 +33,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.engineering = build_engineering(resolved, application.state.memory)
     application.state.discovery = build_discovery(resolved)
     application.state.quant = build_quant(resolved, application.state.discovery)
+    application.state.amqi = build_amqi(resolved, application.state.discovery)
     # The API stores and starts workflows; task steps run in the worker.
     application.state.workflows = build_workflows(
         resolved, api_capabilities(resolved, application.state)

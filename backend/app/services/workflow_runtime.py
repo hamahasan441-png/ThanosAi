@@ -11,7 +11,8 @@ never runs task steps. Steps run in the worker process
 - discovery and chart intelligence share the research database, so their
   job ids are valid in both processes;
 - the quant lab (Phase 11) shares the research database and dataset store,
-  so acquisitions and experiment runs created by the API are advanced here.
+  so acquisitions and experiment runs created by the API are advanced here;
+- AMQI X (Phase 12) programs share the research database and dataset store.
 """
 
 from __future__ import annotations
@@ -32,6 +33,7 @@ from ai.workflows.scheduler import Scheduler
 from ai.workflows.storage import Store
 from app.config.settings import Settings
 from app.services.agent_runtime import GatewayCaller
+from app.services.amqi_runtime import build_amqi
 from app.services.discovery_runtime import build_discovery
 from app.services.engineering_runtime import build_engineering
 from app.services.memory_runtime import build_memory
@@ -79,6 +81,7 @@ def api_capabilities(settings: Settings, state: Any) -> Capabilities:
         engineering=(lambda: state.engineering) if settings.engineering_roots.strip() else None,
         discovery=state.discovery,
         quant=getattr(state, "quant", None),
+        amqi=getattr(state, "amqi", None),
     )
 
 
@@ -100,6 +103,7 @@ def worker_capabilities(settings: Settings) -> Capabilities:
         engineering=engineering,
         discovery=discovery,
         quant=build_quant(settings, discovery),
+        amqi=build_amqi(settings, discovery),
     )
 
 
