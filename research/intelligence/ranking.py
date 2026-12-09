@@ -66,7 +66,7 @@ def instrument_features(inst: str, store: Any, dataset_manifest: dict[str, Any] 
     outcomes = [h["latest_outcome"] for h in hyps if h["latest_outcome"] != "untested"]
     rels = [
         r
-        for r in store.relationships(instrument=inst)
+        for r in store.relationships(instrument=inst, latest=True)
         if r["relationship"] != "no_relationship_detected"
     ]
     profiles = store.profiles(instrument=inst, limit=1)
@@ -173,7 +173,7 @@ def rankings(store: Any, manifests: dict[str, dict[str, Any]]) -> dict[str, Any]
     regime_sensitive.sort(key=lambda r: -r["score"])
 
     rels = []
-    for r in store.relationships(limit=500):
+    for r in store.relationships(limit=500, latest=True):
         if r["relationship"] == "no_relationship_detected":
             continue
         corr = r.get("correlation", {}).get("r") or 0.0

@@ -491,6 +491,23 @@ def test_rankings_are_explained_and_never_profit_claims(store) -> None:
     assert "profit" not in str(rk).lower()
 
 
+def test_restudied_pair_counts_once_in_rankings(store) -> None:
+    a = walk(3000, seed=31, inst="AAA")
+    b = bars_from_close(a.close * 1.0, inst="BBB")
+    for _ in range(3):
+        store.save_relationship(crossmarket.study(a, b))
+    assert len(store.relationships()) == 3  # history is kept
+    assert len(store.relationships(latest=True)) == 1
+    rk = ranking.rankings(store, {"AAA": None})
+    assert len(rk["cross_market_relationships"]["items"]) == 1
+    rel = next(
+        c
+        for c in rk["instruments_to_research"]["items"][0]["criteria"]
+        if c["criterion"] == "cross_market_relevance"
+    )
+    assert rel["value"] < 1.0  # one pair, not three
+
+
 # --- annotations and visualization ---------------------------------------------
 def test_annotations_separate_knowledge_times() -> None:
     b = walk(2000)

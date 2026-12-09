@@ -447,13 +447,27 @@ class IntelligenceStore(ResearchStore):
             return row.id
 
     def relationships(
-        self, instrument: str | None = None, limit: int = 200
+        self, instrument: str | None = None, limit: int = 200, *, latest: bool = False
     ) -> list[dict[str, Any]]:
+        """Newest first. Every study is kept as history; with ``latest`` only the
+        newest study of each (a, b, timeframe) is returned, so counts and
+        rankings do not grow each time the same pair is re-studied."""
         with Session(self.engine) as s:
-            q = select(RelationshipRow).order_by(RelationshipRow.created_at.desc()).limit(limit)
+            q = select(RelationshipRow).order_by(RelationshipRow.created_at.desc())
             if instrument:
                 q = q.where((RelationshipRow.a == instrument) | (RelationshipRow.b == instrument))
-            return [{"relationship_id": r.id, **_load(r)} for r in s.scalars(q)]
+            if not latest:
+                return [{"relationship_id": r.id, **_load(r)} for r in s.scalars(q.limit(limit))]
+            seen: set[tuple[str, str, str]] = set()
+            out: list[dict[str, Any]] = []
+            for r in s.scalars(q):
+                key = (r.a, r.b, r.timeframe)
+                if key not in seen:
+                    seen.add(key)
+                    out.append({"relationship_id": r.id, **_load(r)})
+                    if len(out) >= limit:
+                        break
+            return out
 
     # chart events ----------------------------------------------------------------
     def save_events(self, events: list[Any], dataset: str) -> int:

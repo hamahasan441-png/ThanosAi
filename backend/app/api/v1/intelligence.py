@@ -488,13 +488,15 @@ def hypotheses_list(
 
 
 @router.get("/relationships")
-def relationships(request: Request, instrument: str | None = None) -> dict[str, object]:
+def relationships(
+    request: Request, instrument: str | None = None, history: bool = False
+) -> dict[str, object]:
     rt = _rt(request)
     ends: dict[str, int] = {}
     for d in rt.datasets.list():
         if d["end"]:
             ends[str(d["instrument"])] = max(ends.get(str(d["instrument"]), 0), int(d["end"]))
-    rows = rt.store.relationships(instrument=instrument)
+    rows = rt.store.relationships(instrument=instrument, latest=not history)
     for r in rows:
         r["status"] = crossmarket.edge_status(r, ends)
     return {
@@ -671,7 +673,7 @@ def dashboard(request: Request) -> dict[str, object]:
     outcomes: dict[str, int] = {}
     for h in hyps:
         outcomes[h["latest_outcome"]] = outcomes.get(h["latest_outcome"], 0) + 1
-    rels = store.relationships(limit=200)
+    rels = store.relationships(limit=200, latest=True)
     profs = store.profiles(limit=50)
 
     def bucket(states: tuple[str, ...]) -> list[dict[str, Any]]:

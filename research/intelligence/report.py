@@ -76,7 +76,11 @@ def build(store: Any, job: dict[str, Any]) -> dict[str, Any]:
                 }
             )
     profiles = [p for p in store.profiles(instrument=inst) if p["dataset"] == label]
-    rels = [r for r in store.relationships(instrument=inst) if label in r.get("datasets", [])]
+    rels = [
+        r
+        for r in store.relationships(instrument=inst, latest=True)
+        if label in r.get("datasets", [])
+    ]
     negs = [n for n in store.search_negative(instrument=inst, limit=200) if n["dataset"] == label]
     levels: dict[str, int] = {}
     for e in evals:
