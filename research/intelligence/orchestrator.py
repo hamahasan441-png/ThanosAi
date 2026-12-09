@@ -53,6 +53,7 @@ from research.intelligence import (
     report,
     sr,
     structure,
+    validation,
     zones,
 )
 from research.intelligence.events import events_hash
@@ -68,6 +69,7 @@ def algorithm_versions() -> dict[str, str]:
     mods = (candles, challenge, crossmarket, hypotheses, liquidity, patterns, profiles)
     mods += (regimes, sr, structure, zones)
     out = {m.__name__.rsplit(".", 1)[-1]: m.VERSION for m in mods}
+    out["validation"] = validation.VERSION
     out["orchestrator"] = VERSION
     return out
 

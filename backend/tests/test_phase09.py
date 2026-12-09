@@ -295,6 +295,11 @@ def test_ladder_classification_rules() -> None:
     assert validation.classify(v)[0] == "rejected"
     v["validation"]["edge_atr"] = 0.1
     assert validation.classify(v)[0] == "walk_forward_validated"
+    # Same sign on both holdouts without combined significance is not validation.
+    weak = {**v, "validation": {**v["validation"], "p": 0.9}, "test": {**v["test"], "p": 0.9}}
+    assert validation.classify(weak)[0] == "statistically_supported"
+    # A finding that fires on most bars is the baseline, not a pattern.
+    assert validation.classify({**v, "coverage": 0.9})[0] == "statistically_supported"
     v["train"]["n"] = 5
     assert validation.classify(v)[0] == "requires_more_data"
     assert "robust_under_adversarial_testing" in validation.LEVELS

@@ -10,6 +10,7 @@ comes with the numbers and the rule that produced it.
 
 from __future__ import annotations
 
+from statistics import NormalDist
 from typing import Any
 
 import numpy as np
@@ -18,6 +19,9 @@ from research.discovery import stats
 from research.discovery.bars import Bars
 from research.discovery.discovery import Split, _edge, chrono_split
 from research.discovery.evidence import forward_atr_returns
+
+VERSION = "9.2"  # 9.2: out-of-sample levels need combined significance and bounded coverage
+MAX_COVERAGE = 0.5
 
 LEVELS = (
     "experimental",
@@ -39,7 +43,9 @@ LADDER_RULES = [
     "inconclusive: no effect after correction and the test was underpowered",
     "statistically_supported: q < alpha on train",
     "out_of_sample_validated: also the same sign on validation and on the untouched test split "
-    "(>= 10 events each)",
+    "(>= 10 events each) and their combined one-sided p (Stouffer, training direction) < alpha; "
+    "a finding that fires on more than half of all bars describes the baseline and stays at "
+    "statistically_supported",
     "walk_forward_validated: also >= 70% of walk-forward windows keep the sign and the "
     "circular-shift control p < alpha",
     "robust_under_adversarial_testing: set only by challenge.challenge after it passes",
@@ -116,6 +122,21 @@ def circular_shift_p(
     return (hits + 1) / (n + 1)
 
 
+def oos_combined_p(sign: float, *splits: tuple[float, float]) -> float:
+    """One-sided p that the holdouts continue the training direction.
+
+    Each split is (difference, two-sided p). Two holdouts agree in sign by
+    chance a quarter of the time, so the sign alone is not confirmation:
+    the one-sided p-values are combined with Stouffer's method."""
+    norm = NormalDist()
+    z = []
+    for diff, p in splits:
+        p = float(p) if np.isfinite(p) else 1.0
+        one = p / 2 if np.sign(diff) == sign else 1 - p / 2
+        z.append(norm.inv_cdf(1 - min(max(one, 1e-12), 1 - 1e-12)))
+    return float(1 - norm.cdf(sum(z) / np.sqrt(len(z))))
+
+
 def mde(n: int, sd: float, alpha: float = 0.05, power: float = 0.8) -> float:
     """Smallest mean difference the test detects with the given power."""
     if n <= 1 or not np.isfinite(sd):
@@ -142,7 +163,12 @@ def validate(
     d = np.full(len(idx), float(d)) if d.ndim == 0 else d
     keep = (idx >= 0) & (idx < len(bars))
     idx, d = idx[keep], d[keep]
-    out: dict[str, Any] = {"horizon": horizon, "split": split.to_dict(), "events": int(len(idx))}
+    out: dict[str, Any] = {
+        "horizon": horizon,
+        "split": split.to_dict(),
+        "events": int(len(idx)),
+        "coverage": float(len(np.unique(idx)) / len(bars)) if len(bars) else 0.0,
+    }
     for name, region in (
         ("train", split.train),
         ("validation", split.validation),
@@ -213,6 +239,17 @@ def classify(v: dict[str, Any], alpha: float = 0.05, min_n: int = 30) -> tuple[s
     if np.sign(te["edge_atr"]) != np.sign(edge):
         return "rejected", reasons + ["test split reverses the sign"]
     reasons.append(f"validation {va['edge_atr']:+.3f}, test {te['edge_atr']:+.3f} ATR")
+    p_oos = oos_combined_p(np.sign(edge), (va["edge_atr"], va["p"]), (te["edge_atr"], te["p"]))
+    if p_oos >= alpha:
+        return "statistically_supported", reasons + [
+            f"holdouts keep the sign but their combined one-sided p={p_oos:.3g} is not significant"
+        ]
+    reasons.append(f"combined one-sided out-of-sample p={p_oos:.3g}")
+    coverage = v.get("coverage")
+    if coverage is not None and coverage > MAX_COVERAGE:
+        return "statistically_supported", reasons + [
+            f"fires on {coverage:.0%} of bars: it describes the baseline, not a pattern"
+        ]
     share = v["walk_forward"]["same_sign_share"]
     if share is not None and share >= 0.7 and v["circular_shift_p"] < alpha:
         return "walk_forward_validated", reasons + [

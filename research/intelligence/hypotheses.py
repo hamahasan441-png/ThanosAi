@@ -21,7 +21,6 @@ import json
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from statistics import NormalDist
 from typing import Any
 
 import numpy as np
@@ -448,13 +447,7 @@ def decide(m: dict[str, Any], alpha: float = 0.05, min_n: int = 30) -> tuple[str
 
 
 def oos_combined_p(sign: float, *splits: dict[str, Any]) -> float:
-    norm = NormalDist()
-    z = []
-    for r in splits:
-        p = float(r["p"]) if np.isfinite(r.get("p", np.nan)) else 1.0
-        one = p / 2 if np.sign(r["difference"]) == sign else 1 - p / 2
-        z.append(norm.inv_cdf(1 - min(max(one, 1e-12), 1 - 1e-12)))
-    return float(1 - norm.cdf(sum(z) / np.sqrt(len(z))))
+    return validation.oos_combined_p(sign, *((r["difference"], r.get("p", np.nan)) for r in splits))
 
 
 def retest_reason(
