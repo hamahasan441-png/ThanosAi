@@ -531,17 +531,29 @@ class IntelligenceStore(ResearchStore):
             return row.id
 
     def ancestry(self, kind: str, node_id: str, depth: int = 8) -> list[dict[str, Any]]:
-        """Every parent link above a node, breadth first."""
+        """Every link above a node (what it came from), breadth first."""
+        return self._walk(kind, node_id, depth, up=True)
+
+    def descendants(self, kind: str, node_id: str, depth: int = 8) -> list[dict[str, Any]]:
+        """Every link below a node (what was built or tested from it)."""
+        return self._walk(kind, node_id, depth, up=False)
+
+    def _walk(self, kind: str, node_id: str, depth: int, up: bool) -> list[dict[str, Any]]:
         out, frontier, seen = [], [(kind, node_id)], set()
         with Session(self.engine) as s:
             for _ in range(depth):
                 nxt = []
                 for k, i in frontier:
-                    for r in s.scalars(
+                    q = (
                         select(LineageRow).where(
                             LineageRow.child_kind == k, LineageRow.child_id == i
                         )
-                    ):
+                        if up
+                        else select(LineageRow).where(
+                            LineageRow.parent_kind == k, LineageRow.parent_id == i
+                        )
+                    )
+                    for r in s.scalars(q):
                         if r.id in seen:
                             continue
                         seen.add(r.id)
@@ -552,7 +564,9 @@ class IntelligenceStore(ResearchStore):
                                 "relation": r.relation,
                             }
                         )
-                        nxt.append((r.parent_kind, r.parent_id))
+                        nxt.append(
+                            (r.parent_kind, r.parent_id) if up else (r.child_kind, r.child_id)
+                        )
                 frontier = nxt
                 if not frontier:
                     break

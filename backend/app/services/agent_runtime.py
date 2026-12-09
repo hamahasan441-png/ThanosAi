@@ -36,9 +36,7 @@ class GatewayCaller:
                 stream=False,
             )
         except AppError as exc:
-            raise AgentModelError(
-                exc.code, exc.message, retryable=exc.code in _RETRYABLE
-            ) from exc
+            raise AgentModelError(exc.code, exc.message, retryable=exc.code in _RETRYABLE) from exc
         routing = result.get("routing")
         chosen = ""
         if isinstance(routing, dict):

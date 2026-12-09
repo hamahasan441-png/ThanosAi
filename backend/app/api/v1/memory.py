@@ -302,11 +302,15 @@ def delete_memory(memory_id: str, owner_id: str, request: Request) -> dict[str, 
 @router.post("/{memory_id}/promote")
 def promote_memory(memory_id: str, body: PromoteIn, request: Request) -> dict[str, object]:
     try:
-        return _engine(request).promote(owner_id=body.owner_id, memory_id=memory_id, **{
-            "verification": body.verification,
-            "evidence_ids": body.evidence_ids,
-            "criteria": body.criteria,
-        })
+        return _engine(request).promote(
+            owner_id=body.owner_id,
+            memory_id=memory_id,
+            **{
+                "verification": body.verification,
+                "evidence_ids": body.evidence_ids,
+                "criteria": body.criteria,
+            },
+        )
     except MemoryError as exc:
         _guard(exc)
         raise

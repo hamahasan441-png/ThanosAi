@@ -81,4 +81,3 @@ async def chat_stream(body: ChatIn, request: Request) -> StreamingResponse:
         requires_vision=body.requires_vision,
     )
     return StreamingResponse(events, media_type="text/event-stream")
-
