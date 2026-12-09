@@ -1,0 +1,476 @@
+"""Market data providers behind one interface.
+
+A provider turns a request (instrument mapping, timeframe, UTC range) into
+bounded chunks, fetches one chunk at a time, and parses the raw bytes. It
+never fills, repairs or derives data: a missing day stays missing, a row
+that cannot be parsed is counted, and bid/ask or ticks are never made up
+from candles. Acquisition, storage and quality live elsewhere.
+
+Implemented providers:
+
+- ``dukascopy``: public ``.bi5`` archive, BID minute candles, FX and metals.
+- ``binance``: public spot klines (``data-api.binance.vision``), trade OHLCV.
+- ``mt5_export``: an operator-exported MetaTrader 5 history file read from
+  ``THANOS_QUANT_IMPORT_PATH``. Times are broker server time, so the caller
+  must give the UTC offset; nothing is guessed. There is no MT5 terminal or
+  broker connection here.
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import json
+import lzma
+import math
+from abc import ABC, abstractmethod
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+
+import httpx
+import numpy as np
+
+from research.discovery.bars import timeframe_seconds
+from research.discovery.datasets import decode_bi5_bars
+from research.market_data.dukascopy import ARCHIVE_ORIGIN, day_path
+from research.market_data.dukascopy import INSTRUMENTS as DUKA
+from research.quant.instruments import ProviderSymbol
+
+PARSER_VERSION = "11.1"
+CAPABILITY_STATES = (
+    "available",
+    "partially_available",
+    "unavailable",
+    "not_configured",
+    "rate_limited",
+    "unverified",
+)
+DATA_TYPES = (
+    "ohlcv_candles",
+    "bid_ask_observations",
+    "spread_observations",
+    "tick_data",
+    "trade_count",
+    "instrument_metadata",
+    "session_metadata",
+)
+MAX_FILE_BYTES = 256 * 1024 * 1024
+
+
+class ProviderError(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class Chunk:
+    seq: int
+    start: int  # UTC epoch seconds, inclusive
+    end: int  # exclusive
+    key: str
+
+
+@dataclass
+class FetchResult:
+    # ok | no_data | rate_limited | failed | invalid
+    status: str
+    payload: bytes = b""
+    http_status: int | None = None
+    reason: str = ""
+    retry_after_s: float | None = None
+    meta: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class Parsed:
+    t: list[int] = field(default_factory=list)
+    open: list[float] = field(default_factory=list)
+    high: list[float] = field(default_factory=list)
+    low: list[float] = field(default_factory=list)
+    close: list[float] = field(default_factory=list)
+    volume: list[float] = field(default_factory=list)
+    spread: list[float] | None = None
+    invalid: int = 0
+    invalid_samples: list[str] = field(default_factory=list)
+    out_of_range: int = 0
+    notes: list[str] = field(default_factory=list)
+
+    def bad(self, sample: str) -> None:
+        self.invalid += 1
+        if len(self.invalid_samples) < 5:
+            self.invalid_samples.append(sample[:120])
+
+
+@dataclass(frozen=True)
+class RequestOptions:
+    """Provider-specific inputs. Only ``mt5_export`` uses them."""
+
+    file: str | None = None
+    utc_offset_hours: float | None = None
+    digits: int | None = None
+
+
+class Provider(ABC):
+    id = ""
+    name = ""
+    asset_classes: tuple[str, ...] = ()
+    data_types: tuple[str, ...] = ()
+    timeframes: tuple[str, ...] = ()
+    authentication = "none"
+    network_hosts: tuple[str, ...] = ()
+    # Seconds between requests, retries per chunk, base backoff.
+    pace_s = 1.0
+    retries = 3
+    backoff_s = 2.0
+    max_days = 400
+    coverage = ""
+    rate_limit = ""
+    notes = ""
+
+    def configured(self) -> tuple[bool, str]:
+        return True, ""
+
+    def info(self) -> dict[str, Any]:
+        ok, why = self.configured()
+        return {
+            "provider_id": self.id,
+            "name": self.name,
+            "asset_classes": list(self.asset_classes),
+            "data_types": list(self.data_types),
+            "timeframes": list(self.timeframes),
+            "historical_coverage": self.coverage,
+            "authentication": self.authentication,
+            "rate_limit": self.rate_limit,
+            "network_hosts": list(self.network_hosts),
+            "configured": ok,
+            "configuration_note": why,
+            "parser_version": PARSER_VERSION,
+            "notes": self.notes,
+        }
+
+    @abstractmethod
+    def chunks(
+        self, mapping: ProviderSymbol, timeframe: str, start: int, end: int, opts: RequestOptions
+    ) -> list[Chunk]: ...
+
+    @abstractmethod
+    def fetch(
+        self,
+        client: httpx.Client,
+        mapping: ProviderSymbol,
+        timeframe: str,
+        chunk: Chunk,
+        opts: RequestOptions,
+    ) -> FetchResult: ...
+
+    @abstractmethod
+    def parse(
+        self,
+        payload: bytes,
+        mapping: ProviderSymbol,
+        timeframe: str,
+        chunk: Chunk,
+        opts: RequestOptions,
+    ) -> Parsed: ...
+
+
+def _http(client: httpx.Client, url: str) -> FetchResult:
+    try:
+        r = client.get(url)
+    except httpx.TimeoutException as exc:
+        return FetchResult("failed", reason=f"timeout: {type(exc).__name__}")
+    except httpx.HTTPError as exc:
+        return FetchResult("failed", reason=f"network: {type(exc).__name__}")
+    meta = {
+        k: r.headers[k]
+        for k in ("content-type", "x-mbx-used-weight-1m", "retry-after", "content-length")
+        if k in r.headers
+    }
+    if r.status_code in (429, 418):
+        retry = r.headers.get("retry-after")
+        try:
+            after = float(retry) if retry else None
+        except ValueError:
+            after = None
+        return FetchResult(
+            "rate_limited",
+            http_status=r.status_code,
+            reason=f"HTTP {r.status_code}",
+            retry_after_s=after,
+            meta=meta,
+        )
+    if r.status_code == 404:
+        return FetchResult("no_data", http_status=404, reason="not in archive", meta=meta)
+    if r.status_code >= 500:
+        return FetchResult(
+            "failed", http_status=r.status_code, reason=f"HTTP {r.status_code}", meta=meta
+        )
+    if r.status_code != 200:
+        return FetchResult(
+            "invalid", http_status=r.status_code, reason=f"HTTP {r.status_code}", meta=meta
+        )
+    return FetchResult("ok", r.content, 200, meta=meta)
+
+
+def _days(start: int, end: int) -> list[tuple[int, int, str]]:
+    day = datetime.fromtimestamp(start, tz=timezone.utc).date()
+    out = []
+    while True:
+        a = int(datetime(day.year, day.month, day.day, tzinfo=timezone.utc).timestamp())
+        if a >= end:
+            break
+        out.append((max(a, start), min(a + 86400, end), day.isoformat()))
+        day += timedelta(days=1)
+    return out
+
+
+class DukascopyProvider(Provider):
+    id = "dukascopy"
+    name = "Dukascopy historical archive"
+    asset_classes = ("forex", "precious_metal")
+    data_types = ("ohlcv_candles",)
+    timeframes = ("M1",)
+    network_hosts = ("datafeed.dukascopy.com",)
+    pace_s = 1.0
+    coverage = "multi-year minute history per allowlisted symbol; exact first day varies"
+    rate_limit = (
+        "undocumented; answers HTTP 429 and drops connections under load. One request per "
+        "second by default."
+    )
+    notes = "BID side only. No ask, no spread, no ticks are acquired here."
+
+    def chunks(self, mapping, timeframe, start, end, opts):  # type: ignore[no-untyped-def]
+        if mapping.symbol not in DUKA:
+            raise ProviderError(f"{mapping.symbol} is not in the Dukascopy allowlist")
+        return [Chunk(i, a, b, key) for i, (a, b, key) in enumerate(_days(start, end))]
+
+    def fetch(self, client, mapping, timeframe, chunk, opts):  # type: ignore[no-untyped-def]
+        day = datetime.fromisoformat(chunk.key).date()
+        res = _http(client, f"{ARCHIVE_ORIGIN}{day_path(mapping.symbol, day)}")
+        if res.status == "ok" and not res.payload:
+            return FetchResult("no_data", http_status=200, reason="empty file", meta=res.meta)
+        return res
+
+    def parse(self, payload, mapping, timeframe, chunk, opts):  # type: ignore[no-untyped-def]
+        out = Parsed()
+        day_start = chunk.start - chunk.start % 86400
+        try:
+            bars = decode_bi5_bars(
+                payload,
+                instrument=mapping.symbol,
+                day_start=day_start,
+                point=int(DUKA[mapping.symbol]["point"]),
+            )
+        except (lzma.LZMAError, ValueError, EOFError) as exc:
+            raise ProviderError(f"undecodable .bi5: {type(exc).__name__}") from exc
+        tail = len(lzma.decompress(payload, format=lzma.FORMAT_ALONE)) % 24
+        if tail:
+            out.bad(f"{tail} trailing bytes after the last 24-byte record")
+        keep = (bars.t >= chunk.start) & (bars.t < chunk.end)
+        out.out_of_range = int((~keep).sum())
+        out.t = bars.t[keep].tolist()
+        for name in ("open", "high", "low", "close", "volume"):
+            setattr(out, name, getattr(bars, name)[keep].tolist())
+        return out
+
+
+_BINANCE_INTERVAL = {
+    "M1": "1m",
+    "M5": "5m",
+    "M15": "15m",
+    "M30": "30m",
+    "H1": "1h",
+    "H4": "4h",
+    "D1": "1d",
+}
+BINANCE_ORIGIN = "https://data-api.binance.vision"
+
+
+class BinanceProvider(Provider):
+    id = "binance"
+    name = "Binance public spot klines"
+    asset_classes = ("crypto",)
+    data_types = ("ohlcv_candles", "trade_count")
+    timeframes = tuple(_BINANCE_INTERVAL)
+    network_hosts = ("data-api.binance.vision",)
+    pace_s = 0.3
+    max_days = 3 * 366
+    coverage = "from each symbol's listing (BTCUSDT and ETHUSDT: August 2017)"
+    rate_limit = (
+        "request weight per minute (header x-mbx-used-weight-1m); HTTP 429 with Retry-After, "
+        "HTTP 418 after repeated violations"
+    )
+    notes = "Trade prices (last trade OHLC). No bid/ask, spread or tick data from this endpoint."
+    PER_REQUEST = 1000
+
+    def chunks(self, mapping, timeframe, start, end, opts):  # type: ignore[no-untyped-def]
+        step = timeframe_seconds(timeframe)
+        span = step * self.PER_REQUEST
+        first = start - start % step
+        out, a, i = [], first, 0
+        while a < end:
+            b = min(a + span, end)
+            out.append(Chunk(i, a, b, f"{a}-{b}"))
+            a, i = b, i + 1
+        return out
+
+    def fetch(self, client, mapping, timeframe, chunk, opts):  # type: ignore[no-untyped-def]
+        url = (
+            f"{BINANCE_ORIGIN}/api/v3/klines?symbol={mapping.symbol}"
+            f"&interval={_BINANCE_INTERVAL[timeframe]}&startTime={chunk.start * 1000}"
+            f"&endTime={chunk.end * 1000 - 1}&limit={self.PER_REQUEST}"
+        )
+        res = _http(client, url)
+        if res.status == "ok" and res.payload.strip() == b"[]":
+            return FetchResult(
+                "no_data", http_status=200, reason="no klines in range", meta=res.meta
+            )
+        return res
+
+    def parse(self, payload, mapping, timeframe, chunk, opts):  # type: ignore[no-untyped-def]
+        out = Parsed()
+        try:
+            rows = json.loads(payload)
+        except ValueError as exc:
+            raise ProviderError("kline response is not JSON") from exc
+        if not isinstance(rows, list):
+            raise ProviderError("kline response is not a list")
+        trades = 0
+        for row in rows:
+            try:
+                t = int(row[0]) // 1000
+                vals = [float(row[k]) for k in (1, 2, 3, 4, 5)]
+                trades += int(row[8])
+            except (TypeError, ValueError, IndexError):
+                out.bad(json.dumps(row)[:120])
+                continue
+            if not all(math.isfinite(v) for v in vals):
+                out.bad(json.dumps(row)[:120])
+                continue
+            if not chunk.start <= t < chunk.end:
+                out.out_of_range += 1
+                continue
+            out.t.append(t)
+            for name, v in zip(("open", "high", "low", "close", "volume"), vals, strict=True):
+                getattr(out, name).append(v)
+        out.notes.append(f"trades={trades}")
+        return out
+
+
+class Mt5ExportProvider(Provider):
+    id = "mt5_export"
+    name = "MetaTrader 5 history export (file import)"
+    asset_classes = ("forex", "precious_metal", "index", "commodity")
+    data_types = ("ohlcv_candles", "spread_observations")
+    timeframes = ("M1", "M5", "M15", "M30", "H1", "H4", "D1")
+    authentication = "none; reads files an operator placed under THANOS_QUANT_IMPORT_PATH"
+    pace_s = 0.0
+    retries = 0
+    max_days = 3660
+    coverage = "whatever the exported file contains"
+    rate_limit = "not applicable (local file)"
+    notes = (
+        "Tab-separated <DATE> <TIME> <OPEN> <HIGH> <LOW> <CLOSE> <TICKVOL> <VOL> <SPREAD> as "
+        "written by the MT5 terminal. Times are broker server time and are shifted by the "
+        "declared utc_offset_hours. Spread is the terminal's per-bar value in points. "
+        "No terminal or broker connection exists in this build."
+    )
+
+    def __init__(self, root: str | None) -> None:
+        self.root = Path(root).resolve() if root else None
+
+    def configured(self) -> tuple[bool, str]:
+        if self.root is None:
+            return False, "THANOS_QUANT_IMPORT_PATH is not set"
+        if not self.root.is_dir():
+            return False, "THANOS_QUANT_IMPORT_PATH is not a directory"
+        return True, ""
+
+    def _path(self, name: str | None) -> Path:
+        ok, why = self.configured()
+        if not ok or self.root is None:
+            raise ProviderError(why)
+        if not name or "/" in name or "\\" in name or name.startswith("."):
+            raise ProviderError("file must be a plain file name inside the import directory")
+        path = (self.root / name).resolve()
+        if path.parent != self.root or path.is_symlink() or not path.is_file():
+            raise ProviderError(f"{name} is not a regular file in the import directory")
+        if path.stat().st_size > MAX_FILE_BYTES:
+            raise ProviderError("file is larger than 256 MiB")
+        return path
+
+    def chunks(self, mapping, timeframe, start, end, opts):  # type: ignore[no-untyped-def]
+        self._path(opts.file)
+        if opts.utc_offset_hours is None or not -14 <= opts.utc_offset_hours <= 14:
+            raise ProviderError("utc_offset_hours is required for MT5 exports (broker server time)")
+        if opts.digits is None or not 0 <= opts.digits <= 8:
+            raise ProviderError("digits (0..8) is required to convert the spread column")
+        return [Chunk(0, start, end, f"file:{opts.file}")]
+
+    def fetch(self, client, mapping, timeframe, chunk, opts):  # type: ignore[no-untyped-def]
+        path = self._path(opts.file)
+        data = path.read_bytes()
+        return FetchResult("ok", data, None, meta={"file": path.name, "bytes": len(data)})
+
+    def parse(self, payload, mapping, timeframe, chunk, opts):  # type: ignore[no-untyped-def]
+        out = Parsed(spread=[])
+        text = (
+            payload.decode("utf-16")
+            if payload[:2] in (b"\xff\xfe", b"\xfe\xff")
+            else payload.decode("utf-8-sig")
+        )
+        reader = csv.reader(io.StringIO(text), delimiter="\t")
+        header = [h.strip().upper() for h in next(reader, [])]
+        need = ["<DATE>", "<OPEN>", "<HIGH>", "<LOW>", "<CLOSE>"]
+        if not all(h in header for h in need):
+            raise ProviderError(f"MT5 export header must contain {need}")
+        col = {h: i for i, h in enumerate(header)}
+        offset = int(round(float(opts.utc_offset_hours or 0) * 3600))
+        point = 10.0 ** -(opts.digits or 0)
+        for row in reader:
+            if not row or not any(cell.strip() for cell in row):
+                continue
+            try:
+                stamp = row[col["<DATE>"]].strip()
+                clock = row[col["<TIME>"]].strip() if "<TIME>" in col else "00:00:00"
+                local = datetime.strptime(f"{stamp} {clock}", "%Y.%m.%d %H:%M:%S")
+                t = int(local.replace(tzinfo=timezone.utc).timestamp()) - offset
+                vals = [float(row[col[k]]) for k in ("<OPEN>", "<HIGH>", "<LOW>", "<CLOSE>")]
+                vol = float(row[col["<TICKVOL>"]]) if "<TICKVOL>" in col else 0.0
+                spr = float(row[col["<SPREAD>"]]) * point if "<SPREAD>" in col else float("nan")
+            except (ValueError, IndexError, KeyError):
+                out.bad("\t".join(row))
+                continue
+            if not chunk.start <= t < chunk.end:
+                out.out_of_range += 1
+                continue
+            out.t.append(t)
+            for name, v in zip(("open", "high", "low", "close"), vals, strict=True):
+                getattr(out, name).append(v)
+            out.volume.append(vol)
+            assert out.spread is not None
+            out.spread.append(spr)
+        if out.spread is not None and (not out.spread or all(np.isnan(out.spread))):
+            out.spread = None
+            out.notes.append("no <SPREAD> column; spread observations unavailable")
+        out.notes.append(f"utc_offset_hours={opts.utc_offset_hours}; digits={opts.digits}")
+        return out
+
+
+def default_providers(import_root: str | None = None) -> dict[str, Provider]:
+    return {
+        p.id: p for p in (DukascopyProvider(), BinanceProvider(), Mt5ExportProvider(import_root))
+    }
+
+
+def default_client() -> httpx.Client:
+    return httpx.Client(
+        timeout=httpx.Timeout(30.0, connect=10.0),
+        follow_redirects=False,
+        headers={"User-Agent": "thanos-quant-research/0.11"},
+    )
+
+
+ClientFactory = Callable[[], httpx.Client]

@@ -51,6 +51,10 @@ SPECS: dict[str, InstrumentSpec] = {
     # Crypto trades every day, so a weekend gap is missing data, not a close.
     "BTCUSD": InstrumentSpec("BTCUSD", 0.01, session="crypto_24x7"),
     "ETHUSD": InstrumentSpec("ETHUSD", 0.01, session="crypto_24x7"),
+    # Binance spot symbols (quote USDT). Without these a crypto weekend gap
+    # fell through to the FX weekend-closure rule.
+    "BTCUSDT": InstrumentSpec("BTCUSDT", 0.01, session="crypto_24x7"),
+    "ETHUSDT": InstrumentSpec("ETHUSDT", 0.01, session="crypto_24x7"),
 }
 
 

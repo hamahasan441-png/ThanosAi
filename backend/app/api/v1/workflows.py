@@ -58,7 +58,9 @@ def _client(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
-def _trusted(request: Request) -> str:
+def _trusted(
+    request: Request, what: str = "approvals and recovery decisions are"
+) -> str:
     """Return the caller address when it may make a consequential decision."""
     host = _client(request)
     try:
@@ -72,7 +74,7 @@ def _trusted(request: Request) -> str:
     if not allowed:
         raise AppError(
             "untrusted_client",
-            "approvals and recovery decisions are accepted only from loopback or "
+            f"{what} accepted only from loopback or "
             "THANOS_WORKFLOW_TRUSTED_NETWORKS until authentication exists (Module 13)",
             403,
         )

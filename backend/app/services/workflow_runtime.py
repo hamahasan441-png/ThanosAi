@@ -9,7 +9,9 @@ never runs task steps. Steps run in the worker process
   step output;
 - engineering is rebuilt read-only for each call from the shared state file;
 - discovery and chart intelligence share the research database, so their
-  job ids are valid in both processes.
+  job ids are valid in both processes;
+- the quant lab (Phase 11) shares the research database and dataset store,
+  so acquisitions and experiment runs created by the API are advanced here.
 """
 
 from __future__ import annotations
@@ -33,6 +35,7 @@ from app.services.agent_runtime import GatewayCaller
 from app.services.discovery_runtime import build_discovery
 from app.services.engineering_runtime import build_engineering
 from app.services.memory_runtime import build_memory
+from app.services.quant_runtime import build_quant
 
 
 @dataclass
@@ -75,6 +78,7 @@ def api_capabilities(settings: Settings, state: Any) -> Capabilities:
         memory=state.memory,
         engineering=(lambda: state.engineering) if settings.engineering_roots.strip() else None,
         discovery=state.discovery,
+        quant=getattr(state, "quant", None),
     )
 
 
@@ -87,13 +91,15 @@ def worker_capabilities(settings: Settings) -> Capabilities:
         def engineering() -> Any:
             return build_engineering(settings, memory)
 
+    discovery = build_discovery(settings)
     return Capabilities(
         agents=Orchestrator(RunStore(None), GatewayCaller(settings), Limits()),
         web=ResearchStore(router_from_key(key), fetch_page, None) if key else None,
         fetch=fetch_page,
         memory=memory,
         engineering=engineering,
-        discovery=build_discovery(settings),
+        discovery=discovery,
+        quant=build_quant(settings, discovery),
     )
 
 

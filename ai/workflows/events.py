@@ -35,6 +35,8 @@ EVENT_TYPES: dict[str, tuple[str, ...]] = {
     "research.job.completed": ("job_id", "kind"),
     "research.job.failed": ("job_id", "kind", "error"),
     "engineering.review.completed": ("project_id", "verdict"),
+    "quant.dataset.registered": ("acquisition_id", "dataset_id", "dataset_version"),
+    "quant.experiment.completed": ("experiment_id", "run_id", "status"),
     "provider.unavailable": ("component", "reason"),
     "system.health.degraded": ("component", "reason"),
 }

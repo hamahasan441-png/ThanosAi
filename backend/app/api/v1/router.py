@@ -8,6 +8,7 @@ from app.api.v1.health import router as health_router
 from app.api.v1.intelligence import router as intelligence_router
 from app.api.v1.market import router as market_router
 from app.api.v1.memory import router as memory_router
+from app.api.v1.quant import router as quant_router
 from app.api.v1.web import router as web_router
 from app.api.v1.workflows import router as workflows_router
 
@@ -22,3 +23,4 @@ api_router.include_router(engineering_router, tags=["engineering"])
 api_router.include_router(discovery_router, tags=["discovery"])
 api_router.include_router(intelligence_router, tags=["intelligence"])
 api_router.include_router(workflows_router, tags=["workflows"])
+api_router.include_router(quant_router, tags=["quant"])

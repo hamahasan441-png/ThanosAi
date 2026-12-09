@@ -52,6 +52,16 @@ class Settings(BaseSettings):
     research_max_jobs: int = Field(default=2, ge=1, le=16)
     research_max_rss_mb: int = Field(default=4096, ge=256, le=65_536)
     research_job_seconds: int = Field(default=3600, ge=60, le=86_400)
+    # Quantitative research lab (Phase 11): needs research_data_path and uses the
+    # research database. quant_import_path is the only folder MT5 exports are
+    # read from; unset leaves that provider not_configured.
+    quant_import_path: str | None = None
+    quant_max_acquisitions: int = Field(default=2, ge=1, le=8)
+    quant_max_runs: int = Field(default=2, ge=1, le=8)
+    quant_max_bars: int = Field(default=2_000_000, ge=1_000, le=10_000_000)
+    quant_raw_max_mb: int = Field(default=512, ge=16, le=16_384)
+    # Seconds of work per worker call; the workflow step timeout is 120 s.
+    quant_batch_seconds: float = Field(default=40.0, ge=5, le=90)
     # Workflow engine (Phase 10). Unset falls back to THANOS_DATABASE_URL;
     # neither leaves workflows not_configured. Redis (THANOS_REDIS_URL) only
     # carries wake-up messages; without it the worker reads the outbox table.
@@ -94,6 +104,7 @@ class Settings(BaseSettings):
         "research_data_path",
         "research_url",
         "workflow_url",
+        "quant_import_path",
         mode="before",
     )
     @classmethod

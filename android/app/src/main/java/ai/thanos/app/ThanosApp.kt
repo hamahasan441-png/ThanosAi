@@ -9,6 +9,7 @@ import ai.thanos.feature.command.PendingScreen
 import ai.thanos.feature.command.WorkflowsActions
 import ai.thanos.feature.command.WorkflowsScreen
 import ai.thanos.feature.command.QuantLabScreen
+import ai.thanos.feature.command.QuantWorkspaceActions
 import ai.thanos.feature.command.ResearchCenterScreen
 import ai.thanos.feature.dashboard.DashboardScreen
 import androidx.compose.foundation.layout.padding
@@ -73,6 +74,21 @@ fun QuantLabRoute(onOpenIntelligence: () -> Unit = {}, viewModel: QuantLabViewMo
         onStartCycle = viewModel::startCycle,
         onRefresh = viewModel::refresh,
         onOpenIntelligence = onOpenIntelligence,
+        actions = QuantWorkspaceActions(
+            onSection = viewModel::onSection,
+            onInspect = viewModel::inspect,
+            onForm = viewModel::onForm,
+            onAcquire = viewModel::acquire,
+            onAcquisition = viewModel::controlAcquisition,
+            onChoose = viewModel::choose,
+            onKind = viewModel::onKind,
+            onSpread = viewModel::onSpread,
+            onCreateExperiment = viewModel::createExperiment,
+            onRunExperiment = viewModel::runExperiment,
+            onReport = viewModel::report,
+            onToggleCompare = viewModel::toggleCompare,
+            onCompare = viewModel::compare,
+        ),
     )
 }
 

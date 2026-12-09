@@ -1,0 +1,574 @@
+"""Quantitative research lab API (Phase 11): ``/api/v1/quant``.
+
+Reads are open like the other research APIs. Controls that start outbound
+fetching or long computation (acquisitions, experiment runs and their
+cancel/resume) are accepted only from loopback or
+THANOS_WORKFLOW_TRUSTED_NETWORKS until authentication exists (Module 13).
+Acquisitions and experiment runs are executed by the Phase 10 worker through
+the built-in workflows ``quant.acquire`` and ``quant.experiment``; no
+unbounded work runs inside a request. Without a workflow database they are
+refused with 503 rather than run here.
+"""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import Any
+
+from fastapi import APIRouter, Query, Request
+from pydantic import BaseModel, ConfigDict, Field
+
+from ai.workflows.engine import EngineError
+from app.api.v1.workflows import _trusted
+from app.core.errors import AppError
+from app.services.quant_runtime import QuantRuntime, ensure_workflows
+from research.discovery.bars import BarsError
+from research.discovery.datasets import DatasetError
+from research.quant import compare, instruments, multimarket
+from research.quant.acquisition import AcquisitionError, provider_state
+from research.quant.experiments import ExperimentError
+
+router = APIRouter(prefix="/quant")
+
+MAX_MULTIMARKET_BARS = 100_000
+CONTROL = "quant acquisitions and experiment runs are"
+
+
+@contextmanager
+def _guard() -> Iterator[None]:
+    try:
+        yield
+    except (AcquisitionError, ExperimentError, compare.CompareError) as exc:
+        details = getattr(exc, "details", None)
+        raise AppError(
+            exc.code,
+            str(exc),
+            exc.status_code,
+            {"items": details} if isinstance(details, list) else details,
+        ) from exc
+    except instruments.InstrumentError as exc:
+        raise AppError("unknown_instrument", str(exc), 404) from exc
+    except DatasetError as exc:
+        raise AppError("unknown_dataset", str(exc), 404) from exc
+    except (multimarket.MultiMarketError, BarsError) as exc:
+        raise AppError("invalid_request", str(exc), 400) from exc
+    except EngineError as exc:
+        raise AppError(exc.code, exc.message, exc.status_code, exc.details or None) from exc
+
+
+def _rt(request: Request) -> QuantRuntime:
+    rt = getattr(request.app.state, "quant", None)
+    if rt is None:
+        raise AppError(
+            "quant_not_configured",
+            "The quant lab needs THANOS_RESEARCH_DATA_PATH.",
+            503,
+        )
+    return rt
+
+
+def _workflows(request: Request) -> Any:
+    wf = getattr(request.app.state, "workflows", None)
+    if wf is None:
+        raise AppError(
+            "workflows_not_configured",
+            "Acquisitions and experiment runs execute in the Phase 10 worker; set "
+            "THANOS_WORKFLOW_URL or THANOS_DATABASE_URL and run the worker.",
+            503,
+        )
+    with _guard():
+        ensure_workflows(wf.engine)
+    return wf
+
+
+def _start(wf: Any, workflow_id: str, inputs: dict[str, Any], key: str, actor: str) -> str:
+    with _guard():
+        ex, _ = wf.engine.start(workflow_id, inputs, idempotency_key=key, actor=actor)
+    wf.kick()
+    return str(ex["id"])
+
+
+# ------------------------------------------------------------------ models
+class AcquisitionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    provider_id: str = Field(min_length=1, max_length=32)
+    instrument: str = Field(min_length=1, max_length=32)
+    timeframe: str = Field(min_length=2, max_length=4)
+    start: str | int = Field(description="ISO date/time (UTC) or epoch seconds")
+    end: str | int
+    file: str | None = Field(default=None, max_length=200)
+    utc_offset_hours: float | None = Field(default=None, ge=-14, le=14)
+    digits: int | None = Field(default=None, ge=0, le=8)
+
+
+class ExperimentIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(default="", max_length=120)
+    description: str = Field(default="", max_length=2000)
+    hypothesis: str = Field(default="", max_length=2000)
+    kind: str = Field(default="single", max_length=32)
+    datasets: list[dict[str, str]] = Field(min_length=1, max_length=8)
+    strategies: list[dict[str, Any]] = Field(min_length=1, max_length=6)
+    parameter_grid: dict[str, list[Any]] = Field(default_factory=dict, max_length=4)
+    execution: dict[str, Any] = Field(default_factory=dict)
+    split: dict[str, Any] = Field(default_factory=dict)
+    walk_forward_windows: int = Field(default=5, ge=2, le=20)
+    seed: int = Field(default=0, ge=0, le=2**31 - 1)
+    monte_carlo_runs: int = Field(default=500, ge=0, le=2000)
+
+
+class ComparisonIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    experiment_ids: list[str] = Field(min_length=2, max_length=6)
+
+
+class MultiMarketIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    datasets: list[dict[str, str]] = Field(min_length=2, max_length=6)
+    timeframe: str | None = Field(default=None, max_length=4)
+
+
+class ControlIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    actor: str = Field(default="api", min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_.@-]+$")
+
+
+# ------------------------------------------------------------------ status
+@router.get("/status")
+def status(request: Request) -> dict[str, Any]:
+    rt = getattr(request.app.state, "quant", None)
+    wf = getattr(request.app.state, "workflows", None)
+    if rt is None:
+        return {"status": "not_configured", "reason": "THANOS_RESEARCH_DATA_PATH is not set"}
+    return {
+        "status": "configured",
+        "execution": "phase10_worker" if wf is not None else "not_configured",
+        "providers": sorted(rt.providers),
+        "mt5_import": "configured" if rt.import_configured else "not_configured",
+        "limits": {
+            "max_concurrent_acquisitions": rt.acquisitions.limits.max_concurrent,
+            "max_bars_per_acquisition": rt.acquisitions.limits.max_bars,
+            "max_raw_bytes": rt.acquisitions.limits.max_raw_bytes,
+            "max_concurrent_runs": rt.experiments.limits.max_concurrent_runs,
+            "max_units_per_run": rt.experiments.limits.max_units,
+            "batch_seconds": rt.batch_seconds,
+        },
+        "metadata_version": instruments.metadata_version(),
+    }
+
+
+# ------------------------------------------------------------- instruments
+@router.get("/instruments")
+def list_instruments(
+    asset_class: str | None = Query(default=None, max_length=32),
+) -> dict[str, Any]:
+    items = instruments.listing()
+    if asset_class:
+        items = [i for i in items if i["asset_class"] == asset_class]
+    return {"metadata_version": instruments.metadata_version(), "instruments": items}
+
+
+@router.get("/instruments/{symbol}")
+def get_instrument(request: Request, symbol: str) -> dict[str, Any]:
+    with _guard():
+        inst = instruments.get(symbol)
+    out = {"metadata_version": instruments.metadata_version(), **inst.to_dict()}
+    rt = getattr(request.app.state, "quant", None)
+    if rt is not None:
+        # Versions are recorded when an acquisition uses them.
+        out["metadata_history"] = rt.store.instrument_versions(inst.symbol)
+    return out
+
+
+@router.get("/instruments/{symbol}/coverage")
+def instrument_coverage(request: Request, symbol: str) -> dict[str, Any]:
+    rt = _rt(request)
+    with _guard():
+        inst = instruments.get(symbol)
+    states = rt.store.assessment_states()
+    prov = rt.store.provenance_all()
+    rows = []
+    for d in rt.datasets.list():
+        if d["instrument"] != inst.symbol:
+            continue
+        key = f"{d['dataset_id']}@{d['version']}"
+        p = prov.get(key)
+        rows.append(
+            {
+                "dataset": key,
+                "timeframe": d["timeframe"],
+                "start": d["start"],
+                "end": d["end"],
+                "rows": d["rows"],
+                "provider": p["provider_id"] if p else d["source"],
+                "quality_state": states.get(key, "not_assessed"),
+                "registered_by": "quant_acquisition" if p else "phase08",
+            }
+        )
+    return {
+        "instrument": inst.symbol,
+        "providers": [p.provider_id for p in inst.providers],
+        "datasets": rows,
+    }
+
+
+# --------------------------------------------------------------- providers
+def _provider_view(rt: QuantRuntime, pid: str) -> dict[str, Any]:
+    p = rt.providers[pid]
+    summary = rt.store.provider_summary(pid)
+    return {
+        **p.info(),
+        "state": provider_state(p, summary, time.time()),
+        "last_success_at": summary["last_success_at"],
+        "last_failure_at": summary["last_failure_at"],
+        "last_failure_kind": summary["last_failure_kind"],
+        "last_failure_detail": summary["last_failure_detail"],
+        "live_tested": summary["live_tested"],
+        "live_tested_at": summary["live_tested_at"],
+        "live_tested_definition": (
+            "a completed acquisition through the real network client; adapters and mocked "
+            "tests do not count"
+        ),
+        "instruments": [
+            i["symbol"]
+            for i in instruments.listing()
+            if any(m["provider_id"] == pid for m in i["providers"])
+        ],
+    }
+
+
+@router.get("/providers")
+def list_providers(request: Request) -> dict[str, Any]:
+    rt = _rt(request)
+    return {"providers": [_provider_view(rt, pid) for pid in sorted(rt.providers)]}
+
+
+@router.get("/providers/{provider_id}")
+def get_provider(request: Request, provider_id: str) -> dict[str, Any]:
+    rt = _rt(request)
+    if provider_id not in rt.providers:
+        raise AppError("unknown_provider", f"no provider {provider_id}", 404)
+    return _provider_view(rt, provider_id)
+
+
+@router.get("/providers/{provider_id}/health")
+def provider_health(
+    request: Request, provider_id: str, limit: int = Query(default=50, ge=1, le=200)
+) -> dict[str, Any]:
+    rt = _rt(request)
+    if provider_id not in rt.providers:
+        raise AppError("unknown_provider", f"no provider {provider_id}", 404)
+    view = _provider_view(rt, provider_id)
+    return {
+        "provider_id": provider_id,
+        "state": view["state"],
+        "live_tested": view["live_tested"],
+        "history": rt.store.provider_history(provider_id, limit),
+    }
+
+
+# ------------------------------------------------------------ acquisitions
+@router.post("/acquisitions", status_code=202)
+def create_acquisition(request: Request, body: AcquisitionIn) -> dict[str, Any]:
+    host = _trusted(request, CONTROL)
+    rt = _rt(request)
+    wf = _workflows(request)
+    opts = {"file": body.file, "utc_offset_hours": body.utc_offset_hours, "digits": body.digits}
+    with _guard():
+        acq, created = rt.acquisitions.create(
+            provider_id=body.provider_id,
+            instrument=body.instrument,
+            timeframe=body.timeframe,
+            start=body.start,
+            end=body.end,
+            options=opts,
+            requested_by=f"unauthenticated@{host}",
+        )
+    if created:
+        run_id = _start(
+            wf,
+            "quant.acquire",
+            {"acquisition_id": acq["acquisition_id"]},
+            f"quant-acquire:{acq['acquisition_id']}:0",
+            f"quant@{host}",
+        )
+        rt.acquisitions.attach_workflow(acq["acquisition_id"], run_id)
+        acq = rt.acquisitions.get(acq["acquisition_id"])
+    return {"created": created, "acquisition": acq}
+
+
+@router.get("/acquisitions")
+def list_acquisitions(
+    request: Request,
+    status: str | None = Query(default=None, max_length=24),
+    limit: int = Query(default=50, ge=1, le=200),
+) -> dict[str, Any]:
+    rt = _rt(request)
+    return {"acquisitions": rt.store.acquisitions(status=status, limit=limit)}
+
+
+@router.get("/acquisitions/{acquisition_id}")
+def get_acquisition(request: Request, acquisition_id: str) -> dict[str, Any]:
+    rt = _rt(request)
+    with _guard():
+        return rt.acquisitions.detail(acquisition_id)
+
+
+@router.post("/acquisitions/{acquisition_id}/cancel")
+def cancel_acquisition(request: Request, acquisition_id: str) -> dict[str, Any]:
+    _trusted(request, CONTROL)
+    rt = _rt(request)
+    with _guard():
+        return rt.acquisitions.cancel(acquisition_id)
+
+
+@router.post("/acquisitions/{acquisition_id}/resume", status_code=202)
+def resume_acquisition(request: Request, acquisition_id: str) -> dict[str, Any]:
+    host = _trusted(request, CONTROL)
+    rt = _rt(request)
+    wf = _workflows(request)
+    with _guard():
+        acq = rt.acquisitions.resume(acquisition_id)
+    run_id = _start(
+        wf,
+        "quant.acquire",
+        {"acquisition_id": acquisition_id},
+        f"quant-acquire:{acquisition_id}:{int(acq['updated_at'] * 1000)}",
+        f"quant@{host}",
+    )
+    rt.acquisitions.attach_workflow(acquisition_id, run_id)
+    return rt.acquisitions.get(acquisition_id)
+
+
+# ---------------------------------------------------------------- datasets
+@router.get("/datasets")
+def list_datasets(
+    request: Request, instrument: str | None = Query(default=None, max_length=32)
+) -> dict[str, Any]:
+    rt = _rt(request)
+    states = rt.store.assessment_states()
+    prov = rt.store.provenance_all()
+    out = []
+    for d in rt.datasets.list():
+        if instrument and d["instrument"] != instruments.normalize(instrument):
+            continue
+        key = f"{d['dataset_id']}@{d['version']}"
+        p = prov.get(key)
+        out.append(
+            {
+                **d,
+                "dataset": key,
+                "quality_state": states.get(key, "not_assessed"),
+                "provider": p["provider_id"] if p else None,
+                "has_provenance": p is not None,
+            }
+        )
+    return {"datasets": out}
+
+
+def _dataset(rt: QuantRuntime, dataset_id: str, version: str) -> dict[str, Any]:
+    with _guard():
+        return rt.datasets.get(dataset_id, version).manifest
+
+
+@router.get("/datasets/{dataset_id}/{version}")
+def get_dataset(request: Request, dataset_id: str, version: str) -> dict[str, Any]:
+    rt = _rt(request)
+    m = _dataset(rt, dataset_id, version)
+    qa = rt.store.latest_assessment(dataset_id, version)
+    return {
+        "manifest": {k: v for k, v in m.items() if k != "quality"},
+        "phase08_quality": m.get("quality"),
+        "quality_state": qa["state"] if qa else "not_assessed",
+        "eligibility": qa["eligibility"] if qa else None,
+        "provenance": rt.store.provenance(dataset_id, version),
+    }
+
+
+@router.get("/datasets/{dataset_id}/{version}/quality")
+def dataset_quality(request: Request, dataset_id: str, version: str) -> dict[str, Any]:
+    rt = _rt(request)
+    _dataset(rt, dataset_id, version)
+    qa = rt.store.latest_assessment(dataset_id, version)
+    if qa is None:
+        with _guard():
+            qa = rt.experiments._assess_existing(dataset_id, version)
+    return qa
+
+
+@router.get("/datasets/{dataset_id}/{version}/lineage")
+def dataset_lineage(request: Request, dataset_id: str, version: str) -> dict[str, Any]:
+    rt = _rt(request)
+    _dataset(rt, dataset_id, version)
+    with _guard():
+        chain = rt.datasets.lineage(dataset_id, version)
+    return {
+        "dataset": f"{dataset_id}@{version}",
+        "provenance": rt.store.provenance(dataset_id, version),
+        "chain": chain,
+        "children": rt.store.provenance_children(dataset_id, version),
+        "used_by_experiments": rt.store.dependents(dataset_id, version),
+    }
+
+
+@router.get("/datasets/{dataset_id}/{version}/coverage")
+def dataset_coverage(request: Request, dataset_id: str, version: str) -> dict[str, Any]:
+    rt = _rt(request)
+    m = _dataset(rt, dataset_id, version)
+    qa = rt.store.latest_assessment(dataset_id, version)
+    if qa is None:
+        with _guard():
+            qa = rt.experiments._assess_existing(dataset_id, version)
+    return {
+        "dataset": f"{dataset_id}@{version}",
+        "instrument": m["instrument"],
+        "timeframe": m["timeframe"],
+        "coverage": qa.get("coverage"),
+    }
+
+
+# ------------------------------------------------------------- experiments
+@router.post("/experiments", status_code=201)
+def create_experiment(request: Request, body: ExperimentIn) -> dict[str, Any]:
+    rt = _rt(request)
+    with _guard():
+        return rt.experiments.create(body.model_dump(), requested_by="api")
+
+
+@router.get("/experiments")
+def list_experiments(
+    request: Request,
+    kind: str | None = Query(default=None, max_length=32),
+    limit: int = Query(default=50, ge=1, le=200),
+) -> dict[str, Any]:
+    rt = _rt(request)
+    return {"experiments": rt.store.experiments(kind=kind, limit=limit)}
+
+
+@router.get("/experiments/{experiment_id}")
+def get_experiment(request: Request, experiment_id: str) -> dict[str, Any]:
+    rt = _rt(request)
+    with _guard():
+        exp = rt.experiments.get(experiment_id)
+    return {**exp, "runs": rt.store.runs(experiment_id)}
+
+
+@router.post("/experiments/{experiment_id}/run", status_code=202)
+def run_experiment(request: Request, experiment_id: str) -> dict[str, Any]:
+    host = _trusted(request, CONTROL)
+    rt = _rt(request)
+    wf = _workflows(request)
+    with _guard():
+        run = rt.experiments.start_run(experiment_id, requested_by=f"unauthenticated@{host}")
+    if run["workflow_run_id"] is None and run["status"] == "queued":
+        wid = _start(
+            wf,
+            "quant.experiment",
+            {"run_id": run["run_id"]},
+            f"quant-run:{run['run_id']}",
+            f"quant@{host}",
+        )
+        rt.experiments.attach_workflow(run["run_id"], wid)
+    return rt.experiments.get_run(run["run_id"])
+
+
+@router.get("/experiments/{experiment_id}/results")
+def experiment_results(request: Request, experiment_id: str) -> dict[str, Any]:
+    rt = _rt(request)
+    with _guard():
+        rt.experiments.get(experiment_id)
+    return {"experiment_id": experiment_id, "results": rt.experiments.results(experiment_id)}
+
+
+@router.get("/experiments/{experiment_id}/reproducibility")
+def experiment_reproducibility(request: Request, experiment_id: str) -> dict[str, Any]:
+    rt = _rt(request)
+    with _guard():
+        return rt.experiments.reproducibility(experiment_id)
+
+
+@router.get("/experiments/{experiment_id}/report")
+def experiment_report(request: Request, experiment_id: str) -> dict[str, Any]:
+    rt = _rt(request)
+    with _guard():
+        exp = rt.experiments.get(experiment_id)
+        manifests = {}
+        for d in exp["spec"]["resolved_datasets"]:
+            m = rt.datasets.get(d["dataset_id"], d["version"]).manifest
+            manifests[f"{d['dataset_id']}@{d['version']}"] = {
+                k: m.get(k) for k in ("rows", "start", "end", "source", "series", "content_hash")
+            }
+        return compare.report(rt.store, manifests, experiment_id)
+
+
+@router.get("/runs/{run_id}")
+def get_run(request: Request, run_id: str) -> dict[str, Any]:
+    rt = _rt(request)
+    with _guard():
+        run = rt.experiments.get_run(run_id)
+    return {**run, "result": rt.store.result(run_id)}
+
+
+@router.post("/runs/{run_id}/cancel")
+def cancel_run(request: Request, run_id: str) -> dict[str, Any]:
+    _trusted(request, CONTROL)
+    rt = _rt(request)
+    with _guard():
+        return rt.experiments.cancel_run(run_id)
+
+
+# ------------------------------------------------------------- comparisons
+@router.post("/comparisons", status_code=201)
+def create_comparison(request: Request, body: ComparisonIn) -> dict[str, Any]:
+    rt = _rt(request)
+    with _guard():
+        return compare.compare(rt.store, body.experiment_ids)
+
+
+@router.get("/comparisons/{comparison_id}")
+def get_comparison(request: Request, comparison_id: str) -> dict[str, Any]:
+    rt = _rt(request)
+    out = rt.store.comparison(comparison_id)
+    if out is None:
+        raise AppError("unknown_comparison", f"no comparison {comparison_id}", 404)
+    return out
+
+
+# ------------------------------------------------------------ multi-market
+@router.post("/multimarket")
+def multi_market(request: Request, body: MultiMarketIn) -> dict[str, Any]:
+    """Bounded and synchronous: at most six series of at most 100,000 bars each
+    after conversion to the common timeframe."""
+    rt = _rt(request)
+    series = []
+    with _guard():
+        for d in body.datasets:
+            if not d.get("dataset_id") or not d.get("version"):
+                raise AppError("invalid_request", "each dataset needs dataset_id and version", 400)
+            qa = rt.store.latest_assessment(d["dataset_id"], d["version"])
+            if qa is None:
+                qa = rt.experiments._assess_existing(d["dataset_id"], d["version"])
+            if not qa["eligibility"]["multi_market_research"]["eligible"]:
+                raise AppError(
+                    "dataset_gate_failed",
+                    f"{d['dataset_id']}@{d['version']} is not eligible for multi-market research",
+                    422,
+                    {"reasons": qa["eligibility"]["multi_market_research"]["reasons"]},
+                )
+            series.append(rt.datasets.load(d["dataset_id"], d["version"]))
+        target = (
+            body.timeframe
+            or max((b.timeframe for b in series), key=lambda tf: multimarket.timeframe_seconds(tf))
+        ).upper()
+        step = multimarket.timeframe_seconds(target)
+        for b in series:
+            if (b.t[-1] - b.t[0]) / step > MAX_MULTIMARKET_BARS:
+                raise AppError(
+                    "range_too_large",
+                    f"{b.instrument} spans more than {MAX_MULTIMARKET_BARS} {target} bars; "
+                    "choose a higher timeframe",
+                    413,
+                )
+        return multimarket.analyze(series, target)
