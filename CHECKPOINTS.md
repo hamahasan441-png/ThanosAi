@@ -519,7 +519,7 @@ Phase 01 stops here.
 ## CP-018 — Phase 13 trading, MT5 bridge and paper trading (0.13.0)
 
 - Date: 2026-12-09
-- Parent: `0735e55` (CP-017, merged with PR #29). Branch `ccr-f4dff11e-himdw7`.
+- Parent: `0735e55` (CP-017). Branch `ccr-f4dff11e-himdw7`. PR #29 was squash-merged as `87090a6` before CP-017 was pushed, so CP-017 and CP-018 reach main together in the next PR.
 - Scope:
   - `research/trading/` (11 modules) and the MQL5 EA;
   - `backend/app/services/{trading,mt5,risk}_runtime.py` and `backend/app/api/v1/trading.py` (46 routes);

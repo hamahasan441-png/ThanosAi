@@ -2,7 +2,7 @@
 
 ## 2026-12-09 — Phase 13 trading, MT5 bridge and paper trading
 
-Continued on `ccr-f4dff11e-himdw7` from `0735e55` (PR #29 merged with 0.12.1). The prompt text ends in §13 at "Keep external network access disabled unless a future se". Its context said Phase 12 has 21 AMQI routes; after 0.12.1 there are 24.
+Continued on `ccr-f4dff11e-himdw7` from `0735e55` (0.12.1). PR #29 was squash-merged as `87090a6` before 0.12.1 was pushed, so 0.12.1 is not on main yet and goes into the same PR as Phase 13. The prompt text ends in §13 at "Keep external network access disabled unless a future se". Its context said Phase 12 has 21 AMQI routes; after 0.12.1 there are 24.
 
 The audit found:
 
