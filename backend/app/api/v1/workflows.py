@@ -55,14 +55,29 @@ def _kick(rt: WorkflowRuntime, value: dict[str, Any]) -> dict[str, Any]:
 
 
 def _client(request: Request) -> str:
+    """The acting identity: the authenticated principal, else the address."""
+    principal = getattr(request.state, "principal", None)
+    if principal is not None and principal.kind not in ("insecure_dev", "anonymous"):
+        return principal.id
     return request.client.host if request.client else "unknown"
 
 
 def _trusted(
     request: Request, what: str = "approvals and recovery decisions are"
 ) -> str:
-    """Return the caller address when it may make a consequential decision."""
-    host = _client(request)
+    """Return who may make a consequential decision.
+
+    With authentication enforced (Phase 14) the route policy has already
+    authorized an identity, and that identity is the actor: the caller's
+    network address grants nothing. With authentication disabled (local
+    development and the legacy tests only) the Phase 10 loopback or
+    THANOS_WORKFLOW_TRUSTED_NETWORKS restriction still applies. The MT5
+    bridge is not a person: its HMAC signature authenticates each message,
+    and the network restriction stays as a second layer in every mode."""
+    principal = getattr(request.state, "principal", None)
+    if principal is not None and principal.kind not in ("insecure_dev", "anonymous", "bridge"):
+        return principal.id
+    host = request.client.host if request.client else "unknown"
     try:
         addr = ipaddress.ip_address(host)
     except ValueError as exc:

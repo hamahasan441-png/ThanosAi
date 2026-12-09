@@ -230,7 +230,9 @@ class Orchestrator:
             self.store.save()
         return run
 
-    def decide(self, approval_id: str, decision: str, approver: str) -> Approval:
+    def decide(
+        self, approval_id: str, decision: str, approver: str, *, authenticated: bool = False
+    ) -> Approval:
         approval = self.store.approvals.get(approval_id)
         if approval is None:
             raise OrchestratorError("unknown_approval", "approval was not found", 404)
@@ -245,7 +247,7 @@ class Orchestrator:
         if decision not in {"approve", "reject"}:
             raise OrchestratorError("bad_decision", "decision must be approve or reject")
         approval.approver = approver.strip() or "local-operator"
-        approval.approver_authenticated = False
+        approval.approver_authenticated = authenticated
         run = self._require(approval.run_id)
         task = _find_task(run, approval.task_id)
         if decision == "reject":
