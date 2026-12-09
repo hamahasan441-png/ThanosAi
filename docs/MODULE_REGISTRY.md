@@ -149,6 +149,21 @@ Phase 08 adds `research/discovery/` (see `docs/DISCOVERY_ENGINE.md`):
 
 Tested on planted and random-walk synthetic series (`backend/tests/test_phase08.py`). Not VERIFIED: no real-market run was recorded because the Dukascopy archive returned HTTP 429 during Phase 08, and the Postgres migration was not applied. Still no MT5 bridge and no orders.
 
+Phase 09 adds `research/intelligence/` (see `docs/CHART_INTELLIGENCE.md`):
+- point-in-time chart events with a truncated re-detection check;
+- regimes (rules, HMM, CUSUM) and closed-bar multi-timeframe context;
+- pattern discovery and a nine-level evidence ladder;
+- market behaviour profiles and cross-market studies;
+- hypotheses with negative knowledge;
+- adversarial tests, lineage, rankings and hashed reports;
+- an advisory interface that refuses live execution;
+- a research orchestrator with jobs, schedules, checkpoints, recovery and limits, under `/api/v1/intelligence`.
+
+Tested in `backend/tests/test_phase09.py`. One real-data run is recorded: BTCUSDT and ETHUSDT H1 from Binance's public kline archive, 2024-12-01 to 2025-12-01. Status stays IMPLEMENTED, not VERIFIED, because:
+- no FX or XAUUSD run exists (Dukascopy HTTP 429);
+- the run used a single source;
+- `0004_intelligence` has not been applied to Postgres.
+
 
 ## MODULE 11 — AMQI X
 
@@ -160,7 +175,7 @@ Depends on: Module 10. External data sources are not connected.
 
 Phase: 12
 
-Phase 08 implements the chart detectors as written, tested rules in `research/discovery/chart.py`: sweeps, BOS/CHoCH, divergence, order blocks, FVG, volume profile, Wyckoff spring and upthrust, and multi-timeframe alignment. Each reports measured evidence. No sentiment series, calendar, broker dataset or signal score exists. Historical sentiment and prices must not be fabricated. Status stays DESIGNED for the AMQI X product itself.
+Phase 08 implements the chart detectors as written, tested rules in `research/discovery/chart.py`: sweeps, BOS/CHoCH, divergence, order blocks, FVG, volume profile, Wyckoff spring and upthrust, and multi-timeframe alignment. Each reports measured evidence. No sentiment series, calendar, broker dataset or signal score exists. Historical sentiment and prices must not be fabricated. Phase 09 adds the liquidity, zone, structure and multi-timeframe intelligence those detectors feed (`research/intelligence/`). There is still no sentiment, calendar or signal score. Status stays DESIGNED for the AMQI X product itself.
 
 ## MODULE 12 — Trading and MT5
 
@@ -172,7 +187,7 @@ Depends on: Module 10, Module 11, Module 13.
 
 Phase: 13
 
-Phase 01 hard-disables `THANOS_LIVE_TRADING_ENABLED`. The process refuses to start if it is true. There is no order path.
+Phase 01 hard-disables `THANOS_LIVE_TRADING_ENABLED`. The process refuses to start if it is true. There is no order path. Phase 09's `research_context` is advisory only: `consume(..., mode="live")` raises `LivePromotionRefused`, and `production_eligible` needs a named human approval plus non-synthetic data. That approval permits only an integration review. No MT5 EA, ONNX model or Telegram bot exists in this repository.
 
 ## MODULE 13 — Security
 

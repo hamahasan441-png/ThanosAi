@@ -182,3 +182,44 @@ Phase 01 stops here.
 - Recovery: revert the Phase 08 commit.
   - If `0003_research` was applied somewhere, run `alembic downgrade 0002_memory` first. It drops only the `research_*` tables.
   - Datasets and the default SQLite store live under `THANOS_RESEARCH_DATA_PATH`; delete that directory if it is no longer wanted.
+
+## CP-013 — Phase 09 chart intelligence and market learning
+
+- Date: 2026-12-09
+- Parent: `5812ef5` (squash merge of PR #25). The Phase 09 commits were rebased onto it from `60c137b`, with identical trees.
+- Scope:
+  - `research/intelligence/` (24 modules);
+  - `/api/v1/intelligence` (32 routes) and three research job settings;
+  - Alembic `0004_intelligence`;
+  - Android Market Intelligence and `IntelligenceApi`;
+  - docs, including `docs/CHART_INTELLIGENCE.md`.
+- New dependency: none.
+- Ruff: `ruff check backend ai scripts research` → `All checks passed!`
+- Repository checks: `secret scan clean`, `module registry ok: 15 modules`, `android structure present (12 paths)`.
+- Backend tests: `cd backend && pytest -q` → `231 passed, 1 skipped, 1 warning in 46.99s` on Python 3.13.18 (local). Phase 09 alone: `pytest -q tests/test_phase09.py` → `35 passed, 1 warning in 30.20s`.
+- What the tests show:
+  - Truncated re-detection finds no lookahead in structure, liquidity, S/R or candles.
+  - Random walks yield no validated pattern and no accepted hypothesis, and their adversarial verdict is `broken`.
+  - Random walks are labelled mostly `neutral` by the environment rule.
+  - A planted motif is validated, a planted lead-lag is found, and the HMM separates planted volatility regimes.
+  - Records refuse update and delete. Lineage refuses a strategy→pattern link below `out_of_sample_validated`.
+  - `consume(mode="live")` raises.
+  - Jobs pause, resume, cancel and recover, and limits and schedules are enforced.
+  - The API returns 503 without configuration and runs end to end.
+- Alembic on SQLite: `upgrade head` to `0004_intelligence` and `downgrade 0003_research` both succeeded. Postgres: NOT RUN.
+- Gradle 8.14.3, JDK 17, local and offline:
+
+  | Command | Result |
+  | --- | --- |
+  | `gradle :domain:test :core:network:test :app:assembleDebug` | BUILD SUCCESSFUL; `:core:network` 13 tests, 0 failures (`IntelligenceApiTest` 3); debug APK 11,277,156 bytes |
+
+  Not a device test. CI had not run on the Phase 09 commits at the time of writing.
+- Real data: one run, recorded in `docs/CHART_INTELLIGENCE.md`.
+  - Source: Binance public klines (`data-api.binance.vision`), BTCUSDT and ETHUSDT 1h, 2024-12-01 to 2025-12-01, 8761 bars each. Raw responses were hashed.
+  - Jobs: standard and deep BTCUSDT jobs, an autonomous scan, and two quick child jobs, all `completed`.
+  - Not committed: data and store live in the session scratchpad.
+  - XAUUSD/FX: NOT RUN. Dukascopy HTTP 429 and dropped tunnels.
+- Live model provider: not used. MT5 EA, ONNX and Telegram: not present in this repository.
+- Recovery: revert the Phase 09 commits.
+  - If `0004_intelligence` was applied somewhere, run `alembic downgrade 0003_research` first. It drops only the Phase 09 tables.
+  - Research data stays under `THANOS_RESEARCH_DATA_PATH`.

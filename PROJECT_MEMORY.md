@@ -1,6 +1,6 @@
 # Project memory
 
-THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 08 adds the offline discovery engine (`research/discovery/`, `/api/v1/discovery`, Android Quant Lab). Phase 07 adds the software engineering engine (`ai/engineering/`, `/api/v1/engineering`). Phase 06 is a public HTTP read path; Playwright is not installed. Do not start Phase 09 until the user sends that prompt.
+THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 09 adds chart intelligence and market learning (`research/intelligence/`, `/api/v1/intelligence`, Android Market Intelligence). Phase 08 adds the offline discovery engine (`research/discovery/`, `/api/v1/discovery`, Android Quant Lab). Phase 07 adds the software engineering engine (`ai/engineering/`, `/api/v1/engineering`). Phase 06 is a public HTTP read path; Playwright is not installed. Do not start Phase 10 until the user sends that prompt.
 
 ## Identity
 
@@ -40,6 +40,13 @@ THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 08 adds the offli
   - **Records:** experiments, negative knowledge, strategy DNA, patterns and audit rows are append-only (ORM hooks).
   - **Promotion:** the top status is `paper_candidate`, set by a human after `adversarial_survived`. `live` raises `LivePromotionRefused`.
   - **Charts:** markers come only from `BacktestResult.trades`, and every `/backtests` response carries `chart_matches_records`.
+- Chart intelligence rules (Phase 09):
+  - **Point in time:** every event has `index`, `confirm` and `known_at`. Consumers act on `confirm`. `annotations.consistency_check` (truncated re-detection) must keep passing for every detector.
+  - **Evidence:** `out_of_sample_validated` and hypothesis acceptance need a combined one-sided holdout p < alpha, not only sign agreement. A finding on more than half of all bars stays at `statistically_supported`. Only `challenge.challenge` sets `robust_under_adversarial_testing`.
+  - **Records:** findings are append-only, with a `record_hash`; jobs and schedules are mutable. A re-study is new history, and lists use the latest study per pair.
+  - **Lineage:** a strategy may not link to a pattern below `out_of_sample_validated`.
+  - **Trading boundary:** `research_context` is advisory. `live` raises `LivePromotionRefused`. A human approval permits only an integration review.
+  - **Limits:** no research job is unlimited: workers, RSS, wall time, bars, instruments (≤ 50), schedule interval (≥ 300 s).
 
 ## Validation remembered from Phase 01
 

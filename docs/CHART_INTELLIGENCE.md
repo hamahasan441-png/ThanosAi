@@ -147,7 +147,7 @@ Method:
 - Both datasets were accepted, with `price_jump` (6 and 5) and `range_outlier` (1) warnings kept as given.
 - The data and the store are in the session scratchpad and are not committed.
 
-Jobs run at commit `68cdf96`:
+Jobs were run at commit `42a03ed`. Their records carry `code_version` `68cdf969a4fd`, because that was the commit's id before the branch was rebased onto `main`; the tree is the same (`a8f8569d33…`).
 
 | Job | Wall time | Peak RSS |
 | --- | --- | --- |

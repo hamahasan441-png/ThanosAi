@@ -62,6 +62,25 @@ The red checks on the open Dependabot PRs were not compile failures in the Phase
 - Coverage is never measured (`coverage: not_measured`).
 - Local Gradle needed retries for Maven Central rate limits (HTTP 429 from the session proxy) and one jar served from `~/.m2` through an init script outside the repository. CI on this commit has not run.
 
+## Phase 09 chart intelligence
+
+- **Data and results**
+  - XAUUSD and FX were not researched. Dukascopy returned HTTP 429 and dropped the tunnel (`ws_closed_mid_exchange`) from this environment.
+  - The one real-data run uses crypto spot trade prices from a single public source: Binance `data-api.binance.vision`, 1h, BTCUSDT and ETHUSDT, 2024-12-01 to 2025-12-01. Neither the data nor the store is committed.
+  - Session, daily-open and gap measures follow FX conventions (17:00 New York roll). For a 24/7 crypto market they are descriptive dimensions only.
+- **Statistics**
+  - The adversarial challenge covers event families from the chart detectors. Discovered patterns are not challenged automatically, so none reached `robust_under_adversarial_testing` on real data.
+  - The validated real-data patterns are precursors of absolute moves (volatility clustering). They are not directional.
+  - Volatility CUSUM keeps a non-zero false-alarm rate on stationary series. Its alarms are change candidates.
+  - The breakout environment label still marks roughly 3–13% of random-walk bars as non-neutral: its windows overlap, so a 5% test fires on runs of bars.
+- **Runtime**
+  - Pause, resume and cancel act at stage boundaries. A running stage cannot be interrupted.
+  - The RSS limit reads the process peak, which also counts other jobs in the same process.
+  - Routes are not authenticated. Pattern review takes a free-text approver. Keep the API on localhost.
+- **Verification gaps**
+  - `0004_intelligence` has run upgrade, downgrade and model parity on SQLite only. Postgres: NOT RUN.
+  - Android: `:core:network:test`, `:domain:test` and `:app:assembleDebug` passed locally. No device test. CI had not run on the Phase 09 commits when this was written.
+
 ## Phase 08 discovery engine
 
 - **Data and results**
@@ -75,7 +94,7 @@ The red checks on the open Dependabot PRs were not compile failures in the Phase
   - Routes are not authenticated. The approver on promotion is free text. Keep the API on localhost.
 - **Verification gaps**
   - `0003_research` has run upgrade and downgrade on SQLite only.
-  - Locally, `gradle testDebugUnitTest` could not resolve some AARs offline. `:domain:test :data:test :core:network:test` and `:app:assembleDebug` passed. CI has not run.
+  - Locally, `gradle testDebugUnitTest` could not resolve some AARs offline. `:domain:test :data:test :core:network:test` and `:app:assembleDebug` passed. CI on the Phase 08 commit `60c137b` passed all checks (run 48172773344); it was squash-merged as `5812ef5`.
 
 ## Review after Phase 06
 

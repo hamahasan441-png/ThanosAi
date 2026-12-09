@@ -175,6 +175,39 @@ Errors:
 
 NaN and infinity are returned as `null`.
 
+## Phase 09 intelligence routes
+
+Prefix `/api/v1/intelligence`. See `docs/CHART_INTELLIGENCE.md`.
+
+| Route | Result |
+| --- | --- |
+| `GET /status`, `GET /evidence-levels`, `GET /sessions` | orchestrator state and limits; ladder levels and rules; session conventions |
+| `POST /research` (201) | manual 11-step job `{dataset_id, version, depth, objectives, timeframes, compare_with, horizon}`; `created=false` when the same config is already queued, running or paused |
+| `POST /autonomous/scan` (201), `POST /autonomous/{start\|stop\|pause\|resume}`, `GET /universe` | scan job (include/exclude, ≤ 50 instruments); worker control; available datasets |
+| `GET /jobs`, `GET /jobs/{id}`, `POST /jobs/{id}/{pause\|resume\|cancel}` | jobs with stage, progress, checkpoint, error; transitions checked |
+| `POST /schedules` (201), `GET /schedules`, `POST /schedules/{id}/{enable\|disable}` | interval ≥ 300 s |
+| `POST /acquire` (201) | Dukascopy acquisition job; allowlisted symbol, 1..400 days |
+| `GET /profiles`, `GET /patterns`, `GET /patterns/{key}`, `POST /patterns/{key}/view` | stored profiles; pattern evaluations; one pattern with lineage and approvals; chart view of its occurrences |
+| `POST /patterns/{key}/review` (201) | records `approved_for_integration_review` by a named actor; refused for synthetic data or evidence below `walk_forward_validated` |
+| `GET /hypotheses`, `GET /negative-knowledge` | hypotheses with tests; what not to retest |
+| `GET /relationships[?history=true]` | latest study per pair (or all) with `status` (`current`/`needs_revalidation`); never causal |
+| `GET /rankings` | seven lists with criteria and the disclaimer "research priority, not a trading opportunity" |
+| `GET /lineage/{kind}/{id}` | ancestry and descendants |
+| `GET /reports`, `GET /reports/{id}?format=json\|md\|html` | 19-section hashed reports |
+| `GET /context/{instrument}` | advisory research context; `live_execution: "refused"` |
+| `POST /chart`, `POST /chart/html`, `POST /replay`, `POST /challenge` | annotated chart payload with `events_hash`; offline HTML; point-in-time frames (≤ 3000 bars); adversarial challenge |
+| `GET /dashboard` | sections `A_overview` … `I_knowledge` |
+
+Errors:
+
+| Code | Status | When |
+| --- | --- | --- |
+| `research_not_configured` | 503 | no data path is set |
+| `job_not_found`, `pattern_not_found`, `report_not_found` | 404 | unknown id |
+| `dataset_rejected` | 422 | the dataset failed the quality gate |
+| `live_trading_disabled` | 403 | a live request reached the research interface |
+| `invalid_research_request` | 400 | any other invalid request, including a refused job transition or lineage link |
+
 ## Earlier web boundary (superseded)
 
 Before Phase 06, `GET /api/v1/web/health` returned `search=not_implemented` and there was no search route. Phase 06 replaced that; see the Phase 06 section above.

@@ -1,5 +1,54 @@
 # Changelog
 
+## 0.9.0 — 2026-12-09
+
+Phase 09 chart intelligence and autonomous market learning. No new Python or Android dependency. No live data feed, no orders.
+
+- `research/intelligence/` (see `docs/CHART_INTELLIGENCE.md`):
+  - point-in-time events (`index`/`confirm`/`known_at`) and a truncated re-detection check;
+  - detectors: structure, liquidity, zones, support/resistance, candles;
+  - regimes: rule states, HMM, CUSUM;
+  - closed-bar multi-timeframe context;
+  - pattern discovery: SAX, DBSCAN, precursors, sequences;
+  - a nine-level evidence ladder;
+  - market behaviour profiles with sessions (DST handled);
+  - cross-market studies that are never causal;
+  - a hypothesis engine with retest reasons and negative knowledge;
+  - 14 adversarial tests;
+  - lineage that refuses a strategy citing a pattern of unknown or low evidence;
+  - annotations with replay and offline HTML;
+  - seven explained research-priority rankings;
+  - 19-section hashed reports;
+  - an advisory research context that refuses live execution;
+  - explicit Dukascopy acquisition with hashed raw files.
+- Research orchestrator:
+  - manual 11-step research at quick, standard or deep depth;
+  - autonomous scans with include/exclude;
+  - schedules of at least 300 s;
+  - per-stage checkpoints, pause, resume and cancel;
+  - recovery of interrupted jobs;
+  - limits on workers, RSS, wall time, bars and instruments.
+- `/api/v1/intelligence/*` (32 routes). New settings: `THANOS_RESEARCH_MAX_JOBS`, `THANOS_RESEARCH_MAX_RSS_MB`, `THANOS_RESEARCH_JOB_SECONDS`.
+- Alembic `0004_intelligence` adds 12 tables in the Phase 08 database. Findings are append-only; jobs and schedules are mutable.
+- Android: Market Intelligence screen, reached from Quant Lab:
+  - dashboard A–I and job controls;
+  - rankings and reports;
+  - an annotated chart with point-in-time replay.
+
+  Test: `IntelligenceApiTest`.
+- Fixed during the real-data run:
+  - Hypotheses and patterns needed only sign agreement on the holdouts. They now need a combined out-of-sample p < 0.05.
+  - A finding on more than half of all bars stays at `statistically_supported`.
+  - The breakout environment label was biased toward "breakout" on random walks. It now uses a binomial test against 0.5.
+  - Reports showed a null `code_version`.
+  - A re-studied pair counted more than once in rankings.
+- Fixed by the lookahead check: range and liquidity acceptance read bars past the end of the data. Duplicate liquidity ids and session levels were also fixed.
+- Real data: one year of BTCUSDT/ETHUSDT H1 from Binance's public kline archive. XAUUSD/FX not run: Dukascopy returned HTTP 429.
+- Not done:
+  - Postgres upgrade;
+  - device test;
+  - MT5 EA, ONNX and Telegram integration. None of these exist in this repository.
+
 ## 0.8.0 — 2026-12-08
 
 Phase 08 discovery and intelligence engine. New backend dependency: `numpy>=2.0,<3`. No Android dependency. No live data feed, no orders.
