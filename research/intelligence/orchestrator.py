@@ -63,6 +63,15 @@ JOB_KINDS = ("manual", "autonomous_scan", "acquire")
 MIN_SCHEDULE_INTERVAL = 300
 MAX_SCAN_INSTRUMENTS = 50
 
+
+def algorithm_versions() -> dict[str, str]:
+    mods = (candles, challenge, crossmarket, hypotheses, liquidity, patterns, profiles)
+    mods += (regimes, sr, structure, zones)
+    out = {m.__name__.rsplit(".", 1)[-1]: m.VERSION for m in mods}
+    out["orchestrator"] = VERSION
+    return out
+
+
 # The eleven steps of manual research and the stages each one runs.
 STEPS: list[tuple[str, tuple[str, ...]]] = [
     ("load_data", ("load",)),
@@ -336,6 +345,8 @@ class Orchestrator:
         cp = job["checkpoint"] or {}
         done: list[str] = cp.get("done", [])
         result: dict[str, Any] = cp.get("result", {"stages": {}})
+        # Set before the run: the report stage reads it while the job is running.
+        result["code_version"] = self.store._code_version
         try:
             runner = {
                 "manual": self._manual,
@@ -343,7 +354,6 @@ class Orchestrator:
                 "acquire": self._acquire,
             }[job["kind"]]
             runner(job, done, result, started)
-            result["code_version"] = self.store._code_version
             result["resources"] = {
                 "wall_s": round(time.time() - started, 2),
                 "thread_cpu_s": round(time.thread_time() - cpu0, 2),
@@ -661,13 +671,7 @@ class Orchestrator:
                 st[stage] = self._adversarial(bars, st, related, horizon, seed)
             elif stage == "report":
                 result["events_hash"] = events_hash(events())
-                result["algorithm_versions"] = {
-                    "orchestrator": VERSION,
-                    "structure": structure.VERSION,
-                    "patterns": patterns.VERSION,
-                    "hypotheses": hypotheses.VERSION,
-                    "challenge": challenge.VERSION,
-                }
+                result["algorithm_versions"] = algorithm_versions()
                 snapshot = {**job, "result": jsonable(result), "status": "completed"}
                 rep = report.build(self.store, snapshot)
                 rid = self.store.save_report(rep)

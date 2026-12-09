@@ -626,6 +626,10 @@ def test_manual_research_job_produces_traceable_report(tmp_path: Path) -> None:
     assert rep["subject"].startswith("AAA:H1:synth_a@")
     assert st.profiles(instrument="AAA")
     assert st.chart_events(dataset=j["result"]["dataset"]["label"], limit=5)
+    # The stored report itself carries the code and every algorithm version.
+    lim = {s["key"]: s["content"] for s in rep["sections"]}["limitations"]
+    assert lim["code_version"] == j["result"]["code_version"]
+    assert {"regimes", "liquidity", "hypotheses", "crossmarket"} <= set(lim["algorithm_versions"])
 
 
 def test_pause_resume_cancel_and_recovery(tmp_path: Path) -> None:
