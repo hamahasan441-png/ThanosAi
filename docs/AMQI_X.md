@@ -108,9 +108,21 @@ Data layout, chronological:
 ```
 
 - **Discovery** sees only the training split. The validation and test splits grade the result.
-- **The holdout** is read only to confirm a finding that is already `out_of_sample_validated`.
-  - Each read is written to `amqi_holdout_access`.
-  - After 25 distinct configurations have read it (`HOLDOUT_BUDGET`), the holdout is reported as no longer untouched.
+- **Untouched final holdout** (the last 15%). Discovery, novelty scoring, purged CV and walk-forward never read it. It is read once per configuration, only to confirm a finding that is already `out_of_sample_validated`.
+  - Each read is written to `amqi_holdout_access` before the bars are read. A magnitude test is a separate configuration (`<key>:magnitude`).
+  - Once 25 distinct configurations have read it (`HOLDOUT_BUDGET`), a new configuration is refused without reading the bars (`budget_exhausted`). The finding waits for a newer dataset version. A configuration that already read it may read the same bars again, and that adds nothing to the count.
+  - `walk_forward_validated` needs the holdout to confirm: same sign, one-sided p < 0.05, at least 10 events. Otherwise the grade is capped at `out_of_sample_validated`, and the reason is recorded.
+  - If the holdout reverses the sign, the finding is `rejected`.
+- **Purged cross-validation of the selection procedure** (`study.purged_cv`). It gates `out_of_sample_validated`.
+  - The research region is cut into 5 contiguous folds (`rigor.purged_kfold`). For each fold, training rows within `embargo = max(split embargo, horizon)` bars of the fold are removed.
+  - Hypothesis-lab threshold rules are refit on the remaining rows: the same quantile level gives a new threshold per fold. Other rules are fixed, and only a data-chosen direction is re-chosen on the training rows.
+  - Each fold is scored only on events whose forward window ends inside the fold.
+  - Pass: at least 3 usable folds, at least 60% of them positive, and a positive mean. A finding that fails is capped at `statistically_supported`.
+- **Embargoed walk-forward with a frozen rule** (`study.embargoed_walk_forward`). It gates `walk_forward_validated`.
+  - The rule and its direction come from the training split. Validation never re-selects them.
+  - It covers `[train end + embargo, research end)`, in 4 windows separated by `embargo` bars. An event counts only if its outcome ends inside its own window.
+  - Pass: at least 3 usable windows, a same-sign share ≥ 0.75, and a Fisher-combined one-sided p < 0.05. A finding that fails is capped at `out_of_sample_validated`.
+- **Power check** (positive control, after these gates): a planted 0.3 ATR edge on a 4000-bar random walk still reaches 9 `walk_forward_validated` and 7 `out_of_sample_validated` results; on 12000 bars, 21 reach `walk_forward_validated`. The null scenarios still pass calibration.
 - **Events** are thinned to at least `horizon` bars apart, so forward windows do not overlap.
 - **Magnitude outcomes** are the absolute log move divided by the training scale, minus a training-split baseline mean.
   - The baseline is taken per cell. The cell is the bar's volatility state, plus the UTC hour for intraday data (bars shorter than 4 h). A cell with fewer than 30 training values falls back to its state mean.
@@ -125,7 +137,29 @@ Data layout, chronological:
   - Effective trials cluster near-identical event sets (Jaccard ≥ 0.8).
   - A repeat of a config hash is stored with `repeat_of` and not counted again.
   - Running more experiments can therefore only tighten the correction. Repeating an experiment never raises a grade.
-- **Other tools**: PBO (CSCV), the deflated Sharpe ratio, purged and embargoed CV, and walk-forward. All live in `rigor.py`.
+- **Other tools**: PBO (CSCV) and the deflated Sharpe ratio, in `rigor.py`.
+
+### Experiment registry and reproducibility
+
+Every study run is registered in the Phase 08 experiment registry (`research_experiments`, kind `amqi_x.study`), **including runs that fail**: a failure is recorded with verdict `failed`, its error, and the data it was given. Each row holds:
+
+- the dataset label and the SHA-256 of the exact bars, after any `THANOS_RESEARCH_MAX_BARS` cut;
+- the series type and the split (research and holdout bounds);
+- the study, the plan item, the program, the horizon and the seed;
+- the other datasets' labels and content digest, and the engine versions;
+- the git code version and the start time;
+- the metrics: status, seconds, records, new records, grades, and a `result_hash` (the digest of each graded config's kind, hash, grade and rounded confidence, or of the error for a failure).
+
+Rows are content-hashed, and `GET /amqi/experiments/{id}` returns `integrity` from `verify_experiment`.
+
+`director.reproduce` (`POST /amqi/experiments/{id}/reproduce`, trusted-only) replays one run:
+
+1. If the code version or an engine version differs, the verdict is `code_changed`, and nothing is run.
+2. It rebuilds the data. If the bars or the comparison datasets differ, the verdict is `data_changed`.
+3. It copies the knowledge state as it stood when the run started (records, lineage, transitions, trial ledger, holdout register and negative knowledge, all rows created before the start) into an in-memory store. It runs the study there, so the replay sees the same trial count and holdout budget and does not write to the real store.
+4. It compares result hashes. The verdict is `reproduced` or `not_reproduced`. A failure that fails the same way counts as reproduced.
+
+Every reproduction is itself registered (kind `amqi_x.reproduction`, subject `reproduce:<id>`).
 - **Grade cap**: a record on a synthetic series is capped at `experimental`, and it is labelled SYNTHETIC in the API and in Android.
 
 ## 5. Adversarial tests
@@ -196,6 +230,7 @@ Read routes:
 - `knowledge` and `knowledge/{id}`, which include `verified`, lineage and transitions
 - `hypotheses/{id}/transitions`, `lifecycle`, `trials` (with holdout uses), `decisions`, `genomes/similar`
 - `synthetic/scenarios`, `calibration`
+- `experiments` (every study run, failed ones included; filter `study`) and `experiments/{id}` (with `integrity` and its reproductions)
 
 Write routes:
 
@@ -204,6 +239,7 @@ Write routes:
   - They return 503 without the workflow engine.
 - `POST time-machine`, which reaches at most 5000 bars back and 500 bars forward
 - `POST synthetic`, where `save` is trusted-only
+- `POST experiments/{id}/reproduce`, trusted-only. It runs one study in the request.
 - `POST narrate`
 
 Without `THANOS_RESEARCH_DATA_PATH`, `status` reports `not_configured`, and the data routes return 503.

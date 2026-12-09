@@ -617,3 +617,140 @@ def test_grammar_and_motif_findings_are_challenged(
         == (ch["grade_after"])
     )
     assert store.lineage(recs[0]["record_id"])["children"][0]["relation"] == "challenges"
+
+
+# ------------------------------------------------- validation and registry
+def _planted(n: int = 6000, seed: int = 5, lift: float = 1.0) -> tuple[np.ndarray, np.ndarray]:
+    rng = np.random.default_rng(seed)
+    fwd = rng.normal(0, 1, n)
+    idx = np.arange(30, n - 30, 25)
+    fwd[idx] += lift
+    return fwd, idx
+
+
+def test_purged_cv_refits_inside_each_fold_and_rejects_noise() -> None:
+    fwd, idx = _planted()
+    n, embargo = len(fwd), 20
+    masks: list[np.ndarray] = []
+
+    def refit(mask: np.ndarray) -> np.ndarray:
+        masks.append(mask.copy())
+        return idx
+
+    good = st.purged_cv(fwd, idx, None, n=n, horizon=5, embargo=embargo, refit=refit)
+    assert good["passed"] and "refit per fold" in good["method"]
+    assert len(masks) == st.CV_FOLDS
+    for mask, f in zip(masks, good["folds"], strict=True):
+        a, b = f["fold"]
+        # The fold and the embargo on both sides are never in the training mask.
+        assert not mask[max(0, a - embargo) : min(n, b + embargo)].any()
+    noise = np.random.default_rng(9).normal(0, 1, n)
+    bad = st.purged_cv(noise, idx, np.ones(len(idx)), n=n, horizon=5, embargo=embargo)
+    assert not bad["passed"] and "rule fixed" in bad["method"]
+
+
+def test_embargoed_walk_forward_gaps_purges_and_needs_the_sign() -> None:
+    fwd, idx = _planted()
+    d = np.ones(len(idx))
+    kw = dict(start=1000, stop=len(fwd), horizon=5, embargo=40)
+    wf = st.embargoed_walk_forward(fwd, idx, d, sign=1.0, **kw)
+    assert wf["passed"] and wf["usable"] == st.WF_WINDOWS
+    wins = wf["windows"]
+    for w0, w1 in zip(wins, wins[1:], strict=False):
+        assert w1["start"] - w0["end"] == 40
+    for w in wins:
+        assert w["n"] == int(((idx >= w["start"]) & (idx < w["end"] - 5)).sum())
+    assert not st.embargoed_walk_forward(fwd, idx, d, sign=-1.0, **kw)["passed"]
+    noise = np.random.default_rng(9).normal(0, 1, len(fwd))
+    assert not st.embargoed_walk_forward(noise, idx, d, sign=1.0, **kw)["passed"]
+    short = st.embargoed_walk_forward(
+        fwd, idx, d, sign=1.0, start=0, stop=300, horizon=5, embargo=40
+    )
+    assert short["status"] == "not_applicable" and not short["passed"]
+
+
+def test_holdout_is_not_read_after_the_budget() -> None:
+    store = _store()
+    ctx = st.context(synthetic_walk(3000, seed=4), store=store)
+    for k in range(st.HOLDOUT_BUDGET):
+        store.touch_holdout(ctx.label, ctx.holdout_start, f"cfg{k}", "test")
+    idx = np.arange(ctx.holdout_start, 2950, 12)
+    d = np.ones(len(idx))
+    out = st._holdout_check(ctx, idx, d, ctx.fwd, 1.0, "new-config")
+    assert out["status"] == "budget_exhausted" and out["untouched"] is False
+    assert store.holdout_uses(ctx.label) == st.HOLDOUT_BUDGET
+    assert not store.holdout_seen(ctx.label, "new-config")
+    # A configuration that already saw it may look again; nothing new is counted.
+    again = st._holdout_check(ctx, idx, d, ctx.fwd, 1.0, "cfg3")
+    assert again["status"] != "budget_exhausted"
+    assert store.holdout_uses(ctx.label) == st.HOLDOUT_BUDGET
+
+
+def test_evaluate_reports_cv_walk_forward_and_holdout_gates(walk_ctx: st.StudyContext) -> None:
+    rows = st.evaluate(
+        walk_ctx, [{"key": "every-40", "idx": np.arange(100, 2900, 40), "dirs": None}], family="t"
+    )
+    out = rows[0]
+    assert {"purged_cv", "walk_forward_embargoed"} <= set(out)
+    assert out["walk_forward_embargoed"]["embargo"] >= walk_ctx.horizon
+    # A random walk is not graded above statistically_supported.
+    assert not validation.at_least(out["grade"], "out_of_sample_validated")
+
+
+def test_every_study_run_is_registered_and_reproducible(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ds, rows = _datasets(tmp_path)
+    store = _store(negative=True)
+
+    def broken(ctx: Any, store_: Any, extra: Any) -> list[dict]:
+        raise RuntimeError("planted failure")
+
+    monkeypatch.setitem(director.STUDIES, "motifs", (broken, 1000, 0.2, False))
+    p, _ = director.create_program(store, rows[:1], name="reg", studies=["genome", "motifs"])
+    while p["status"] in ("queued", "running"):
+        p = director.step(store, p["program_id"], ds.load, max_seconds=60)
+    by_study = {v["study"]: v for v in p["results"].values()}
+    assert by_study["motifs"]["status"] == "failed"
+    exps = director.experiments(store)
+    assert {e["verdict"] for e in exps} == {"done", "failed"}
+    assert all(e["experiment_id"] for e in p["results"].values())
+    failed = next(e for e in exps if e["verdict"] == "failed")
+    assert "planted failure" in failed["reasons"][0] and failed["dataset_hash"]
+    assert all(store.negative.verify_experiment(e["id"]) for e in exps)
+    done = by_study["genome"]["experiment_id"]
+    rep = director.reproduce(store, done, ds.load)
+    assert rep["verdict"] == "reproduced" and rep["replayed"] == rep["original"]
+    # A failure reproduces as the same failure.
+    assert director.reproduce(store, failed["id"], ds.load)["verdict"] == "reproduced"
+    # The replay ran on a snapshot: the original store gained no knowledge.
+    before = sum(v for g in store.counts().values() for v in g.values())
+    director.reproduce(store, done, ds.load)
+    assert sum(v for g in store.counts().values() for v in g.values()) == before
+    other = synthetic_walk(2500, seed=77, instrument="AAA")
+    assert director.reproduce(store, done, lambda *_: other)["verdict"] == "data_changed"
+    monkeypatch.setattr(store.negative, "_code_version", "different")
+    assert director.reproduce(store, done, ds.load)["verdict"] == "code_changed"
+    assert len(store.negative.experiments(kind=director.REPRODUCTION_KIND)) == 5
+
+
+def test_api_experiments_and_reproduce_is_trusted_only(tmp_path: Path) -> None:
+    app = _app(tmp_path)
+    client = TestClient(app, client=LOCAL)
+    remote = TestClient(app, client=REMOTE)
+    rt = app.state.amqi
+    rt.datasets.save("syn_a", synthetic_walk(2500, seed=41, instrument="AAA"))
+    rows = rt.datasets.list()
+    p, _ = director.create_program(rt.store, rows, name="api-reg", studies=["genome"])
+    while p["status"] in ("queued", "running"):
+        p = director.step(rt.store, p["program_id"], rt.load, max_seconds=60, others=rt.others)
+    listed = client.get("/api/v1/amqi/experiments", params={"study": "genome"}).json()
+    eid = listed["experiments"][0]["id"]
+    one = client.get(f"/api/v1/amqi/experiments/{eid}").json()
+    assert one["integrity"] is True and one["reproductions"] == []
+    assert remote.post(f"/api/v1/amqi/experiments/{eid}/reproduce").status_code == 403
+    rep = client.post(f"/api/v1/amqi/experiments/{eid}/reproduce")
+    assert rep.status_code == 200 and rep.json()["verdict"] == "reproduced"
+    assert client.get(f"/api/v1/amqi/experiments/{eid}").json()["reproductions"]
+    assert client.get("/api/v1/amqi/experiments/nope").status_code == 404
+    assert client.post("/api/v1/amqi/experiments/nope/reproduce").status_code == 409

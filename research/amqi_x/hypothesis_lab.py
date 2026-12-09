@@ -407,7 +407,15 @@ def run(
                 continue
         idx = events(s, feats, derived, n)
         tested.append((s, idx))
-    cands = [{"key": s["hypothesis_id"], "idx": idx, "dirs": None} for s, idx in tested]
+    cands = [
+        {
+            "key": s["hypothesis_id"],
+            "idx": idx,
+            "dirs": None,
+            "refit": refitter(s, feats, derived, n),
+        }
+        for s, idx in tested
+    ]
     graded = {g["key"]: g for g in evaluate(ctx, cands, family="hypothesis")} if cands else {}
     out = []
     for s, idx in tested:
@@ -497,6 +505,39 @@ def advance(
     current = store.state(hid)
     if current not in ("superseded",) and target != current:
         store.transition(hid, target, "; ".join(reasons)[:2000], evidence)
+
+
+def refitter(spec: dict[str, Any], feats: dict, derived: dict, n: int):
+    """Re-select a condition rule on a training mask for purged cross-validation.
+
+    Thresholds are recomputed at the same quantile levels from the masked rows
+    only; the feature choice stays as generated. Symbolic, replication and
+    precomputed specs have no refit (their rule is scored fixed).
+    """
+    conds = spec.get("conditions") or []
+    if (
+        spec.get("generator") in ("symbolic", "replication")
+        or "_idx" in spec
+        or not conds
+        or any("quantile" not in c or c["feature"] in derived for c in conds)
+    ):
+        return None
+
+    def refit(train_mask: np.ndarray) -> np.ndarray:
+        new = []
+        for c in conds:
+            x = feats[c["feature"]]
+            lag = int(c.get("lag", 0))
+            if lag:
+                x = np.concatenate((np.full(lag, np.nan), x[:-lag]))
+            v = x[: len(train_mask)][train_mask]
+            v = v[np.isfinite(v)]
+            if len(v) < 50:
+                return np.array([], dtype=int)
+            new.append({**c, "value": float(np.quantile(v, c["quantile"]))})
+        return events({**spec, "conditions": new}, feats, derived, n)
+
+    return refit
 
 
 def detector_for(spec: dict[str, Any], direction: int):

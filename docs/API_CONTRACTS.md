@@ -272,13 +272,15 @@ Prefix `/api/v1/amqi`. Details are in `docs/AMQI_X.md`, section 8.
   - `knowledge[/{id}]`;
   - `hypotheses/{id}/transitions`;
   - `lifecycle`, `trials`, `decisions`, `genomes/similar`;
-  - `synthetic/scenarios`, `calibration`.
+  - `synthetic/scenarios`, `calibration`;
+  - `experiments[/{id}]`: every study run, failed ones included (404 `unknown_experiment`).
 - Writes:
   - `POST programs` (202);
   - `POST programs/{id}/pause|resume|cancel`;
   - `POST time-machine`;
   - `POST synthetic` (only a trusted client may set `save`);
-  - `POST narrate`.
+  - `POST narrate`;
+  - `POST experiments/{id}/reproduce`: trusted-only, runs one study in the request, answers a verdict (`reproduced`, `not_reproduced`, `code_changed`, `data_changed`) and 409 `amqi_rejected` for an unknown id.
 - Program create and controls answer 403 `untrusted_client` outside loopback and `THANOS_WORKFLOW_TRUSTED_NETWORKS`.
   - 429 `too_many_programs` above `THANOS_AMQI_MAX_PROGRAMS` active programs.
   - 503 without the workflow engine.

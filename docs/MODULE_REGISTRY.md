@@ -214,7 +214,9 @@ Purpose: an offline market scientist. It includes:
 - a causal ladder, cross-market and MTF studies;
 - multi-objective strategy discovery (candidates only);
 - adversarial tests, a historical time machine and a synthetic universe;
-- an immutable knowledge library with provenance.
+- an immutable knowledge library with provenance;
+- purged CV, embargoed walk-forward and an untouched-holdout gate on grades;
+- every study run (failed ones included) in the Phase 08 experiment registry, with reproduction.
 
 Research needs no model provider; a model may only narrate. See `docs/AMQI_X.md` and `research/amqi_x/BOUNDARIES.md`.
 

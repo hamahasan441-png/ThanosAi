@@ -69,6 +69,8 @@ THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 09 adds chart int
     - Events are thinned to one per horizon.
     - Inactive (flat, zero-volume) bars are not events.
     - The magnitude baseline is per volatility state and UTC hour.
+  - **Gates (0.12.1):** purged k-fold of the selection procedure gates `out_of_sample_validated`. Frozen-rule embargoed walk-forward after the training split, plus a holdout confirmation, gate `walk_forward_validated`. A new configuration past the 25-configuration holdout budget is refused without reading the holdout.
+  - **Registry:** every study run, failed ones included, is a Phase 08 experiment (`amqi_x.study`) with a bar digest and a result hash. `director.reproduce` replays it on a snapshot of the knowledge state at its start. Do not add a second experiment table.
   - **Grades:** synthetic data is capped at `experimental`. Signed findings at `statistically_supported` or above are adversarially challenged before they are stored. `robust` needs the challenge.
   - **Calibration:** null scenarios must give no out-of-sample finding, and the positive control must be found. Re-run calibration after changing an engine.
   - **Records:** immutable, hashed, with lineage. Strategy results are candidates and never promoted.

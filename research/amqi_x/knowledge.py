@@ -674,6 +674,17 @@ class KnowledgeStore:
             )
         return int(n or 0)
 
+    def holdout_seen(self, dataset: str, config_hash: str) -> bool:
+        with Session(self.engine) as s:
+            return (
+                s.scalars(
+                    select(HoldoutRow.id).where(
+                        HoldoutRow.dataset == dataset, HoldoutRow.config_hash == config_hash
+                    )
+                ).first()
+                is not None
+            )
+
     def holdout_uses(self, dataset: str) -> int:
         with Session(self.engine) as s:
             n = s.scalar(
@@ -842,6 +853,40 @@ class KnowledgeStore:
         if self.negative is None:
             return None
         return self.negative.known_failure(fingerprint, instrument, timeframe, int(data_end))
+
+
+SNAPSHOT_MAX_ROWS = 500_000
+
+
+def snapshot(store: KnowledgeStore, before: float) -> KnowledgeStore:
+    """An in-memory copy of the state every engine reads (records, lineage,
+    transitions, trials, holdout register and Phase 08 negative knowledge) as
+    it was before ``before``. Reproductions run against it, so the original
+    store is not written and later work cannot change the replay."""
+    from research.discovery.store import NegativeRow, ResearchStore
+
+    neg = ResearchStore("sqlite://") if store.negative is not None else None
+    scratch = KnowledgeStore("sqlite://", negative=neg)
+    pairs = [
+        (store.engine, scratch.engine, t.__table__)
+        for t in (RecordRow, LineageRow, TransitionRow, TrialRow, HoldoutRow)
+    ]
+    if neg is not None:
+        pairs.append((store.negative.engine, neg.engine, NegativeRow.__table__))
+    copied = 0
+    for src, dst, table in pairs:
+        with src.connect() as c:
+            rows = [
+                dict(r._mapping)
+                for r in c.execute(select(table).where(table.c.created_at < before))
+            ]
+        copied += len(rows)
+        if copied > SNAPSHOT_MAX_ROWS:
+            raise KnowledgeError(f"snapshot over {SNAPSHOT_MAX_ROWS} rows; reproduce offline")
+        if rows:
+            with dst.begin() as c:
+                c.execute(table.insert(), rows)
+    return scratch
 
 
 def effective_trials(signatures: list[set[int]], threshold: float = 0.8) -> int:

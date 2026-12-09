@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.12.1 — 2026-12-09
+
+AMQI X validation and experiment registry (see `docs/AMQI_X.md` section 4).
+
+- **Purged cross-validation** of the selection procedure: 5 contiguous folds, with an embargo of max(split embargo, horizon) around each fold. Hypothesis-lab thresholds are refit per fold, and outcomes are purged at fold edges. It gates `out_of_sample_validated`. Before, purged CV was computed and only reported.
+- **Embargoed walk-forward** with a frozen rule over the bars after the training split: 4 windows separated by the embargo, outcomes purged at window ends, and a Fisher-combined p. It gates `walk_forward_validated`. The Phase 09 walk-forward included the training region and had no embargo.
+- **Untouched final holdout:**
+  - A new configuration is refused without reading the bars once 25 configurations have read it.
+  - `walk_forward_validated` needs the holdout to confirm.
+  - Magnitude tests count as their own configuration.
+  - Genome novelty no longer reads holdout bars.
+- **Experiment registry:** every study run, completed or **failed**, is registered in the Phase 08 `research_experiments` table. Each row holds the bar digest, split, seed, parameters, engine and code versions, and a result hash. Program results carry the `experiment_id`.
+- **Reproducibility:** `director.reproduce` replays a run against a snapshot of the knowledge state at its start. The verdict is `reproduced`, `not_reproduced`, `code_changed` or `data_changed`, and every reproduction is registered too.
+- **API:** `GET /amqi/experiments`, `GET /amqi/experiments/{id}` (integrity and reproductions) and `POST /amqi/experiments/{id}/reproduce` (trusted-only). There are 24 routes.
+- `ResearchStore.experiment(id)`, `KnowledgeStore.holdout_seen`, `knowledge.snapshot`.
+
 ## 0.12.0 — 2026-12-09
 
 Phase 12: AMQI X, the offline market scientist for Module 11 (see `docs/AMQI_X.md`). It runs on the Phase 08 discovery, Phase 09 intelligence, Phase 10 workflow and Phase 11 data layers. No new Python or Android dependency. No orders, no signals, and no provider is required.

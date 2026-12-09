@@ -468,3 +468,50 @@ Phase 01 stops here.
 - Recovery: revert the Phase 12 commit.
   - If `0007_amqi` was applied, run `alembic downgrade 0006_quant` first. It drops only the `amqi_*` tables.
   - Rejections that AMQI X mirrored into the Phase 08 negative-knowledge table carry the tag `amqi_x`. They stay after a downgrade, as ordinary negative records.
+
+## CP-017 — AMQI X validation gates and experiment registry (0.12.1)
+
+- Date: 2026-12-09
+- Parent: `b2b76c9` (CP-016, same branch, PR #29).
+- Scope:
+  - `research/amqi_x/study.py`: purged k-fold of the selection procedure, embargoed frozen-rule walk-forward, holdout budget refusal and confirmation gate;
+  - `research/amqi_x/hypothesis_lab.py`: per-fold threshold refit;
+  - `research/amqi_x/genome.py`: novelty reads only the research region;
+  - `research/amqi_x/knowledge.py`: `holdout_seen`, `snapshot`;
+  - `research/amqi_x/director.py`: registers every study run, failed ones included, and adds `reproduce`;
+  - `research/discovery/store.py`: `ResearchStore.experiment`;
+  - three routes in `backend/app/api/v1/amqi.py`;
+  - six tests in `backend/tests/test_phase12.py`;
+  - docs.
+- No migration: the registry is the Phase 08 `research_experiments` table. No new dependency. Android was not changed.
+- Ruff: `ruff check backend ai scripts research` → `All checks passed!`
+- Repository checks: `secret scan clean`, `module registry ok: 15 modules`, `android structure present (12 paths)`.
+- Backend tests (local, Python 3.13):
+
+  | Command | Result |
+  | --- | --- |
+  | `THANOS_TEST_POSTGRES_URL=postgresql+psycopg://thanos@127.0.0.1:55432/wftest pytest -q` (in `backend/`) | `333 passed, 1 skipped, 1 warning in 128.85s (0:02:08)` |
+  | `tests/test_phase12.py tests/test_migrations.py` with the same URL | `38 passed, 1 warning in 44.25s` |
+
+  The skip is the Phase 07 Docker sandbox test.
+- What the new tests show:
+  - **Purged CV:** a planted edge passes, and noise fails. The refit callback runs once per fold, and its training mask never contains the fold or the embargo on either side.
+  - **Walk-forward:** a planted edge passes. The windows are separated by exactly the embargo, and each counts only events whose outcome ends inside it. The wrong sign fails, noise fails, and a short region is `not_applicable`.
+  - **Holdout:** past 25 configurations, a new configuration gets `budget_exhausted` and is neither read nor counted. A configuration that already read it may read it again without adding to the count.
+  - `evaluate` reports both gates, and a random walk stays below `out_of_sample_validated`.
+  - **Registry:** a program with one planted failing study registers both runs: `done` and `failed`, with the error and the bar digest, both rows hash-verified.
+  - **Reproduction:** `reproduce` returns `reproduced` for the done run and for the failure. The original store gains no records. A different dataset gives `data_changed`, and a different code version gives `code_changed`. All 5 reproductions are registered.
+  - **API:** list, detail (integrity and reproductions), 403 from an untrusted client, 200 `reproduced` locally, 404 and 409 for an unknown id.
+- **Positive control after the gates** (measured while building them; the synthetic test is unchanged): a planted 0.3 ATR edge on a 4000-bar walk gives 9 `walk_forward_validated` and 7 `out_of_sample_validated`; on 12000 bars, 21 `walk_forward_validated`.
+- **Real-data re-run** (2026-12-09): the same three stored datasets as CP-016 (BTCUSDT and ETHUSDT H1, EURUSD M1), an empty knowledge store, through the API and a Phase 10 worker.
+  - 26 of 26 studies in 63 s. The grade counts are identical to the CP-016 second program; the best is `preliminary`.
+  - No record reached `statistically_supported`, so the new gates had nothing to act on in this data.
+  - The calibration program passed: 992 tests, 0 false out-of-sample findings, positive control detected (18 of 60).
+  - `GET /amqi/experiments`: 48 study runs registered (26 from the program, 22 from the calibration program), all `done`. No study failed in this run, so failed-run registration on real data was not exercised; it is covered by the test above.
+  - `POST /experiments/{id}/reproduce` on 6 of them (hypotheses, grammar and evolution across the three datasets): 6 `reproduced`, 1.5–4.7 s each.
+  - The code version recorded was `b2b76c999245` with uncommitted changes on top. `reproduce` compares commits, not working trees (`KNOWN_ISSUES.md`).
+- NOT RUN:
+  - Gradle, because Android was not changed;
+  - `docker compose`, because there is no Docker daemon;
+  - CI, which had not run on this commit at the time of writing.
+- Recovery: revert this commit. There is no migration. Rows it wrote to `research_experiments` (kinds `amqi_x.study` and `amqi_x.reproduction`) stay as ordinary experiment rows.

@@ -1,5 +1,23 @@
 # Development journal
 
+## 2026-12-09 — AMQI X validation gates and experiment registry (0.12.1)
+
+The user asked for purged cross-validation, embargoed walk-forward testing, an untouched final holdout, and an experiment registry with reproducibility that records every experiment, including the failed ones. An audit of `b2b76c9` found:
+
+- purged k-fold was computed but only reported, and never gated a grade;
+- the Phase 09 walk-forward included the training region and had no embargo;
+- the holdout was still read after its budget, and a non-confirming holdout did not lower `walk_forward_validated`;
+- genome novelty read holdout bars;
+- failed studies were kept only in the program JSON, and nothing could replay a run.
+
+What was done:
+
+- Each fix gates the grade it protects: purged CV gates `out_of_sample_validated`; walk-forward plus holdout confirmation gate `walk_forward_validated`. The holdout is refused, unread, for a new configuration past the budget.
+- The positive control was re-measured after the gates, so that power was not lost silently.
+- The registry reuses the Phase 08 `research_experiments` table instead of adding one.
+- Reproduction replays a run on an in-memory snapshot of the knowledge state at its start. Without the snapshot, the trial ledger and holdout register would have grown since the run, and a replay would be graded against a larger family, so it would not be the same experiment.
+- The real-data re-run changed no grade. Nothing on these datasets reached the levels the gates act on. 6 of 6 sampled reproductions matched.
+
 ## 2026-12-09 — Phase 12 AMQI X
 
 Continued on `ccr-f4dff11e-himdw7` from `a2f46e8` (PR #28 squash merge). The prompt text ends at the heading "15.1 Negative Knowledge Engine". Sections 0–15 were built; nothing after that heading was.

@@ -1,6 +1,6 @@
 # Next actions
 
-Phase 12 AMQI X (0.12.0) is on this branch. Do not start Phase 13 until the user sends that prompt.
+Phase 12 AMQI X (0.12.1, with the validation gates and the experiment registry) is on this branch. Do not start Phase 13 until the user sends that prompt.
 
 Phase 12 follow-ups:
 
@@ -10,6 +10,8 @@ Phase 12 follow-ups:
   - `android-assemble` with Quant Lab section F.
 - Apply `0007_amqi` with `alembic upgrade head` on the deployment Postgres.
 - Ask the user for the text of Prompt 12 after "15.1 Negative Knowledge Engine". It was truncated. Build those sections only from that text.
+- Extend per-fold refitting in purged CV to motif, grammar and genome rules. Today only hypothesis-lab thresholds are refit.
+- Move `POST /amqi/experiments/{id}/reproduce` to a worker workflow if reproductions of long studies are needed. It runs in the request today.
 - Extend the adversarial challenge to direction-free (magnitude) outcomes. Until then they cannot reach `robust_under_adversarial_testing`.
 - Re-test the EURUSD M1 grammar findings in CHECKPOINTS CP-016 on a longer and later Dukascopy window before reading anything into them. Run a null calibration on M1-like synthetic data with session seasonality.
 - Do not expose `/api/v1/amqi` beyond a trusted network until Module 13. Do not promote a strategy candidate to paper or live trading.
