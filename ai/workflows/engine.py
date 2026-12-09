@@ -1375,7 +1375,12 @@ class WorkflowEngine:
                     )
                 except GovernanceDenied as exc:
                     self._fail_step(
-                        s, ex, row, "permission_denied", f"governance: {exc.code}: {exc.message}", worker
+                        s,
+                        ex,
+                        row,
+                        "permission_denied",
+                        f"governance: {exc.code}: {exc.message}",
+                        worker,
                     )
                     self._outbox(s, "advance", ex.id)
                     return None

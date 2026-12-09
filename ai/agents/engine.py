@@ -9,7 +9,6 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Protocol
 
-from ai.core.governance import GovernanceDenied, Governor
 from ai.agents.catalog import AGENTS, by_id
 from ai.agents.planner import build_plan
 from ai.agents.protocol import (
@@ -23,6 +22,7 @@ from ai.agents.protocol import (
 )
 from ai.agents.store import RunStore
 from ai.agents.tools import ToolError, invoke
+from ai.core.governance import GovernanceDenied, Governor
 from ai.core.prompts import wrap_untrusted
 
 ALLOWED_STRATEGIES = frozenset(

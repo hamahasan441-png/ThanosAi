@@ -11,9 +11,10 @@ from ai.core.contracts import AIRequest, ChatMessage, ModelCapabilities
 from ai.core.registry import InMemoryModelRegistry
 from ai.providers.openai_compatible import OpenAICompatibleProvider
 from ai.routing.engine import RoutingPreferences, StrategyRouter
-from ai.routing.fallback import ProviderCallError
+from ai.routing.fallback import ProviderCallError, complete_with_fallback
 from app.config.settings import Settings
 from app.core.errors import AppError
+from app.security.provider_guard import BREAKERS, sanitize_outbound
 
 
 def _ids(raw: str) -> tuple[str, ...]:
@@ -117,6 +118,10 @@ def provider_status(settings: Settings) -> list[dict[str, object]]:
     return rows
 
 
+# (provider, model) pairs to try in order, and the providers by name.
+Chain = tuple[tuple[tuple[str, str], ...], dict[str, object]]
+
+
 def _prepare(
     settings: Settings,
     *,
@@ -126,7 +131,7 @@ def _prepare(
     task: str | None,
     requires_vision: bool,
     stream: bool,
-) -> tuple[object, AIRequest, object, float | None]:
+) -> tuple[object, AIRequest, object, float | None, Chain]:
     registry, providers = build_runtime(settings)
     if not registry.list_models():
         raise AppError(
@@ -134,9 +139,11 @@ def _prepare(
             "No provider model is configured. Set a THANOS_*_MODELS list and its credential.",
             status_code=409,
         )
+    # Phase 14: credential-shaped values never leave the process in a prompt.
+    clean_messages, _masked = sanitize_outbound(messages)
     chat_messages = tuple(
         ChatMessage(role=item["role"], content=item["content"])  # type: ignore[arg-type]
-        for item in messages
+        for item in clean_messages
     )
     request = AIRequest(
         model=model,
@@ -179,7 +186,38 @@ def _prepare(
         task=task,
         requires_vision=requires_vision,
     )
-    return provider, outbound, decision, estimate
+    # Fallback chain: the chosen model, then (for routed requests only) other
+    # candidates within budget. Providers whose circuit is open are skipped.
+    chain: list[tuple[str, str]] = [(decision.provider, decision.model)]
+    if request.route:
+        for mid in decision.candidates[1:]:  # type: ignore[attr-defined]
+            cap = registry.get(mid)
+            unusable = cap is None or cap.provider not in providers
+            if unusable or (stream and not cap.supports_streaming):  # type: ignore[union-attr]
+                continue
+            est = estimate_cost_usd(cap, estimate_messages(chat_messages), request.max_tokens)
+            try:
+                enforce_request_budget(est, settings.max_request_cost_usd)
+            except BudgetExceeded:
+                continue
+            chain.append((cap.provider, mid))
+    open_chain = [c for c in chain if BREAKERS.get(c[0]).allow()]
+    if not open_chain:
+        raise AppError(
+            "provider_circuit_open",
+            "every eligible provider is cooling down after repeated failures",
+            status_code=503,
+        )
+    if open_chain[0] != chain[0]:
+        provider = providers[open_chain[0][0]]
+        outbound = AIRequest(
+            model=open_chain[0][1],
+            messages=chat_messages,
+            stream=stream,
+            task=task,
+            requires_vision=requires_vision,
+        )
+    return provider, outbound, decision, estimate, (tuple(open_chain), providers)
 
 
 async def complete_chat(
@@ -192,7 +230,7 @@ async def complete_chat(
     requires_vision: bool,
     stream: bool,
 ) -> dict[str, object]:
-    provider, outbound, decision, estimate = _prepare(
+    provider, outbound, decision, estimate, (chain, providers) = _prepare(
         settings,
         model=model,
         messages=messages,
@@ -207,10 +245,23 @@ async def complete_chat(
             "streaming uses POST /ai/chat/stream",
             status_code=400,
         )
-    try:
-        response = await provider.complete(outbound)  # type: ignore[attr-defined]
-    except ProviderCallError as exc:
-        raise AppError(exc.kind, str(exc), status_code=502) from exc
+    async def call(name: str, model_id: str, req: AIRequest) -> object:
+        prov = providers.get(name, provider)
+        breaker = BREAKERS.get(name)
+        try:
+            out = await prov.complete(req)  # type: ignore[attr-defined]
+        except ProviderCallError:
+            breaker.failure()
+            raise
+        breaker.success()
+        return out
+
+    result = await complete_with_fallback(outbound, chain, call, max_attempts=1)  # type: ignore[arg-type]
+    if result.response is None:
+        last = result.steps[-1] if result.steps else None
+        kind = last.outcome if last is not None and last.outcome != "error" else "provider_error"
+        raise AppError(kind, result.error or "all providers failed", status_code=502)
+    response = result.response
     return {
         "provider": response.provider,
         "model": response.model,
@@ -255,7 +306,7 @@ def stream_events(
     code instead of an empty 200 stream.
     """
 
-    provider, outbound, decision, _estimate = _prepare(
+    provider, outbound, decision, _estimate, _chain = _prepare(
         settings,
         model=model,
         messages=messages,
@@ -264,6 +315,7 @@ def stream_events(
         requires_vision=requires_vision,
         stream=True,
     )
+    # A stream is not retried on another provider once it starts.
     return _relay(provider, outbound, decision)
 
 

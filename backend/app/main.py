@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 
 from app.api.v1.router import api_router
 from app.config.settings import Settings, get_settings
@@ -6,6 +6,13 @@ from app.core.errors import install_error_handlers
 from app.core.logging import configure_logging
 from app.core.version import APP_VERSION
 from app.middleware.request_id import RequestIdMiddleware
+from app.security.enforcement import (
+    IdempotentReplay,
+    SecurityMiddleware,
+    enforce,
+    replay_handler,
+)
+from app.security.runtime import build_security, register_runtime_actions
 from app.services.agent_runtime import build_orchestrator
 from app.services.amqi_runtime import build_amqi
 from app.services.discovery_runtime import build_discovery
@@ -20,14 +27,18 @@ from app.services.workflow_runtime import api_capabilities, build_workflows
 def create_app(settings: Settings | None = None) -> FastAPI:
     resolved = settings if settings is not None else get_settings()
     configure_logging(resolved.log_level)
+    production = resolved.app_env == "production"
     application = FastAPI(
         title=resolved.app_name,
         version=APP_VERSION,
-        docs_url="/api/v1/docs",
-        openapi_url="/api/v1/openapi.json",
+        # Interactive docs and the schema are not served in production.
+        docs_url=None if production else "/api/v1/docs",
+        openapi_url=None if production else "/api/v1/openapi.json",
         redoc_url=None,
     )
     application.state.settings = resolved
+    security = build_security(resolved)
+    application.state.security = security
     application.state.agents = build_orchestrator(resolved)
     application.state.memory = build_memory(resolved)
     application.state.web = build_research(resolved)
@@ -40,12 +51,55 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.workflows = build_workflows(
         resolved, api_capabilities(resolved, application.state)
     )
+    _govern(application, security)
     # Startup does not connect to Postgres. Readiness probes on demand and
     # reports not_configured when THANOS_DATABASE_URL is absent.
+    application.add_middleware(SecurityMiddleware, get_runtime=lambda: application.state.security)
     application.add_middleware(RequestIdMiddleware)
     install_error_handlers(application)
-    application.include_router(api_router, prefix=resolved.api_v1_prefix)
+    application.add_exception_handler(IdempotentReplay, replay_handler)  # type: ignore[arg-type]
+    # Every API route passes the route policy check before its handler runs.
+    application.include_router(
+        api_router, prefix=resolved.api_v1_prefix, dependencies=[Depends(enforce)]
+    )
     return application
+
+
+def _govern(application: FastAPI, security: object) -> None:
+    """Attach Phase 14 governance to the engines built above."""
+    sec = security  # SecurityRuntime
+    agents = getattr(sec, "agents", None)
+    state = application.state
+    if agents is not None:
+        state.agents.governor = agents
+        if state.workflows is not None:
+            agents.register_tasks(state.workflows.registry)
+            state.workflows.engine.governor = agents
+    keys = getattr(sec, "mt5_keys", None)
+    if state.trading is not None and keys is not None and keys.configured:
+        state.trading.bridge.verifier = keys.verify
+        if state.trading.governance is not None:
+            state.trading.governance.terminal_trusted = lambda tid: any(
+                k["terminal_id"] == tid and k["state"] == "active" for k in keys.list()
+            )
+    if state.trading is not None and state.trading.governance is not None and sec is not None:
+
+        def on_decision(decision: object, actor: str) -> None:
+            d = decision.as_dict()  # type: ignore[attr-defined]
+            sec.audit(  # type: ignore[attr-defined]
+                actor=actor,
+                actor_type="worker" if actor.startswith("worker") else "user",
+                action=f"trading.governance.{d['operation']}",
+                resource=d["subject"],
+                decision="allow" if d["allowed"] else "deny",
+                reason=",".join(d["failures"]),
+                detail={"failures": d["failures"]},
+            )
+            if not d["allowed"]:
+                sec.record("governance_block", subject=d["subject"], actor=actor, detail=d)  # type: ignore[attr-defined]
+
+        state.trading.governance.on_decision = on_decision
+    register_runtime_actions(sec, state)  # type: ignore[arg-type]
 
 
 app = create_app()

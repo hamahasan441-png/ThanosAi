@@ -1,7 +1,8 @@
 """MT5 bridge keys, signature v2.
 
 Header: ``X-Thanos-Signature: v2 kid=<id>,ts=<unix seconds>,nonce=<16-64 chars>,sig=<hex>``
-where ``sig = HMAC-SHA256(secret, "v2\\n" + kid + "\\n" + ts + "\\n" + nonce + "\\n" + sha256_hex(body))``.
+where ``sig = HMAC-SHA256(secret, m)`` and
+``m = "v2\\n" + kid + "\\n" + ts + "\\n" + nonce + "\\n" + sha256_hex(body)``.
 
 Each key is bound to one terminal id, expires, can be revoked, and is stored
 encrypted with the SecretBox. The secret is returned once, at issue. A nonce
@@ -14,7 +15,8 @@ from __future__ import annotations
 import re
 import secrets
 import time
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
@@ -139,7 +141,10 @@ class Mt5KeyService:
 
     def list(self) -> list[dict[str, Any]]:
         with self.store.tx() as s:
-            return [self._view(k) for k in s.scalars(select(SecMt5Key).order_by(SecMt5Key.created_at.desc()))]
+            return [
+                self._view(k)
+                for k in s.scalars(select(SecMt5Key).order_by(SecMt5Key.created_at.desc()))
+            ]
 
     def rewrap(self) -> int:
         box = self._need_box()

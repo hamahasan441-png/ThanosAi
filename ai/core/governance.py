@@ -37,4 +37,6 @@ class GovernanceDenied(Exception):
 
 
 class Governor(Protocol):
-    def check(self, agent_id: str, operation: str, context: dict[str, Any] | None = None) -> None: ...
+    def check(
+        self, agent_id: str, operation: str, context: dict[str, Any] | None = None
+    ) -> None: ...

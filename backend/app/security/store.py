@@ -13,8 +13,9 @@ import json
 import threading
 import time
 import uuid
+from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Any, Iterator
+from typing import Any
 
 from sqlalchemy import (
     Boolean,
@@ -369,7 +370,9 @@ class SecurityStore:
             with self._audit_lock:
                 try:
                     with self.tx() as s:
-                        last = s.scalars(select(SecAudit).order_by(SecAudit.seq.desc()).limit(1)).first()
+                        last = s.scalars(
+                            select(SecAudit).order_by(SecAudit.seq.desc()).limit(1)
+                        ).first()
                         row = {
                             "seq": (last.seq + 1) if last else 1,
                             "event_id": _id(),
@@ -423,14 +426,18 @@ class SecurityStore:
                 d = self._audit_dict(r)
                 count += 1
                 if d["seq"] != expect:
-                    problems.append({"seq": d["seq"], "problem": f"missing records before (expected {expect})"})
+                    problems.append(
+                        {"seq": d["seq"], "problem": f"missing records before (expected {expect})"}
+                    )
                 if d["event_id"] in seen:
                     problems.append({"seq": d["seq"], "problem": "duplicate event id"})
                 seen.add(d["event_id"])
                 if d["prev_hash"] != prev:
                     problems.append({"seq": d["seq"], "problem": "previous hash does not link"})
                 if audit_hash(d) != d["hash"]:
-                    problems.append({"seq": d["seq"], "problem": "record hash does not match its content"})
+                    problems.append(
+                        {"seq": d["seq"], "problem": "record hash does not match its content"}
+                    )
                 prev, expect = d["hash"], d["seq"] + 1
                 if len(problems) >= 50:
                     break

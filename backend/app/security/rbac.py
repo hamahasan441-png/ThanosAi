@@ -47,7 +47,8 @@ PERMISSIONS: dict[str, str] = {
     "incidents:read": "read security incidents",
     "incidents:manage": "acknowledge, escalate and resolve incidents",
     "governance:read": "read agent permissions and trading governance",
-    "governance:manage": "grant, revoke and kill agent capabilities",
+    "governance:manage": "publish agent policies, grant capabilities, release agent kills",
+    "governance:kill": "engage an agent kill switch (global or per agent)",
     "recovery:read": "read recovery actions and runs",
     "recovery:run": "run an allowlisted recovery action",
     "backup:run": "create, verify and test-restore backups",
@@ -89,6 +90,7 @@ ROLES: dict[str, frozenset[str]] = {
             "trading:paper",
             "trading:simulate",
             "trading:kill",
+            "governance:kill",
             "security:read",
             "incidents:read",
             "incidents:manage",
@@ -116,6 +118,7 @@ ROLES: dict[str, frozenset[str]] = {
             "trading:paper",
             "trading:kill",
             "trading:mt5_admin",
+            "governance:kill",
             "security:read",
             "identity:manage",
             "audit:read",
@@ -191,7 +194,9 @@ class Denied(Exception):
         self.code = code
 
 
-def authorize(principal: Principal, permission: str, resource: dict[str, Any] | None = None) -> None:
+def authorize(
+    principal: Principal, permission: str, resource: dict[str, Any] | None = None
+) -> None:
     """Raise ``Denied`` unless ``principal`` may do ``permission`` on ``resource``."""
     if permission in INVARIANTS:
         raise Denied("invariant", f"{permission} is prohibited for every identity in this build")
@@ -208,11 +213,20 @@ def authorize(principal: Principal, permission: str, resource: dict[str, Any] | 
                 principal.role or "", -1
             ):
                 raise Denied("forbidden", "only an owner may assign or manage this role")
-        if res.get("target_id") and res.get("target_id") == principal.id and res.get("self_escalation"):
+        if (
+            res.get("target_id")
+            and res.get("target_id") == principal.id
+            and res.get("self_escalation")
+        ):
             raise Denied("self_grant", "an identity cannot change its own role")
-    if res.get("owner_id") and principal.kind == "user" and principal.role not in (
-        "owner",
-        "administrator",
+    if (
+        res.get("owner_id")
+        and principal.kind == "user"
+        and principal.role
+        not in (
+            "owner",
+            "administrator",
+        )
     ):
         if res["owner_id"] != principal.id:
             raise Denied("forbidden", "the resource belongs to another identity")

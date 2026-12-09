@@ -106,7 +106,12 @@ def verify_password(password: str, encoded: str) -> bool:
             return False  # below the floor this build accepts
         salt, want = base64.b64decode(salt_b64), base64.b64decode(dk_b64)
         got = hashlib.scrypt(
-            password.encode()[:1024], salt=salt, n=n_i, r=r_i, p=p_i, maxmem=SCRYPT_MAXMEM,
+            password.encode()[:1024],
+            salt=salt,
+            n=n_i,
+            r=r_i,
+            p=p_i,
+            maxmem=SCRYPT_MAXMEM,
             dklen=len(want),
         )
     except (ValueError, TypeError):

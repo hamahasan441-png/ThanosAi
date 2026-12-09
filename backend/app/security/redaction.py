@@ -45,7 +45,11 @@ def redact_obj(value: Any, depth: int = 0) -> Any:
         out: dict[str, Any] = {}
         for k, v in value.items():
             key = str(k)
-            out[key] = MARK if SENSITIVE_KEY.search(key) and v not in (None, "", False) else redact_obj(v, depth + 1)
+            out[key] = (
+                MARK
+                if SENSITIVE_KEY.search(key) and v not in (None, "", False)
+                else redact_obj(v, depth + 1)
+            )
         return out
     if isinstance(value, (list, tuple)):
         return [redact_obj(v, depth + 1) for v in value]

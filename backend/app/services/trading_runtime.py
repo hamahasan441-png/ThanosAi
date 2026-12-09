@@ -248,7 +248,8 @@ class TradingRuntime:
         """Steps until the time budget is used or the account leaves running."""
         deadline = time.monotonic() + self.batch_seconds
         a = self.store.account(account_id)
-        if a is not None and a["status"] == "running" and not (a["pause_requested"] or a["stop_requested"]):
+        stopping = a is not None and (a["pause_requested"] or a["stop_requested"])
+        if a is not None and a["status"] == "running" and not stopping:
             try:
                 self._govern_account(a, "paper.step", "worker:task:trading.paper.run")
             except GovernanceBlocked as exc:

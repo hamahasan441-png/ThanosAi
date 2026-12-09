@@ -17,9 +17,10 @@ from __future__ import annotations
 
 import json
 import time
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
-from typing import Any, Callable
+from typing import Any
 
 from sqlalchemy import select
 
@@ -100,8 +101,10 @@ def task_policies(registry: Any) -> list[AgentPolicy]:
         if spec is None:
             continue
         perms = set(spec.permissions)
-        net = "public_http_readonly" if "network_read" in perms else (
-            "provider_only" if "model_call" in perms else "none"
+        net = (
+            "public_http_readonly"
+            if "network_read" in perms
+            else ("provider_only" if "model_call" in perms else "none")
         )
         writes = perms & {"memory_write", "paper_trading", "research_compute"}
         out.append(
@@ -176,7 +179,9 @@ class AgentRegistry:
             base,
             operations=ops,
             tools=tools,
-            calls_per_day=min(int(body.get("calls_per_day", base.calls_per_day)), base.calls_per_day),
+            calls_per_day=min(
+                int(body.get("calls_per_day", base.calls_per_day)), base.calls_per_day
+            ),
             seconds_per_day=min(
                 float(body.get("seconds_per_day", base.seconds_per_day)), base.seconds_per_day
             ),
@@ -184,12 +189,21 @@ class AgentRegistry:
             max_retries=min(int(body.get("max_retries", base.max_retries)), base.max_retries),
         )
 
-    def publish(self, agent_id: str, body: dict[str, Any], actor: str, reason: str) -> dict[str, Any]:
+    def publish(
+        self, agent_id: str, body: dict[str, Any], actor: str, reason: str
+    ) -> dict[str, Any]:
         """Publish a narrower policy version. Anything beyond the ceiling is refused."""
         base = self._declared.get(agent_id)
         if base is None:
             raise KeyError(agent_id)
-        allowed = {"operations", "tools", "calls_per_day", "seconds_per_day", "timeout_s", "max_retries"}
+        allowed = {
+            "operations",
+            "tools",
+            "calls_per_day",
+            "seconds_per_day",
+            "timeout_s",
+            "max_retries",
+        }
         extra = set(body) - allowed
         if extra:
             raise ValueError(f"fields that cannot be set: {', '.join(sorted(extra))}")
@@ -228,11 +242,21 @@ class AgentRegistry:
                     created_at=self.clock(),
                 )
             )
-        return {"agent_id": agent_id, "version": version, "policy": self._narrow(base, body).as_dict()}
+        return {
+            "agent_id": agent_id,
+            "version": version,
+            "policy": self._narrow(base, body).as_dict(),
+        }
 
     # ------------------------------------------------------------ grants
     def grant(
-        self, agent_id: str, capability: str, ttl_s: float, actor_id: str, actor_kind: str, reason: str
+        self,
+        agent_id: str,
+        capability: str,
+        ttl_s: float,
+        actor_id: str,
+        actor_kind: str,
+        reason: str,
     ) -> dict[str, Any]:
         if actor_kind != "user":
             # Agents, services, workers and models never grant capabilities.
@@ -289,7 +313,9 @@ class AgentRegistry:
             "expires_at": g.expires_at,
             "revoked_at": g.revoked_at,
             "revoked_by": g.revoked_by,
-            "state": "revoked" if g.revoked_at else ("expired" if g.expires_at <= now else "active"),
+            "state": "revoked"
+            if g.revoked_at
+            else ("expired" if g.expires_at <= now else "active"),
         }
 
     def grants(self, agent_id: str | None = None) -> list[dict[str, Any]]:
@@ -298,7 +324,10 @@ class AgentRegistry:
             q = select(SecAgentGrant)
             if agent_id:
                 q = q.where(SecAgentGrant.agent_id == agent_id)
-            return [self._grant_view(g, now) for g in s.scalars(q.order_by(SecAgentGrant.created_at.desc()).limit(500))]
+            return [
+                self._grant_view(g, now)
+                for g in s.scalars(q.order_by(SecAgentGrant.created_at.desc()).limit(500))
+            ]
 
     def _active_grant(self, s: Any, agent_id: str, op: str, now: float) -> bool:
         return (
@@ -314,7 +343,9 @@ class AgentRegistry:
         )
 
     # ------------------------------------------------------------ kill switches
-    def set_kill(self, scope: str, target: str, engaged: bool, actor: str, reason: str) -> dict[str, Any]:
+    def set_kill(
+        self, scope: str, target: str, engaged: bool, actor: str, reason: str
+    ) -> dict[str, Any]:
         if scope not in ("global", "agent"):
             raise ValueError("scope must be global or agent")
         if scope == "agent" and target not in self._declared:
@@ -340,12 +371,21 @@ class AgentRegistry:
             for k in s.scalars(select(SecAgentKill).order_by(SecAgentKill.at)):
                 latest[(k.scope, k.target)] = k
             items = [
-                {"scope": sc, "target": t, "engaged": k.engaged, "reason": k.reason, "actor": k.actor, "at": k.at}
+                {
+                    "scope": sc,
+                    "target": t,
+                    "engaged": k.engaged,
+                    "reason": k.reason,
+                    "actor": k.actor,
+                    "at": k.at,
+                }
                 for (sc, t), k in latest.items()
             ]
         return {
             "global_engaged": any(i["engaged"] for i in items if i["scope"] == "global"),
-            "agents_engaged": sorted(i["target"] for i in items if i["scope"] == "agent" and i["engaged"]),
+            "agents_engaged": sorted(
+                i["target"] for i in items if i["scope"] == "agent" and i["engaged"]
+            ),
             "switches": items,
         }
 
@@ -371,13 +411,21 @@ class AgentRegistry:
             self._note(agent_id, operation, "deny", exc.code, ctx)
             if self.monitor is not None:
                 kind = "agent_prohibited" if exc.code == "prohibited" else "agent_denied"
-                self.monitor.record(kind, subject=agent_id, actor=f"agent:{agent_id}", detail={"operation": operation, "code": exc.code})
+                self.monitor.record(
+                    kind,
+                    subject=agent_id,
+                    actor=f"agent:{agent_id}",
+                    detail={"operation": operation, "code": exc.code},
+                )
             raise
         self._usage(agent_id, denied=False)
         self._note(agent_id, operation, "allow", "", ctx)
 
     def _check(self, agent_id: str, operation: str) -> None:
-        if operation in PROHIBITED_OPERATIONS or operation.removeprefix("tool:") in PROHIBITED_OPERATIONS:
+        if (
+            operation in PROHIBITED_OPERATIONS
+            or operation.removeprefix("tool:") in PROHIBITED_OPERATIONS
+        ):
             raise GovernanceDenied("prohibited", f"{operation} is prohibited for every agent")
         policy, _version = self.effective(agent_id)
         if policy is None:
@@ -387,12 +435,18 @@ class AgentRegistry:
             killed = self._killed(s, agent_id)
             if killed:
                 raise GovernanceDenied(killed, f"{agent_id} is stopped by a kill switch")
-            if operation not in policy.operations and not self._active_grant(s, agent_id, operation, now):
+            if operation not in policy.operations and not self._active_grant(
+                s, agent_id, operation, now
+            ):
                 raise GovernanceDenied("not_permitted", f"{agent_id} may not {operation}")
             u = s.scalars(
-                select(SecAgentUsage).where(SecAgentUsage.agent_id == agent_id, SecAgentUsage.day == _day(now))
+                select(SecAgentUsage).where(
+                    SecAgentUsage.agent_id == agent_id, SecAgentUsage.day == _day(now)
+                )
             ).first()
-            if u is not None and (u.calls >= policy.calls_per_day or u.seconds >= policy.seconds_per_day):
+            if u is not None and (
+                u.calls >= policy.calls_per_day or u.seconds >= policy.seconds_per_day
+            ):
                 raise GovernanceDenied("budget_exhausted", f"{agent_id} used its daily budget")
 
     def _usage(self, agent_id: str, *, denied: bool, seconds: float = 0.0) -> None:
@@ -401,10 +455,14 @@ class AgentRegistry:
             try:
                 with self.store.tx() as s:
                     u = s.scalars(
-                        select(SecAgentUsage).where(SecAgentUsage.agent_id == agent_id, SecAgentUsage.day == day)
+                        select(SecAgentUsage).where(
+                            SecAgentUsage.agent_id == agent_id, SecAgentUsage.day == day
+                        )
                     ).first()
                     if u is None:
-                        u = SecAgentUsage(agent_id=agent_id[:120], day=day, calls=0, denied=0, seconds=0.0)
+                        u = SecAgentUsage(
+                            agent_id=agent_id[:120], day=day, calls=0, denied=0, seconds=0.0
+                        )
                         s.add(u)
                     if denied:
                         u.denied += 1
@@ -419,12 +477,16 @@ class AgentRegistry:
         day = _day(self.clock())
         with self.store.tx() as s:
             u = s.scalars(
-                select(SecAgentUsage).where(SecAgentUsage.agent_id == agent_id, SecAgentUsage.day == day)
+                select(SecAgentUsage).where(
+                    SecAgentUsage.agent_id == agent_id, SecAgentUsage.day == day
+                )
             ).first()
             if u is not None:
                 u.seconds += max(0.0, seconds)
 
-    def _note(self, agent_id: str, operation: str, decision: str, code: str, ctx: dict[str, Any]) -> None:
+    def _note(
+        self, agent_id: str, operation: str, decision: str, code: str, ctx: dict[str, Any]
+    ) -> None:
         if self.audit is None:
             return
         # Allowed model calls are frequent; they are counted in usage. Tool
@@ -439,14 +501,22 @@ class AgentRegistry:
             decision=decision,
             reason=code,
             correlation_id=str(ctx.get("correlation_id", ""))[:64],
-            detail={k: v for k, v in ctx.items() if k in ("worker", "attempt", "run_id", "step_id")},
+            detail={
+                k: v for k, v in ctx.items() if k in ("worker", "attempt", "run_id", "step_id")
+            },
         )
 
     def usage(self, day: str | None = None) -> list[dict[str, Any]]:
         d = day or _day(self.clock())
         with self.store.tx() as s:
             return [
-                {"agent_id": u.agent_id, "day": u.day, "calls": u.calls, "denied": u.denied, "seconds": round(u.seconds, 3)}
+                {
+                    "agent_id": u.agent_id,
+                    "day": u.day,
+                    "calls": u.calls,
+                    "denied": u.denied,
+                    "seconds": round(u.seconds, 3),
+                }
                 for u in s.scalars(select(SecAgentUsage).where(SecAgentUsage.day == d))
             ]
 

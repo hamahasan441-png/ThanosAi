@@ -207,7 +207,9 @@ class Settings(BaseSettings):
         origins = [o.strip() for o in self.cors_origins.split(",") if o.strip()]
         for origin in origins:
             if origin == "*" or "*" in origin or not origin.startswith(("https://", "http://")):
-                raise ValueError("THANOS_CORS_ORIGINS takes exact http(s) origins, never a wildcard")
+                raise ValueError(
+                    "THANOS_CORS_ORIGINS takes exact http(s) origins, never a wildcard"
+                )
         if self.app_env == "production":
             if self.auth_mode != "enforced":
                 raise ValueError("THANOS_AUTH_MODE must be enforced when THANOS_APP_ENV=production")

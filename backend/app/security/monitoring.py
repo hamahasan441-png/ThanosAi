@@ -11,8 +11,9 @@ from __future__ import annotations
 import json
 import logging
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Callable, Protocol
+from typing import Any, Protocol
 
 from sqlalchemy import select
 
@@ -49,7 +50,9 @@ DETECTORS: dict[str, Detector] = {
         Detector("audit_integrity", "critical", 1, 0, "Audit chain verification failed"),
         Detector("secret_exposure", "critical", 1, 0, "Secret-shaped value detected in output"),
         Detector("workflow_abnormal", "medium", 3, 900, "Abnormal workflow failures"),
-        Detector("unexpected_terminal", "high", 1, 0, "Message from an unknown or revoked MT5 terminal"),
+        Detector(
+            "unexpected_terminal", "high", 1, 0, "Message from an unknown or revoked MT5 terminal"
+        ),
         Detector("kill_switch_change", "medium", 1, 0, "Kill switch released or changed"),
         Detector("live_trading_attempt", "critical", 1, 0, "Attempt to enable live trading"),
         Detector("rate_limited", "low", 10, 300, "Rate limit exceeded repeatedly"),
@@ -192,7 +195,11 @@ class MonitoringService:
                     notify = True
             s.add(
                 SecEvidence(
-                    incident_id=inc.id, at=now, event_id=event_id, body=body, sha256=sha256_hex(body)
+                    incident_id=inc.id,
+                    at=now,
+                    event_id=event_id,
+                    body=body,
+                    sha256=sha256_hex(body),
                 )
             )
             out = _incident(inc)
@@ -227,7 +234,9 @@ class MonitoringService:
             q = select(SecIncident)
             if status:
                 q = q.where(SecIncident.status == status)
-            return [_incident(i) for i in s.scalars(q.order_by(SecIncident.last_at.desc()).limit(limit))]
+            return [
+                _incident(i) for i in s.scalars(q.order_by(SecIncident.last_at.desc()).limit(limit))
+            ]
 
     def incident(self, incident_id: str) -> dict[str, Any]:
         with self.store.tx() as s:
@@ -236,7 +245,13 @@ class MonitoringService:
                 raise KeyError(incident_id)
             out = _incident(i)
             out["evidence"] = [
-                {"id": e.id, "at": e.at, "event_id": e.event_id, "sha256": e.sha256, "body": json.loads(e.body)}
+                {
+                    "id": e.id,
+                    "at": e.at,
+                    "event_id": e.event_id,
+                    "sha256": e.sha256,
+                    "body": json.loads(e.body),
+                }
                 for e in s.scalars(
                     select(SecEvidence)
                     .where(SecEvidence.incident_id == incident_id)
@@ -246,7 +261,9 @@ class MonitoringService:
             ]
             return out
 
-    def transition(self, incident_id: str, action: str, actor: str, note: str = "") -> dict[str, Any]:
+    def transition(
+        self, incident_id: str, action: str, actor: str, note: str = ""
+    ) -> dict[str, Any]:
         """acknowledge | escalate | resolve. A resolved incident is final; a
         repeat of its fingerprint opens a new one. Resolution needs a note."""
         now = self.clock()

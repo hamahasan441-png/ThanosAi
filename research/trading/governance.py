@@ -30,8 +30,9 @@ docs/PHASE14_THREAT_MODEL.md.
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from typing import Any
 
 from research.trading.contracts import package_version
 from research.trading.risk import strategy_gate
@@ -131,7 +132,11 @@ class TradingGovernance:
             check("package_integrity", False, "package not found")
         else:
             ok = package_version(pkg["body"]) == pkg["version"]
-            check("package_integrity", ok, "body hashes to its version" if ok else "stored body was altered")
+            check(
+                "package_integrity",
+                ok,
+                "body hashes to its version" if ok else "stored body was altered",
+            )
             self._eligibility(pkg, check)
             check(
                 "provenance",
@@ -144,13 +149,21 @@ class TradingGovernance:
                 check(
                     "symbol_restriction",
                     instrument in body.get("instruments", []),
-                    f"{instrument} {'is' if instrument in body.get('instruments', []) else 'is not'} in the package",
+                    f"{instrument} in package: {instrument in body.get('instruments', [])}",
                 )
             kill = self.store.engaged(account_id=account_id or "-", strategy_id=pkg["strategy_id"])
             engaged = [k for k, v in kill.items() if v]
-            check("kill_switch", not engaged, "engaged: " + ", ".join(engaged) if engaged else "released")
+            check(
+                "kill_switch",
+                not engaged,
+                "engaged: " + ", ".join(engaged) if engaged else "released",
+            )
         if new_account:
-            active = [a for a in self.store.accounts(500) if a["status"] in ("created", "running", "paused")]
+            active = [
+                a
+                for a in self.store.accounts(500)
+                if a["status"] in ("created", "running", "paused")
+            ]
             check(
                 "exposure",
                 len(active) < self.max_accounts,
@@ -203,12 +216,15 @@ class TradingGovernance:
         check(
             "eligibility_ladder",
             ok,
-            "paper_eligible precedes paper states" if ok else "no paper_eligible entry before paper use",
+            "paper_eligible precedes paper states"
+            if ok
+            else "no paper_eligible entry before paper use",
         )
         missing = [
             h["state"]
             for h in hist
-            if (h["state"] in EVIDENCE_STATES or h["state"] == "paper_eligible") and not h.get("evidence")
+            if (h["state"] in EVIDENCE_STATES or h["state"] == "paper_eligible")
+            and not h.get("evidence")
         ]
         check(
             "evidence",
@@ -222,7 +238,11 @@ class TradingGovernance:
             check("risk_profile", False, f"unknown profile {pinned}")
             return
         intact = sha(prof["limits"]) == prof.get("body_hash", "")
-        check("risk_profile_integrity", intact, "limits match their stored hash" if intact else "limits were altered")
+        check(
+            "risk_profile_integrity",
+            intact,
+            "limits match their stored hash" if intact else "limits were altered",
+        )
         gate = strategy_gate(prof["limits"], pkg["body"])
         check("risk_profile", not gate, "; ".join(gate) or f"{pinned} accepts the strategy")
 
@@ -233,7 +253,11 @@ class TradingGovernance:
         tid = str(feed.get("terminal_id", ""))
         if self.terminal_trusted is not None:
             trusted = self.terminal_trusted(tid)
-            check("terminal_identity", trusted, "terminal has an active bridge key" if trusted else "no active bridge key")
+            check(
+                "terminal_identity",
+                trusted,
+                "terminal has an active bridge key" if trusted else "no active bridge key",
+            )
         if self.terminal_view is None:
             check("data_freshness", False, "terminal state unavailable")
             return
@@ -242,12 +266,14 @@ class TradingGovernance:
         except Exception as exc:  # unknown terminal
             check("terminal_identity", False, str(exc)[:200])
             return
-        check("terminal_paired", bool(v.get("paired")), "paired" if v.get("paired") else "not paired")
+        check(
+            "terminal_paired", bool(v.get("paired")), "paired" if v.get("paired") else "not paired"
+        )
         fresh = v.get("connection") == "connected" and not v.get("clock_suspect")
         check(
             "data_freshness",
             fresh,
-            f"connection {v.get('connection')}, clock {'suspect' if v.get('clock_suspect') else 'ok'}",
+            f"connection {v.get('connection')}, clock suspect: {bool(v.get('clock_suspect'))}",
         )
 
     def _journal_state(self) -> dict[str, Any]:

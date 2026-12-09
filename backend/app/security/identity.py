@@ -11,7 +11,8 @@ from __future__ import annotations
 import json
 import secrets
 import time
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from sqlalchemy import select
 
@@ -184,7 +185,9 @@ class IdentityService:
                     select(SecUser).where(SecUser.role == "owner", SecUser.status == "active")
                 ).all()
                 if len(owners) <= 1:
-                    raise IdentityError("last_owner", "the last active owner cannot be demoted", 409)
+                    raise IdentityError(
+                        "last_owner", "the last active owner cannot be demoted", 409
+                    )
             u.role = role
             u.updated_at = self.clock()
             out = _user_dict(u)
@@ -207,7 +210,9 @@ class IdentityService:
                     select(SecUser).where(SecUser.role == "owner", SecUser.status == "active")
                 ).all()
                 if len(owners) <= 1:
-                    raise IdentityError("last_owner", "the last active owner cannot be disabled", 409)
+                    raise IdentityError(
+                        "last_owner", "the last active owner cannot be disabled", 409
+                    )
             u.status = status
             if status == "active":
                 u.failed_logins = 0
@@ -377,14 +382,20 @@ class IdentityService:
                 )
         if raw.startswith(SERVICE_PREFIX):
             with self.store.tx() as s:
-                t = s.scalars(select(SecServiceToken).where(SecServiceToken.token_hash == h)).first()
+                t = s.scalars(
+                    select(SecServiceToken).where(SecServiceToken.token_hash == h)
+                ).first()
                 if t is None or t.revoked_at or t.expires_at <= now:
                     return None
                 if not t.last_used_at or now - t.last_used_at > 30:
                     t.last_used_at = now
                 perms = frozenset(json.loads(t.permissions)) - SERVICE_FORBIDDEN
                 return Principal(
-                    id=f"service:{t.id}", kind="service", role="service", permissions=perms, name=t.name
+                    id=f"service:{t.id}",
+                    kind="service",
+                    role="service",
+                    permissions=perms,
+                    name=t.name,
                 )
         return None
 
@@ -412,7 +423,9 @@ class IdentityService:
         n = 0
         with self.store.tx() as s:
             for sess in s.scalars(
-                select(SecSession).where(SecSession.user_id == user_id, SecSession.revoked_at.is_(None))
+                select(SecSession).where(
+                    SecSession.user_id == user_id, SecSession.revoked_at.is_(None)
+                )
             ):
                 if sess.id != keep:
                     sess.revoked_at = now
@@ -420,7 +433,9 @@ class IdentityService:
                     n += 1
         return n
 
-    def list_sessions(self, user_id: str | None = None, active_only: bool = True) -> list[dict[str, Any]]:
+    def list_sessions(
+        self, user_id: str | None = None, active_only: bool = True
+    ) -> list[dict[str, Any]]:
         now = self.clock()
         with self.store.tx() as s:
             q = select(SecSession)
@@ -526,7 +541,9 @@ class IdentityService:
         if beyond:
             raise Denied("self_grant", f"cannot grant permissions you lack: {', '.join(beyond)}")
         if not 60 <= ttl_s <= self.service_max_ttl_s:
-            raise IdentityError("invalid_ttl", f"ttl must be 60..{int(self.service_max_ttl_s)} seconds")
+            raise IdentityError(
+                "invalid_ttl", f"ttl must be 60..{int(self.service_max_ttl_s)} seconds"
+            )
         now = self.clock()
         raw = SERVICE_PREFIX + crypto.token(32)
         with self.store.tx() as s:
@@ -540,7 +557,13 @@ class IdentityService:
             )
             s.add(t)
             s.flush()
-            return {"id": t.id, "name": t.name, "token": raw, "permissions": perms, "expires_at": t.expires_at}
+            return {
+                "id": t.id,
+                "name": t.name,
+                "token": raw,
+                "permissions": perms,
+                "expires_at": t.expires_at,
+            }
 
     def list_service_tokens(self) -> list[dict[str, Any]]:
         now = self.clock()
@@ -555,9 +578,13 @@ class IdentityService:
                     "expires_at": t.expires_at,
                     "revoked_at": t.revoked_at,
                     "last_used_at": t.last_used_at,
-                    "state": "revoked" if t.revoked_at else ("expired" if t.expires_at <= now else "active"),
+                    "state": "revoked"
+                    if t.revoked_at
+                    else ("expired" if t.expires_at <= now else "active"),
                 }
-                for t in s.scalars(select(SecServiceToken).order_by(SecServiceToken.created_at.desc()))
+                for t in s.scalars(
+                    select(SecServiceToken).order_by(SecServiceToken.created_at.desc())
+                )
             ]
 
     def revoke_service_token(self, actor: Principal, token_id: str) -> None:
