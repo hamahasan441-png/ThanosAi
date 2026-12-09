@@ -15,6 +15,7 @@ the evidence is weak. Retrospective segmentation is labelled as such.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -26,7 +27,7 @@ from research.discovery.evidence import forward_atr_returns
 from research.discovery.features import atr, efficiency_ratio, ema, log_returns, sma, true_range
 from research.intelligence.events import EventRecord, make_event
 
-VERSION = "9.1"
+VERSION = "9.2"  # 9.2: environment label tested against a random-walk null
 TREND_STATES = ("strong_bull", "weak_bull", "range", "weak_bear", "strong_bear")
 ALGORITHMS = {
     "trend_state": {
@@ -45,8 +46,9 @@ ALGORITHMS = {
         "z > 1.96 momentum, z < -1.96 mean_reverting"
     },
     "environment": {
-        "definition": "share of the last 30 resolved 20-bar breakouts that held 5 bars later: "
-        ">= 0.6 breakout, <= 0.4 reversal"
+        "definition": "last 30 resolved 20-bar breakouts (a run of same-direction breakouts "
+        "counts once); held = close 5 bars later beyond the breakout close in its direction; "
+        "breakout or reversal only when a one-sided binomial test against 0.5 gives p < 0.05"
     },
     "abnormal": {
         "definition": "|return| > 6 robust sigma of the previous 500 bars or range > 4 ATR"
@@ -166,17 +168,29 @@ def rule_states(bars: Bars, lookback: int = 500) -> dict[str, np.ndarray]:
     }
 
 
-def _environment(bars: Bars, n_break: int = 20, hold: int = 5, memory: int = 30) -> np.ndarray:
+def _binom_tail(k: int, n: int) -> float:
+    """P(X >= k) for X ~ Binomial(n, 0.5)."""
+    return sum(math.comb(n, x) for x in range(k, n + 1)) / 2.0**n
+
+
+def _environment(
+    bars: Bars, n_break: int = 20, hold: int = 5, memory: int = 30, alpha: float = 0.05
+) -> np.ndarray:
+    # Measuring "held" against the old extreme labels a random walk "breakout"
+    # about half the time, because price that just crossed a level is usually
+    # still past it. From the breakout close, continuation and reversal are
+    # equally likely under a random walk, so the label is a test against 0.5.
     c, h, lo = bars.close, bars.high, bars.low
     n = len(c)
     resolved: list[tuple[int, bool]] = []  # (known index, held)
+    last_dir = 0
     for i in range(n_break, n - hold):
         up = c[i] > h[i - n_break : i].max()
         dn = c[i] < lo[i - n_break : i].min()
-        if up:
-            resolved.append((i + hold, bool(c[i + hold] > h[i - n_break : i].max())))
-        elif dn:
-            resolved.append((i + hold, bool(c[i + hold] < lo[i - n_break : i].min())))
+        d = 1 if up else (-1 if dn else 0)
+        if d and d != last_dir:
+            resolved.append((i + hold, bool(d * (c[i + hold] - c[i]) > 0)))
+        last_dir = d
     out = np.full(n, "unknown", dtype=object)
     k = 0
     window: list[bool] = []
@@ -185,9 +199,15 @@ def _environment(bars: Bars, n_break: int = 20, hold: int = 5, memory: int = 30)
             window.append(resolved[k][1])
             window = window[-memory:]
             k += 1
-        if len(window) >= 10:
-            rate = np.mean(window)
-            out[j] = "breakout" if rate >= 0.6 else ("reversal" if rate <= 0.4 else "neutral")
+        m = len(window)
+        if m >= 10:
+            held = int(sum(window))
+            if _binom_tail(held, m) < alpha:
+                out[j] = "breakout"
+            elif _binom_tail(m - held, m) < alpha:
+                out[j] = "reversal"
+            else:
+                out[j] = "neutral"
     return out
 
 

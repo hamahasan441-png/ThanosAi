@@ -207,6 +207,24 @@ def test_zone_statistics_report_controls_and_correction() -> None:
 
 
 # --- regimes ---
+def test_environment_label_is_mostly_neutral_on_random_walks() -> None:
+    # Before 9.2 a random walk was labelled "breakout" about half the time.
+    shares = []
+    for seed in range(3):
+        env = regimes._environment(walk(6000, seed=seed))
+        shares.append(float(np.mean((env == "breakout") | (env == "reversal"))))
+    assert np.mean(shares) < 0.2
+
+
+def test_environment_label_detects_planted_continuation() -> None:
+    rng = np.random.default_rng(4)
+    r = rng.normal(0, 0.002, 6000)
+    for _ in range(4):  # momentum: each return partly repeats the previous ones
+        r[1:] += 0.6 * r[:-1]
+    env = regimes._environment(bars_from_close(100 * np.exp(np.cumsum(r))))
+    assert np.mean(env == "breakout") > 0.3
+
+
 def test_hmm_and_cusum_detect_planted_volatility_change() -> None:
     rng = np.random.default_rng(0)
     r = np.r_[rng.normal(0, 0.001, 3000), rng.normal(0, 0.004, 3000)]
@@ -337,6 +355,11 @@ def test_hypothesis_decision_rules() -> None:
     m["train"].update(p=0.001, q=0.001, difference=0.3)
     m["validation"]["difference"] = 0.2
     m["test"]["difference"] = 0.1
+    # Same sign on both holdouts with no out-of-sample significance is not enough.
+    assert hypotheses.decide(m)[0] == "inconclusive"
+    m["validation"]["p"] = 0.24
+    m["test"]["p"] = 0.17
+    assert hypotheses.oos_combined_p(1.0, m["validation"], m["test"]) < 0.05
     assert hypotheses.decide(m)[0] == "accepted"
     m["test"]["difference"] = -0.1
     assert hypotheses.decide(m)[0] == "rejected"

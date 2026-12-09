@@ -21,6 +21,7 @@ import json
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from statistics import NormalDist
 from typing import Any
 
 import numpy as np
@@ -33,7 +34,7 @@ from research.discovery.features import atr
 from research.intelligence import liquidity, mtf, regimes, sessions, structure, validation
 from research.intelligence.events import EventRecord
 
-VERSION = "9.1"
+VERSION = "9.2"  # 9.2: acceptance also needs combined out-of-sample significance
 OUTCOMES = ("accepted", "rejected", "inconclusive", "requires_more_data")
 RETEST_REASONS = (
     "new_data",
@@ -431,9 +432,29 @@ def decide(m: dict[str, Any], alpha: float = 0.05, min_n: int = 30) -> tuple[str
             return "inconclusive", [f"train q={q:.3g}; {name} has too few events to confirm"]
         if np.sign(r["difference"]) != sign:
             return "rejected", [f"train q={q:.3g} but the {name} difference has the opposite sign"]
+    # Two holdouts agree in sign by chance a quarter of the time, so the sign
+    # alone is not confirmation: combine their one-sided p-values (Stouffer)
+    # in the training direction and require that to be significant too.
+    p_oos = oos_combined_p(sign, va, te)
+    if p_oos >= alpha:
+        return "inconclusive", [
+            f"train q={q:.3g}; validation and test have the same sign but their combined "
+            f"one-sided p={p_oos:.3g} is not significant"
+        ]
     return "accepted", [
-        f"train difference {tr['difference']:+.3f} ATR, q={q:.3g}; same sign on validation and test"
+        f"train difference {tr['difference']:+.3f} ATR, q={q:.3g}; same sign on validation "
+        f"and test, combined one-sided out-of-sample p={p_oos:.3g}"
     ]
+
+
+def oos_combined_p(sign: float, *splits: dict[str, Any]) -> float:
+    norm = NormalDist()
+    z = []
+    for r in splits:
+        p = float(r["p"]) if np.isfinite(r.get("p", np.nan)) else 1.0
+        one = p / 2 if np.sign(r["difference"]) == sign else 1 - p / 2
+        z.append(norm.inv_cdf(1 - min(max(one, 1e-12), 1 - 1e-12)))
+    return float(1 - norm.cdf(sum(z) / np.sqrt(len(z))))
 
 
 def retest_reason(
