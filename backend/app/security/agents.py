@@ -165,7 +165,7 @@ class AgentRegistry:
             if row is None:
                 return base, 0
             if sha256_hex(row.body) != row.body_hash:
-                # A tampered policy row is not trusted; fall back to the ceiling.
+                # A tampered policy row is not trusted: version -1 makes check() refuse.
                 return base, -1
             body = json.loads(row.body)
             version = row.version
@@ -410,7 +410,10 @@ class AgentRegistry:
             self._usage(agent_id, denied=True)
             self._note(agent_id, operation, "deny", exc.code, ctx)
             if self.monitor is not None:
-                kind = "agent_prohibited" if exc.code == "prohibited" else "agent_denied"
+                kind = {
+                    "prohibited": "agent_prohibited",
+                    "policy_integrity": "audit_integrity",
+                }.get(exc.code, "agent_denied")
                 self.monitor.record(
                     kind,
                     subject=agent_id,
@@ -427,9 +430,15 @@ class AgentRegistry:
             or operation.removeprefix("tool:") in PROHIBITED_OPERATIONS
         ):
             raise GovernanceDenied("prohibited", f"{operation} is prohibited for every agent")
-        policy, _version = self.effective(agent_id)
+        policy, version = self.effective(agent_id)
         if policy is None:
             raise GovernanceDenied("no_policy", f"{agent_id} has no declared policy")
+        if version == -1:
+            # The published version does not match its hash. Falling back to the
+            # declared ceiling would widen what an administrator narrowed: refuse.
+            raise GovernanceDenied(
+                "policy_integrity", f"{agent_id}'s published policy fails its hash check"
+            )
         now = self.clock()
         with self.store.tx() as s:
             killed = self._killed(s, agent_id)
