@@ -14,7 +14,7 @@ from dataclasses import asdict, dataclass, field
 
 import numpy as np
 
-from research.discovery.bars import Bars
+from research.discovery.bars import Bars, bucket_start
 
 CRITICAL = "critical"
 WARNING = "warning"
@@ -48,6 +48,9 @@ SPECS: dict[str, InstrumentSpec] = {
     "USDJPY": InstrumentSpec("USDJPY", 0.001),
     "XAUUSD": InstrumentSpec("XAUUSD", 0.01),
     "XAGUSD": InstrumentSpec("XAGUSD", 0.001),
+    # Crypto trades every day, so a weekend gap is missing data, not a close.
+    "BTCUSD": InstrumentSpec("BTCUSD", 0.01, session="crypto_24x7"),
+    "ETHUSD": InstrumentSpec("ETHUSD", 0.01, session="crypto_24x7"),
 }
 
 
@@ -85,6 +88,24 @@ def _weekend_gap(t0: int, t1: int) -> bool:
         if time.gmtime(t).tm_wday == 5:
             return True
     return False
+
+
+def _weekly_open_offset(t: int) -> int:
+    """Hours between a weekly open and the Sunday 17:00 New York open nearest it."""
+    from datetime import datetime, timedelta, timezone
+    from zoneinfo import ZoneInfo
+
+    ny = ZoneInfo("America/New_York")
+    local = datetime.fromtimestamp(t, tz=timezone.utc).astimezone(ny)
+    best = None
+    for shift in (-7, 0, 7):
+        day = local.date() + timedelta(days=shift)
+        sunday = day - timedelta(days=(day.weekday() + 1) % 7)
+        expected = datetime(sunday.year, sunday.month, sunday.day, 17, tzinfo=ny).timestamp()
+        diff = (t - expected) / 3600
+        if best is None or abs(diff) < abs(best):
+            best = diff
+    return int(round(best or 0.0))
 
 
 def _add(issues: list[Issue], code: str, sev: str, idx: np.ndarray, detail: str) -> None:
@@ -159,7 +180,7 @@ def assess(
         issues,
         "misaligned_time",
         CRITICAL,
-        np.flatnonzero(bars.t % bars.step != 0),
+        np.flatnonzero(bucket_start(bars.t, bars.timeframe) != bars.t),
         f"timestamp not on a {bars.timeframe} boundary (expect UTC epoch seconds at bar open)",
     )
     _add(
@@ -202,6 +223,33 @@ def assess(
                 [int(i) for i in closed[:10]],
             )
         )
+        if bars.step <= 3600 and len(closed) >= 2:
+            checks.append("session_alignment")
+            offsets = [_weekly_open_offset(int(bars.t[i])) for i in closed]
+            values, counts = np.unique(offsets, return_counts=True)
+            common = int(values[np.argmax(counts)])
+            if common != 0:
+                issues.append(
+                    Issue(
+                        "timezone_offset_suspected",
+                        WARNING,
+                        int(counts.max()),
+                        f"weekly opens sit {common:+d}h from Sunday 17:00 New York; "
+                        "timestamps may not be UTC",
+                        [int(i) for i in closed[:10]],
+                    )
+                )
+            elif len(values) > 1 and counts.max() < 0.8 * len(offsets):
+                issues.append(
+                    Issue(
+                        "timezone_inconsistent",
+                        WARNING,
+                        len(offsets),
+                        f"weekly open offsets vary ({values.tolist()} h); a daylight-saving "
+                        "shift may have been applied to stored times",
+                        [int(i) for i in closed[:10]],
+                    )
+                )
 
     finite = np.isfinite(bars.close) & (bars.close > 0)
     if finite.all():

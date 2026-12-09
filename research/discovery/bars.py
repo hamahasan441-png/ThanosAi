@@ -19,7 +19,12 @@ TIMEFRAMES: dict[str, int] = {
     "H1": 3600,
     "H4": 14400,
     "D1": 86400,
+    "W1": 604800,
 }
+
+# Bucket offset from the epoch. The epoch is a Thursday, so weekly bars are
+# shifted to start on Sunday 00:00 UTC, before the FX week opens.
+TIMEFRAME_OFFSET: dict[str, int] = {"W1": 3 * 86400}
 
 
 class BarsError(ValueError):
@@ -98,6 +103,14 @@ class Bars:
         return digest.hexdigest()
 
 
+def bucket_start(t: np.ndarray, timeframe: str) -> np.ndarray:
+    """Open time of the ``timeframe`` bucket containing each timestamp."""
+    step = timeframe_seconds(timeframe)
+    offset = TIMEFRAME_OFFSET.get(timeframe.upper(), 0)
+    t = np.asarray(t, dtype=np.int64)
+    return t - (t - offset) % step
+
+
 def resample(bars: Bars, timeframe: str) -> Bars:
     """Aggregate to a higher timeframe. Buckets are aligned to the epoch."""
     target = timeframe_seconds(timeframe)
@@ -105,7 +118,7 @@ def resample(bars: Bars, timeframe: str) -> Bars:
         raise BarsError(f"cannot resample {bars.timeframe} to {timeframe}")
     if len(bars) == 0:
         raise BarsError("no bars to resample")
-    bucket = bars.t - bars.t % target
+    bucket = bucket_start(bars.t, timeframe)
     edges = np.flatnonzero(np.diff(bucket)) + 1
     starts = np.concatenate(([0], edges))
     ends = np.concatenate((edges, [len(bars)]))

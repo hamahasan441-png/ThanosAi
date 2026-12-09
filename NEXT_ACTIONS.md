@@ -1,16 +1,26 @@
 # Next actions
 
-Phase 08 discovery and intelligence engine (0.8.0) is on this branch. Do not start Phase 09 until the user sends that prompt.
+Phase 09 chart intelligence and market learning (0.9.0) is on this branch. Do not start Phase 10 until the user sends that prompt.
+
+Phase 09 follow-ups:
+
+- Run XAUUSD (and one FX pair) on a host that Dukascopy does not rate-limit:
+  1. `POST /api/v1/intelligence/acquire` for at most 400 days.
+  2. Resample to H1 with `POST /api/v1/discovery/datasets/resample`.
+  3. `POST /api/v1/intelligence/research` at depth `standard`.
+  4. Record the report hash.
+
+  Do not claim gold or FX findings before that.
+- Re-run the BTCUSDT/ETHUSDT study on data after 2025-12-01 (the relationship is `needs_revalidation`) and see whether the London-session and volatility-precursor findings hold.
+- Run `POST /api/v1/intelligence/challenge` on the validated precursor patterns before treating any of them as robust.
+- Confirm CI on the Phase 09 commits: `backend-tests` (35 Phase 09 tests), `android-jvm` with `IntelligenceApiTest`, and `android-assemble` with Market Intelligence.
+- Apply `0003_research` and `0004_intelligence` to a real Postgres and record it. Until then they have run on SQLite only.
+- Do not expose `/api/v1/intelligence` beyond localhost until Module 13 adds authentication: pattern review takes a free-text actor.
+- Do not route `research_context` into an execution path. It is advisory, and `consume(mode="live")` must keep raising.
 
 Phase 08 follow-ups:
 
-- Run one real-market cycle. Steps:
-  1. Import Dukascopy minute data for one symbol and a few months (`decode_bi5_bars` → CSV or `DatasetStore.save`) on a host that is not rate-limited.
-  2. Run `POST /api/v1/discovery/cycles` and record the report hash.
-
-  Do not claim real-market findings before that.
-- Confirm CI on the Phase 08 commit: `backend-tests` (41 new tests), the `research/` lint, and `android-jvm` with `DiscoveryApiTest`.
-- Apply `0003_research` to a real Postgres and record it. Until then it has run on SQLite only.
+- CI on the Phase 08 commit `60c137b` passed (run 48172773344). PR #25 was squash-merged as `5812ef5`.
 - Do not expose `/api/v1/discovery` beyond localhost until Module 13 adds authentication: promotion to `paper_candidate` takes a free-text approver.
 - Do not add a `live` status or bypass `LivePromotionRefused`. Paper trading belongs to Module 12.
 

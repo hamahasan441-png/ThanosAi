@@ -1,5 +1,43 @@
 # Development journal
 
+## 2026-12-09 — Phase 09 chart intelligence and market learning
+
+Continued from the Phase 08 work on `ccr-f4dff11e-himdw7`. PR #25 had been squash-merged as `5812ef5` before this phase. The Phase 09 commits were rebased onto it with identical trees.
+
+Reused from Phase 08:
+
+- the dataset store and quality gate;
+- statistics and the causal layer;
+- the research database (new tables, no second database);
+- settings and the error envelope;
+- the Dukascopy decoder;
+- the Android network module.
+
+What was built is in `docs/CHART_INTELLIGENCE.md`.
+
+The truncated re-detection check found two lookahead bugs: range and liquidity acceptance read past the end of the data. It also found duplicate liquidity ids. All were fixed before the real-data run.
+
+Real data:
+
+- Dukascopy again answered HTTP 429 and dropped the tunnel.
+- Binance's public kline archive answered. A year of BTCUSDT and ETHUSDT H1 was stored with hashed raw responses, then run through standard, deep and quick research and an autonomous scan.
+
+That run exposed four defects, which the synthetic tests had not:
+
+- a hypothesis accepted on holdout sign agreement alone;
+- patterns validated the same way, including a "pattern" covering 93% of bars;
+- a breakout environment label that called random walks "breakout" about half the time;
+- reports with a null `code_version`.
+
+The scan exposed a fifth: re-studied pairs counted more than once in rankings. Each was fixed with a regression test, and the run was repeated from an empty store. The surviving real-data findings are volatility-timing effects (London session, precursors of large absolute moves). No directional effect survived, and every challenged event family was `broken`.
+
+Local results:
+
+- pytest: 231 passed, 1 skipped.
+- Gradle: `:core:network:test` (13 tests, including 3 in `IntelligenceApiTest`), `:domain:test` and `:app:assembleDebug` passed.
+- Postgres: not contacted.
+- MT5 EA, ONNX and Telegram do not exist in this repository, so nothing could break them.
+
 ## 2026-12-08 — Phase 08 discovery and intelligence engine
 
 Continued from `ad3cd25` (PR #24) on `ccr-f4dff11e-himdw7`. Reused the existing settings, error envelope, Alembic chain and SQLAlchemy store pattern, the Dukascopy decoder format and the Android network module. No second backtester, database or HTTP stack was added. numpy is the only new dependency.

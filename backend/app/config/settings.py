@@ -47,6 +47,10 @@ class Settings(BaseSettings):
     research_url: str | None = None
     research_parallel: int = Field(default=4, ge=1, le=32)
     research_max_bars: int = Field(default=200_000, ge=1_000, le=5_000_000)
+    # Chart intelligence (Phase 09): research jobs share the discovery store.
+    research_max_jobs: int = Field(default=2, ge=1, le=16)
+    research_max_rss_mb: int = Field(default=4096, ge=256, le=65_536)
+    research_job_seconds: int = Field(default=3600, ge=60, le=86_400)
     # Parsed so a mistaken "true" fails closed. This build cannot honor it.
     live_trading_enabled: bool = False
     xai_api_key: SecretStr | None = None
@@ -103,9 +107,7 @@ class Settings(BaseSettings):
                 "independent validation, and explicit authorization do not exist yet."
             )
         if self.app_env == "production" and not self.database_url:
-            raise ValueError(
-                "THANOS_DATABASE_URL is required when THANOS_APP_ENV=production"
-            )
+            raise ValueError("THANOS_DATABASE_URL is required when THANOS_APP_ENV=production")
         return self
 
 

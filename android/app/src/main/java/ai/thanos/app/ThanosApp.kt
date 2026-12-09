@@ -3,6 +3,7 @@ package ai.thanos.app
 import ai.thanos.core.design.ThanosTheme
 import ai.thanos.feature.command.AgentCenterScreen
 import ai.thanos.feature.command.EngineeringCenterScreen
+import ai.thanos.feature.command.MarketIntelligenceScreen
 import ai.thanos.feature.command.MemoryCenterScreen
 import ai.thanos.feature.command.PendingScreen
 import ai.thanos.feature.command.QuantLabScreen
@@ -58,7 +59,7 @@ fun EngineeringCenterRoute(viewModel: EngineeringCenterViewModel = hiltViewModel
 }
 
 @Composable
-fun QuantLabRoute(viewModel: QuantLabViewModel = hiltViewModel()) {
+fun QuantLabRoute(onOpenIntelligence: () -> Unit = {}, viewModel: QuantLabViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     QuantLabScreen(
         state = state,
@@ -68,6 +69,28 @@ fun QuantLabRoute(viewModel: QuantLabViewModel = hiltViewModel()) {
         onBacktest = viewModel::backtest,
         onReplay = viewModel::onReplay,
         onStartCycle = viewModel::startCycle,
+        onRefresh = viewModel::refresh,
+        onOpenIntelligence = onOpenIntelligence,
+    )
+}
+
+@Composable
+fun MarketIntelligenceRoute(viewModel: MarketIntelligenceViewModel = hiltViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    MarketIntelligenceScreen(
+        state = state,
+        onTab = viewModel::onTab,
+        onSelect = viewModel::onSelect,
+        onDepth = viewModel::onDepth,
+        onResearch = viewModel::research,
+        onScan = viewModel::scan,
+        onAutonomous = viewModel::autonomous,
+        onJob = viewModel::job,
+        onChart = viewModel::chart,
+        onReplay = viewModel::onReplay,
+        onKind = viewModel::onKind,
+        onFinding = viewModel::onFinding,
+        onReport = viewModel::report,
         onRefresh = viewModel::refresh,
     )
 }
@@ -122,7 +145,8 @@ fun ThanosApp() {
                 composable("chat") { PendingScreen("chat") }
                 composable("agents") { AgentCenterRoute() }
                 composable("research") { ResearchCenterRoute() }
-                composable("quant") { QuantLabRoute() }
+                composable("quant") { QuantLabRoute(onOpenIntelligence = { navController.navigate("intelligence") }) }
+                composable("intelligence") { MarketIntelligenceRoute() }
                 composable("models") { PendingScreen("models") }
                 composable("cognition") { PendingScreen("cognition") }
                 composable("coding") { EngineeringCenterRoute() }
