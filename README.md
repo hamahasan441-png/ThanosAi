@@ -30,6 +30,17 @@ One real-data run is recorded: a year of BTCUSDT and ETHUSDT hourly bars from Bi
 
 Phase 10 adds the workflow and automation engine (`ai/workflows/`, `/api/v1/workflow-*`, `docs/WORKFLOW_ENGINE.md`). It provides versioned definitions, a transactional outbox, Redis Streams workers with a database fallback, retries, approvals bound to the action, cron/interval/once schedules, an event bus, and the Android Workflows screen. Start a worker with `python -m app.workers.main` (from `backend/`). Approvals are not authenticated. They are accepted only from loopback or trusted networks. Workflows cannot trade, place orders, run shell commands, or push code.
 
+Phase 11 adds the quantitative research lab (`research/quant/`, `/api/v1/quant`, `docs/QUANT_LAB.md`), covering:
+
+- an instrument and provider registry whose provider states come from recorded events;
+- chunked, resumable acquisition through workflows (Binance public klines, Dukascopy BID candles, MT5 CSV exports);
+- seven-dimension quality with research eligibility gates, and immutable lineage;
+- nine experiment kinds with config hashes, repeat detection, multiple-testing correction, evidence labels and reproducibility checks;
+- multi-market analytics, comparisons and full reports;
+- Android Quant Lab sections.
+
+Partial data is never registered, and spreads or ticks are never derived from candles. Acquisition and run controls are accepted only from loopback or trusted networks.
+
 ## Local backend
 
 ```bash

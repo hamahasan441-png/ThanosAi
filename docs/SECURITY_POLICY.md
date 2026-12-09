@@ -70,6 +70,21 @@ SSRF refusal for `web.fetch` exists since Phase 06 (`docs/WEB_INTELLIGENCE.md`).
 - Redis has no password on the internal Compose network. Do not publish its port. Production Redis needs authentication (Module 13).
 - Event chains deeper than 3, a workflow triggering itself, and subscriptions over `max_per_hour` are refused.
 
+## Quantitative research lab (Phase 11)
+
+- Acquisition hosts are fixed in provider declarations (`data-api.binance.vision`, `datafeed.dukascopy.com`). URLs are built from templates. No route accepts a URL, so there is no arbitrary fetch or SSRF path.
+- MT5 data enters only as CSV files directly inside `THANOS_QUANT_IMPORT_PATH`. Names with path components, symlinks and anything outside the folder are refused. There is no MT5 terminal connection and no order path.
+- Raw files are write-once and verified by SHA-256 on every read. Provenance rows cannot be updated.
+- Limits:
+  - concurrent acquisitions and runs (each at most 8);
+  - bars per acquisition and raw megabytes;
+  - units, grid variants, Monte Carlo runs and bars per experiment;
+  - time per workflow batch;
+  - multi-market at most six series and 100,000 bars.
+- Experiments run declared strategy specs through the Phase 08 backtester. No route accepts Python, shell or arbitrary code.
+- Acquisition create, cancel and resume, experiment run, and run cancel are accepted only from loopback or `THANOS_WORKFLOW_TRUSTED_NETWORKS`. That is not authentication. Do not expose `/api/v1/quant` beyond a trusted network until Module 13 adds authentication and RBAC.
+- No provider in this build needs a key. A future key belongs in settings, never in a request or a stored record.
+
 ## Recovery
 
 - Code: `git revert` the offending commit. Do not force-push `main` as a cleanup.

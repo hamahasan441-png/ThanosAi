@@ -1,5 +1,49 @@
 # Development journal
 
+## 2026-12-09 — Phase 11 quantitative research lab
+
+Continued on `ccr-f4dff11e-himdw7` from `df3c287` (PR #27 squash merge).
+
+The audit found:
+
+- no instrument registry;
+- crypto symbols missing from the Phase 08 quality specs;
+- a Phase 09 Binance acquisition that was an ad-hoc script;
+- Dukascopy serving BID only.
+
+What was built is in `docs/QUANT_LAB.md`. It reuses:
+
+- the Phase 08 dataset store, quality gate, backtester, adversarial tests, statistics and research ledger;
+- Phase 09 cross-market code;
+- Phase 10 workflows.
+
+There is no new queue, scheduler or worker.
+
+Design choices:
+
+- Quant tasks do work in time-budgeted batches inside a step call and return `Pending` between batches. Phase 10 re-polls pending steps only in reconcile, so a test worker uses a short reconcile interval. Each call processes at least one chunk or unit, so a zero budget still progresses.
+- A partial acquisition is never registered. Resume retries only failed and rate-limited chunks.
+- Experiment repeats are detected by config hash. The deflated Sharpe uses the number of distinct configs as trials.
+
+Defects found while testing:
+
+- A rate-limited stop recorded a second failure event, which turned the provider `unavailable` instead of `rate_limited`.
+- Volume eligibility read a free-text note instead of a declared volume meaning.
+- Synthetic series passed `candle_research` eligibility.
+- A portfolio leg with no trades raised an IndexError.
+- A zero time budget made no progress.
+
+The real-data run then found one more: the workflow tasks emitted `quant.dataset.registered` and `quant.experiment.completed`, which the Phase 10 event bus did not know. The bus logged a warning and dropped them. Both are now typed events, and the API test asserts they are stored.
+
+Real data, through the API and a worker:
+
+- Binance BTCUSDT and ETHUSDT H1 for January–June 2024 (4368 bars each);
+- Dukascopy EURUSD M1 for two days (2880 bars).
+
+Both providers became `available` and `live_tested`. Dukascopy answered this time, after HTTP 429 in Phases 08 and 09.
+
+The RSI band test strategy lost money on both crypto series. Every unit was labelled `exploratory`.
+
 ## 2026-12-09 — Phase 10 workflow and automation engine
 
 Continued on `ccr-f4dff11e-himdw7` from `f9a2606` (PR #26 squash merge). Module 09 was DESIGNED with only a Redis service in Compose. The roadmap's phase table no longer matched the prompts, so it now records what each prompt delivered. Module numbers are unchanged.

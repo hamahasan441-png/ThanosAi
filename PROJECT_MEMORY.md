@@ -54,7 +54,15 @@ THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 09 adds chart int
   - **Uncertain outcomes:** a non-idempotent task with a lost lease is never retried silently. The run goes to `recovery_required` for an operator.
   - **Approvals:** bound to `action_hash`. Decisions only from loopback or trusted networks. Recorded as unauthenticated until Module 13.
   - **Scheduler:** unique `(schedule_id, due_at)` claims. DST gap skipped, overlap fired once. A new schedule owes no past runs.
-  - **Versions:** immutable; a run keeps its version. Migration head is `0005_workflows`.
+  - **Versions:** immutable; a run keeps its version.
+- Quantitative research lab rules (Phase 11):
+  - **Reuse:** extend Phase 08 datasets, backtests and statistics, Phase 09 cross-market code, and Phase 10 workflows. Do not add a second queue, scheduler, backtester or statistics module.
+  - **Providers:** state comes from recorded events. `live_tested` only after a real network success. Never derive spreads or ticks from OHLC.
+  - **Partial data:** an acquisition that is not `completed` registers no dataset, and its workflow task fails (`data_incomplete` or `rate_limit_exhausted`).
+  - **Records:** raw files are write-once and hash-verified. Provenance is immutable. Anomalous records are reported, never deleted. Synthetic series are never research-eligible.
+  - **Evidence:** a dataset must pass its eligibility gate before an experiment uses it. Repeats (same config hash) are not independent evidence. Tradability stays `not_assessed`. Significance is not profitability.
+  - **Controls:** acquisition and run controls accept loopback or trusted networks only, until Module 13.
+  - Migration head is `0006_quant`.
 
 ## Validation remembered from Phase 01
 

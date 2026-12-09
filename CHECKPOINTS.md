@@ -293,3 +293,71 @@ Phase 01 stops here.
 - Recovery: revert the Phase 10 commit.
   - If `0005_workflows` was applied, run `alembic downgrade 0004_intelligence` first. It drops only the `wf_*` tables.
   - Redis stream `thanos:wf:tasks` can be deleted. PostgreSQL is authoritative.
+
+## CP-015 — Phase 11 quantitative research lab
+
+- Date: 2026-12-09
+- Parent: `df3c287` (squash merge of PR #27).
+- Scope:
+  - `research/quant/` (10 modules);
+  - `backend/app/api/v1/quant.py` (29 routes) and `backend/app/services/quant_runtime.py`;
+  - three workflow tasks and two typed events (`ai/workflows/adapters.py`, `ai/workflows/events.py`);
+  - six `THANOS_QUANT_*` settings;
+  - Alembic `0006_quant` (12 tables);
+  - Android `QuantApi` and the Quant Lab sections;
+  - docs, including `docs/QUANT_LAB.md`.
+- No new Python or Android dependency.
+- Ruff: `ruff check backend ai scripts research` → `All checks passed!`
+- Repository checks: `secret scan clean`, `module registry ok: 15 modules`, `android structure present (12 paths)`.
+- Backend tests (local, Python 3.13):
+
+  | Command | Result |
+  | --- | --- |
+  | `THANOS_TEST_POSTGRES_URL=postgresql+psycopg://thanos@127.0.0.1:55432/wftest pytest -q` (in `backend/`) | `296 passed, 1 skipped, 1 warning in 88.58s (0:01:28)` |
+  | `tests/test_phase11.py tests/test_migrations.py` with the same URL | `21 passed, 1 warning in 21.27s` |
+
+  The skip is the Phase 07 Docker sandbox test (`docker daemon or sandbox image unavailable`).
+- What the tests show:
+  - Acquisitions complete, are idempotent, and record immutable provenance.
+  - A tampered raw file fails as `raw_corrupt`.
+  - Gaps and duplicates are reported, not removed.
+  - A rate limit stops the run as `partial`, nothing is registered, and resume completes it.
+  - Cancel works, and validation codes are returned.
+  - MT5 fixture import keeps observed spreads.
+  - Synthetic data is never eligible.
+  - The gate refuses ineligible datasets, and the config hash covers every input.
+  - Repeats are flagged, and reproducibility is checked.
+  - Incompatible comparisons are flagged.
+  - Evidence labels never assess tradability.
+  - Multi-market conversion is explicit.
+  - Tasks declare permissions.
+  - A full API flow runs through a Phase 10 worker, with trusted-network refusal and stored events.
+  - On PostgreSQL 16, `0006_quant` runs upgrade and downgrade.
+- Real-data run (2026-12-09), through the API and a Phase 10 worker against the real hosts:
+
+  | Acquisition | Result |
+  | --- | --- |
+  | Binance BTCUSDT H1, 2024-01-01 to 2024-07-01 | 4368 bars, `accepted_with_warnings` 98.57 |
+  | Binance ETHUSDT H1, same range | 4368 bars, `accepted_with_warnings` 97.14 |
+  | Dukascopy EURUSD M1, 2024-03-04 to 2024-03-06 | 2880 bars, `accepted_with_warnings` 94.29 |
+
+  - Both providers then reported `available` with `live_tested: true`.
+  - Experiments `single`, `multi_instrument`, `walk_forward` and `out_of_sample` completed. All units were `exploratory`, with tradability `not_assessed`.
+  - Multi-market H4 BTC/ETH correlation was 0.83.
+
+  The run found the unregistered event types, which are now fixed and tested.
+- Gradle 8.14.3, JDK 17, local and offline:
+
+  | Command | Result |
+  | --- | --- |
+  | `gradle :domain:test :core:network:test :app:assembleDebug` | BUILD SUCCESSFUL; `:core:network` 27 tests, 0 failures (`QuantApiTest` 9); debug APK 11,469,662 bytes |
+
+  Not a device test.
+- NOT RUN:
+  - `docker compose` (no Docker daemon);
+  - CI, which had not run on this commit at the time of writing;
+  - a real MT5 export;
+  - bid/ask or tick data, because no provider in this build serves it.
+- Recovery: revert the Phase 11 commit.
+  - If `0006_quant` was applied, run `alembic downgrade 0005_workflows` first. It drops only the `quant_*` tables.
+  - Raw and dataset files under `THANOS_RESEARCH_DATA_PATH/quant` can be deleted. Datasets registered by Phase 11 stay in the Phase 08 store as ordinary versions.

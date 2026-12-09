@@ -153,7 +153,7 @@ Status: IMPLEMENTED
 
 Purpose: Market data interfaces, indicators, backtesting, walk-forward, Monte Carlo, and research reports. Every result must name its source, timeframe, assumptions, and limitations.
 
-Depends on: Module 11, Module 12 research boundary, stored market data that this phase does not vendor.
+Depends on: Module 09 (workflows run acquisitions and experiments), Module 11, Module 12 research boundary, stored market data that this phase does not vendor.
 
 Phase: 11
 
@@ -182,6 +182,24 @@ Tested in `backend/tests/test_phase09.py`. One real-data run is recorded: BTCUSD
 - no FX or XAUUSD run exists (Dukascopy HTTP 429);
 - the run used a single source;
 - `0004_intelligence` has not been applied to Postgres.
+
+Phase 11 adds the research lab layer (`research/quant/`, `/api/v1/quant`, `docs/QUANT_LAB.md`):
+- an instrument registry with versioned metadata;
+- provider declarations whose state comes from recorded events;
+- chunked, resumable, idempotent acquisition through Phase 10 workflows, with content-addressed raw storage;
+- seven-dimension quality with research eligibility gates;
+- immutable provenance;
+- nine experiment kinds with config hashes, repeat detection, multiple-testing correction, evidence labels and reproducibility;
+- multi-market analytics, comparisons and full reports;
+- Alembic `0006_quant` (12 tables);
+- Android Quant Lab sections A–E.
+
+Real acquisitions were run on 2026-12-09: Binance BTCUSDT/ETHUSDT H1 and Dukascopy EURUSD M1. Status stays IMPLEMENTED, not VERIFIED:
+- no authentication;
+- no bid/ask or tick source;
+- the MT5 export import was tested only on fixture files;
+- no device test was run;
+- `0006_quant` ran on a local PostgreSQL 16, not on a deployment.
 
 
 ## MODULE 11 — AMQI X

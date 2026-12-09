@@ -14,6 +14,11 @@ Boundaries:
 - ``memory.add`` requires an approval for every run.
 - Cancelling a workflow does not cancel a Phase 08/09 job a step already
   started; its id stays on the step so an operator can cancel it there.
+- Phase 11 quant tasks do their work inside the step call in bounded
+  batches (``Pending`` between batches). Cancelling the workflow stops the
+  batches; the acquisition or run record stays ``running`` until it is
+  cancelled through the quant API, which the next batch (or the API itself,
+  for a record not yet started) turns into ``cancelled``.
 """
 
 from __future__ import annotations
@@ -65,6 +70,7 @@ class Capabilities:
     memory: Any | None = None  # ai.memory.engine.MemoryEngine
     engineering: Callable[[], Any] | None = None  # fresh read-only EngineeringEngine
     discovery: Any | None = None  # app DiscoveryRuntime (engine, store, intelligence)
+    quant: Any | None = None  # app QuantRuntime (acquisitions, experiments)
 
 
 # ----------------------------------------------------------------- core
@@ -444,6 +450,111 @@ def _research_submit(kind: str) -> Callable[[Capabilities], Callable[..., Pendin
     return factory
 
 
+# ---------------------------------------------------------------- quant
+def _quant_acquire(caps: Capabilities) -> Callable[..., Any]:
+    def step(ctx: ExecutionContext, inputs: dict[str, Any], ref: Any = None) -> Any:
+        rt = caps.quant
+        assert rt is not None
+        from research.quant.acquisition import AcquisitionError
+
+        aid = str(inputs["acquisition_id"])
+        try:
+            out = rt.acquisitions.step(aid, rt.batch_seconds)
+        except AcquisitionError as exc:
+            raise TaskError("rejected", str(exc), code=exc.code) from exc
+        if not out["done"]:
+            return Pending({"acquisition_id": aid, "chunks_done": out["chunks_done"]}, 1.0)
+        summary = {
+            "acquisition_id": aid,
+            "status": out["status"],
+            "dataset_id": out.get("dataset_id"),
+            "dataset_version": out.get("dataset_version"),
+            "rows": out["rows"],
+            "chunks_done": out["chunks_done"],
+            "chunks_total": out["chunks_total"],
+            "quality_state": (out.get("report") or {}).get("quality_state"),
+        }
+        if out["status"] != "completed":
+            # Partial, failed, empty or cancelled data is never a success.
+            reason = (out.get("report") or {}).get("stop_reason") or out.get("error") or ""
+            category = "rate_limit_exhausted" if reason == "rate_limited" else "data_incomplete"
+            raise TaskError(
+                category,
+                f"acquisition {aid} ended {out['status']}" + (f": {reason}" if reason else ""),
+                code=f"acquisition_{out['status']}",
+                details=summary,
+            )
+        return Completed(
+            summary,
+            (
+                (
+                    "quant.dataset.registered",
+                    {k: summary[k] for k in ("acquisition_id", "dataset_id", "dataset_version")},
+                ),
+            ),
+        )
+
+    return step
+
+
+def _quant_validate(caps: Capabilities) -> Callable[..., Completed]:
+    def run(ctx: ExecutionContext, inputs: dict[str, Any]) -> Completed:
+        rt = caps.quant
+        assert rt is not None
+        from research.discovery.datasets import DatasetError
+
+        try:
+            record = rt.experiments._assess_existing(inputs["dataset_id"], inputs["version"])
+        except DatasetError as exc:
+            raise TaskError("rejected", str(exc), code="unknown_dataset") from exc
+        return Completed(
+            {
+                "dataset_id": inputs["dataset_id"],
+                "version": inputs["version"],
+                "assessment_id": record["assessment_id"],
+                "state": record["state"],
+                "aggregate_score": record["aggregate_score"],
+                "critical_failures": record["critical_failures"][:20],
+                "eligibility": {k: v["eligible"] for k, v in record["eligibility"].items()},
+            }
+        )
+
+    return run
+
+
+def _quant_experiment(caps: Capabilities) -> Callable[..., Any]:
+    def step(ctx: ExecutionContext, inputs: dict[str, Any], ref: Any = None) -> Any:
+        rt = caps.quant
+        assert rt is not None
+        from research.quant.experiments import ExperimentError
+
+        run_id = str(inputs["run_id"])
+        try:
+            out = rt.experiments.step(run_id, rt.batch_seconds)
+        except ExperimentError as exc:
+            raise TaskError("rejected", str(exc), code=exc.code) from exc
+        if not out["done"]:
+            return Pending({"run_id": run_id, "units_done": out["units_done"]}, 1.0)
+        summary = {
+            "run_id": run_id,
+            "experiment_id": out["experiment_id"],
+            "status": out["status"],
+            "units_done": out["units_done"],
+            "units_total": out["units_total"],
+            "result_hash": out.get("result_hash"),
+        }
+        if out["status"] != "completed":
+            raise TaskError(
+                "research_failed",
+                f"experiment run {run_id} ended {out['status']}: {_clip(out.get('error'), 300)}",
+                code=f"run_{out['status']}",
+                details=summary,
+            )
+        return Completed(summary, (("quant.experiment.completed", summary),))
+
+    return step
+
+
 def build_registry(caps: Capabilities) -> TaskRegistry:
     reg = TaskRegistry()
 
@@ -710,5 +821,75 @@ def build_registry(caps: Capabilities) -> TaskRegistry:
             poll=_job_poll("autonomous_scan")(caps),
         ),
         research,
+    )
+    quant = caps.quant is not None
+    acquire = _quant_acquire(caps)
+    add(
+        TaskSpec(
+            id="market_data.acquire",
+            name="Acquire market data",
+            description=(
+                "Advance a Phase 11 acquisition in bounded batches with checkpoints; "
+                "completes only when every chunk was fetched and the dataset was registered."
+            ),
+            version="1",
+            capability="quant",
+            input_schema={"acquisition_id": _f("string", max_length=40)},
+            output_schema={"acquisition_id": _f("string"), "status": _f("string")},
+            permissions=("network_read", "research_compute"),
+            timeout_s=6 * 3600,
+            retryable=True,
+            idempotent=True,
+            approval_required=False,
+            external_access=("data-api.binance.vision", "datafeed.dukascopy.com"),
+            run=acquire,
+            poll=acquire,
+        ),
+        quant,
+    )
+    add(
+        TaskSpec(
+            id="market_data.validate",
+            name="Validate dataset",
+            description="Run the Phase 11 quality and research-eligibility assessment on a "
+            "registered dataset version and store it.",
+            version="1",
+            capability="quant",
+            input_schema={
+                "dataset_id": _f("string", max_length=80),
+                "version": _f("string", max_length=40),
+            },
+            output_schema={"state": _f("string"), "assessment_id": _f("string")},
+            permissions=("research_compute",),
+            timeout_s=600,
+            retryable=True,
+            idempotent=True,
+            approval_required=False,
+            external_access=(),
+            run=_quant_validate(caps),
+        ),
+        quant,
+    )
+    experiment = _quant_experiment(caps)
+    add(
+        TaskSpec(
+            id="quant.experiment.run",
+            name="Run quant experiment",
+            description="Advance a Phase 11 experiment run unit by unit through the Phase 08 "
+            "backtester and adversarial suite, then evaluate and store the result.",
+            version="1",
+            capability="quant",
+            input_schema={"run_id": _f("string", max_length=40)},
+            output_schema={"run_id": _f("string"), "status": _f("string")},
+            permissions=("research_compute",),
+            timeout_s=12 * 3600,
+            retryable=True,
+            idempotent=True,
+            approval_required=False,
+            external_access=(),
+            run=experiment,
+            poll=experiment,
+        ),
+        quant,
     )
     return reg

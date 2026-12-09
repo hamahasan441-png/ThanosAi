@@ -237,6 +237,31 @@ Errors:
 | `invalid_definition`, `invalid_inputs`, `invalid_output`, `secret_in_inputs`, `id_mismatch`, `bad_decision`, `bad_outcome`, `bad_schedule`, `invalid_event`, `event_type`, `invalid_subscription`, `rate` | 422 | refused input |
 | `workflow_exists`, `workflow_disabled`, `definition_invalid_now`, `idempotency_conflict`, `call_depth`, `cannot_pause`, `cannot_resume`, `cannot_cancel`, `approval_not_pending`, `stale_approval`, `not_uncertain`, `conflict` | 409 | state does not allow it |
 
+## Phase 11 quant routes
+
+Prefix `/api/v1/quant`. The full table and error codes are in `docs/QUANT_LAB.md` section 7.
+
+- Reads:
+  - `status`;
+  - `instruments[/{symbol}[/coverage]]`;
+  - `providers[/{id}[/health]]`;
+  - `acquisitions[/{id}]`;
+  - `datasets[/{id}/{v}[/quality|/lineage|/coverage]]`;
+  - `experiments[/{id}[/results|/reproducibility|/report]]`;
+  - `runs/{id}`;
+  - `comparisons/{id}`.
+- Writes:
+  - `POST acquisitions` (202);
+  - `POST acquisitions/{id}/cancel|resume`;
+  - `POST experiments` (201);
+  - `POST experiments/{id}/run` (202);
+  - `POST runs/{id}/cancel`;
+  - `POST comparisons` (201);
+  - `POST multimarket`.
+- Acquisition and run controls answer 403 `untrusted_client` outside loopback and `THANOS_WORKFLOW_TRUSTED_NETWORKS`.
+- A refused dataset gate answers 422 `dataset_gate_failed` with `details.items`, one entry per dataset.
+- Without `THANOS_RESEARCH_DATA_PATH` the lab answers 503 `quant_not_configured`. Static instrument metadata stays readable.
+
 ## Earlier web boundary (superseded)
 
 Before Phase 06, `GET /api/v1/web/health` returned `search=not_implemented` and there was no search route. Phase 06 replaced that; see the Phase 06 section above.

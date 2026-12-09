@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.11.0 — 2026-12-09
+
+Phase 11 quantitative research lab: Module 10 (see `docs/QUANT_LAB.md`). It extends the Phase 08 discovery, Phase 09 intelligence and Phase 10 workflow engines and does not duplicate them. No new Python or Android dependency. No orders, no live prices, no MT5 connection.
+
+- `research/quant/`:
+  - an instrument registry (7 instruments) with a hashed metadata version;
+  - provider declarations for Binance public klines, Dukascopy BID candles and MT5 CSV exports. Provider state is derived from recorded events, and `live_tested` is set only by a real network success;
+  - chunked, idempotent, resumable acquisition with backoff, `Retry-After`, rate-limit stop, cancel, and limits on bars, raw bytes and concurrency;
+  - write-once, content-addressed raw storage that is hash-verified on every read;
+  - partial acquisitions are never registered;
+  - seven-dimension quality with findings, coverage against session calendars, six assessment states, and research eligibility gates. No record is deleted. Synthetic series are never eligible;
+  - immutable provenance and experiment dependencies;
+  - nine experiment kinds with config hashes, repeat detection, gross and net backtests, BH/Holm, deflated Sharpe with effective trials, out-of-sample and walk-forward checks, evidence labels (tradability always `not_assessed`), deterministic result hashes and reproducibility checks;
+  - performance, risk and validity analytics;
+  - multi-market analytics with explicit timeframe conversion;
+  - comparisons that flag incompatible inputs;
+  - reports with source, hashes, code version, config hash, parameters, statistics, warnings, limitations and reproducibility.
+- Workflow tasks `market_data.acquire`, `market_data.validate` and `quant.experiment.run`, the built-in workflows `quant.acquire` and `quant.experiment`, and the typed events `quant.dataset.registered` and `quant.experiment.completed`.
+- `/api/v1/quant/*` (29 routes). Acquisition and run controls are accepted only from loopback or `THANOS_WORKFLOW_TRUSTED_NETWORKS`.
+- New settings: `THANOS_QUANT_IMPORT_PATH`, `THANOS_QUANT_MAX_ACQUISITIONS`, `THANOS_QUANT_MAX_RUNS`, `THANOS_QUANT_MAX_BARS`, `THANOS_QUANT_RAW_MAX_MB`, `THANOS_QUANT_BATCH_SECONDS`.
+- Alembic `0006_quant`: 12 `quant_*` tables.
+- `research/discovery/data_quality.py` knows BTCUSDT and ETHUSDT (tick 0.01, 24x7).
+- Android:
+  - Quant Lab sections Data, Datasets, Acquire, Experiments and Reports beside the existing Backtest section, with no new route;
+  - `QuantApi` in `:core:network`;
+  - `QuantApiTest` (9 tests).
+- Real acquisitions run: Binance BTCUSDT/ETHUSDT H1 (Jan–Jun 2024) and Dukascopy EURUSD M1 (2 days).
+- Not done:
+  - authentication (Module 13);
+  - bid/ask or tick data;
+  - a live MT5 import;
+  - a Compose run;
+  - a device test.
+
 ## 0.10.0 — 2026-12-09
 
 Phase 10 workflow and automation engine: Module 09 (see `docs/WORKFLOW_ENGINE.md`). One new Python dependency: `redis>=5.2,<7`. No new Android dependency. No orders, no shell, no source writes.

@@ -2,14 +2,37 @@ package ai.thanos.app
 
 import ai.thanos.core.network.BacktestResponseDto
 import ai.thanos.core.network.CycleRequestDto
+import ai.thanos.core.network.ExperimentKinds
+import ai.thanos.core.network.QuantAcquisitionRequestDto
+import ai.thanos.core.network.QuantComparisonRequestDto
+import ai.thanos.core.network.QuantSections
+import ai.thanos.core.network.RetrofitQuantApiFactory
 import ai.thanos.core.network.RetrofitDiscoveryApiFactory
 import ai.thanos.core.network.SyntheticDatasetRequestDto
 import ai.thanos.core.network.backtestSpec
+import ai.thanos.core.network.acquisitionLine
+import ai.thanos.core.network.comparisonLines
+import ai.thanos.core.network.controlAcquisition
+import ai.thanos.core.network.createExperimentFrom
 import ai.thanos.core.network.cycleStatus
+import ai.thanos.core.network.datasetLine
+import ai.thanos.core.network.instrumentLine
+import ai.thanos.core.network.lineageLines
+import ai.thanos.core.network.providerLine
+import ai.thanos.core.network.qualityLines
+import ai.thanos.core.network.quantSectionOrDefault
+import ai.thanos.core.network.quantViewState
+import ai.thanos.core.network.reportLines
+import ai.thanos.core.network.statusLines
+import ai.thanos.core.network.workflowErrorMessage
+import ai.thanos.feature.command.AcquisitionForm
+import ai.thanos.feature.command.QuantAcquisitionItem
+import ai.thanos.feature.command.QuantExperimentItem
 import ai.thanos.feature.command.QuantCandle
 import ai.thanos.feature.command.QuantDataset
 import ai.thanos.feature.command.QuantLabUiState
 import ai.thanos.feature.command.QuantTrade
+import ai.thanos.feature.command.QuantWorkspaceState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -24,7 +47,10 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class QuantLabViewModel @Inject constructor() : ViewModel() {
     private val api = RetrofitDiscoveryApiFactory().create(BuildConfig.API_BASE_URL)
-    private val _state = MutableStateFlow(QuantLabUiState())
+    private val quant = RetrofitQuantApiFactory().create(BuildConfig.API_BASE_URL)
+    private val _state = MutableStateFlow(
+        QuantLabUiState(workspace = QuantWorkspaceState(sections = QuantSections, experimentKinds = ExperimentKinds)),
+    )
     val state: StateFlow<QuantLabUiState> = _state.asStateFlow()
 
     init {
@@ -32,6 +58,7 @@ class QuantLabViewModel @Inject constructor() : ViewModel() {
     }
 
     fun refresh() {
+        loadWorkspace()
         viewModelScope.launch {
             try {
                 val status = api.status()
@@ -141,7 +168,212 @@ class QuantLabViewModel @Inject constructor() : ViewModel() {
         )
     }
 
-    private fun describe(error: Exception): String = when (error) {
+    // ------------------------------------------------------------ workspace (sections A-E)
+    private fun ws(change: (QuantWorkspaceState) -> QuantWorkspaceState) {
+        _state.value = _state.value.copy(workspace = change(_state.value.workspace))
+    }
+
+    fun onSection(name: String) {
+        ws { it.copy(section = quantSectionOrDefault(name)) }
+    }
+
+    /** Loads every list independently so one failure shows as partial, not as empty. */
+    fun loadWorkspace() {
+        viewModelScope.launch {
+            ws { it.copy(view = "loading") }
+            var failures = 0
+            var offline = false
+            var firstError: String? = null
+            suspend fun <T> attempt(block: suspend () -> T): T? = try {
+                block()
+            } catch (error: Exception) {
+                failures += 1
+                if (error is IOException) offline = true else if (firstError == null) firstError = describe(error)
+                null
+            }
+            val status = attempt { quant.status() }
+            val configured = status?.status == "configured"
+            val providers = if (configured) attempt { quant.providers().providers } else null
+            val instruments = if (configured) attempt { quant.instruments().instruments } else null
+            val datasets = if (configured) attempt { quant.datasets().datasets } else null
+            val acquisitions = if (configured) attempt { quant.acquisitions().acquisitions } else null
+            val experiments = if (configured) attempt { quant.experiments().experiments } else null
+            val allFailed = failures > 0 && status == null
+            ws { cur ->
+                cur.copy(
+                    view = quantViewState(
+                        loading = false,
+                        offline = offline && allFailed,
+                        error = if (allFailed) firstError ?: "unreachable" else null,
+                        items = (providers?.size ?: 0) + (datasets?.size ?: 0),
+                        partial = failures > 0 && !allFailed,
+                    ),
+                    status = status?.let(::statusLines).orEmpty(),
+                    providers = providers.orEmpty().map(::providerLine),
+                    instruments = instruments.orEmpty().map(::instrumentLine),
+                    datasets = datasets.orEmpty().map {
+                        QuantDataset(datasetLine(it), it.datasetId, it.version)
+                    },
+                    acquisitions = acquisitions.orEmpty().map {
+                        QuantAcquisitionItem(
+                            id = it.acquisitionId,
+                            label = acquisitionLine(it),
+                            cancellable = it.status in setOf("queued", "running") && !it.cancelRequested,
+                            resumable = it.status in setOf("partial", "failed", "cancelled"),
+                        )
+                    },
+                    experiments = experiments.orEmpty().map {
+                        QuantExperimentItem(
+                            it.experimentId,
+                            "${it.name} (${it.kind}) config ${it.configHash.take(12)}" +
+                                (it.repeatOf?.let { r -> " repeat of $r" } ?: ""),
+                        )
+                    },
+                    message = when {
+                        offline && allFailed -> ""
+                        firstError != null -> firstError.orEmpty()
+                        else -> cur.message
+                    },
+                )
+            }
+        }
+    }
+
+    fun inspect(dataset: QuantDataset) {
+        viewModelScope.launch {
+            val lines = mutableListOf("${dataset.datasetId}@${dataset.version}")
+            try {
+                lines += qualityLines(quant.quality(dataset.datasetId, dataset.version))
+            } catch (error: Exception) {
+                lines += "Quality unavailable: ${describe(error)}"
+            }
+            try {
+                lines += lineageLines(quant.lineage(dataset.datasetId, dataset.version))
+            } catch (error: Exception) {
+                lines += "Lineage unavailable: ${describe(error)}"
+            }
+            ws { it.copy(datasetDetail = lines) }
+        }
+    }
+
+    fun onForm(form: AcquisitionForm) {
+        ws { it.copy(form = form) }
+    }
+
+    fun acquire() {
+        val f = _state.value.workspace.form
+        viewModelScope.launch {
+            try {
+                val created = quant.acquire(
+                    QuantAcquisitionRequestDto(f.provider, f.instrument.uppercase(), f.timeframe.uppercase(), f.start, f.end),
+                )
+                val verb = if (created.created) "Queued" else "Already known:"
+                ws { it.copy(message = "$verb ${acquisitionLine(created.acquisition)}") }
+                loadWorkspace()
+            } catch (error: Exception) {
+                ws { it.copy(message = describe(error)) }
+            }
+        }
+    }
+
+    fun controlAcquisition(id: String, action: String) {
+        viewModelScope.launch {
+            try {
+                val a = quant.controlAcquisition(id, action)
+                ws { it.copy(message = "${action.replaceFirstChar(Char::uppercase)}: ${acquisitionLine(a)}") }
+                loadWorkspace()
+            } catch (error: Exception) {
+                ws { it.copy(message = describe(error)) }
+            }
+        }
+    }
+
+    fun choose(key: String) {
+        ws { it.copy(chosen = if (key in it.chosen) it.chosen - key else it.chosen + key) }
+    }
+
+    fun onKind(kind: String) {
+        ws { it.copy(experimentKind = kind) }
+    }
+
+    fun onSpread(value: String) {
+        ws { it.copy(spread = value) }
+    }
+
+    fun createExperiment() {
+        val cur = _state.value
+        val w = cur.workspace
+        val spread = w.spread.trim().takeIf { it.isNotEmpty() }?.toDoubleOrNull()
+        if (w.spread.isNotBlank() && spread == null) {
+            ws { it.copy(message = "Spread must be a number, or blank for observed spreads.") }
+            return
+        }
+        val datasets = w.chosen.map { it.substringBefore('@') to it.substringAfter('@') }
+        viewModelScope.launch {
+            try {
+                val e = quant.createExperimentFrom(w.experimentKind, w.experimentKind, datasets, cur.spec, spread)
+                val repeat = e.repeatOf?.let { " (repeat of $it; not new evidence)" } ?: ""
+                ws { it.copy(message = "Experiment ${e.experimentId} created$repeat") }
+                loadWorkspace()
+            } catch (error: Exception) {
+                ws { it.copy(message = describe(error)) }
+            }
+        }
+    }
+
+    fun runExperiment(id: String) {
+        viewModelScope.launch {
+            try {
+                var run = quant.run(id)
+                repeat(400) {
+                    ws {
+                        it.copy(run = listOfNotNull(
+                            "Run ${run.runId} ${run.status} ${run.unitsDone}/${run.unitsTotal} units",
+                            run.error,
+                        ))
+                    }
+                    if (run.status !in setOf("queued", "running")) {
+                        if (run.status == "completed") report(id)
+                        return@launch
+                    }
+                    delay(2000)
+                    run = quant.runStatus(run.runId)
+                }
+            } catch (error: Exception) {
+                ws { it.copy(run = listOf(describe(error))) }
+            }
+        }
+    }
+
+    fun report(id: String) {
+        viewModelScope.launch {
+            try {
+                val lines = reportLines(quant.report(id))
+                ws { it.copy(report = lines, section = "Reports") }
+            } catch (error: Exception) {
+                ws { it.copy(message = describe(error)) }
+            }
+        }
+    }
+
+    fun toggleCompare(id: String) {
+        ws { it.copy(compare = if (id in it.compare) it.compare - id else it.compare + id) }
+    }
+
+    fun compare() {
+        val ids = _state.value.workspace.compare.toList()
+        if (ids.size < 2) return
+        viewModelScope.launch {
+            try {
+                val lines = comparisonLines(quant.compare(QuantComparisonRequestDto(ids)))
+                ws { it.copy(comparison = lines) }
+            } catch (error: Exception) {
+                ws { it.copy(message = describe(error)) }
+            }
+        }
+    }
+
+    private fun describe(error: Exception): String = workflowErrorMessage(error) ?: when (error) {
         is IOException -> "Offline: the backend did not answer."
         is IllegalArgumentException -> "Spec is not a JSON object: ${error.message}"
         else -> error.message ?: "The research request failed."

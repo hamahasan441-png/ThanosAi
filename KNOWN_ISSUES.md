@@ -93,6 +93,25 @@ The red checks on the open Dependabot PRs were not compile failures in the Phase
   - `0004_intelligence` has run upgrade, downgrade and model parity on SQLite only. Postgres: NOT RUN.
   - Android: `:core:network:test`, `:domain:test` and `:app:assembleDebug` passed locally. No device test. CI had not run on the Phase 09 commits when this was written.
 
+## Phase 11 quantitative research lab
+
+1. **Authentication:** none. Acquisition and run controls accept only loopback or `THANOS_WORKFLOW_TRUSTED_NETWORKS`, which is not authentication (Module 13).
+2. **Data types:**
+   - No provider serves bid/ask quotes or ticks, so no dataset is eligible for `tick_execution_research`.
+   - Dukascopy is BID only, and Binance has no spread, so `spread_sensitive_research` needs an MT5 export with spreads.
+3. **MT5 import:** tested only with fixture CSV files. No real MT5 export was imported.
+4. **Workflow interaction:**
+   - Phase 10 re-polls a pending step only in reconcile (15 s by default), so long acquisitions and runs advance about one batch per batch time plus up to 15 s.
+   - Cancelling the workflow execution does not cancel the acquisition or run record. Use `/api/v1/quant/.../cancel`.
+5. **Metadata:** instrument tick sizes come from the registry and may not match a broker's contract (XAUUSD differs between venues). Contract size is unknown for crypto and reported as `Q.contract_size_unknown`.
+6. **Statistics:** the trade p-value is two-sided, so a reliable loss has a small p-value. The deflated Sharpe requirement keeps such a result `exploratory`, but read the sign.
+7. **Overlap:** the Phase 09 `POST /api/v1/intelligence/acquire` path still exists and overlaps the quant acquisition for Dukascopy. It is kept to avoid breaking Phase 09. New work should use `/api/v1/quant/acquisitions`.
+8. **Not run:**
+   - `0006_quant` ran upgrade and downgrade on a local PostgreSQL 16 in tests, not on a deployment;
+   - Compose was not run (no Docker daemon);
+   - no device test;
+   - CI had not run on this commit at the time of writing.
+
 ## Phase 08 discovery engine
 
 - **Data and results**

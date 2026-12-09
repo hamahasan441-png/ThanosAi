@@ -3,6 +3,8 @@ package ai.thanos.feature.command
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,10 +13,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -23,7 +28,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -65,6 +73,65 @@ data class QuantLabUiState(
     val strategyVersion: String? = null,
     val cycle: List<String> = emptyList(),
     val lastAction: String = "",
+    val workspace: QuantWorkspaceState = QuantWorkspaceState(),
+)
+
+data class QuantAcquisitionItem(
+    val id: String,
+    val label: String,
+    val cancellable: Boolean,
+    val resumable: Boolean,
+)
+
+data class QuantExperimentItem(val id: String, val label: String)
+
+data class AcquisitionForm(
+    val provider: String = "binance",
+    val instrument: String = "BTCUSDT",
+    val timeframe: String = "H1",
+    val start: String = "2024-01-01",
+    val end: String = "2024-03-01",
+)
+
+/** Sections B-E of the workspace. Strings only: JSON stays in :core:network. */
+data class QuantWorkspaceState(
+    val sections: List<String> = listOf("Backtest"),
+    val section: String = "Backtest",
+    // loading | offline | error | empty | partial | ready
+    val view: String = "loading",
+    val status: List<String> = emptyList(),
+    val providers: List<String> = emptyList(),
+    val instruments: List<String> = emptyList(),
+    val datasets: List<QuantDataset> = emptyList(),
+    val datasetDetail: List<String> = emptyList(),
+    val acquisitions: List<QuantAcquisitionItem> = emptyList(),
+    val form: AcquisitionForm = AcquisitionForm(),
+    val experimentKinds: List<String> = emptyList(),
+    val experimentKind: String = "single",
+    val spread: String = "",
+    val chosen: Set<String> = emptySet(),
+    val experiments: List<QuantExperimentItem> = emptyList(),
+    val compare: Set<String> = emptySet(),
+    val run: List<String> = emptyList(),
+    val report: List<String> = emptyList(),
+    val comparison: List<String> = emptyList(),
+    val message: String = "",
+)
+
+class QuantWorkspaceActions(
+    val onSection: (String) -> Unit = {},
+    val onInspect: (QuantDataset) -> Unit = {},
+    val onForm: (AcquisitionForm) -> Unit = {},
+    val onAcquire: () -> Unit = {},
+    val onAcquisition: (String, String) -> Unit = { _, _ -> },
+    val onChoose: (String) -> Unit = {},
+    val onKind: (String) -> Unit = {},
+    val onSpread: (String) -> Unit = {},
+    val onCreateExperiment: () -> Unit = {},
+    val onRunExperiment: (String) -> Unit = {},
+    val onReport: (String) -> Unit = {},
+    val onToggleCompare: (String) -> Unit = {},
+    val onCompare: () -> Unit = {},
 )
 
 const val DEFAULT_SPEC =
@@ -91,6 +158,7 @@ fun QuantLabScreen(
     onStartCycle: () -> Unit,
     onRefresh: () -> Unit,
     onOpenIntelligence: () -> Unit = {},
+    actions: QuantWorkspaceActions = QuantWorkspaceActions(),
 ) {
     Column(
         modifier = Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()),
@@ -98,6 +166,16 @@ fun QuantLabScreen(
     ) {
         Text("Quant Lab", style = MaterialTheme.typography.headlineSmall)
         Text("Offline historical research. No live prices, no orders.", style = MaterialTheme.typography.bodySmall)
+        val ws = state.workspace
+        ScrollableTabRow(selectedTabIndex = ws.sections.indexOf(ws.section).coerceAtLeast(0), edgePadding = 0.dp) {
+            ws.sections.forEach { name ->
+                Tab(selected = name == ws.section, onClick = { actions.onSection(name) }, text = { Text(name) })
+            }
+        }
+        if (ws.section != "Backtest") {
+            QuantWorkspace(ws, actions, onRefresh)
+            return@Column
+        }
         when {
             state.loading -> Text("Loading")
             state.offline -> Text("Backend unreachable. Nothing is shown rather than a guess.")
@@ -211,6 +289,132 @@ private fun EquityChart(points: List<Pair<Int, Double>>) {
                 Offset(size.width * (b.first - first) / width, (size.height * (1 - (b.second - lo) / span)).toFloat()),
                 2f,
             )
+        }
+    }
+}
+
+
+private val Mono = FontFamily.Monospace
+
+@Composable
+private fun Lines(lines: List<String>) {
+    lines.forEach { Text(it, fontFamily = Mono, style = MaterialTheme.typography.bodySmall) }
+}
+
+@Composable
+private fun Heading(text: String) {
+    Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+}
+
+/** Loading, offline, error, empty and partial are told apart; nothing is guessed. */
+@Composable
+private fun ViewNotice(view: String, what: String) {
+    val text = when (view) {
+        "loading" -> "Loading $what"
+        "offline" -> "Backend unreachable. Nothing is shown rather than a guess."
+        "error" -> "The backend refused the request; see the message below."
+        "empty" -> "No $what yet."
+        "partial" -> "Some $what could not be loaded; what is shown is incomplete."
+        else -> return
+    }
+    Text(text, color = if (view == "error" || view == "offline") Down else Color.Unspecified)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun QuantWorkspace(ws: QuantWorkspaceState, actions: QuantWorkspaceActions, onRefresh: () -> Unit) {
+    OutlinedButton(onClick = onRefresh) { Text("Refresh") }
+    if (ws.message.isNotEmpty()) {
+        Text(ws.message, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    }
+    when (ws.section) {
+        "Data" -> {
+            Heading("A. Data overview")
+            ViewNotice(ws.view, "providers")
+            Lines(ws.status)
+            Heading("Providers")
+            Lines(ws.providers)
+            Text("A provider is live-tested only after a completed acquisition over the real network.",
+                style = MaterialTheme.typography.bodySmall)
+            Heading("Instruments")
+            Lines(ws.instruments)
+        }
+        "Datasets" -> {
+            Heading("B. Dataset explorer")
+            ViewNotice(if (ws.view == "ready" && ws.datasets.isEmpty()) "empty" else ws.view, "datasets")
+            ws.datasets.forEach { ds ->
+                TextButton(onClick = { actions.onInspect(ds) }) { Text(ds.label) }
+            }
+            Lines(ws.datasetDetail)
+        }
+        "Acquire" -> {
+            Heading("C. Acquisition center")
+            Text("Historical data only. Runs in the workflow worker; partial data is never registered.",
+                style = MaterialTheme.typography.bodySmall)
+            val f = ws.form
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(f.provider, { actions.onForm(f.copy(provider = it.trim())) },
+                    label = { Text("Provider") }, singleLine = true)
+                OutlinedTextField(f.instrument, { actions.onForm(f.copy(instrument = it.trim())) },
+                    label = { Text("Instrument") }, singleLine = true)
+                OutlinedTextField(f.timeframe, { actions.onForm(f.copy(timeframe = it.trim())) },
+                    label = { Text("Timeframe") }, singleLine = true)
+                OutlinedTextField(f.start, { actions.onForm(f.copy(start = it.trim())) },
+                    label = { Text("Start (UTC)") }, singleLine = true)
+                OutlinedTextField(f.end, { actions.onForm(f.copy(end = it.trim())) },
+                    label = { Text("End (UTC)") }, singleLine = true)
+            }
+            Button(onClick = actions.onAcquire) { Text("Start acquisition") }
+            ViewNotice(if (ws.view == "ready" && ws.acquisitions.isEmpty()) "empty" else ws.view, "acquisitions")
+            ws.acquisitions.forEach { a ->
+                Text(a.label, fontFamily = Mono, style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (a.cancellable) TextButton(onClick = { actions.onAcquisition(a.id, "cancel") }) { Text("Cancel") }
+                    if (a.resumable) TextButton(onClick = { actions.onAcquisition(a.id, "resume") }) { Text("Resume") }
+                }
+            }
+        }
+        "Experiments" -> {
+            Heading("D. Experiment center")
+            Text("Datasets (only gate-eligible versions run):", style = MaterialTheme.typography.bodySmall)
+            ws.datasets.forEach { ds ->
+                val key = "${ds.datasetId}@${ds.version}"
+                Row {
+                    Checkbox(checked = key in ws.chosen, onCheckedChange = { actions.onChoose(key) })
+                    Text(ds.label, modifier = Modifier.padding(top = 12.dp))
+                }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                ws.experimentKinds.forEach { k ->
+                    TextButton(onClick = { actions.onKind(k) }) { Text(if (k == ws.experimentKind) "[$k]" else k) }
+                }
+            }
+            OutlinedTextField(ws.spread, actions.onSpread, singleLine = true,
+                label = { Text("Fixed spread (price units); blank = observed spreads") })
+            Text("The strategy is the spec on the Backtest tab.", style = MaterialTheme.typography.bodySmall)
+            Button(onClick = actions.onCreateExperiment, enabled = ws.chosen.isNotEmpty()) { Text("Create experiment") }
+            Lines(ws.run)
+            ws.experiments.forEach { e ->
+                Text(e.label, fontFamily = Mono, style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { actions.onRunExperiment(e.id) }) { Text("Run") }
+                    TextButton(onClick = { actions.onReport(e.id) }) { Text("Report") }
+                    TextButton(onClick = { actions.onToggleCompare(e.id) }) {
+                        Text(if (e.id in ws.compare) "Compare: on" else "Compare")
+                    }
+                }
+            }
+        }
+        "Reports" -> {
+            Heading("E. Reports")
+            OutlinedButton(onClick = actions.onCompare, enabled = ws.compare.size >= 2) {
+                Text("Compare ${ws.compare.size} experiments")
+            }
+            if (ws.report.isEmpty() && ws.comparison.isEmpty()) {
+                Text("Open a report from the Experiments tab.")
+            }
+            Lines(ws.report)
+            Lines(ws.comparison)
         }
     }
 }

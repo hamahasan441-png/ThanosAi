@@ -1,6 +1,19 @@
 # Next actions
 
-Phase 10 workflow and automation engine (0.10.0) is on this branch. Do not start Phase 11 until the user sends that prompt.
+Phase 11 quantitative research lab (0.11.0) is on this branch. Do not start Phase 12 until the user sends that prompt.
+
+Phase 11 follow-ups:
+
+- Confirm CI on the Phase 11 commit:
+  - `backend-tests` (`tests/test_phase11.py`; the Postgres test skips without `THANOS_TEST_POSTGRES_URL`);
+  - `android-jvm` with `QuantApiTest`;
+  - `android-assemble` with the Quant Lab sections.
+- Apply `0006_quant` with `alembic upgrade head` on the deployment Postgres before starting the API there.
+- Import one real MT5 CSV export with spreads through `THANOS_QUANT_IMPORT_PATH`. Then run a `spread_sensitive_research` experiment. Do not claim spread-sensitive results before that.
+- Acquire XAUUSD from Dukascopy through `/api/v1/quant/acquisitions` and record the quality state. Phase 09's XAUUSD run is still missing.
+- Propagate workflow cancel to quant records (KNOWN_ISSUES Phase 11 item 4).
+- Do not expose `/api/v1/quant` beyond a trusted network until Module 13 adds authentication.
+- Do not register a partial acquisition, derive spreads or ticks from candles, or set `live_tested` without a real network success.
 
 Phase 10 follow-ups:
 
