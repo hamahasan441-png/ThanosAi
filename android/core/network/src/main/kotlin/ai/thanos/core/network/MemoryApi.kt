@@ -44,7 +44,7 @@ interface MemoryApi {
 
 class RetrofitMemoryApiFactory {
     fun create(baseUrl: String): MemoryApi {
-        val client = OkHttpClient.Builder()
+        val client = secureClientBuilder()
             .callTimeout(Duration.ofSeconds(20))
             .build()
         val normalized = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"

@@ -241,7 +241,7 @@ fun workflowErrorMessage(error: Throwable): String? {
 
 class RetrofitWorkflowApiFactory {
     fun create(baseUrl: String): WorkflowApi {
-        val client = OkHttpClient.Builder()
+        val client = secureClientBuilder()
             .callTimeout(Duration.ofSeconds(20))
             .build()
         val normalized = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"

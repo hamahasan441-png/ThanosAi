@@ -504,7 +504,7 @@ fun quantViewState(loading: Boolean, offline: Boolean, error: String?, items: In
 
 class RetrofitQuantApiFactory {
     fun create(baseUrl: String): QuantApi {
-        val client = OkHttpClient.Builder()
+        val client = secureClientBuilder()
             .callTimeout(Duration.ofSeconds(30))
             .build()
         val normalized = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"

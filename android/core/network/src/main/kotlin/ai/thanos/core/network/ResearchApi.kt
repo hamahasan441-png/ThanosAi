@@ -28,7 +28,7 @@ internal val researchJson = Json { ignoreUnknownKeys = true }
 
 class RetrofitResearchApiFactory {
     fun create(baseUrl: String): ResearchApi {
-        val client = OkHttpClient.Builder()
+        val client = secureClientBuilder()
             .callTimeout(Duration.ofSeconds(20))
             .build()
         val normalized = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"

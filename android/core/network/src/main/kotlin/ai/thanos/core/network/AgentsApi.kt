@@ -92,7 +92,7 @@ interface AgentsApi {
 
 class RetrofitAgentsApiFactory {
     fun create(baseUrl: String): AgentsApi {
-        val client = OkHttpClient.Builder()
+        val client = secureClientBuilder()
             .callTimeout(Duration.ofSeconds(20))
             .build()
         val normalized = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"

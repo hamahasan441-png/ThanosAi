@@ -13,6 +13,8 @@ import ai.thanos.feature.command.QuantWorkspaceActions
 import ai.thanos.feature.command.TradingActions
 import ai.thanos.feature.command.TradingCenterScreen
 import ai.thanos.feature.command.ResearchCenterScreen
+import ai.thanos.feature.command.SecurityActions
+import ai.thanos.feature.command.SecurityCenterScreen
 import ai.thanos.feature.dashboard.DashboardScreen
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.NavigationBar
@@ -31,7 +33,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 
-private val primaryRoutes = listOf("home", "chat", "agents", "research", "quant")
+private val primaryRoutes = listOf("home", "chat", "agents", "research", "quant", "security")
 
 @Composable
 fun ResearchCenterRoute(viewModel: ResearchCenterViewModel = hiltViewModel()) {
@@ -141,6 +143,23 @@ fun TradingCenterRoute(viewModel: TradingCenterViewModel = hiltViewModel()) {
 }
 
 @Composable
+fun SecurityCenterRoute(viewModel: SecurityCenterViewModel = hiltViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    SecurityCenterScreen(
+        state = state,
+        actions = SecurityActions(
+            onSection = viewModel::onSection,
+            onRefresh = viewModel::refresh,
+            onLoginForm = viewModel::onLoginForm,
+            onLogin = viewModel::login,
+            onLogout = viewModel::logout,
+            onReason = viewModel::onReason,
+            onAction = viewModel::act,
+        ),
+    )
+}
+
+@Composable
 fun MarketIntelligenceRoute(viewModel: MarketIntelligenceViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     MarketIntelligenceScreen(
@@ -226,6 +245,7 @@ fun ThanosApp() {
                 composable("memory") { MemoryCenterRoute() }
                 composable("files") { PendingScreen("files") }
                 composable("amqi") { QuantLabRoute(section = "AMQI X") }
+                composable("security") { SecurityCenterRoute() }
                 composable("system") { PendingScreen("system") }
                 composable("settings") { PendingScreen("settings") }
             }

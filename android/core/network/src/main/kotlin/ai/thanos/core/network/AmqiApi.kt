@@ -312,7 +312,7 @@ fun calibrationLine(c: AmqiCalibrationDto): String = when (c.passed) {
 
 class RetrofitAmqiApiFactory {
     fun create(baseUrl: String): AmqiApi {
-        val client = OkHttpClient.Builder()
+        val client = secureClientBuilder()
             .callTimeout(Duration.ofSeconds(30))
             .build()
         val normalized = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"

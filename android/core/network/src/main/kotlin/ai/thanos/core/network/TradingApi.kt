@@ -587,7 +587,7 @@ fun healthLines(s: TradingStatusDto): List<String> = buildList {
 
 class RetrofitTradingApiFactory {
     fun create(baseUrl: String): TradingApi {
-        val client = OkHttpClient.Builder()
+        val client = secureClientBuilder()
             .callTimeout(Duration.ofSeconds(30))
             .build()
         val normalized = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"

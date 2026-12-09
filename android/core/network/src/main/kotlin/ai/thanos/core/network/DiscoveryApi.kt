@@ -216,7 +216,7 @@ suspend fun DiscoveryApi.cycleStatus(cycleId: String): CycleView = cycleView(cyc
 class RetrofitDiscoveryApiFactory {
     fun create(baseUrl: String): DiscoveryApi {
         // Backtests and adversarial runs are CPU work on the server; allow a minute.
-        val client = OkHttpClient.Builder()
+        val client = secureClientBuilder()
             .callTimeout(Duration.ofSeconds(60))
             .build()
         val normalized = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
