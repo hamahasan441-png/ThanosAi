@@ -223,3 +223,73 @@ Phase 01 stops here.
 - Recovery: revert the Phase 09 commits.
   - If `0004_intelligence` was applied somewhere, run `alembic downgrade 0003_research` first. It drops only the Phase 09 tables.
   - Research data stays under `THANOS_RESEARCH_DATA_PATH`.
+
+## CP-014 — Phase 10 workflow and automation engine
+
+- Date: 2026-12-09
+- Parent: `f9a2606` (squash merge of PR #26).
+- Scope:
+  - `ai/workflows/` (13 modules);
+  - `backend/app/services/workflow_runtime.py`, `backend/app/api/v1/workflows.py` (29 routes) and `backend/app/workers/`;
+  - three workflow settings;
+  - Alembic `0005_workflows` (17 tables);
+  - the Compose `worker` service and Redis AOF;
+  - Android `WorkflowApi` and the Workflows screen;
+  - docs, including `docs/WORKFLOW_ENGINE.md` and the roadmap reconciliation.
+- New dependency: `redis>=5.2,<7` (Python client). No new Android dependency.
+- Ruff: `ruff check backend ai scripts research` → `All checks passed!`
+- Repository checks: `secret scan clean`, `module registry ok: 15 modules`, `android structure present (12 paths)`.
+- Backend tests (local, Python 3.13):
+
+  | Command | Result |
+  | --- | --- |
+  | `THANOS_TEST_POSTGRES_URL=postgresql+psycopg://thanos@127.0.0.1:55432/wftest pytest -q` (in `backend/`) | `276 passed, 1 skipped, 1 warning in 73.18s` |
+  | Phase 10 and migration tests alone (`tests/test_phase10.py`, `tests/test_phase10_api.py`, `tests/test_phase10_infra.py`, `tests/test_migrations.py`) | `46 passed, 1 warning in 19.86s` |
+
+  The skip is the Phase 07 Docker sandbox test (`docker daemon or sandbox image unavailable`).
+- Real services: Redis 7.0.15 started by the tests, and a local PostgreSQL 16.15. On PostgreSQL:
+  - `upgrade head` and `downgrade base`;
+  - `0004_intelligence` ↔ `0005_workflows`;
+  - concurrent step claims.
+
+  The Redis tests cover:
+  - consumer-group workers;
+  - reclaim and dead letter after five deliveries;
+  - an outage with fallback to the database;
+  - recovery of messages lost when the stream was deleted.
+- What the tests show:
+  - Validation refuses cycles, bad references, forbidden permissions and code-like definitions.
+  - Versions are immutable.
+  - Idempotency keys return the same run.
+  - Retryable failures back off, and non-retryable failures do not retry.
+  - An expired lease on a non-idempotent task leads to `recovery_required`, not a silent retry.
+  - Two workers cannot both claim a step.
+  - A stale approval hash is refused.
+  - Pause, resume and cancel follow the transition table.
+  - Deadlines time runs out.
+  - Child workflows are depth-limited.
+  - Cron handles the DST gap and overlap.
+  - Schedules never fire twice for one due time.
+  - Event loops are refused.
+  - Unconfigured capabilities fail as `not_configured`.
+  - Live trading stays refused.
+  - Real Phase 08 discovery and Phase 09 research jobs complete through the adapters.
+- Process smoke: `python -m app.workers.main` against PostgreSQL and Redis.
+  - A two-step run completed.
+  - A `web.fetch` of 127.0.0.1 failed with `ssrf_blocked`, as designed.
+  - SIGTERM exited 0, and the worker row became `stopped`.
+- Gradle 8.14.3, JDK 17, local and offline:
+
+  | Command | Result |
+  | --- | --- |
+  | `gradle :domain:test :core:network:test` | BUILD SUCCESSFUL; `:core:network` 18 tests, 0 failures (`WorkflowApiTest` 5) |
+  | `gradle :app:assembleDebug` | BUILD SUCCESSFUL; debug APK 11,345,729 bytes |
+
+  Not a device test.
+- NOT RUN:
+  - `docker compose` (no Docker daemon);
+  - CI, which had not run on these commits at the time of writing;
+  - a live model provider.
+- Recovery: revert the Phase 10 commit.
+  - If `0005_workflows` was applied, run `alembic downgrade 0004_intelligence` first. It drops only the `wf_*` tables.
+  - Redis stream `thanos:wf:tasks` can be deleted. PostgreSQL is authoritative.

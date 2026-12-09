@@ -6,6 +6,7 @@ the process unless the operator deliberately exports them.
 
 from __future__ import annotations
 
+import ipaddress
 from functools import lru_cache
 from typing import Literal
 
@@ -51,6 +52,14 @@ class Settings(BaseSettings):
     research_max_jobs: int = Field(default=2, ge=1, le=16)
     research_max_rss_mb: int = Field(default=4096, ge=256, le=65_536)
     research_job_seconds: int = Field(default=3600, ge=60, le=86_400)
+    # Workflow engine (Phase 10). Unset falls back to THANOS_DATABASE_URL;
+    # neither leaves workflows not_configured. Redis (THANOS_REDIS_URL) only
+    # carries wake-up messages; without it the worker reads the outbox table.
+    workflow_url: str | None = None
+    workflow_concurrency: int = Field(default=4, ge=1, le=32)
+    # Comma-separated CIDRs allowed to decide approvals and resolve uncertain
+    # steps, besides loopback. There is no user authentication yet (Module 13).
+    workflow_trusted_networks: str = ""
     # Parsed so a mistaken "true" fails closed. This build cannot honor it.
     live_trading_enabled: bool = False
     xai_api_key: SecretStr | None = None
@@ -84,6 +93,7 @@ class Settings(BaseSettings):
         "engineering_workspace_root",
         "research_data_path",
         "research_url",
+        "workflow_url",
         mode="before",
     )
     @classmethod
@@ -106,6 +116,13 @@ class Settings(BaseSettings):
                 "Live trading is hard-disabled in this build. Risk limits, "
                 "independent validation, and explicit authorization do not exist yet."
             )
+        for net in filter(None, (n.strip() for n in self.workflow_trusted_networks.split(","))):
+            try:
+                ipaddress.ip_network(net, strict=False)
+            except ValueError as exc:
+                raise ValueError(
+                    f"THANOS_WORKFLOW_TRUSTED_NETWORKS has a bad entry {net!r}"
+                ) from exc
         if self.app_env == "production" and not self.database_url:
             raise ValueError("THANOS_DATABASE_URL is required when THANOS_APP_ENV=production")
         return self

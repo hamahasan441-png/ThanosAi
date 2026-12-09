@@ -11,6 +11,7 @@ from app.services.discovery_runtime import build_discovery
 from app.services.engineering_runtime import build_engineering
 from app.services.memory_runtime import build_memory
 from app.services.web_runtime import build_research
+from app.services.workflow_runtime import api_capabilities, build_workflows
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -29,6 +30,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.web = build_research(resolved)
     application.state.engineering = build_engineering(resolved, application.state.memory)
     application.state.discovery = build_discovery(resolved)
+    # The API stores and starts workflows; task steps run in the worker.
+    application.state.workflows = build_workflows(
+        resolved, api_capabilities(resolved, application.state)
+    )
     # Startup does not connect to Postgres. Readiness probes on demand and
     # reports not_configured when THANOS_DATABASE_URL is absent.
     application.add_middleware(RequestIdMiddleware)

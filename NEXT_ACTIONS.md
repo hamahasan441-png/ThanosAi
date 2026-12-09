@@ -1,6 +1,18 @@
 # Next actions
 
-Phase 09 chart intelligence and market learning (0.9.0) is on this branch. Do not start Phase 10 until the user sends that prompt.
+Phase 10 workflow and automation engine (0.10.0) is on this branch. Do not start Phase 11 until the user sends that prompt.
+
+Phase 10 follow-ups:
+
+- Run `docker compose up` with the `worker` service on a host with Docker. Record the `/api/v1/workflow-system` output showing queue `redis` and an active worker.
+- Confirm CI on the Phase 10 commit:
+  - `backend-tests`: the Phase 10 Postgres test skips without `THANOS_TEST_POSTGRES_URL`, and the Redis tests skip without `redis-server`;
+  - `android-jvm` with `WorkflowApiTest`;
+  - `android-assemble` with the Workflows screen.
+- Apply `0005_workflows` to the deployment Postgres with `alembic upgrade head` before starting the API there.
+- Do not expose `/api/v1/workflow-*` beyond a trusted network until Module 13 adds authentication. `THANOS_WORKFLOW_TRUSTED_NETWORKS` is not authentication.
+- Do not register a task that declares `trading`, `order_execution`, `broker_settings`, `shell`, `code_execution`, `source_write`, `git_push` or `security_policy`. The registry refuses them; do not weaken that check.
+- Propagate workflow cancel to Phase 08/09 jobs a step already submitted (KNOWN_ISSUES Phase 10 item 4).
 
 Phase 09 follow-ups:
 

@@ -11,11 +11,18 @@ logger = logging.getLogger(__name__)
 
 
 class AppError(Exception):
-    def __init__(self, code: str, message: str, status_code: int = 400) -> None:
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        status_code: int = 400,
+        details: dict[str, object] | None = None,
+    ) -> None:
         super().__init__(message)
         self.code = code
         self.message = message
         self.status_code = status_code
+        self.details = details
 
 
 def _request_id(request: Request) -> str:
@@ -39,16 +46,14 @@ def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def handle_app_error(request: Request, exc: AppError) -> JSONResponse:
         logger.warning("application error %s", exc.code)
-        return JSONResponse(
-            status_code=exc.status_code,
-            content={
-                "error": {
-                    "code": exc.code,
-                    "message": exc.message,
-                    "request_id": _request_id(request),
-                }
-            },
-        )
+        error: dict[str, object] = {
+            "code": exc.code,
+            "message": exc.message,
+            "request_id": _request_id(request),
+        }
+        if exc.details:
+            error["details"] = exc.details
+        return JSONResponse(status_code=exc.status_code, content={"error": error})
 
     @app.exception_handler(StarletteHTTPException)
     async def handle_http(request: Request, exc: StarletteHTTPException) -> JSONResponse:
@@ -66,9 +71,7 @@ def install_error_handlers(app: FastAPI) -> None:
         )
 
     @app.exception_handler(RequestValidationError)
-    async def handle_validation(
-        request: Request, exc: RequestValidationError
-    ) -> JSONResponse:
+    async def handle_validation(request: Request, exc: RequestValidationError) -> JSONResponse:
         return JSONResponse(
             status_code=422,
             content={

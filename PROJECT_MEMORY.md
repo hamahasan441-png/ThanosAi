@@ -47,6 +47,14 @@ THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 09 adds chart int
   - **Lineage:** a strategy may not link to a pattern below `out_of_sample_validated`.
   - **Trading boundary:** `research_context` is advisory. `live` raises `LivePromotionRefused`. A human approval permits only an integration review.
   - **Limits:** no research job is unlimited: workers, RSS, wall time, bars, instruments (≤ 50), schedule interval (≥ 300 s).
+- Workflow engine rules (Phase 10):
+  - **Definitions are data:** steps name registered task ids. Never import a module, evaluate code, or run shell from a definition. Conditions use the fixed operator table.
+  - **Forbidden permissions:** the registry refuses `trading`, `order_execution`, `broker_settings`, `shell`, `code_execution`, `source_write`, `git_push` and `security_policy`.
+  - **Authority:** PostgreSQL is authoritative and Redis is only a delivery channel. Work goes through the outbox. Handlers must stay idempotent.
+  - **Uncertain outcomes:** a non-idempotent task with a lost lease is never retried silently. The run goes to `recovery_required` for an operator.
+  - **Approvals:** bound to `action_hash`. Decisions only from loopback or trusted networks. Recorded as unauthenticated until Module 13.
+  - **Scheduler:** unique `(schedule_id, due_at)` claims. DST gap skipped, overlap fired once. A new schedule owes no past runs.
+  - **Versions:** immutable; a run keeps its version. Migration head is `0005_workflows`.
 
 ## Validation remembered from Phase 01
 

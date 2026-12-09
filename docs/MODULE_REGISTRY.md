@@ -118,15 +118,34 @@ No media parser is implemented.
 
 ## MODULE 09 — Workflow and Automation Engine
 
-Status: DESIGNED
+Status: IMPLEMENTED
 
 Purpose: Workflows, schedules, workers, an event bus, retries, timeouts, and human approval gates.
 
-Depends on: Redis (planned queue), Module 03, Module 13.
+Depends on: PostgreSQL (authoritative), Redis Streams (optional queue), Modules 03–06 and 10 through task adapters, Module 13 for authentication.
 
 Phase: 10
 
-Redis is defined in Compose for a later queue. No worker process exists.
+Phase 10 implements it in `ai/workflows/` (see `docs/WORKFLOW_ENGINE.md`):
+
+- versioned, hashed definitions with eight step types and DAG validation;
+- a task registry whose adapters call the existing engines, with forbidden permissions refused;
+- a transactional outbox, Redis Streams with a consumer group, and a database fallback;
+- `python -m app.workers.main` workers with lease, heartbeat, retry, dead letter and reconcile;
+- persisted state transitions, and uncertain outcomes that wait for an operator;
+- cron, interval and once schedules (DST-aware, no duplicates);
+- a typed event bus with loop prevention;
+- approvals bound to an action hash;
+- 29 routes under `/api/v1`;
+- Alembic `0005_workflows` (17 tables);
+- the Android Workflows screen.
+
+Validation: `cd backend && pytest -q` with `THANOS_TEST_POSTGRES_URL` set → `276 passed, 1 skipped` (the skip is the Phase 07 Docker test). The Phase 10 tests cover a real Redis server and real PostgreSQL 16 (`0005_workflows` upgrade/downgrade and concurrent claims). Status stays IMPLEMENTED, not VERIFIED:
+
+- No authentication. Approvals accept an unauthenticated name, from trusted networks only.
+- Compose was not run, because no Docker daemon was available.
+- No device test was run.
+- A task's Python thread cannot be killed on timeout.
 
 ## MODULE 10 — Quantitative Research Lab
 
