@@ -60,11 +60,15 @@ def make_event(
     invalidation: str = "",
     context: dict[str, Any] | None = None,
     status: str = "confirmed",
+    key: str = "",
 ) -> EventRecord:
+    """``key`` separates events that share a name and bars but differ in
+    subject, such as breaches of two different levels on the same bar."""
     if confirm < index:
         raise ValueError("an event cannot be confirmed before the bar it refers to")
     blob = json.dumps(
-        [dataset_label(bars), name, int(bars.t[index]), int(bars.t[confirm]), algorithm, version],
+        [dataset_label(bars), name, int(bars.t[index]), int(bars.t[confirm]), algorithm, version]
+        + ([key] if key else []),
         default=str,
     )
     return EventRecord(

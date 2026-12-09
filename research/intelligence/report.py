@@ -56,7 +56,8 @@ def build(store: Any, job: dict[str, Any]) -> dict[str, Any]:
     ds = res.get("dataset", {})
     label = ds.get("label")
     series = ds.get("series", "unknown")
-    inst = cfg.get("instrument")
+    inst = ds.get("instrument") or cfg.get("instrument")
+    tf = ds.get("timeframe") or cfg.get("timeframe")
     evals = [
         e for e in store.pattern_evaluations(instrument=inst, limit=500) if e["dataset"] == label
     ]
@@ -86,7 +87,7 @@ def build(store: Any, job: dict[str, Any]) -> dict[str, Any]:
     sec: dict[str, Any] = {}
     sec["executive_summary"] = {
         "instrument": inst,
-        "timeframe": cfg.get("timeframe"),
+        "timeframe": tf,
         "series": series,
         "job_status": job.get("status"),
         "pattern_levels": levels,
@@ -177,7 +178,7 @@ def build(store: Any, job: dict[str, Any]) -> dict[str, Any]:
     }
     body = {
         "kind": "manual_research" if job.get("kind") == "manual" else job.get("kind", "research"),
-        "subject": f"{inst}:{cfg.get('timeframe')}:{label}",
+        "subject": f"{inst}:{tf}:{label}",
         "job_id": job.get("job_id"),
         "built_at": time.time(),
         "sections": [{"key": k, "title": t, "content": sec[k]} for k, t in SECTIONS],

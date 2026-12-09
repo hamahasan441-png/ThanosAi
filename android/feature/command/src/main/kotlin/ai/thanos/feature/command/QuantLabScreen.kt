@@ -90,6 +90,7 @@ fun QuantLabScreen(
     onReplay: (Int) -> Unit,
     onStartCycle: () -> Unit,
     onRefresh: () -> Unit,
+    onOpenIntelligence: () -> Unit = {},
 ) {
     Column(
         modifier = Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()),
@@ -106,6 +107,7 @@ fun QuantLabScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onRefresh) { Text("Refresh") }
             OutlinedButton(onClick = onCreateDemo) { Text("Synthetic demo data") }
+            OutlinedButton(onClick = onOpenIntelligence) { Text("Market Intelligence") }
         }
         state.datasets.forEach { ds ->
             TextButton(onClick = { onSelect(ds) }) {

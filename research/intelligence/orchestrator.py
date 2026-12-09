@@ -387,6 +387,7 @@ class Orchestrator:
     def load(self, cfg: dict[str, Any], max_bars: int) -> tuple[Bars, dict[str, Any]]:
         bars = self.datasets.load(cfg["dataset_id"], cfg["version"])
         info: dict[str, Any] = {
+            "instrument": bars.instrument,
             "dataset_id": cfg["dataset_id"],
             "version": cfg["version"],
             "source": bars.source,

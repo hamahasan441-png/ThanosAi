@@ -182,6 +182,16 @@ def test_liquidity_sweep_rule_on_constructed_bars() -> None:
     assert liquidity.OBSERVABILITY_NOTE
 
 
+def test_liquidity_event_ids_are_unique_per_level() -> None:
+    for seed in (4, 5):
+        ev = liquidity.interactions(walk(3000, seed=seed))
+        ids = [e.event_id for e in ev]
+        assert len(ids) == len(set(ids))
+    lv = liquidity.levels(walk(3000, seed=4))
+    keys = [(x.kind, x.side, x.price, x.source_index) for x in lv]
+    assert len(keys) == len(set(keys))
+
+
 # --- zones ---
 def test_zone_statistics_report_controls_and_correction() -> None:
     b = walk(4000, seed=7)
@@ -590,6 +600,7 @@ def test_manual_research_job_produces_traceable_report(tmp_path: Path) -> None:
     assert rep["sections"][0]["content"]["synthetic_warning"]
     assert j["result"]["code_version"] and j["result"]["events_hash"]
     assert j["result"]["dataset"]["label"].startswith("synth_a@")
+    assert rep["subject"].startswith("AAA:H1:synth_a@")
     assert st.profiles(instrument="AAA")
     assert st.chart_events(dataset=j["result"]["dataset"]["label"], limit=5)
 

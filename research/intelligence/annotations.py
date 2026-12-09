@@ -57,7 +57,11 @@ def _aid(*parts: Any) -> str:
 
 def from_events(events: Iterable[EventRecord]) -> list[dict[str, Any]]:
     out = []
+    seen: set[str] = set()
     for e in events:
+        if e.event_id in seen:
+            continue  # the same event reached through two routes is drawn once
+        seen.add(e.event_id)
         kind = "known_at_time" if e.confirm == e.index else "confirmed_later"
         out.append(
             {

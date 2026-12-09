@@ -146,7 +146,13 @@ def levels(bars: Bars, rules: SweepRules | None = None) -> list[Level]:
     for e in chart.equal_levels(bars, 3, 0.1):
         side = "buy_side" if e.name == "equal_highs" else "sell_side"
         out.append(Level(e.name, side, e.price, e.confirm, e.index))
-    return sorted(out, key=lambda lv: (lv.confirm, lv.kind))
+    # One bar can be the extreme of two overlapping sessions. That is one
+    # level, known at the earlier session close and named after that session
+    # (the later name is not known yet at that time).
+    merged: dict[tuple[str, str, float, int], Level] = {}
+    for lv in sorted(out, key=lambda x: x.confirm):
+        merged.setdefault((lv.kind, lv.side, lv.price, lv.source_index), lv)
+    return sorted(merged.values(), key=lambda lv: (lv.confirm, lv.kind))
 
 
 def _outcome(
@@ -256,6 +262,7 @@ def _classify(
             if name == "liquidity_sweep"
             else "invalid if price closes back across the level",
             context={**ctx, **extra},
+            key=f"{lv.kind}:{lv.price:.10g}",
         )
         e.outcome = _outcome(bars, a, j, c, d, r, breach_dir)
         return e
