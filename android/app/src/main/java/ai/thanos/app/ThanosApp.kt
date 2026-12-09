@@ -18,6 +18,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -62,8 +63,13 @@ fun EngineeringCenterRoute(viewModel: EngineeringCenterViewModel = hiltViewModel
 }
 
 @Composable
-fun QuantLabRoute(onOpenIntelligence: () -> Unit = {}, viewModel: QuantLabViewModel = hiltViewModel()) {
+fun QuantLabRoute(
+    onOpenIntelligence: () -> Unit = {},
+    section: String? = null,
+    viewModel: QuantLabViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(section) { section?.let(viewModel::onSection) }
     QuantLabScreen(
         state = state,
         onSelect = viewModel::onSelect,
@@ -88,6 +94,10 @@ fun QuantLabRoute(onOpenIntelligence: () -> Unit = {}, viewModel: QuantLabViewMo
             onReport = viewModel::report,
             onToggleCompare = viewModel::toggleCompare,
             onCompare = viewModel::compare,
+            onAmqiProgram = viewModel::startAmqiProgram,
+            onAmqiCalibrate = viewModel::startAmqiCalibration,
+            onAmqiControl = viewModel::controlAmqi,
+            onAmqiRecord = viewModel::openAmqiRecord,
         ),
     )
 }
@@ -187,7 +197,7 @@ fun ThanosApp() {
                 composable("workflows") { WorkflowsRoute() }
                 composable("memory") { MemoryCenterRoute() }
                 composable("files") { PendingScreen("files") }
-                composable("amqi") { PendingScreen("amqi") }
+                composable("amqi") { QuantLabRoute(section = "AMQI X") }
                 composable("system") { PendingScreen("system") }
                 composable("settings") { PendingScreen("settings") }
             }

@@ -20,9 +20,10 @@ The prompts did not follow the original phase plan (kept below as history) after
 | 09 | Chart intelligence and market learning | 10 (AMQI X groundwork; 11 stays DESIGNED) | 0.9.0 |
 | 10 | Workflow and automation engine (`docs/WORKFLOW_ENGINE.md`) | 09 | 0.10.0 |
 | 11 | Quantitative research lab: providers, acquisition, quality, lineage, experiments (`docs/QUANT_LAB.md`) | 10 | 0.11.0 |
-| 12–15 | Not started. Each starts only when its prompt arrives. | — | — |
+| 12 | AMQI X offline market scientist (`docs/AMQI_X.md`) | 11 | 0.12.0 |
+| 13–15 | Not started. Each starts only when its prompt arrives. | — | — |
 
-Modules still DESIGNED or SCAFFOLDED after Phase 11 (unchanged from Phase 10): 01 Android (screens exist; not a finished client), 07 Tools and plugins, 08 Multimodal, 11 AMQI X, 12 Trading and MT5, 13 Security (authentication and RBAC), 14 Observability, 15 Self-improvement. The Phase 10 workflow API depends on Module 13: approvals are limited to trusted networks until authentication exists.
+Modules still DESIGNED or SCAFFOLDED after Phase 12: 01 Android (screens exist; not a finished client), 07 Tools and plugins, 08 Multimodal, 12 Trading and MT5, 13 Security (authentication and RBAC), 14 Observability, 15 Self-improvement. The Phase 10 workflow API depends on Module 13: approvals are limited to trusted networks until authentication exists.
 
 ## Original plan (Phase 01, kept as history)
 

@@ -71,6 +71,7 @@ class Capabilities:
     engineering: Callable[[], Any] | None = None  # fresh read-only EngineeringEngine
     discovery: Any | None = None  # app DiscoveryRuntime (engine, store, intelligence)
     quant: Any | None = None  # app QuantRuntime (acquisitions, experiments)
+    amqi: Any | None = None  # app AmqiRuntime (knowledge store, programs)
 
 
 # ----------------------------------------------------------------- core
@@ -555,6 +556,44 @@ def _quant_experiment(caps: Capabilities) -> Callable[..., Any]:
     return step
 
 
+# ----------------------------------------------------------------- amqi
+def _amqi_program(caps: Capabilities) -> Callable[..., Any]:
+    def step(ctx: ExecutionContext, inputs: dict[str, Any], ref: Any = None) -> Any:
+        rt = caps.amqi
+        assert rt is not None
+        from research.amqi_x import director
+        from research.amqi_x.knowledge import KnowledgeError
+
+        pid = str(inputs["program_id"])
+        try:
+            prog = director.step(
+                rt.store, pid, rt.load, max_seconds=rt.batch_seconds, others=rt.others
+            )
+        except KnowledgeError as exc:
+            raise TaskError("rejected", str(exc), code="amqi_program") from exc
+        if prog["status"] in ("queued", "running"):
+            return Pending({"program_id": pid, "cursor": prog["cursor"]}, 1.0)
+        results = list(prog["results"].values())
+        summary = {
+            "program_id": pid,
+            "status": prog["status"],
+            "studies": len(prog["plan"]),
+            "done": sum(1 for r in results if r.get("status") == "done"),
+            "failed": sum(1 for r in results if r.get("status") == "failed"),
+        }
+        if prog["status"] in ("failed", "cancelled"):
+            raise TaskError(
+                "research_failed",
+                f"AMQI X program {pid} ended {prog['status']}",
+                code=f"program_{prog['status']}",
+                details=summary,
+            )
+        # A paused program ends this workflow; resuming starts a new one.
+        return Completed(summary, (("amqi.program.finished", summary),))
+
+    return step
+
+
 def build_registry(caps: Capabilities) -> TaskRegistry:
     reg = TaskRegistry()
 
@@ -891,5 +930,27 @@ def build_registry(caps: Capabilities) -> TaskRegistry:
             poll=experiment,
         ),
         quant,
+    )
+    program = _amqi_program(caps)
+    add(
+        TaskSpec(
+            id="amqi.research.run",
+            name="Run AMQI X research program",
+            description="Advance an AMQI X research program study by study (offline, no model "
+            "provider), saving the cursor after each study.",
+            version="1",
+            capability="amqi",
+            input_schema={"program_id": _f("string", max_length=40)},
+            output_schema={"program_id": _f("string"), "status": _f("string")},
+            permissions=("research_compute",),
+            timeout_s=24 * 3600,
+            retryable=True,
+            idempotent=True,
+            approval_required=False,
+            external_access=(),
+            run=program,
+            poll=program,
+        ),
+        caps.amqi is not None,
     )
     return reg

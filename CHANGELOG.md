@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.12.0 — 2026-12-09
+
+Phase 12: AMQI X, the offline market scientist for Module 11 (see `docs/AMQI_X.md`). It runs on the Phase 08 discovery, Phase 09 intelligence, Phase 10 workflow and Phase 11 data layers. No new Python or Android dependency. No orders, no signals, and no provider is required.
+
+- `research/amqi_x/`:
+  - **Modes:** `full_offline` (default), `local_ai`, `selected_provider` and `hybrid`. A model may only narrate. The narration route is checked against the registry before and after the call, and a verifier flags invented numbers and promotional phrases.
+  - **Research director:** deterministic, scoring novelty, information gain, uncertainty, data availability, feasibility, relevance, independent validation, expected value and cost. Profit-type factors are refused. Every decision is recorded. Programs run as Phase 10 workflows with pause, resume and cancel.
+  - **Engines:**
+    - matrix-profile motifs with descriptive DTW;
+    - a market grammar over Phase 09 events;
+    - market genomes with similarity search;
+    - anomalies in six classes;
+    - a hypothesis lab with 7 deterministic generators and a recorded 12-state lifecycle;
+    - a causal ladder;
+    - cross-market and point-in-time multi-timeframe studies;
+    - NSGA-II and MAP-Elites strategy discovery, which yields candidates only.
+  - **Validation:**
+    - a sealed holdout with an access register and budget;
+    - a BH family of max(batch, effective ledger trials), with repeats recorded and not counted;
+    - event thinning, PBO, DSR and purged CV;
+    - a synthetic-data grade cap.
+  - **Adversarial challenge:** 15 tests on top of the Phase 09 set, each with a full record. A CRITICAL failure rejects and any other failure downgrades. Hypothesis, grammar and motif findings are challenged before they are stored.
+  - **Historical time machine:** a leak check and counterfactuals.
+  - **Synthetic universe:** 14 labelled scenarios, null calibration and a positive control.
+  - **Knowledge library:** 18 record kinds, immutable and SHA-256 verified, with lineage. Rejections are mirrored into Phase 08 negative knowledge, and a known failure is skipped until newer data exists.
+- `/api/v1/amqi` (21 routes). Program controls and saving synthetic series are accepted only from loopback or `THANOS_WORKFLOW_TRUSTED_NETWORKS`.
+- Workflow task `amqi.research.run`, built-in workflow `amqi.program`, typed event `amqi.program.finished`.
+- New settings: `THANOS_AMQI_MODE`, `THANOS_AMQI_PROVIDER`, `THANOS_AMQI_MODEL`, `THANOS_AMQI_MAX_PROGRAMS`, `THANOS_AMQI_MAX_STUDIES`, `THANOS_AMQI_BATCH_SECONDS`.
+- Alembic `0007_amqi`: 7 `amqi_*` tables.
+- Phase 08 backtester: no trade when the ATR is too small to give a stop distance. Before this it divided by zero after flat weekend candles.
+- Android:
+  - `AmqiApi` in `:core:network` and `AmqiApiTest` (6 tests);
+  - Quant Lab section F "AMQI X" with status, policy, opportunities, programs and their controls, the knowledge library, record detail (synthetic and weak grades marked) and calibration;
+  - the `amqi` route now opens that section instead of a pending card.
+- Real-data run:
+  - Binance BTCUSDT/ETHUSDT H1, 2023-01 to 2024-06, and Dukascopy EURUSD M1 for 9 trading days.
+  - The first program exposed four defects, which are fixed and covered by tests (CHECKPOINTS CP-016).
+  - After the fixes, no real-data finding reached `statistically_supported`.
+- Not done: the prompt sections after "15.1 Negative Knowledge Engine" (the prompt was truncated). Narration was not tested against a live provider. Magnitude findings are not adversarially challenged.
+
 ## 0.11.0 — 2026-12-09
 
 Phase 11 quantitative research lab: Module 10 (see `docs/QUANT_LAB.md`). It extends the Phase 08 discovery, Phase 09 intelligence and Phase 10 workflow engines and does not duplicate them. No new Python or Android dependency. No orders, no live prices, no MT5 connection.

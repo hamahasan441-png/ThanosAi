@@ -1,3 +1,4 @@
+Phase 12 adds AMQI X (Module 11). Local pytest: 327 passed, 1 skipped, with PostgreSQL 16. Local Gradle JVM tests and `:app:assembleDebug` passed with Quant Lab section F. Real-data programs on Binance BTCUSDT/ETHUSDT H1 and Dukascopy EURUSD M1 recorded; no real-data finding reached `statistically_supported`. Narration against a live provider NOT RUN. Compose NOT RUN. Phase 13 was not started.
 Phase 11 adds the quantitative research lab (Module 10). Local pytest: 296 passed, 1 skipped, with PostgreSQL 16. Local Gradle JVM tests and `:app:assembleDebug` passed with the Quant Lab sections. Real acquisitions from Binance and Dukascopy recorded. Compose NOT RUN. Phase 12 was not started.
 Phase 10 adds the workflow engine (Module 09). Local pytest: 276 passed, 1 skipped, with real Redis and PostgreSQL 16. Local Gradle JVM tests and `:app:assembleDebug` passed with the Workflows screen. Compose NOT RUN (no Docker daemon). Phase 11 was not started.
 Phase 09 adds chart intelligence and market learning. Local pytest: 231 passed. Local Gradle JVM tests and `:app:assembleDebug` passed with Market Intelligence. One real-data run: BTCUSDT/ETHUSDT H1 from Binance's public archive; XAUUSD/FX NOT RUN (Dukascopy HTTP 429). Postgres not contacted. Phase 10 was not started.
@@ -15,23 +16,24 @@ Phase 02 Android foundation added. Gradle was not run in the authoring environme
 
 # Development status
 
-Current line: Phase 11 quantitative research lab (0.11.0). Module 10 is IMPLEMENTED. No module is VERIFIED.
+Current line: Phase 12 AMQI X (0.12.0). Module 11 is IMPLEMENTED. No module is VERIFIED.
 
 | Area | Status | Evidence |
 | --- | --- | --- |
-| Backend tests | 296 passed, 1 skipped on Python 3.13 after Phase 11, with `THANOS_TEST_POSTGRES_URL` set | `cd backend && pytest -q` |
+| Backend tests | 327 passed, 1 skipped on Python 3.13 after Phase 12, with `THANOS_TEST_POSTGRES_URL` set | `cd backend && pytest -q` |
 | Workflows | Engine, worker, scheduler, events and API tested on SQLite, a real Redis server and PostgreSQL 16. Compose NOT RUN (no Docker daemon). No authentication | `backend/tests/test_phase10*.py`, `docs/WORKFLOW_ENGINE.md` |
 | AI gateway | Implemented, not live-tested | `POST /api/v1/ai/chat` returns 409 without a provider |
 | Agents | Control plane tested. LangGraph is not installed | `backend/tests/test_phase04.py` |
 | Memory | SQL store tested. Qdrant is not installed | `backend/tests/test_phase05.py` |
 | Web research | HTTP read and blocked search tested. No live provider call | `backend/tests/test_phase06.py` |
 | Engineering | Engine, API, and Docker sandbox tested. Model steps scripted; no live provider | `backend/tests/test_phase07.py` |
+| AMQI X | Director, engines, hypothesis lab, causal ladder, evolution, adversarial tests, time machine, synthetic calibration, knowledge store and API tested (`backend/tests/test_phase12.py`, 31 tests). Null calibration passed; real-data programs on BTC/ETH H1 and EURUSD M1. Narration with a live provider NOT RUN. Prompt truncated at 15.1. No authentication | `docs/AMQI_X.md` |
 | Quant lab | Providers, acquisition, quality, lineage, experiments, analytics and API tested (`backend/tests/test_phase11.py`, 20 tests). Real acquisitions: Binance BTCUSDT/ETHUSDT H1, Dukascopy EURUSD M1. No bid/ask or tick source; MT5 import tested on fixtures only. No authentication | `docs/QUANT_LAB.md` |
 | Discovery | Engine, loop, store and API tested on planted and random-walk synthetic data. Real-market run NOT RUN (HTTP 429) | `backend/tests/test_phase08.py` |
 | Chart intelligence | Detectors, ladder, hypotheses, orchestrator, API tested on synthetic data; one real run on BTCUSDT/ETHUSDT H1 (Binance public klines). XAUUSD/FX NOT RUN | `backend/tests/test_phase09.py`, `docs/CHART_INTELLIGENCE.md` |
 | Sandbox | Real Docker run: uid 65534, no network, read-only root | `test_docker_sandbox_isolation_for_real` (skips without Docker) |
-| Android | Local `:app:assembleDebug` and JVM tests (`:domain`, `:data`, `:core:network`) passed with Quant Lab (sections A–E), Market Intelligence and Workflows (Gradle 8.14.3, JDK 17). Phase 11 CI not yet run | Not a device test. |
-| Migrations | Head is `0005_workflows`. Upgrade and downgrade run on SQLite; `0005_workflows` also upgraded and downgraded on local PostgreSQL 16 | `backend/tests/test_migrations.py` |
+| Android | Local `:app:assembleDebug` and JVM tests (`:domain`, `:data`, `:core:network`) passed with Quant Lab (sections A–F, F = AMQI X), Market Intelligence and Workflows (Gradle 8.14.3, JDK 17). Phase 12 CI not yet run | Not a device test. |
+| Migrations | Head is `0007_amqi`. Upgrade and downgrade run on SQLite; `0005_workflows`, `0006_quant` and `0007_amqi` also upgraded and downgraded on local PostgreSQL 16 | `backend/tests/test_migrations.py` |
 | Auth | Absent | `owner_id` is only a partition |
 | MT5 | Denied | `mt5.orders` |
 

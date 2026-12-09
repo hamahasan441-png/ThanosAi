@@ -361,3 +361,110 @@ Phase 01 stops here.
 - Recovery: revert the Phase 11 commit.
   - If `0006_quant` was applied, run `alembic downgrade 0005_workflows` first. It drops only the `quant_*` tables.
   - Raw and dataset files under `THANOS_RESEARCH_DATA_PATH/quant` can be deleted. Datasets registered by Phase 11 stay in the Phase 08 store as ordinary versions.
+
+## CP-016 — Phase 12 AMQI X
+
+- Date: 2026-12-09
+- Parent: `a2f46e8` (squash merge of PR #28).
+- Scope:
+  - `research/amqi_x/` (16 modules);
+  - `backend/app/api/v1/amqi.py` (21 routes) and `backend/app/services/amqi_runtime.py`;
+  - the workflow task `amqi.research.run`, the built-in workflow `amqi.program` and the typed event `amqi.program.finished`;
+  - six `THANOS_AMQI_*` settings;
+  - Alembic `0007_amqi` (7 tables);
+  - Android `AmqiApi` and Quant Lab section F, which the `amqi` route opens;
+  - docs, including `docs/AMQI_X.md`;
+  - a guard in the Phase 08 backtester: no trade when the stop distance is zero.
+- No new Python or Android dependency.
+- The prompt text ends at the heading "15.1 Negative Knowledge Engine". Sections 0–15 were built from what was received. Negative knowledge reuses the Phase 08 table, and nothing after that heading was built.
+- Ruff: `ruff check backend ai scripts research` → `All checks passed!`
+- Repository checks: `secret scan clean`, `module registry ok: 15 modules`, `android structure present (12 paths)`.
+- Backend tests (local, Python 3.13):
+
+  | Command | Result |
+  | --- | --- |
+  | `THANOS_TEST_POSTGRES_URL=postgresql+psycopg://thanos@127.0.0.1:55432/wftest pytest -q` (in `backend/`) | `327 passed, 1 skipped, 1 warning in 136.71s (0:02:16)` |
+  | `tests/test_phase12.py tests/test_migrations.py` with the same URL | `32 passed, 1 warning in 44.84s` |
+
+  The skip is the Phase 07 Docker sandbox test (`docker daemon or sandbox image unavailable`).
+- What the tests show:
+  - **Provider independence:** no provider or gateway import in `research/amqi_x/` (AST check). Every mode leaves research independent of a provider. `local_ai` refuses non-local providers.
+  - **Narration:** refused in `full_offline`, and refused when the registry would route to a different provider. The verifier flags invented numbers.
+  - **Knowledge store:** records are idempotent, immutable and hash-verified. Synthetic records are capped at `experimental`.
+  - **Bookkeeping:** lifecycle transitions are checked and recorded. The trial ledger counts repeats and near-duplicates. The holdout register counts configurations.
+  - **Statistics:** BH with the ledger family; PBO; event thinning; the matrix profile matches brute force.
+  - **Engines:** every engine runs offline on a random walk with no result at `out_of_sample_validated` or above.
+  - **Studies:** the causal ladder and market studies run. Evolution is multi-objective and never promotes.
+  - **Adversarial:** every test is recorded, and duplicate candles are detected.
+  - **Time machine and synthetic data:** the time machine is leak-free, and synthetic series are labelled.
+  - **Calibration:** the null runs find nothing, and the positive control is found.
+  - **Director:** it never scores by profit and deduplicates programs. Programs run, pause and resume.
+  - **API:** a full flow through a Phase 10 worker, a 503 without workflows, and the registry and event type are checked. `0007_amqi` runs upgrade and downgrade on PostgreSQL 16.
+  - **Regressions from the real-data run:**
+    - flat zero-volume bars do not explode the outcomes;
+    - the backtester skips a zero stop distance;
+    - motifs profile a long series;
+    - grammar and motif findings are challenged before they are stored.
+- Real-data run (2026-12-09), through the API and a Phase 10 worker against the real hosts:
+
+  | Data | Result |
+  | --- | --- |
+  | Binance BTCUSDT H1, 2023-01-01 to 2024-07-01 | 13,127 bars, completed |
+  | Binance ETHUSDT H1, same range | 13,127 bars, completed |
+  | Dukascopy EURUSD M1, 2024-03-04 to 2024-03-16 | `partial` on the first try: day 2024-03-04 failed `ConnectTimeout` four times, so nothing was registered. `resume` completed it with 17,280 bars, `accepted_with_warnings` 91.43 |
+
+  **First program, before the fixes below.**
+
+  - On BTC/ETH: 18 of 18 studies in 56 s. The best grade was `preliminary`.
+  - On EURUSD M1 it exposed four defects:
+    1. `motifs` and `anomalies` failed with "8801 windows exceeds the 8000 limit".
+    2. A signed outcome had a validation edge of −5.96e88 ATR. Wilder's ATR decays to about 1e-90 over flat weekend candles.
+    3. The Phase 08 backtester divided by a zero stop distance for the same reason.
+    4. Grammar sequences reached `walk_forward_validated` (3) and `out_of_sample_validated` (1) on the absolute-move outcome. Those grades came without an adversarial challenge, because only the hypothesis lab challenged findings.
+
+  **Fixes.**
+
+  - Matrix profiles cover the most recent 8000 windows.
+  - Inactive bars (no range, no volume) are never events and are excluded from the magnitude baseline.
+  - Signed outcomes are undefined below an ATR floor.
+  - The magnitude baseline is per volatility state and UTC hour for intraday data.
+  - The backtester skips a zero stop distance.
+  - Grammar and motif findings whose signed outcome reaches `statistically_supported` are challenged before they are stored.
+
+  **Attribution.** This was measured on the stored EURUSD data, with only the grammar engine re-run. The inactive-bar exclusion alone removes the high grades. Without it: 6 `walk_forward_validated`, 1 `out_of_sample_validated`, 3 `preliminary`. With it: none above `preliminary`. The hour cell moves `preliminary` from 10 to 6. These were artefacts of 3,062 flat weekend bars (17.7% of the series), not market structure.
+
+  **Second program, after the fixes, on the same three datasets with an empty knowledge store.**
+
+  - 26 of 26 studies in 69 s. Both workflow executions ended `completed`, with 2 `amqi.program.finished` events.
+  - The policy was `full_offline`, with `core_requires_provider: false`. No provider was configured.
+  - Library:
+
+    | Kind | Grades |
+    | --- | --- |
+    | hypothesis | 162 inconclusive, 17 requires_more_data, 6 preliminary |
+    | grammar_sequence | 110 inconclusive, 10 preliminary |
+    | motif | 23 inconclusive, 9 requires_more_data, 4 preliminary |
+    | anomaly | 2 preliminary, 1 inconclusive |
+    | strategy_candidate | 9 inconclusive |
+    | finding | 8 requires_more_data, 6 inconclusive |
+
+    It also holds descriptive records: 3 genome, 3 regime, 3 causal and 2 cross_market.
+  - **No record on real data reached `statistically_supported` or above, so no adversarial challenge was triggered.**
+  - The trial ledger holds 705 distinct trials, 439 of them effective.
+  - The null calibration with the same code passed: 992 tests, 0 false out-of-sample findings, supported share 0.000, positive control detected in 18 of 60 hypotheses.
+  - The time machine at BTCUSDT bar 9000 was leak-free.
+- Gradle 8.14.3, JDK 17, local and offline:
+
+  | Command | Result |
+  | --- | --- |
+  | `gradle :domain:test :core:network:test :app:assembleDebug` | BUILD SUCCESSFUL; `:domain` 2 tests, `:core:network` 33 tests, 0 failures (`AmqiApiTest` 6); debug APK 11,531,184 bytes |
+
+  Not a device test.
+- NOT RUN:
+  - `docker compose` (no Docker daemon);
+  - CI, which had not run on this commit at the time of writing;
+  - narration through a real provider, because no provider key or local model exists here. Only refusals and route checks are tested;
+  - the prompt sections after 15.1, because they were not received.
+- Recovery: revert the Phase 12 commit.
+  - If `0007_amqi` was applied, run `alembic downgrade 0006_quant` first. It drops only the `amqi_*` tables.
+  - Rejections that AMQI X mirrored into the Phase 08 negative-knowledge table carry the tag `amqi_x`. They stay after a downgrade, as ordinary negative records.

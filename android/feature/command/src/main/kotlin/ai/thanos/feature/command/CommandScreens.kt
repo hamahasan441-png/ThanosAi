@@ -80,9 +80,9 @@ private val sections = mapOf(
     ),
     "amqi" to PendingSection(
         title = "AMQI X",
-        purpose = "Dedicated liquidity, structure, and sentiment reports.",
-        status = "Boundaries only",
-        missing = "No sweep detector and no fabricated sentiment.",
+        purpose = "Offline research director, graded knowledge library, null calibration.",
+        status = "Served by the AMQI X section of QuantLabScreen",
+        missing = "This pending card is not the AMQI route. No sentiment and no orders.",
     ),
     "system" to PendingSection(
         title = "System Center",

@@ -1,8 +1,20 @@
 # Next actions
 
-Phase 11 quantitative research lab (0.11.0) is on this branch. Do not start Phase 12 until the user sends that prompt.
+Phase 12 AMQI X (0.12.0) is on this branch. Do not start Phase 13 until the user sends that prompt.
 
-Phase 11 follow-ups:
+Phase 12 follow-ups:
+
+- Confirm CI on the Phase 12 commit:
+  - `backend-tests` (`tests/test_phase12.py`; the Postgres test skips without `THANOS_TEST_POSTGRES_URL`);
+  - `android-jvm` with `AmqiApiTest`;
+  - `android-assemble` with Quant Lab section F.
+- Apply `0007_amqi` with `alembic upgrade head` on the deployment Postgres.
+- Ask the user for the text of Prompt 12 after "15.1 Negative Knowledge Engine". It was truncated. Build those sections only from that text.
+- Extend the adversarial challenge to direction-free (magnitude) outcomes. Until then they cannot reach `robust_under_adversarial_testing`.
+- Re-test the EURUSD M1 grammar findings in CHECKPOINTS CP-016 on a longer and later Dukascopy window before reading anything into them. Run a null calibration on M1-like synthetic data with session seasonality.
+- Do not expose `/api/v1/amqi` beyond a trusted network until Module 13. Do not promote a strategy candidate to paper or live trading.
+
+Phase 11 follow-ups (still open unless noted):
 
 - Confirm CI on the Phase 11 commit:
   - `backend-tests` (`tests/test_phase11.py`; the Postgres test skips without `THANOS_TEST_POSTGRES_URL`);

@@ -149,6 +149,10 @@ class Simulator:
         entry = o + spread + self.costs.slippage if direction == 1 else o - self.costs.slippage
         stop = entry - direction * self.stop_atr * a
         target = entry + direction * self.target_atr * a
+        if not abs(entry - stop) > 0:
+            # An ATR too small to move the price (e.g. after flat weekend bars)
+            # gives no stop distance and no defined size: no trade.
+            return
         equity = self.cash
         size = equity * self.risk / abs(entry - stop)
         commission = abs(entry * size) * self.costs.commission_rate

@@ -1,5 +1,43 @@
 # Development journal
 
+## 2026-12-09 — Phase 12 AMQI X
+
+Continued on `ccr-f4dff11e-himdw7` from `a2f46e8` (PR #28 squash merge). The prompt text ends at the heading "15.1 Negative Knowledge Engine". Sections 0–15 were built; nothing after that heading was.
+
+The audit found:
+
+- Module 11 was DESIGNED, with only `BOUNDARIES.md` in `research/amqi_x/`;
+- the Phase 08 discovery engine, Phase 09 detectors and ladder, Phase 10 workflows and Phase 11 acquisition were all reusable.
+
+AMQI X adds no store, backtester, detector set, queue or gateway of its own. What was built is in `docs/AMQI_X.md`.
+
+Design choices:
+
+- **The provider is optional everywhere.** The core imports neither a provider nor the gateway (enforced by an AST test). Narration goes through the Module 02 registry with a route check before and after the call, and its output is checked against the record's numbers.
+- **One evaluator for every engine** (`study.evaluate`):
+  - training-split discovery, then the Phase 09 ladder on validation and test;
+  - a sealed, registered holdout;
+  - a BH family that grows with the ledger, so repeating work can only make the correction stricter.
+- **Calibration is a gate, not a claim.** Null scenarios must produce no out-of-sample finding, and an AR(1) positive control must be found.
+
+Defects the null calibration found while building:
+
+- Overlapping forward windows inflated p-values. Events are now thinned to one per horizon.
+- An ATR-scaled magnitude target made any event after a wide bar look "quiet" on a random walk. It is now scaled by one training constant and centred on the volatility-state mean.
+- A positive control of phi 0.15 was underpowered. It is now phi 0.3 at horizon 1.
+- The anomaly scorer failed on a zero-MAD feature.
+- A zero time budget made no progress.
+
+The real-data run then found four more. Two came from Dukascopy's flat weekend candles:
+
+- motif profiles over 8000 windows failed;
+- Wilder's ATR decayed to ~1e-90, which gave a −6e88 signed edge and a division by zero in the Phase 08 backtester;
+- grammar findings on EURUSD M1 reached `walk_forward_validated` with no adversarial challenge.
+
+Excluding inactive bars removed those grades. A controlled re-run showed it was the flat bars, not session timing. Grammar and motif findings are now challenged before they are stored.
+
+On the same three datasets the second program produced no finding at `statistically_supported` or above. The null calibration with that code still passed. The fixes came after seeing data, and `KNOWN_ISSUES.md` says so.
+
 ## 2026-12-09 — Phase 11 quantitative research lab
 
 Continued on `ccr-f4dff11e-himdw7` from `df3c287` (PR #27 squash merge).
