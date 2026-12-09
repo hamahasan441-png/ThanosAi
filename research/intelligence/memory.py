@@ -694,6 +694,17 @@ class IntelligenceStore(ResearchStore):
             s.commit()
             return self._job(row), True
 
+    def completed_job(self, kind: str, config: dict[str, Any]) -> dict[str, Any] | None:
+        ch = _hash({"kind": kind, "config": config})
+        with Session(self.engine) as s:
+            r = s.scalars(
+                select(JobRow)
+                .where(JobRow.config_hash == ch, JobRow.status == "completed")
+                .order_by(JobRow.updated_at.desc())
+                .limit(1)
+            ).first()
+            return None if r is None else self._job(r)
+
     def job(self, job_id: str) -> dict[str, Any] | None:
         with Session(self.engine) as s:
             r = s.get(JobRow, job_id)
