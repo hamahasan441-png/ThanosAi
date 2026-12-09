@@ -69,7 +69,8 @@ def _guard() -> Iterator[None]:
     except GovernanceDenied as exc:
         raise AppError(exc.code, exc.message, 403) from None
     except RecoveryRefused as exc:
-        raise AppError(exc.code, str(exc), 429 if exc.code == "rate_bounded" else 409) from None
+        status = {"rate_bounded": 429, "unknown_action": 404}.get(exc.code, 409)
+        raise AppError(exc.code, str(exc), status) from None
     except BackupError as exc:
         raise AppError(exc.code, str(exc), 503 if exc.code == "not_configured" else 409) from None
     except BridgeRefused as exc:
