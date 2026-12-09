@@ -18,11 +18,23 @@ the protocol is tested with signed messages built by the tests.
 - **Who sends.** The EA sends `POST /api/v1/trading/mt5/bridge` with a JSON body, using
   MQL5 `WebRequest`. The terminal must list the backend origin under
   *Tools > Options > Expert Advisors > Allow WebRequest*.
-- **Signature header.** `X-Thanos-Signature` carries the lowercase hex of
-  HMAC-SHA256(secret, raw body bytes).
-- **The secret.** The secret is `THANOS_MT5_BRIDGE_SECRET`, at least 16 characters.
-  - It is never returned by the API and never logged.
-  - Without it the bridge reports `not_configured` and refuses every message.
+- **Signature v2 (Phase 14, the default).**
+  - Header: `X-Thanos-Signature: v2 kid=<key id>,ts=<unix seconds>,nonce=<16-64 chars>,sig=<hex>`.
+  - `sig` is HMAC-SHA256(key secret, `"v2\n" + kid + "\n" + ts + "\n" + nonce + "\n" + sha256_hex(raw body)`).
+- **Keys** are issued per terminal by `POST /api/v1/security/mt5/keys`, which needs `trading:mt5_admin` (administrator or owner).
+  - The secret is shown once, then stored encrypted with `THANOS_SECRET_KEYS`.
+  - Each key is bound to one `terminal_id`, expires, and can be revoked (`POST /api/v1/security/mt5/keys/{kid}/revoke`).
+- **Refusals.** A message is refused when:
+  - `ts` is outside `THANOS_MT5_SIGNATURE_WINDOW_SECONDS` (default 120);
+  - the nonce was already used with that key;
+  - the key is revoked or expired;
+  - the envelope's `terminal_id` is not the key's terminal (`terminal_mismatch`).
+
+  Each refusal is a security event, and replays and repeated bad signatures open incidents (`docs/PHASE14_INCIDENT_RESPONSE.md`).
+- **EA inputs.** The EA takes `InpKeyId` and `InpSecret`. The secret is never printed.
+- **Legacy v1.** The Phase 13 scheme (the lowercase hex of HMAC-SHA256(`THANOS_MT5_BRIDGE_SECRET`, raw body)) is refused unless `THANOS_MT5_LEGACY_V1=true`, which production refuses at startup.
+  - The secret is never returned by the API and never logged.
+  - With neither v2 keys nor an enabled v1 secret, the bridge refuses every message.
 - **Keep it local.** Keep the backend on loopback or a trusted LAN. Do not expose the
   bridge route or the terminal to the public internet.
 - **Ports (unverified).** Some MT5 builds may refuse `WebRequest` to ports other than

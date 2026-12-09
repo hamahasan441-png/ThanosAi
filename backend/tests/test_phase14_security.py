@@ -378,7 +378,7 @@ def test_settings_fail_closed_in_production() -> None:
         Settings(secret_keys="k1:notbase64!!")
     ok = Settings(**base, auth_mode="enforced", secret_keys=KEY, cors_origins="https://a.example")
     assert ok.auth_mode == "enforced" and KEY not in repr(ok)
-    assert Settings(_env_file=None).model_fields["auth_mode"].default == "enforced"
+    assert Settings.model_fields["auth_mode"].default == "enforced"
     with pytest.raises(ValueError, match="hard-disabled"):
         Settings(live_trading_enabled=True)
 

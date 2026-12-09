@@ -17,6 +17,7 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.errors import AppError
+from app.security.enforcement import acting_identity
 from app.services.discovery_runtime import DiscoveryRuntime
 from research.discovery import adversarial, causal, chart, discovery, portfolio, visual
 from research.discovery.backtest import Costs, Simulator
@@ -523,7 +524,7 @@ def promote(version_id: str, body: PromoteIn, request: Request) -> dict[str, obj
     rt = _rt(request)
     with _guard():
         rt.store.strategy(version_id)
-        status_ = rt.store.promote(version_id, body.target, body.approver)
+        status_ = rt.store.promote(version_id, body.target, acting_identity(request, body.approver))
     return {
         "version_id": version_id,
         "status": status_,

@@ -282,3 +282,37 @@ def test_recovery_and_backup_api(tmp_path: Path) -> None:
     health = c.get("/api/v1/recovery/health", headers=env.h("operator"))
     assert health.status_code == 200
     assert time.time() - st["backups"][0]["created_at"] < 600
+
+
+def test_runtime_backups_include_trading_records_and_dataset_metadata(tmp_path: Path) -> None:
+    from types import SimpleNamespace
+
+    from app.security.runtime import _backup_sources
+    from research.quant.store import QuantStore
+    from research.trading.store import TradingStore
+
+    svc = _backups(tmp_path)
+    svc.sources.clear()
+    trading = TradingStore(f"sqlite:///{tmp_path / 'trading.db'}")
+    trading.journal("risk.profile", "p1", {"max_positions": 1}, "owner")
+    trading.journal("kill.engage", "global", {"reason": "drill"}, "owner")
+    quant = QuantStore(f"sqlite:///{tmp_path / 'quant.db'}")
+    rt = SimpleNamespace(backups=svc)
+    state = SimpleNamespace(
+        trading=SimpleNamespace(store=trading), quant=SimpleNamespace(store=quant)
+    )
+    _backup_sources(rt, state)  # type: ignore[arg-type]
+    trading_md = svc.sources["trading"][1]
+    assert "trading_journal" in trading_md.tables and "trading_packages" in trading_md.tables
+    assert "trading_mt5_messages" not in trading_md.tables  # raw telemetry is not backed up
+    assert set(svc.sources["datasets"][1].tables) == {
+        "quant_instrument_versions",
+        "quant_dataset_provenance",
+        "quant_quality_assessments",
+    }
+    out = svc.create("owner")
+    assert out["status"] == "verified", out
+    tested = svc.restore_test(out["id"])
+    assert tested["status"] == "restore_tested", tested
+    manifest = svc._load(out["id"])[0]
+    assert manifest["tables"]["trading.trading_journal"]["rows"] == 2

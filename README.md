@@ -54,6 +54,22 @@ Phase 12 adds AMQI X, an offline market scientist (`research/amqi_x/`, `/api/v1/
 
 No model provider is needed. In the default `full_offline` mode, narration is off.
 
+Phase 13 adds paper trading, risk controls, the eligibility ladder and a read-only MT5 bridge (`research/trading/`, `/api/v1/trading`, `docs/TRADING.md`). Live trading stays hard-disabled.
+
+Phase 14 adds zero-trust security and governance (`backend/app/security/`, `docs/PHASE14_SECURITY_ARCHITECTURE.md`):
+
+- authentication and a permission check on every route;
+- users, sessions, TOTP MFA, scoped service tokens and five roles;
+- a hash-chained audit trail and incidents;
+- agent governance with kill switches and budgets;
+- trading governance before every paper action;
+- MT5 signature v2 with per-terminal keys;
+- a recovery registry of bounded self-healing actions;
+- encrypted backups with restore tests;
+- the Android Security & Governance Center.
+
+After deploying, create the first owner inside the backend container with `python -m app.security.cli bootstrap-owner --username <name>`. The password is read from the terminal. Then sign in with `POST /api/v1/identity/login`.
+
 ## Local backend
 
 ```bash
@@ -71,7 +87,7 @@ Phase 01 validation on Python 3.10.22: `pytest -q` reported `29 passed, 2 warnin
 
 ## Docker
 
-Docker was not installed in the environment that produced this commit, so Compose was not rendered here. The file is `infrastructure/docker/compose.yaml`. GitHub Actions job `compose-config` renders it.
+Compose was rendered with `docker compose config` during Phase 14. No image was built there, because that environment had no Docker daemon. The file is `infrastructure/docker/compose.yaml`. GitHub Actions job `compose-config` renders it.
 
 ```bash
 docker compose --env-file .env.example -f infrastructure/docker/compose.yaml up --build
@@ -85,4 +101,4 @@ The project is `android/`. JVM modules are `:domain` and `:core:network`. The UI
 
 ## Next phase
 
-Stop after Phase 01. The next prompt is `PROMPT 02/15 — ANDROID APPLICATION FOUNDATION`. Read `AGENTS.md` and `NEXT_ACTIONS.md` before changing the repository.
+Phase 14 is the current line. Phase 15 starts only when its prompt is sent. Read `AGENTS.md` and `NEXT_ACTIONS.md` before changing the repository.

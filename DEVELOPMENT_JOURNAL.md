@@ -1,5 +1,50 @@
 # Development journal
 
+## 2026-12-09 — Phase 14 security, governance and self-healing
+
+Continued on `ccr-f4dff11e-himdw7` from `main` at `60252d5` (Phase 13 merged as PR #30). The audit before the work found:
+
+- 270 routes, 125 of them mutations, and no authentication. Thirty mutations were limited by network address only; the rest had no check at all.
+- A single shared MT5 HMAC secret with no key id, timestamp or nonce.
+- Static agent permissions, with nothing re-checked at claim time.
+- 11 Android OkHttp clients without an auth header.
+
+The plan is in `docs/PHASE14_IMPLEMENTATION_PLAN.md`.
+
+Built one security package and one migration, then bound every route to an explicit policy, with a test that fails on a missing one. The earlier phases' tests run with `THANOS_AUTH_MODE=disabled`: they check behaviour. The Phase 14 tests check access control in enforced mode on every route.
+
+Defects found by the new tests and fixed in the same change:
+
+- The MT5 bridge principal skipped the network check.
+- One-time secrets were stored in plaintext in idempotency records. They are now withheld, and a replay of one answers 409.
+- An unhandled handler error left its idempotency key held.
+- A chunked oversize body answered 400 instead of 413.
+- A tampered agent policy row fell back to the wider declared policy. It now fails closed.
+- An unknown backup id answered 200 with `failed`. It now answers 404.
+
+Two more gaps were found while writing the documentation:
+
+- Production backups did not include the trading tables, which the backup docstring promised. They are now wired in, with a test.
+- Workflow approvals still recorded the free-text name from the body under a signed-in user. They are now recorded under the authenticated identity, and so are discovery promotion and pattern review.
+
+Verified here:
+
+- the full backend suite with PostgreSQL 16;
+- ruff, bandit (5 pre-existing sandbox findings, recorded in a baseline), pip-audit (no known vulnerabilities), the secret scan and the module registry;
+- `docker compose config`;
+- Gradle JVM tests and `:app:assembleDebug`.
+
+Not verified:
+
+- the release APK (offline cache);
+- a device;
+- a Docker image build;
+- a real MT5 terminal;
+- a real PostgreSQL restore drill;
+- an external notifier.
+
+Phase 15 was not started.
+
 ## 2026-12-09 — Phase 13 trading, MT5 bridge and paper trading
 
 Continued on `ccr-f4dff11e-himdw7` from `0735e55` (0.12.1). PR #29 was squash-merged as `87090a6` before 0.12.1 was pushed, so 0.12.1 is not on main yet and goes into the same PR as Phase 13. The prompt text ends in §13 at "Keep external network access disabled unless a future se". Its context said Phase 12 has 21 AMQI routes; after 0.12.1 there are 24.

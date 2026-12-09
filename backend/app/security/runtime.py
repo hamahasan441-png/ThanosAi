@@ -333,6 +333,7 @@ def register_runtime_actions(rt: SecurityRuntime, state: Any) -> None:
                 lambda: stuck_report(engine),
             )
         )
+    _backup_sources(rt, state)
     tr = getattr(state, "trading", None)
     if tr is not None:
 
@@ -376,3 +377,41 @@ def register_runtime_actions(rt: SecurityRuntime, state: Any) -> None:
             reset_breakers,
         )
     )
+
+
+# Trading records and dataset metadata (not bars, not raw MT5 telemetry) join
+# the security tables in each encrypted backup.
+_TRADING_SKIP = {"trading_mt5_messages"}
+_QUANT_METADATA = (
+    "quant_instrument_versions",
+    "quant_dataset_provenance",
+    "quant_quality_assessments",
+)
+
+
+def _backup_sources(rt: SecurityRuntime, state: Any) -> None:
+    if rt.backups is None:
+        return
+    from sqlalchemy import MetaData
+
+    tr = getattr(state, "trading", None)
+    if tr is not None:
+        md = MetaData()
+        for t in _trading_tables():
+            if t.name not in _TRADING_SKIP:
+                t.to_metadata(md)
+        rt.backups.sources["trading"] = (tr.store.engine, md)
+    qt = getattr(state, "quant", None)
+    if qt is not None:
+        from research.quant.store import QuantBase
+
+        md = MetaData()
+        for name in _QUANT_METADATA:
+            QuantBase.metadata.tables[name].to_metadata(md)
+        rt.backups.sources["datasets"] = (qt.store.engine, md)
+
+
+def _trading_tables() -> list[Any]:
+    from research.trading.store import TradingBase
+
+    return list(TradingBase.metadata.sorted_tables)

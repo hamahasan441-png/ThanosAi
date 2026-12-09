@@ -43,8 +43,18 @@ services:
       THANOS_REDIS_URL: redis://redis:6379/0
       THANOS_LIVE_TRADING_ENABLED: "false"
       # Approvals are accepted from loopback only unless this is set to the
-      # network your operator client connects from (no auth until Module 13).
+      # network your operator client connects from.
       THANOS_WORKFLOW_TRUSTED_NETWORKS: ${THANOS_WORKFLOW_TRUSTED_NETWORKS:-}
+      # Phase 14: every route except /health and /ready needs a session or a
+      # service token. Create the first owner with
+      # `python -m app.security.cli bootstrap-owner` inside this container.
+      THANOS_AUTH_MODE: ${THANOS_AUTH_MODE:-enforced}
+      THANOS_SECRET_KEYS: ${THANOS_SECRET_KEYS:-}
+      THANOS_CORS_ORIGINS: ${THANOS_CORS_ORIGINS:-}
+      THANOS_BACKUP_PATH: /var/lib/thanos/backups
+      THANOS_BACKUP_KEEP: ${THANOS_BACKUP_KEEP:-7}
+    volumes:
+      - thanos_backups:/var/lib/thanos/backups
     ports:
       - "8000:8000"
     depends_on:
@@ -70,6 +80,7 @@ services:
       THANOS_LIVE_TRADING_ENABLED: "false"
       THANOS_SANDBOX_RUNTIME: disabled
       THANOS_WORKFLOW_CONCURRENCY: "4"
+      THANOS_SECRET_KEYS: ${THANOS_SECRET_KEYS:-}
     depends_on:
       postgres:
         condition: service_healthy
@@ -85,3 +96,4 @@ services:
 volumes:
   thanos_pg:
   thanos_redis:
+  thanos_backups:

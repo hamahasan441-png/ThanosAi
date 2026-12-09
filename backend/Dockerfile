@@ -17,6 +17,10 @@ COPY ai /app/ai
 COPY research /app/research
 
 RUN pip install --no-cache-dir .
+# Encrypted backups (THANOS_BACKUP_PATH). Owned by the runtime user, mode 0700.
+RUN mkdir -p /var/lib/thanos/backups \
+    && chown -R thanos:thanos /var/lib/thanos \
+    && chmod 0700 /var/lib/thanos/backups
 
 USER thanos
 EXPOSE 8000

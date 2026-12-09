@@ -19,6 +19,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.errors import AppError
+from app.security.enforcement import acting_identity
 from app.services.discovery_runtime import DiscoveryRuntime
 from research.discovery.bars import TIMEFRAMES, BarsError
 from research.discovery.data_quality import DataRejected
@@ -465,7 +466,9 @@ def pattern_view(pattern_key: str, body: PatternViewIn, request: Request) -> dic
 def pattern_review(pattern_key: str, body: ReviewIn, request: Request) -> dict[str, object]:
     rt = _rt(request)
     with _guard():
-        aid = interface.request_review(rt.store, pattern_key, body.actor, body.reason)
+        aid = interface.request_review(
+            rt.store, pattern_key, acting_identity(request, body.actor), body.reason
+        )
     return {
         "approval_id": aid,
         "decision": interface.APPROVAL,

@@ -508,3 +508,33 @@ def test_bridge_v2_signature_replay_staleness_revocation_and_binding(env: Env) -
         "/api/v1/trading/mt5/bridge", content=body, headers={"X-Thanos-Signature": hdr}
     )
     assert res.status_code == 403 and _code(res) == "untrusted_client"
+
+
+def test_workflow_decisions_are_recorded_under_the_authenticated_identity() -> None:
+    from types import SimpleNamespace
+
+    from app.api.v1.workflows import _decider
+    from app.core.errors import AppError
+    from app.security.rbac import Principal
+
+    settings = SimpleNamespace(workflow_trusted_networks="")
+    app = SimpleNamespace(state=SimpleNamespace(settings=settings))
+
+    def req(principal: Any, host: str) -> Any:
+        return SimpleNamespace(
+            state=SimpleNamespace(principal=principal), client=SimpleNamespace(host=host), app=app
+        )
+
+    user = Principal("user:u1", "user", "operator", frozenset({"workflow:approve"}), name="op")
+    # Authenticated: the identity is recorded, not the name in the body, from any address.
+    assert _decider(req(user, "203.0.113.9"), "mallory") == "user:u1"
+    # Local development without authentication: labelled, loopback only.
+    dev = Principal("insecure_dev", "insecure_dev", None, frozenset(), name="dev")
+    assert _decider(req(dev, "127.0.0.1"), "bob") == "unauthenticated:bob@127.0.0.1"
+    with pytest.raises(AppError):
+        _decider(req(dev, "203.0.113.9"), "bob")
+    # Discovery promotion and pattern review use the same rule.
+    from app.security.enforcement import acting_identity
+
+    assert acting_identity(req(user, "203.0.113.9"), "mallory") == "user:u1"
+    assert acting_identity(req(dev, "127.0.0.1"), "bob") == "unauthenticated:bob"

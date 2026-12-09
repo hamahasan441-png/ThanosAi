@@ -489,3 +489,13 @@ async def _plain(send: Any, status: int, body: dict) -> None:
 
 def json_error(status: int, code: str, message: str) -> JSONResponse:
     return JSONResponse(status_code=status, content={"error": {"code": code, "message": message}})
+
+
+def acting_identity(request: Any, claimed: str) -> str:
+    """The identity to record for a decision. An authenticated user or
+    service is recorded as itself, whatever name the body carries; without
+    authentication (local development) the claimed name is kept, labelled."""
+    principal = getattr(request.state, "principal", None)
+    if principal is not None and principal.kind in ("user", "service"):
+        return str(principal.id)
+    return f"unauthenticated:{claimed}"
