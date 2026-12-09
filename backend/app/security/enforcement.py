@@ -28,6 +28,7 @@ from sqlalchemy.exc import IntegrityError
 from app.core.errors import AppError
 from app.security.crypto import sha256_hex
 from app.security.rbac import ANONYMOUS, PERMISSIONS, Denied, Principal, authorize
+from app.security.redaction import contains_secret
 from app.security.route_policy import R, lookup
 from app.security.store import SecIdempotency
 
@@ -43,6 +44,21 @@ INSECURE_DEV = Principal(
 )
 BRIDGE = Principal("bridge", "bridge", None, frozenset(), name="MT5 bridge (HMAC)")
 MAX_STORED_RESPONSE = 256 * 1024
+
+
+# Responses that show a secret once. Their idempotency record keeps the status
+# but never the body, so a replay cannot show the secret a second time and the
+# secret is never at rest in sec_idempotency.
+ONE_TIME_SECRET_ROUTES = frozenset(
+    {
+        ("POST", "/identity/service-tokens"),
+        ("POST", "/security/mt5/keys"),
+        ("POST", "/identity/mfa/enroll"),
+        ("POST", "/identity/mfa/confirm"),
+        ("POST", "/identity/login"),
+    }
+)
+WITHHELD = "__thanos_withheld__"
 
 
 class IdempotentReplay(Exception):
@@ -232,6 +248,13 @@ async def _idempotency(request: Request, rt: Any, principal: Principal) -> None:
                 raise AppError(
                     "idempotency_in_progress", "the first request with this key is running", 409
                 ) from None
+            if row.response == WITHHELD:
+                raise AppError(
+                    "idempotency_secret_withheld",
+                    f"the first request finished with status {row.status_code}; its response "
+                    "held a one-time secret that is not stored and cannot be shown again",
+                    409,
+                ) from None
             raise IdempotentReplay(row.status_code, row.response) from None
     request.state.idempotency_record = rid
 
@@ -310,6 +333,44 @@ class SecurityMiddleware:
                     {"error": {"code": "too_large", "message": f"request body over {limit} bytes"}},
                 )
                 return
+        elif scope["method"] in ("POST", "PUT", "PATCH", "DELETE"):
+            # No Content-Length (chunked): read up to the limit here, because an
+            # error raised while FastAPI reads the body would become a 400.
+            chunks: list[bytes] = []
+            total = 0
+            while True:
+                msg = await receive()
+                if msg["type"] != "http.request":
+                    return  # the client went away
+                chunk = msg.get("body", b"")
+                total += len(chunk)
+                if total > limit:
+                    await _plain(
+                        send,
+                        413,
+                        {
+                            "error": {
+                                "code": "too_large",
+                                "message": f"request body over {limit} bytes",
+                            }
+                        },
+                    )
+                    return
+                chunks.append(chunk)
+                if not msg.get("more_body", False):
+                    break
+            buffered = b"".join(chunks)
+            original = receive
+            delivered = False
+
+            async def replay_receive() -> dict:
+                nonlocal delivered
+                if not delivered:
+                    delivered = True
+                    return {"type": "http.request", "body": buffered, "more_body": False}
+                return await original()
+
+            receive = replay_receive
         seen = 0
 
         async def limited_receive() -> dict:
@@ -370,6 +431,10 @@ class SecurityMiddleware:
                 )
             self._finish(rt, scope, state, 413, captured)
             return
+        except BaseException:
+            # An unhandled error still releases the idempotency key and is audited.
+            self._finish(rt, scope, state, 500, captured)
+            raise
         self._finish(rt, scope, state, captured["status"], captured)
 
     def _finish(self, rt: Any, scope: dict, state: dict, status: int, captured: dict) -> None:
@@ -383,7 +448,12 @@ class SecurityMiddleware:
                             s.delete(row)  # not replayable: a retry runs again
                         else:
                             row.status_code = status
-                            row.response = b"".join(captured["body"]).decode("utf-8", "replace")
+                            text = b"".join(captured["body"]).decode("utf-8", "replace")
+                            route = scope.get("route")
+                            key = (scope["method"], getattr(route, "path", ""))
+                            if key in ONE_TIME_SECRET_ROUTES or contains_secret(text):
+                                text = WITHHELD
+                            row.response = text
             except Exception:
                 log.exception("idempotency record %s not stored", rec[:12])
         pol = state.get("policy")
