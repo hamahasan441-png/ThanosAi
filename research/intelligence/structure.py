@@ -227,13 +227,15 @@ def range_events(bars: Bars, p: StructureParams) -> list[EventRecord]:
             up = c > rng_hi
             level = rng_hi if up else rng_lo
             end = j + p.confirm_bars
-            if end >= n:
-                break
             back = None
-            for m in range(j + 1, end + 1):
+            # A close back inside the range is knowable at that bar, even if
+            # the full confirmation window has not elapsed yet.
+            for m in range(j + 1, min(end, n - 1) + 1):
                 if (bars.close[m] < level) if up else (bars.close[m] > level):
                     back = m
                     break
+            if back is None and end >= n:
+                break  # still pending at the end of the data
             ctx = {"range_high": rng_hi, "range_low": rng_lo, "break_index": j}
             if back is None:
                 name = "breakout_bull" if up else "breakout_bear"

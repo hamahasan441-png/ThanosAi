@@ -196,7 +196,6 @@ def interactions(
     a = atr(bars)
     n = len(bars)
     out: list[EventRecord] = []
-    window = max(r.reject_within, r.accept_closes)
     by_confirm: dict[int, list[Level]] = {}
     for lv in lvls:
         by_confirm.setdefault(lv.confirm, []).append(lv)
@@ -215,9 +214,7 @@ def interactions(
             if pen < r.min_penetration_atr:
                 still.append(lv)  # a touch, not a breach; the level stays live
                 continue
-            if j + window >= n:
-                continue  # cannot classify yet: pending, never emitted
-            ev = _classify(bars, a, lv, j, float(pen), r)
+            ev = _classify(bars, a, lv, j, float(pen), r)  # [] while still pending
             out.extend(ev)
         active = still + by_confirm.get(j, [])
     return out
@@ -240,7 +237,8 @@ def _classify(
         "penetration_atr": round(pen, 4),
     }
     closes = bars.close
-    accepted = all(beyond(closes[m]) for m in range(j, j + r.accept_closes))
+    accept_end = j + r.accept_closes - 1
+    accepted = accept_end < n and all(beyond(closes[m]) for m in range(j, accept_end + 1))
     events: list[EventRecord] = []
 
     def make(name: str, c: int, d: int, extra: dict[str, Any]) -> EventRecord:
@@ -270,9 +268,13 @@ def _classify(
                 events.append(make("breakout_trap", m, -breach_dir, {"acceptance": "reclaimed"}))
                 break
         return events
-    back = next((m for m in range(j, j + r.reject_within) if not beyond(closes[m])), None)
+    # Only bars that exist are read: a close back across the level is final
+    # when it happens, even if later bars are not available yet.
+    back = next((m for m in range(j, min(j + r.reject_within, n)) if not beyond(closes[m])), None)
     if back is None:
         c = j + max(r.reject_within, r.accept_closes) - 1
+        if c >= n or accept_end >= n:
+            return []  # pending: not decidable with the data available
         return [make("breach_undetermined", c, 0, {"acceptance": "undetermined"})]
     name = "liquidity_sweep" if pen <= r.max_penetration_atr else "deep_breach_rejected"
     sweep = make(name, back, -breach_dir, {"acceptance": "rejected"})
