@@ -72,7 +72,8 @@ def _guard() -> Iterator[None]:
         status = {"rate_bounded": 429, "unknown_action": 404}.get(exc.code, 409)
         raise AppError(exc.code, str(exc), status) from None
     except BackupError as exc:
-        raise AppError(exc.code, str(exc), 503 if exc.code == "not_configured" else 409) from None
+        status = {"not_configured": 503, "not_found": 404}.get(exc.code, 409)
+        raise AppError(exc.code, str(exc), status) from None
     except BridgeRefused as exc:
         raise AppError(
             exc.code, str(exc), 503 if exc.code == "bridge_not_configured" else 422

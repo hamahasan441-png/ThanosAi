@@ -207,6 +207,10 @@ class BackupService:
         return manifest, tables
 
     def verify(self, bid: str) -> dict[str, Any]:
+        self._need()
+        with self.store.tx() as s:
+            if s.get(SecBackup, bid) is None:
+                raise BackupError("not_found", "no such backup")
         problems: list[str] = []
         try:
             manifest, tables = self._load(bid)
