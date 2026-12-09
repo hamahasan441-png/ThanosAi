@@ -645,6 +645,7 @@ class TradingStore:
             "profile_id": r.profile_id,
             "version": r.version,
             "limits": json.loads(r.body),
+            "body_hash": r.body_hash,
             "reason": r.reason,
             "actor": r.actor,
             "created_at": r.created_at,

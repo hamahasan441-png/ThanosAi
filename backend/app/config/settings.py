@@ -92,6 +92,31 @@ class Settings(BaseSettings):
     # Comma-separated CIDRs allowed to decide approvals and resolve uncertain
     # steps, besides loopback. There is no user authentication yet (Module 13).
     workflow_trusted_networks: str = ""
+    # Security (Phase 14). "enforced" authenticates and authorizes every route
+    # except /health and /ready. "disabled" exists for local development and
+    # the legacy test suite only; production refuses it.
+    auth_mode: Literal["enforced", "disabled"] = "enforced"
+    # Identity, audit and incident store. Falls back to THANOS_DATABASE_URL,
+    # then THANOS_WORKFLOW_URL. With none, enforced routes fail closed (503).
+    security_url: str | None = None
+    # "<key-id>:<base64 of 32 bytes>,..." AES-256-GCM keys; the first encrypts.
+    # Needed for MFA, MT5 bridge keys and encrypted backups.
+    secret_keys: SecretStr | None = None
+    session_ttl_seconds: int = Field(default=8 * 3600, ge=300, le=7 * 86400)
+    session_idle_seconds: int = Field(default=30 * 60, ge=60, le=86400)
+    login_max_failures: int = Field(default=5, ge=3, le=20)
+    login_lockout_seconds: int = Field(default=15 * 60, ge=60, le=86400)
+    # Exact origins, comma-separated. Empty sends no CORS headers at all.
+    cors_origins: str = ""
+    max_request_bytes: int = Field(default=8 * 1024 * 1024, ge=64 * 1024, le=256 * 1024 * 1024)
+    rate_limit_per_minute: int = Field(default=240, ge=10, le=100_000)
+    rate_limit_auth_per_minute: int = Field(default=10, ge=1, le=1000)
+    # The Phase 13 single-secret MT5 signature. Off: only per-terminal v2 keys.
+    mt5_legacy_v1: bool = False
+    mt5_signature_window_seconds: int = Field(default=120, ge=10, le=900)
+    # Folder for encrypted backups. Unset leaves backups not_configured.
+    backup_path: str | None = None
+    backup_keep: int = Field(default=7, ge=2, le=365)
     # Parsed so a mistaken "true" fails closed. This build cannot honor it.
     live_trading_enabled: bool = False
     xai_api_key: SecretStr | None = None
@@ -129,6 +154,8 @@ class Settings(BaseSettings):
         "quant_import_path",
         "amqi_provider",
         "amqi_model",
+        "security_url",
+        "backup_path",
         mode="before",
     )
     @classmethod
@@ -168,6 +195,28 @@ class Settings(BaseSettings):
             raise ValueError("THANOS_AMQI_MODE=local_ai needs THANOS_AMQI_PROVIDER ollama or vllm")
         if self.app_env == "production" and not self.database_url:
             raise ValueError("THANOS_DATABASE_URL is required when THANOS_APP_ENV=production")
+        if self.secret_keys is not None and not self.secret_keys.get_secret_value().strip():
+            self.secret_keys = None
+        if self.secret_keys is not None:
+            from app.security.crypto import CryptoError, parse_keys
+
+            try:
+                parse_keys(self.secret_keys.get_secret_value())
+            except CryptoError as exc:
+                raise ValueError(f"THANOS_SECRET_KEYS is malformed: {exc}") from None
+        origins = [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+        for origin in origins:
+            if origin == "*" or "*" in origin or not origin.startswith(("https://", "http://")):
+                raise ValueError("THANOS_CORS_ORIGINS takes exact http(s) origins, never a wildcard")
+        if self.app_env == "production":
+            if self.auth_mode != "enforced":
+                raise ValueError("THANOS_AUTH_MODE must be enforced when THANOS_APP_ENV=production")
+            if self.secret_keys is None:
+                raise ValueError("THANOS_SECRET_KEYS is required when THANOS_APP_ENV=production")
+            if self.mt5_legacy_v1:
+                raise ValueError("THANOS_MT5_LEGACY_V1 is refused when THANOS_APP_ENV=production")
+            if any(o.startswith("http://") for o in origins):
+                raise ValueError("THANOS_CORS_ORIGINS must be https in production")
         return self
 
 

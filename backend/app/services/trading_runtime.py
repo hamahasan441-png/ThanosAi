@@ -36,6 +36,7 @@ from research.quant.providers import default_providers
 from research.trading import capabilities, risk
 from research.trading.contracts import SymbolSpec
 from research.trading.eligibility import Eligibility
+from research.trading.governance import GovernanceBlocked, TradingGovernance
 from research.trading.mt5 import Bridge
 from research.trading.paper import PaperEngine, initial_state
 from research.trading.store import TradingError, TradingStore
@@ -76,6 +77,8 @@ class TradingRuntime:
     max_accounts: int
     batch_bars: int
     batch_seconds: float
+    # Phase 14: independent policy check before create, start, resume, step.
+    governance: TradingGovernance | None = None
 
     # ------------------------------------------------------------ data
     @staticmethod
@@ -184,6 +187,15 @@ class TradingRuntime:
             label = mt5_dataset_id(feed["terminal_id"], feed["symbol"], feed["timeframe"]) + "@live"
             h = ""  # a live feed grows; each stored version has its own hash
         meta = {"label": label, "hash": h, "series": bars.series}
+        self._govern(
+            "paper.create",
+            package_version_id=package_version,
+            risk_profile=risk_profile,
+            instrument=bars.instrument,
+            feed=feed,
+            actor=actor,
+            new_account=True,
+        )
         self.eligibility.start_paper(package_version, actor)
         acct = self.store.create_account(
             name=name,
@@ -202,6 +214,13 @@ class TradingRuntime:
         if a is None:
             raise TradingError(f"unknown paper account {account_id}")
         st = a["status"]
+        if action in ("start", "resume"):
+            # Stop and pause are safety actions and are never blocked.
+            try:
+                self._govern_account(a, f"paper.{action}", actor)
+            except GovernanceBlocked as exc:
+                failed = "; ".join(f"{c['name']}: {c['detail']}" for c in exc.decision.failures)
+                raise TradingError(f"trading governance refused paper.{action}: {failed}") from exc
         if action == "start":
             if st not in ("created", "paused"):
                 raise TradingError(f"account is {st}; only a created or paused account starts")
@@ -228,6 +247,18 @@ class TradingRuntime:
     def run_batch(self, account_id: str) -> dict[str, Any]:
         """Steps until the time budget is used or the account leaves running."""
         deadline = time.monotonic() + self.batch_seconds
+        a = self.store.account(account_id)
+        if a is not None and a["status"] == "running" and not (a["pause_requested"] or a["stop_requested"]):
+            try:
+                self._govern_account(a, "paper.step", "worker:task:trading.paper.run")
+            except GovernanceBlocked as exc:
+                # Not stepped: the account is paused with the reason, so the
+                # workflow ends instead of retrying a refused step.
+                self.store.update_account(account_id, pause_requested=True)
+                self.store.journal(
+                    "governance.block", account_id, exc.decision.as_dict(), "governance"
+                )
+                return self.paper.step(account_id, self.batch_bars)
         while True:
             a = self.paper.step(account_id, self.batch_bars)
             if a["status"] != "running" or a["pause_requested"] or a["stop_requested"]:
@@ -237,6 +268,21 @@ class TradingRuntime:
             caught_up = a["state"]["cursor"] >= len(self.load_feed(a["feed"]))
             if caught_up or time.monotonic() >= deadline:
                 return a
+
+
+    def _govern(self, operation: str, **kw: Any) -> None:
+        if self.governance is None:
+            raise TradingError("trading governance is not configured; refusing")
+        try:
+            self.governance.require(operation, **kw)
+        except GovernanceBlocked as exc:
+            failed = "; ".join(f"{c['name']}: {c['detail']}" for c in exc.decision.failures)
+            raise TradingError(f"trading governance refused {operation}: {failed}") from exc
+
+    def _govern_account(self, account: dict[str, Any], operation: str, actor: str) -> None:
+        if self.governance is None:
+            raise TradingError("trading governance is not configured; refusing")
+        self.governance.for_account(account, operation, actor)
 
 
 def declared_types(bars: Bars) -> list[str] | None:
@@ -280,6 +326,11 @@ def build_trading(settings: Settings, discovery: DiscoveryRuntime | None) -> Tra
         code_version=lambda: discovery.store._code_version,
     )
     rt.paper = PaperEngine(store, rt.load_feed)
+    rt.governance = TradingGovernance(
+        store,
+        max_accounts=settings.trading_max_paper_accounts,
+        terminal_view=bridge.terminal_view,
+    )
     return rt
 
 

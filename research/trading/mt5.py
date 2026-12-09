@@ -133,9 +133,17 @@ class Bridge:
         heartbeat_timeout_s: float = 15.0,
         max_skew_ms: float = 5_000,
         on_bars: Any = None,
+        verifier: Any = None,
+        legacy_v1: bool = True,
     ) -> None:
         self.store = store
         self._secret = secret
+        # Signature v2 (Phase 14): ``verifier(body, header, now)`` checks a
+        # per-terminal key, timestamp and nonce and returns the terminal id
+        # the key is bound to, or raises BridgeRefused. v1 (one shared
+        # secret over the body) is accepted only while ``legacy_v1`` is on.
+        self.verifier = verifier
+        self.legacy_v1 = legacy_v1
         self.stale_s = stale_s
         self.heartbeat_timeout_s = heartbeat_timeout_s
         self.max_skew_ms = max_skew_ms
@@ -145,22 +153,31 @@ class Bridge:
 
     @property
     def configured(self) -> bool:
-        return bool(self._secret)
+        return self.verifier is not None or bool(self._secret and self.legacy_v1)
 
     # ------------------------------------------------------------ ingest
     def ingest(self, body: bytes, signature: str | None, now: float | None = None) -> dict:
         now = time.time() if now is None else now
-        if not self._secret:
-            raise BridgeRefused("bridge_not_configured", "THANOS_MT5_BRIDGE_SECRET is not set")
+        if not self.configured:
+            raise BridgeRefused("bridge_not_configured", "no bridge key or secret is configured")
         if len(body) > MAX_BODY:
             raise BridgeRefused("too_large", f"body over {MAX_BODY} bytes")
-        if not signature or not hmac.compare_digest(sign(self._secret, body), signature.lower()):
+        bound: str | None = None
+        if signature and signature.startswith("v2 "):
+            if self.verifier is None:
+                raise BridgeRefused("bridge_not_configured", "signature v2 keys are not configured")
+            bound = self.verifier(body, signature, now)
+        elif not (self._secret and self.legacy_v1):
+            raise BridgeRefused("bad_signature", "signature v1 is disabled; use a v2 bridge key")
+        elif not signature or not hmac.compare_digest(sign(self._secret, body), signature.lower()):
             raise BridgeRefused("bad_signature", "signature does not match the body")
         try:
             msg = json.loads(body)
         except (ValueError, UnicodeDecodeError) as exc:
             raise BridgeRefused("malformed", "body is not JSON") from exc
         env = self._envelope(msg)
+        if bound is not None and env["terminal_id"] != bound:
+            raise BridgeRefused("terminal_mismatch", "the key is bound to a different terminal")
         tid, sid, mid = env["terminal_id"], env["session_id"], env["message_id"]
         phash = sha(msg.get("payload"))
         src = env["sent_at_ms"] / 1000.0
@@ -505,10 +522,10 @@ class Bridge:
 
     def status(self, now: float | None = None) -> dict[str, Any]:
         now = time.time() if now is None else now
-        if not self._secret:
+        if not self.configured:
             return {
                 "status": "not_configured",
-                "reason": "THANOS_MT5_BRIDGE_SECRET is not set; no terminal can connect",
+                "reason": "no v2 bridge key store and no legacy secret; no terminal can connect",
                 "terminals": [],
                 "order_path": "none",
             }

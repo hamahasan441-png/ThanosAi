@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Protocol
 
+from ai.core.governance import GovernanceDenied, Governor
 from ai.agents.catalog import AGENTS, by_id
 from ai.agents.planner import build_plan
 from ai.agents.protocol import (
@@ -83,8 +84,11 @@ class Orchestrator:
         store: RunStore,
         caller: ModelCaller,
         limits: Limits | None = None,
+        governor: Governor | None = None,
     ) -> None:
         self.store = store
+        # Phase 14: checked immediately before each model call and tool call.
+        self.governor = governor
         self.caller = caller
         self.limits = limits or Limits()
         self._strategies: dict[str, str] = {}
@@ -254,9 +258,17 @@ class Orchestrator:
         else:
             approval.status = "approved"
             try:
+                if self.governor is not None:
+                    self.governor.check(
+                        approval.agent_id,
+                        f"tool:{approval.tool_id}",
+                        {"run_id": run.run_id, "resource": approval.approval_id},
+                    )
                 result = invoke(approval.tool_id, approved=True)
             except ToolError as exc:
                 result = {"ok": False, "error": exc.code}
+            except GovernanceDenied as exc:
+                result = {"ok": False, "error": f"governance_denied:{exc.code}"}
             task.status = "failed"
             task.error = str(result.get("error") or "tool_not_implemented")
             task.retryable = False
@@ -370,6 +382,18 @@ class Orchestrator:
             task.error = task.blocked_reason or "not_executable"
             return
         agent = self._catalog[task.agent_id]
+        if self.governor is not None:
+            try:
+                self.governor.check(
+                    task.agent_id,
+                    "model.call",
+                    {"run_id": run.run_id, "correlation_id": run.correlation_id},
+                )
+            except GovernanceDenied as exc:
+                task.status = "failed"
+                task.error = f"governance_denied:{exc.code}"
+                task.retryable = False
+                return
         messages = _model_messages(run, task, agent.instructions)
         strategy = self._strategies.get(task.agent_id, agent.model_strategy)
         try:

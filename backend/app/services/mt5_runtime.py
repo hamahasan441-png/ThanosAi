@@ -46,6 +46,9 @@ def build_bridge(settings: Settings, store: TradingStore, datasets: DatasetStore
         secret,
         stale_s=settings.mt5_stale_seconds,
         heartbeat_timeout_s=settings.mt5_heartbeat_timeout_seconds,
+        # The Phase 13 shared-secret signature only on explicit opt-in. The
+        # v2 verifier (per-terminal keys) is attached by the security runtime.
+        legacy_v1=settings.mt5_legacy_v1,
     )
 
     def on_bars(
