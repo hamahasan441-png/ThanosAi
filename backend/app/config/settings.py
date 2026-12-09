@@ -74,6 +74,16 @@ class Settings(BaseSettings):
     amqi_max_studies: int = Field(default=20, ge=1, le=100)
     # Seconds of research per worker call; the workflow step timeout is 120 s.
     amqi_batch_seconds: float = Field(default=40.0, ge=5, le=90)
+    # Trading (Phase 13): paper trading, risk and the read-only MT5 bridge.
+    # Without a bridge secret the bridge is not_configured and refuses every
+    # message. The secret is shared with the MQL5 EA and never returned.
+    mt5_bridge_secret: SecretStr | None = None
+    mt5_stale_seconds: float = Field(default=10.0, ge=1, le=3600)
+    mt5_heartbeat_timeout_seconds: float = Field(default=15.0, ge=2, le=3600)
+    trading_max_paper_accounts: int = Field(default=4, ge=1, le=32)
+    trading_batch_bars: int = Field(default=2_000, ge=10, le=5_000)
+    # Seconds of paper stepping per worker call; the workflow step timeout is 120 s.
+    trading_batch_seconds: float = Field(default=30.0, ge=1, le=90)
     # Workflow engine (Phase 10). Unset falls back to THANOS_DATABASE_URL;
     # neither leaves workflows not_configured. Redis (THANOS_REDIS_URL) only
     # carries wake-up messages; without it the worker reads the outbox table.
@@ -148,6 +158,12 @@ class Settings(BaseSettings):
                 raise ValueError(
                     f"THANOS_WORKFLOW_TRUSTED_NETWORKS has a bad entry {net!r}"
                 ) from exc
+        if self.mt5_bridge_secret is not None:
+            secret = self.mt5_bridge_secret.get_secret_value()
+            if not secret.strip():
+                self.mt5_bridge_secret = None
+            elif len(secret) < 16:
+                raise ValueError("THANOS_MT5_BRIDGE_SECRET must be at least 16 characters")
         if self.amqi_mode == "local_ai" and self.amqi_provider not in (None, "ollama", "vllm"):
             raise ValueError("THANOS_AMQI_MODE=local_ai needs THANOS_AMQI_PROVIDER ollama or vllm")
         if self.app_env == "production" and not self.database_url:

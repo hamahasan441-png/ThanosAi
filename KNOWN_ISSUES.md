@@ -93,6 +93,26 @@ The red checks on the open Dependabot PRs were not compile failures in the Phase
   - `0004_intelligence` has run upgrade, downgrade and model parity on SQLite only. Postgres: NOT RUN.
   - Android: `:core:network:test`, `:domain:test` and `:app:assembleDebug` passed locally. No device test. CI had not run on the Phase 09 commits when this was written.
 
+## Phase 13 trading and MT5
+
+1. **Truncated prompt:** the Prompt 13 text ends in §13 at "Keep external network access disabled unless a future se". Nothing after that point was built. Ask for the rest before extending the module.
+2. **MQL5 not compiled:** `ThanosBridge.mq5` was written against the documented MQL5 API but never compiled (NOT RUN: no MetaEditor or terminal here). No real MT5 terminal has connected; the bridge was tested only with a Python test terminal that speaks the protocol.
+3. **WebRequest:** the terminal must allow the backend URL under Tools → Options → Expert Advisors. MT5 WebRequest accepts only ports 80 and 443, so the backend needs a reverse proxy on one of them (`docs/MT5_BRIDGE_PROTOCOL.md`).
+4. **Time basis:** the EA converts server time with the current server UTC offset. Bars from before a DST change can be off by one hour. Such data is marked `utc_from_current_server_offset`, not exact UTC.
+5. **Candle limits:**
+   - The simulator does not know the intra-bar path: the stop is assumed first when both levels are touched, which is conservative but not exact.
+   - Without depth, fills are whole.
+   - OHLC volume is tick volume.
+6. **Authentication:** none. Writes, pairing, the kill switch and risk profiles accept only loopback or trusted networks (Module 13). The bridge also needs its HMAC secret.
+7. **Synchronous evaluation:** `POST /strategies/{version}/evaluate` runs the ladder inside the request: about 0.1–1 s on 13k H1 bars, longer with a tuning grid. Paper accounts run in the worker.
+8. **Paper review:** `paper_validated` needs forward bars received after the package was registered, which only an MT5 feed provides. No real forward paper run exists yet.
+9. **Real data:** only BTCUSDT and ETHUSDT H1 with four pre-declared rules, all rejected at purged CV. The symbol specs and costs for them were operator-declared estimates, not broker data.
+10. **Not run:**
+    - Compose (no Docker daemon);
+    - a device test;
+    - `0008_trading` on a deployment (local PostgreSQL 16 only);
+    - CI had not run on this commit at the time of writing.
+
 ## Phase 12 AMQI X
 
 1. **Truncated prompt:** the Prompt 12 text ends at "15.1 Negative Knowledge Engine". Nothing after that heading was built. Negative knowledge reuses the Phase 08 table (`record_negative`, `known_failure`). Ask for the rest before extending it.

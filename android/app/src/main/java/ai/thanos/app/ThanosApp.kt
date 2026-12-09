@@ -10,6 +10,8 @@ import ai.thanos.feature.command.WorkflowsActions
 import ai.thanos.feature.command.WorkflowsScreen
 import ai.thanos.feature.command.QuantLabScreen
 import ai.thanos.feature.command.QuantWorkspaceActions
+import ai.thanos.feature.command.TradingActions
+import ai.thanos.feature.command.TradingCenterScreen
 import ai.thanos.feature.command.ResearchCenterScreen
 import ai.thanos.feature.dashboard.DashboardScreen
 import androidx.compose.foundation.layout.padding
@@ -65,6 +67,7 @@ fun EngineeringCenterRoute(viewModel: EngineeringCenterViewModel = hiltViewModel
 @Composable
 fun QuantLabRoute(
     onOpenIntelligence: () -> Unit = {},
+    onOpenTrading: () -> Unit = {},
     section: String? = null,
     viewModel: QuantLabViewModel = hiltViewModel(),
 ) {
@@ -80,6 +83,7 @@ fun QuantLabRoute(
         onStartCycle = viewModel::startCycle,
         onRefresh = viewModel::refresh,
         onOpenIntelligence = onOpenIntelligence,
+        onOpenTrading = onOpenTrading,
         actions = QuantWorkspaceActions(
             onSection = viewModel::onSection,
             onInspect = viewModel::inspect,
@@ -114,6 +118,24 @@ fun WorkflowsRoute(viewModel: WorkflowsViewModel = hiltViewModel()) {
             onSelectRun = viewModel::selectRun,
             onRunAction = viewModel::runAction,
             onDecide = viewModel::decide,
+        ),
+    )
+}
+
+@Composable
+fun TradingCenterRoute(viewModel: TradingCenterViewModel = hiltViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    TradingCenterScreen(
+        state = state,
+        actions = TradingActions(
+            onSection = viewModel::onSection,
+            onRefresh = viewModel::refresh,
+            onStrategy = viewModel::onStrategy,
+            onPaper = viewModel::paper,
+            onSimulateForm = viewModel::onSimulateForm,
+            onSimulate = viewModel::simulate,
+            onKillReason = viewModel::onKillReason,
+            onKill = viewModel::kill,
         ),
     )
 }
@@ -189,8 +211,14 @@ fun ThanosApp() {
                 composable("chat") { PendingScreen("chat") }
                 composable("agents") { AgentCenterRoute() }
                 composable("research") { ResearchCenterRoute() }
-                composable("quant") { QuantLabRoute(onOpenIntelligence = { navController.navigate("intelligence") }) }
+                composable("quant") {
+                    QuantLabRoute(
+                        onOpenIntelligence = { navController.navigate("intelligence") },
+                        onOpenTrading = { navController.navigate("trading") },
+                    )
+                }
                 composable("intelligence") { MarketIntelligenceRoute() }
+                composable("trading") { TradingCenterRoute() }
                 composable("models") { PendingScreen("models") }
                 composable("cognition") { PendingScreen("cognition") }
                 composable("coding") { EngineeringCenterRoute() }

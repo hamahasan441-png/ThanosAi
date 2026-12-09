@@ -1,6 +1,6 @@
 # Project memory
 
-THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 09 adds chart intelligence and market learning (`research/intelligence/`, `/api/v1/intelligence`, Android Market Intelligence). Phase 08 adds the offline discovery engine (`research/discovery/`, `/api/v1/discovery`, Android Quant Lab). Phase 07 adds the software engineering engine (`ai/engineering/`, `/api/v1/engineering`). Phase 06 is a public HTTP read path; Playwright is not installed. Do not start Phase 10 until the user sends that prompt.
+THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 09 adds chart intelligence and market learning (`research/intelligence/`, `/api/v1/intelligence`, Android Market Intelligence). Phase 08 adds the offline discovery engine (`research/discovery/`, `/api/v1/discovery`, Android Quant Lab). Phase 07 adds the software engineering engine (`ai/engineering/`, `/api/v1/engineering`). Phase 06 is a public HTTP read path; Playwright is not installed. Phase 13 adds paper trading and the read-only MT5 bridge (`research/trading/`, `/api/v1/trading`, Android Trading Center). Do not start Phase 14 until the user sends that prompt.
 
 ## Identity
 
@@ -74,7 +74,16 @@ THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 09 adds chart int
   - **Grades:** synthetic data is capped at `experimental`. Signed findings at `statistically_supported` or above are adversarially challenged before they are stored. `robust` needs the challenge.
   - **Calibration:** null scenarios must give no out-of-sample finding, and the positive control must be found. Re-run calibration after changing an engine.
   - **Records:** immutable, hashed, with lineage. Strategy results are candidates and never promoted.
-  - Migration head is `0007_amqi`.
+  - Migration head was `0007_amqi` after Phase 12.
+- Trading rules (Phase 13):
+  - **Paper only:** no broker order path anywhere. The EA is read-only. The ladder's top state is `human_review_required`. The workflow permission `paper_trading` covers simulated fills; `trading`, `order_execution` and `broker_settings` stay forbidden.
+  - **No LLM:** `research/trading/` imports no provider. MT5 telemetry, risk and execution never call a model.
+  - **Reuse:** Phase 08 datasets and backtester, Phase 09 adversarial battery, AMQI X rigor, Phase 10 workflows, the Phase 08 experiment ledger. Do not add a second store, queue, backtester or ledger.
+  - **Ladder:** each version is graded once. A change is a new version. The holdout is reserved per dataset with a 5-read budget and an access log, and a failed structure cannot retry on it.
+  - **Risk:** 16 required limits, fail closed. Profiles are immutable versions written only through the trusted API with a reason. Unknown correlation counts as full.
+  - **Bridge:** HMAC push from the EA, operator pairing, a per-field quality, no zero for a missing value, the login only as a hash, and a recorded time basis.
+  - **Paper:** deterministic and causal, with a look-ahead guard. Recovery replays from saved state; never reconcile by inventing positions.
+  - Migration head is `0008_trading`.
 
 ## Validation remembered from Phase 01
 

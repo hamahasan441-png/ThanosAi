@@ -25,6 +25,9 @@ PERMISSIONS = (
     "memory_write",
     "engineering_read",
     "research_compute",
+    # Phase 13: advance a paper account in the simulator. No broker access;
+    # "trading" and "order_execution" stay forbidden below.
+    "paper_trading",
 )
 # Never registrable: the workflow engine cannot be given these powers.
 FORBIDDEN_PERMISSIONS = (

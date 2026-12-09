@@ -12,7 +12,9 @@ never runs task steps. Steps run in the worker process
   job ids are valid in both processes;
 - the quant lab (Phase 11) shares the research database and dataset store,
   so acquisitions and experiment runs created by the API are advanced here;
-- AMQI X (Phase 12) programs share the research database and dataset store.
+- AMQI X (Phase 12) programs share the research database and dataset store;
+- paper trading accounts (Phase 13) share the research database and dataset
+  store; the worker has no broker connection.
 """
 
 from __future__ import annotations
@@ -38,6 +40,7 @@ from app.services.discovery_runtime import build_discovery
 from app.services.engineering_runtime import build_engineering
 from app.services.memory_runtime import build_memory
 from app.services.quant_runtime import build_quant
+from app.services.trading_runtime import build_trading
 
 
 @dataclass
@@ -82,6 +85,7 @@ def api_capabilities(settings: Settings, state: Any) -> Capabilities:
         discovery=state.discovery,
         quant=getattr(state, "quant", None),
         amqi=getattr(state, "amqi", None),
+        trading=getattr(state, "trading", None),
     )
 
 
@@ -104,6 +108,7 @@ def worker_capabilities(settings: Settings) -> Capabilities:
         discovery=discovery,
         quant=build_quant(settings, discovery),
         amqi=build_amqi(settings, discovery),
+        trading=build_trading(settings, discovery),
     )
 
 

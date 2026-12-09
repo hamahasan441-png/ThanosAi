@@ -1,6 +1,22 @@
 # Next actions
 
-Phase 12 AMQI X (0.12.1, with the validation gates and the experiment registry) is on this branch. Do not start Phase 13 until the user sends that prompt.
+Phase 13 trading, MT5 bridge and paper trading (0.13.0) is on this branch. Do not start Phase 14 until the user sends that prompt.
+
+Phase 13 follow-ups:
+
+- Confirm CI on the Phase 13 commit:
+  - `backend-tests` (`tests/test_phase13.py`; the Postgres test skips without `THANOS_TEST_POSTGRES_URL`);
+  - `android-jvm` with `TradingApiTest`;
+  - `android-assemble` with the Trading Center.
+- Ask the user for the text of Prompt 13 after "Keep external network access disabled unless a future se". Build those parts only from that text.
+- Compile `ThanosBridge.mq5` in MetaEditor and attach it to a demo account. Record the first real `hello`, account, symbols, quotes and bars, and the measured clock offset. Until then the bridge is tested only against the protocol.
+- Apply `0008_trading` with `alembic upgrade head` on the deployment Postgres.
+- Put the backend behind a TLS reverse proxy on port 443 for MT5 WebRequest, on a private network only.
+- Run a forward paper account on MT5 bars for a strategy that reaches `paper_eligible` on real data. None does today.
+- Move `evaluate` into a worker workflow if tuning grids make it slow.
+- Keep live trading disabled. Adding an order path needs authentication (Module 13), an independent check and a human decision, none of which exist.
+
+Phase 12 AMQI X (0.12.1) follow-ups:
 
 Phase 12 follow-ups:
 

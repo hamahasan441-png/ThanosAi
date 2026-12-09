@@ -515,3 +515,68 @@ Phase 01 stops here.
   - `docker compose`, because there is no Docker daemon;
   - CI, which had not run on this commit at the time of writing.
 - Recovery: revert this commit. There is no migration. Rows it wrote to `research_experiments` (kinds `amqi_x.study` and `amqi_x.reproduction`) stay as ordinary experiment rows.
+
+## CP-018 — Phase 13 trading, MT5 bridge and paper trading (0.13.0)
+
+- Date: 2026-12-09
+- Parent: `0735e55` (CP-017, merged with PR #29). Branch `ccr-f4dff11e-himdw7`.
+- Scope:
+  - `research/trading/` (11 modules) and the MQL5 EA;
+  - `backend/app/services/{trading,mt5,risk}_runtime.py` and `backend/app/api/v1/trading.py` (46 routes);
+  - settings, `main.py`, `router.py`, `workflow_runtime.py`;
+  - `ai/workflows` (permission `paper_trading`, task `trading.paper.run`, event `trading.paper.finished`);
+  - migration `0008_trading` (12 tables);
+  - `backend/tests/test_phase13.py` (27 tests);
+  - Android `TradingApi.kt`, `TradingApiTest.kt` (11 tests), `TradingCenterScreen.kt`, `TradingCenterViewModel.kt`, the `trading` route and the Quant Lab button;
+  - docs `TRADING.md` and `MT5_BRIDGE_PROTOCOL.md`.
+- Ruff: `ruff check backend ai scripts research` → `All checks passed!`
+- Repository checks: `secret scan clean: .`, `module registry ok: 15 modules`, `android structure present (12 paths)`.
+- Backend tests (local, Python 3.13, PostgreSQL 16):
+
+  | Command | Result |
+  | --- | --- |
+  | `THANOS_TEST_POSTGRES_URL=postgresql+psycopg://thanos@127.0.0.1:55432/wftest pytest -q` (in `backend/`) | `360 passed, 1 skipped, 1 warning in 184.33s (0:03:04)` |
+  | `tests/test_phase13.py tests/test_migrations.py` with the same URL | `28 passed, 1 warning in 33.58s` |
+
+  The skip is the Phase 07 Docker sandbox test (`docker daemon or sandbox image unavailable`).
+- Android (local, Gradle offline, JDK 17): `:domain:test :core:network:test :app:assembleDebug` exit 0. JVM tests: 44 in `:core:network` (11 new in `TradingApiTest`) and 2 in `:domain`, 0 failures. The debug APK was built. This is not a device test.
+- What the new tests show:
+  - **Settings:** live trading still refuses to start; a short bridge secret is refused; a blank one is unset; the secret never appears in `repr` or a dump.
+  - **Contracts:** a package carrying code, a URL, missing limits, missing limitations or unsupported capabilities is refused, and the version is the body hash.
+  - **Risk:** a missing profile, a missing limit or stale data rejects, and every check is reported. Unknown correlations count as full.
+  - **Simulator:** the stop wins when both levels are in one candle, and a gap fills at the open.
+  - **Records:** append-only rows refuse UPDATE and DELETE, and journal tampering is detected.
+  - **Bridge:** it refuses without a secret, with a bad signature, or before pairing. Duplicates, reorders, gaps (7) and stale messages are counted, and the time basis is recorded. The EA source has no `OrderSend` or `CTrade`.
+  - **Positive control:** a planted hour edge reaches `paper_eligible` and replays as `reproduced`. Noise fails at purged CV and its holdout is never read. A regime break (`edge_until=5000`) gives `holdout_failed`, and a retuned version is then refused on that holdout.
+  - **Provenance:** synthetic or mismatched provenance is rejected.
+  - **Paper:**
+    - the trades hash is identical across batch sizes;
+    - crash recovery gives the same trades;
+    - pause, stop, halt and the kill switch flatten the account;
+    - the look-ahead guard halts a non-causal rule;
+    - review refuses to promote replayed bars.
+  - **Workflow:** the task needs `paper_trading`, and `trading` and `order_execution` stay forbidden.
+  - **API:** `not_configured` without a data path; 403 from an untrusted client. End to end: bridge, strategy, evaluate, paper run through a worker, aggregate routes, simulate, kill switch and journal, with no secret in any response.
+  - **Migrations:** `0008_trading` upgrades and downgrades on PostgreSQL 16 (test). On SQLite, `alembic upgrade head`, `downgrade 0007_amqi`, `upgrade head` and `downgrade base` were run by hand and succeeded; no SQLite test covers it.
+- **Real data** (2026-12-09, scratch copy of the CP-016 store): four rules declared before any result was seen, on Binance BTCUSDT and ETHUSDT H1 (13,127 bars each). Discovery used the first 60 %; the reserved holdout is the tail. Specs were operator-declared; costs were about 1 bp spread plus 0.1 % commission per side.
+
+  | Rule | Symbol | Pooled CV mean R | p (one-sided) | State |
+  | --- | --- | --- | --- | --- |
+  | RSI(14) < 30 | BTCUSDT | −0.420 | 0.9999 | rejected at purged CV |
+  | close > EMA200 and z20 < −1.5 | BTCUSDT | +0.056 | 0.33 | rejected at purged CV |
+  | RSI(14) < 30 | ETHUSDT | −0.120 | 0.86 | rejected at purged CV |
+  | close > EMA200 and z20 < −1.5 | ETHUSDT | −0.196 | 0.94 | rejected at purged CV |
+
+  - All four reproduced, with identical result hashes.
+  - Both holdout reservations are `untouched`.
+  - No strategy was paper-eligible, so no real-data paper account was run.
+  - EURUSD M1 was not evaluated.
+- NOT RUN:
+  - MQL5 compile (no MetaEditor here);
+  - a real MT5 terminal: the bridge was exercised only by a Python test terminal that speaks the protocol;
+  - `docker compose` (no Docker daemon);
+  - a device test;
+  - `0008_trading` on a deployment database;
+  - CI, which had not run on this commit at the time of writing.
+- Recovery: revert this commit. If `0008_trading` was applied somewhere, run `alembic downgrade 0007_amqi` there first, which drops the 12 `trading_*` tables. Experiment rows of kind `trading.validation` in `research_experiments`, and `mt5.*` dataset versions, stay as ordinary rows and files.
+

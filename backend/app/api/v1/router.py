@@ -10,6 +10,7 @@ from app.api.v1.intelligence import router as intelligence_router
 from app.api.v1.market import router as market_router
 from app.api.v1.memory import router as memory_router
 from app.api.v1.quant import router as quant_router
+from app.api.v1.trading import router as trading_router
 from app.api.v1.web import router as web_router
 from app.api.v1.workflows import router as workflows_router
 
@@ -26,3 +27,4 @@ api_router.include_router(intelligence_router, tags=["intelligence"])
 api_router.include_router(workflows_router, tags=["workflows"])
 api_router.include_router(quant_router, tags=["quant"])
 api_router.include_router(amqi_router, tags=["amqi"])
+api_router.include_router(trading_router, tags=["trading"])

@@ -1,3 +1,4 @@
+0.13.0 adds Phase 13 (Module 12): paper trading, risk, the eligibility ladder and the read-only MT5 bridge. Live trading stays hard-disabled. Local pytest: 360 passed, 1 skipped, with PostgreSQL 16. Local Gradle JVM tests and `:app:assembleDebug` passed with the Trading Center. Four pre-declared rules on real BTC/ETH H1 were all rejected at purged CV. MQL5 compile and a real terminal NOT RUN. Compose NOT RUN. Phase 14 was not started.
 0.12.1 adds the AMQI X validation gates (purged CV, embargoed walk-forward, untouched-holdout confirmation and budget) and an experiment registry that records every study run, failed ones included, with reproduction. Local pytest: 333 passed, 1 skipped, with PostgreSQL 16. Android unchanged; Gradle not re-run. Compose NOT RUN.
 Phase 12 adds AMQI X (Module 11). Local pytest: 327 passed, 1 skipped, with PostgreSQL 16. Local Gradle JVM tests and `:app:assembleDebug` passed with Quant Lab section F. Real-data programs on Binance BTCUSDT/ETHUSDT H1 and Dukascopy EURUSD M1 recorded; no real-data finding reached `statistically_supported`. Narration against a live provider NOT RUN. Compose NOT RUN. Phase 13 was not started.
 Phase 11 adds the quantitative research lab (Module 10). Local pytest: 296 passed, 1 skipped, with PostgreSQL 16. Local Gradle JVM tests and `:app:assembleDebug` passed with the Quant Lab sections. Real acquisitions from Binance and Dukascopy recorded. Compose NOT RUN. Phase 12 was not started.
@@ -17,11 +18,11 @@ Phase 02 Android foundation added. Gradle was not run in the authoring environme
 
 # Development status
 
-Current line: Phase 12 AMQI X (0.12.1). Module 11 is IMPLEMENTED. No module is VERIFIED.
+Current line: Phase 13 trading (0.13.0). Module 12 is IMPLEMENTED (paper only). No module is VERIFIED.
 
 | Area | Status | Evidence |
 | --- | --- | --- |
-| Backend tests | 327 passed, 1 skipped on Python 3.13 after Phase 12, with `THANOS_TEST_POSTGRES_URL` set | `cd backend && pytest -q` |
+| Backend tests | 360 passed, 1 skipped on Python 3.13 after Phase 13, with `THANOS_TEST_POSTGRES_URL` set | `cd backend && pytest -q` |
 | Workflows | Engine, worker, scheduler, events and API tested on SQLite, a real Redis server and PostgreSQL 16. Compose NOT RUN (no Docker daemon). No authentication | `backend/tests/test_phase10*.py`, `docs/WORKFLOW_ENGINE.md` |
 | AI gateway | Implemented, not live-tested | `POST /api/v1/ai/chat` returns 409 without a provider |
 | Agents | Control plane tested. LangGraph is not installed | `backend/tests/test_phase04.py` |
@@ -29,14 +30,15 @@ Current line: Phase 12 AMQI X (0.12.1). Module 11 is IMPLEMENTED. No module is V
 | Web research | HTTP read and blocked search tested. No live provider call | `backend/tests/test_phase06.py` |
 | Engineering | Engine, API, and Docker sandbox tested. Model steps scripted; no live provider | `backend/tests/test_phase07.py` |
 | AMQI X | Director, engines, hypothesis lab, causal ladder, evolution, adversarial tests, time machine, synthetic calibration, knowledge store and API tested (`backend/tests/test_phase12.py`, 37 tests). Purged CV, embargoed walk-forward and holdout gates; every study run registered and reproducible (CP-017). Null calibration passed; real-data programs on BTC/ETH H1 and EURUSD M1. Narration with a live provider NOT RUN. Prompt truncated at 15.1. No authentication | `docs/AMQI_X.md` |
+| Trading | Packages, eligibility ladder, risk, portfolio, simulator, paper engine, journal, MT5 bridge protocol and API tested (`backend/tests/test_phase13.py`, 27 tests). Real BTC/ETH H1: four pre-declared rules rejected at purged CV. EA not compiled; no real MT5 terminal. Live trading hard-disabled. No authentication | `docs/TRADING.md` |
 | Quant lab | Providers, acquisition, quality, lineage, experiments, analytics and API tested (`backend/tests/test_phase11.py`, 20 tests). Real acquisitions: Binance BTCUSDT/ETHUSDT H1, Dukascopy EURUSD M1. No bid/ask or tick source; MT5 import tested on fixtures only. No authentication | `docs/QUANT_LAB.md` |
 | Discovery | Engine, loop, store and API tested on planted and random-walk synthetic data. Real-market run NOT RUN (HTTP 429) | `backend/tests/test_phase08.py` |
 | Chart intelligence | Detectors, ladder, hypotheses, orchestrator, API tested on synthetic data; one real run on BTCUSDT/ETHUSDT H1 (Binance public klines). XAUUSD/FX NOT RUN | `backend/tests/test_phase09.py`, `docs/CHART_INTELLIGENCE.md` |
 | Sandbox | Real Docker run: uid 65534, no network, read-only root | `test_docker_sandbox_isolation_for_real` (skips without Docker) |
-| Android | Local `:app:assembleDebug` and JVM tests (`:domain`, `:data`, `:core:network`) passed with Quant Lab (sections A–F, F = AMQI X), Market Intelligence and Workflows (Gradle 8.14.3, JDK 17). Phase 12 CI not yet run | Not a device test. |
-| Migrations | Head is `0007_amqi`. Upgrade and downgrade run on SQLite; `0005_workflows`, `0006_quant` and `0007_amqi` also upgraded and downgraded on local PostgreSQL 16 | `backend/tests/test_migrations.py` |
+| Android | Local `:app:assembleDebug` and JVM tests (`:domain`, `:data`, `:core:network`) passed with Quant Lab (sections A–F, F = AMQI X), the Trading Center (A–S), Market Intelligence and Workflows (Gradle 8.14.3, JDK 17). Phase 13 CI not yet run | Not a device test. |
+| Migrations | Head is `0008_trading`. Upgrade and downgrade run on SQLite; `0005_workflows` through `0008_trading` also upgraded and downgraded on local PostgreSQL 16 | `backend/tests/test_migrations.py` |
 | Auth | Absent | `owner_id` is only a partition |
-| MT5 | Denied | `mt5.orders` |
+| MT5 | Read-only telemetry bridge; orders denied | `mt5.orders`, `docs/MT5_BRIDGE_PROTOCOL.md` |
 
 Phase 01 local result, kept as history: `29 passed, 2 warnings in 0.72s` on Python 3.10.22. Do not quote that count as the current suite.
 

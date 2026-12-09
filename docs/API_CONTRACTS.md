@@ -292,6 +292,39 @@ Prefix `/api/v1/amqi`. Details are in `docs/AMQI_X.md`, section 8.
   The model is never switched.
 - Without `THANOS_RESEARCH_DATA_PATH`, `status` answers `not_configured` and the data routes answer 503 `amqi_not_configured`.
 
+## Phase 13 trading routes
+
+Prefix `/api/v1/trading` (46 routes). Details are in `docs/TRADING.md`; the bridge envelope is in `docs/MT5_BRIDGE_PROTOCOL.md`. **There is no order route to any broker.** `status` always reports `live_trading: "disabled"` and `mode: "paper_only"`.
+
+- Reads:
+  - `status`, `capabilities`, `symbols`, `protocol`;
+  - `mt5/status`, `mt5/terminals/{id}`, `mt5/account`, `mt5/symbols`, `mt5/positions` (broker positions, read-only), `mt5/market-data`, `mt5/messages`;
+  - `strategies[/{version}]`, `strategies/{version}/eligibility|versions`;
+  - `experiments`, `holdout/reservations`;
+  - `paper/accounts[/{id}]`, `paper/accounts/{id}/positions|orders|trades`, and the aggregates `paper/positions|orders|trades`;
+  - `trades/{trade_id}` (the full event history);
+  - `risk/profiles`, `risk/exposure?account_id=`;
+  - `kill-switch`, `journal` (entries plus hash-chain integrity).
+- Writes (403 `untrusted_client` outside loopback and `THANOS_WORKFLOW_TRUSTED_NETWORKS`):
+  - `POST mt5/connect|disconnect` (pair or unpair a terminal) and `POST mt5/requests` (bars, ticks, symbol or depth, answered by the EA);
+  - `POST strategies` (register a package, 422 `invalid_package` with `reasons`), `POST strategies/{version}/evaluate` (runs the ladder in the request), `POST experiments/{id}/replay`;
+  - `POST holdout/reservations/{id}/compromise`;
+  - `POST symbols` (operator-declared spec, with a reason);
+  - `POST paper/accounts`, `POST paper/accounts/{id}/start|pause|resume|stop` (404 `unknown_action` for anything else), `POST paper/accounts/{id}/review`;
+  - `POST risk/profiles` (422 `invalid_risk_profile`), `POST risk/evaluate`;
+  - `POST kill-switch` (`scope` global|account|strategy, `target`, `engaged`, `reason`);
+  - `POST execution/simulate`.
+- Bridge: `POST mt5/bridge` takes the raw signed body with `X-Thanos-Signature: hex(HMAC-SHA256(secret, body))`.
+  - It must come from a trusted network.
+  - Errors: 503 `bridge_not_configured`, 401 `bad_signature`, 403 `not_paired`, 404 `unknown_terminal`, 400 `malformed` or `protocol_mismatch`, 413 `too_large`, 409 `unknown_session`.
+- Other errors:
+  - 409 `trading_rejected` (a ladder, account or limit refusal) and 409 `invalid_transition`;
+  - 422 `dataset_rejected`;
+  - 404 `unknown_dataset`, `unknown_strategy`, `unknown_account`, `unknown_trade`, `unknown_reservation`;
+  - 400 `invalid_request`.
+- Without `THANOS_RESEARCH_DATA_PATH`, `status` answers `not_configured` and the other routes answer 503 `trading_not_configured`. Without the workflow engine, paper accounts cannot start.
+- No response carries the bridge secret, a broker password, an account login (only an HMAC hash) or a terminal path.
+
 ## Earlier web boundary (superseded)
 
 Before Phase 06, `GET /api/v1/web/health` returned `search=not_implemented` and there was no search route. Phase 06 replaced that; see the Phase 06 section above.

@@ -103,6 +103,28 @@ SSRF refusal for `web.fetch` exists since Phase 06 (`docs/WEB_INTELLIGENCE.md`).
 - Program create and controls, and saving a synthetic series, are accepted only from loopback or `THANOS_WORKFLOW_TRUSTED_NETWORKS`. That is not authentication. Do not expose `/api/v1/amqi` beyond a trusted network until Module 13.
 - No result is a trade instruction. Strategy candidates are research records; nothing is promoted to paper or live trading.
 
+## Trading and MT5 (Phase 13)
+
+- **Live trading.** It stays hard-disabled: the settings validator refuses `THANOS_LIVE_TRADING_ENABLED=true`. There is no broker order path in the backend. The MQL5 EA contains no `OrderSend` or `CTrade`, and a test checks that. No eligibility state permits live trading; the top state is `human_review_required`.
+- **Workflow permissions.** The new permission `paper_trading` covers simulated fills only. `trading`, `order_execution` and `broker_settings` stay forbidden for every task.
+- **Bridge authentication:**
+  - every message is HMAC-SHA256 signed with `THANOS_MT5_BRIDGE_SECRET` (a SecretStr, at least 16 characters, never logged or returned);
+  - the request must come from loopback or a trusted network;
+  - the terminal must be paired by an operator;
+  - stale, replayed and out-of-order messages are refused and counted.
+- **Exposure.** The bridge is not an internet endpoint. Keep the backend and the terminal on one host or a private network.
+- **Credentials.**
+  - The account login is sent only as a keyed hash.
+  - The Android app stores no broker credential.
+  - No API response includes a secret, password, login or terminal path.
+- **Risk limits.**
+  - They are versioned, immutable, range-checked and all required; a missing limit rejects every order.
+  - Only the trusted API changes them, with a reason. A model or research agent cannot.
+  - Every risk decision, kill-switch change, paper control and eligibility change is written to an append-only hash-chained journal.
+- **Recovery and audit.**
+  - Trade events, eligibility events, holdout access and messages are append-only. UPDATE and DELETE are refused.
+  - Paper recovery replays deterministically from saved state and never invents positions.
+
 ## Recovery
 
 - Code: `git revert` the offending commit. Do not force-push `main` as a cleanup.

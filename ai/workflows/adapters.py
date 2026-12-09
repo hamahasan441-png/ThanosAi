@@ -72,6 +72,7 @@ class Capabilities:
     discovery: Any | None = None  # app DiscoveryRuntime (engine, store, intelligence)
     quant: Any | None = None  # app QuantRuntime (acquisitions, experiments)
     amqi: Any | None = None  # app AmqiRuntime (knowledge store, programs)
+    trading: Any | None = None  # app TradingRuntime (paper accounts; no broker access)
 
 
 # ----------------------------------------------------------------- core
@@ -594,6 +595,37 @@ def _amqi_program(caps: Capabilities) -> Callable[..., Any]:
     return step
 
 
+# -------------------------------------------------------------- trading
+def _trading_paper(caps: Capabilities) -> Callable[..., Any]:
+    def step(ctx: ExecutionContext, inputs: dict[str, Any], ref: Any = None) -> Any:
+        rt = caps.trading
+        assert rt is not None
+        from research.trading.store import TradingError
+
+        aid = str(inputs["account_id"])
+        try:
+            acct = rt.run_batch(aid)
+        except TradingError as exc:
+            raise TaskError("rejected", str(exc), code="paper_account") from exc
+        st = acct["state"]
+        if acct["status"] == "running":
+            caught_up = acct["feed"].get("type") == "mt5"
+            return Pending({"account_id": aid, "cursor": st["cursor"]}, 30.0 if caught_up else 1.0)
+        summary = {
+            "account_id": aid,
+            "status": acct["status"],
+            "cursor": st["cursor"],
+            "closed_trades": st["closed"],
+            "equity": st["equity"],
+            "halted_reason": st.get("halted_reason"),
+            "mode": "paper",
+        }
+        # Paused, stopped, halted or completed ends this workflow; resuming starts a new one.
+        return Completed(summary, (("trading.paper.finished", summary),))
+
+    return step
+
+
 def build_registry(caps: Capabilities) -> TaskRegistry:
     reg = TaskRegistry()
 
@@ -952,5 +984,28 @@ def build_registry(caps: Capabilities) -> TaskRegistry:
             poll=program,
         ),
         caps.amqi is not None,
+    )
+    paper = _trading_paper(caps)
+    add(
+        TaskSpec(
+            id="trading.paper.run",
+            name="Advance a paper trading account",
+            description="Advance one paper account through the risk engine and the execution "
+            "simulator, saving its state after each bar that changes it. No broker order, no "
+            "model provider.",
+            version="1",
+            capability="trading",
+            input_schema={"account_id": _f("string", max_length=40)},
+            output_schema={"account_id": _f("string"), "status": _f("string")},
+            permissions=("paper_trading",),
+            timeout_s=30 * 24 * 3600,
+            retryable=True,
+            idempotent=True,
+            approval_required=False,
+            external_access=(),
+            run=paper,
+            poll=paper,
+        ),
+        caps.trading is not None,
     )
     return reg

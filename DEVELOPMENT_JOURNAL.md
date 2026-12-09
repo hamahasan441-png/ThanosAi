@@ -1,5 +1,33 @@
 # Development journal
 
+## 2026-12-09 — Phase 13 trading, MT5 bridge and paper trading
+
+Continued on `ccr-f4dff11e-himdw7` from `0735e55` (PR #29 merged with 0.12.1). The prompt text ends in §13 at "Keep external network access disabled unless a future se". Its context said Phase 12 has 21 AMQI routes; after 0.12.1 there are 24.
+
+The audit found:
+
+- Module 12 was DESIGNED, with no trading code;
+- live trading was already hard-disabled at startup;
+- datasets, the backtester, the adversarial battery, rigor helpers, workflows and the experiment ledger were all reusable.
+
+Decisions:
+
+- Paper only. No route, workflow permission or EA function can send an order. The ladder's top state is `human_review_required`.
+- The MT5 bridge is push-only from a read-only EA, signed with HMAC, so the backend never holds terminal credentials or opens a connection to the terminal.
+- Recovery is deterministic replay from the last saved state plus idempotent events.
+
+Bugs found while building, before the commit:
+
+- `trades_hash` included account ids, so two identical accounts hashed differently;
+- the paper fill index ignored the latency;
+- Holm used `(p or 1)`, so p = 0.0 counted as a failure;
+- `new_version` never detected "no material change";
+- a reconcile step after a crash duplicated open positions, so it was removed in favour of replay;
+- holdout outcomes were not recorded, so a failed structure could be retried on the same holdout;
+- the `review` route was shadowed by `{action}`.
+
+Real data: four pre-declared rules on BTC and ETH H1 were all rejected at purged CV, and the holdouts stayed untouched. This is consistent with Phase 12 finding nothing statistically supported in the same data.
+
 ## 2026-12-09 — AMQI X validation gates and experiment registry (0.12.1)
 
 The user asked for purged cross-validation, embargoed walk-forward testing, an untouched final holdout, and an experiment registry with reproducibility that records every experiment, including the failed ones. An audit of `b2b76c9` found:
