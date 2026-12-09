@@ -7,9 +7,9 @@ Starting point: `main` at `60252d5`. Work branch: `ccr-f4dff11e-himdw7`. Every r
 | Check | Command | Result |
 | --- | --- | --- |
 | Lint | `ruff check backend ai scripts research` | All checks passed |
-| Full suite with real PostgreSQL 16 | `cd backend && THANOS_TEST_POSTGRES_URL=... pytest -q` | **440 passed, 1 skipped, 2 warnings in 204.10s (0:03:24)** |
+| Full suite with real PostgreSQL 16 | `cd backend && THANOS_TEST_POSTGRES_URL=... pytest -q` | **441 passed, 1 skipped, 1 warning in 249.94s (0:04:09)** (final run, after the last code change; an earlier run gave 440 passed, 1 skipped, 2 warnings in 204.10s) |
 | Skipped test | `tests/test_phase07.py:483` | "docker daemon or sandbox image unavailable". This is the Phase 07 sandbox container test. The container has no Docker daemon. |
-| Warnings | | The Starlette `httpx` test-client deprecation notice, and one Pydantic `model_fields` deprecation in a Phase 14 test. That test has since been changed to read the class attribute, and the file was re-run with 19 passed and no warning from it. |
+| Warning | | The Starlette `httpx` test-client deprecation notice (a dependency, not a product defect). The Pydantic `model_fields` deprecation seen in the earlier run was fixed in the Phase 14 test. |
 
 ### Phase 14 tests
 

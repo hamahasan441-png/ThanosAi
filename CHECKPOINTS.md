@@ -580,3 +580,61 @@ Phase 01 stops here.
   - CI, which had not run on this commit at the time of writing.
 - Recovery: revert this commit. If `0008_trading` was applied somewhere, run `alembic downgrade 0007_amqi` there first, which drops the 12 `trading_*` tables. Experiment rows of kind `trading.validation` in `research_experiments`, and `mt5.*` dataset versions, stay as ordinary rows and files.
 
+
+## CP-019 — Phase 14 security, governance and self-healing (0.14.0)
+
+- Date: 2026-12-09
+- Parent: `main` at `60252d5` (Phase 13 merged as PR #30). Branch `ccr-f4dff11e-himdw7`.
+- **Scope:**
+  - `backend/app/security/` (15 modules) and `research/trading/governance.py`;
+  - the governor hook `ai/core/governance.py`, with checks in the agent and workflow engines;
+  - `backend/app/api/v1/security.py` (51 routes under `/security`, `/identity`, `/governance`, `/incidents`, `/recovery`, `/audit`);
+  - enforcement wired into `main.py` and the worker;
+  - migration `0009_security` (18 tables, plus append-only triggers on PostgreSQL);
+  - MQL5 EA signature v2;
+  - workflow, discovery and intelligence decisions recorded under the authenticated identity;
+  - tests `backend/tests/test_phase14_{security,api,governance,recovery,adversarial,postgres}.py` (81 tests);
+  - Android `SecureHttp.kt`, `SecurityApi.kt`, `SecurityApiTest.kt` (7 tests), `KeystoreTokenStore.kt`, `SecurityCenterViewModel.kt`, `SecurityCenterScreen.kt`, network security configs and data extraction rules;
+  - Compose, the Dockerfile, CI, `.env.example` and `.bandit-baseline.json`;
+  - the eight `docs/PHASE14_*.md` files plus the plan.
+- **Ruff:** `ruff check backend ai scripts research` → `All checks passed!`
+- **Repository checks:** `secret scan clean`, `module registry ok: 15 modules`.
+- **Backend tests** (local, Python 3.13, PostgreSQL 16):
+
+  | Command | Result |
+  | --- | --- |
+  | `THANOS_TEST_POSTGRES_URL=postgresql+psycopg://thanos@127.0.0.1:55432/wftest pytest -q` (in `backend/`) | `441 passed, 1 skipped, 1 warning in 249.94s (0:04:09)` |
+
+  The skip is the Phase 07 Docker sandbox test (`docker daemon or sandbox image unavailable`).
+- **Scans:**
+  - bandit 1.9.4 at medium and above over `backend/app ai research`: 5 findings, all pre-existing Phase 07 sandbox code, recorded in `.bandit-baseline.json`. Run with the baseline: exit 0. Phase 14 code: 0 findings at medium or above.
+  - `pip-audit --skip-editable`: no known vulnerabilities.
+- **Compose:** `docker compose --env-file .env.example -f infrastructure/docker/compose.yaml config` → exit 0.
+- **Android** (local, Gradle offline, JDK 17): `:domain:test :core:network:test :app:assembleDebug` → exit 0. 53 JVM tests (51 in `:core:network`, 7 of them new in `SecurityApiTest`; 2 in `:domain`), 0 failures. The debug APK was built.
+- **What the new tests show:** see `docs/PHASE14_VERIFICATION_REPORT.md`. In brief:
+  - every route has a policy;
+  - every authenticated route answers 401 without credentials;
+  - more than 200 role denials hold;
+  - idempotency, size limits, CORS and headers work;
+  - the bridge v2 checks hold: replay, stale, revoked, terminal mismatch, v1 refused;
+  - agents are governed at every model call and claim, and a tampered policy fails closed;
+  - trading governance detects database tampering;
+  - live trading cannot be enabled by configuration, roles, routes, agents, workflows or the bridge, and the source has no order code;
+  - recovery actions are bounded and audited;
+  - backups are encrypted, verified, restore-tested and pruned safely;
+  - fuzzing never yields a 500;
+  - no secret reaches the logs;
+  - `0009` upgrades from `0008` with data, downgrades and re-upgrades on PostgreSQL.
+- **Migration:** `0009_security` was applied on local PostgreSQL 16 three ways: from `0008` with seeded data, downgraded and upgraded again, and on a clean install. It was not applied to a deployment.
+- **NOT RUN:**
+  - `:app:assembleRelease` (the offline cache lacks `androidx.core:core:1.13.1`);
+  - a device or emulator;
+  - a Docker image build or stack start (no Docker daemon);
+  - an MQL5 compile and a real MT5 terminal;
+  - a real disaster-recovery restore into PostgreSQL;
+  - an external incident notifier;
+  - multi-replica rate limiting;
+  - CI, which had not run on these commits at the time of writing.
+- **Recovery:** revert the Phase 14 commits. If `0009_security` was applied somewhere, first run `alembic downgrade 0008_trading` there. That drops the 18 `sec_*` tables, the audit chain and incidents included, so take an encrypted backup first if you need to keep them.
+  - Reverting restores the Phase 13 behaviour, in which the API is unauthenticated. Keep it on a trusted network until the revert is itself replaced.
+  - Android: revert the same commits. A stored session token simply becomes unused.
