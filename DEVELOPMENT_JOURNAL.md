@@ -1,5 +1,19 @@
 # Development journal
 
+## 2026-12-10 — THANOS Infinity M10: cross-asset, regime and anomaly questions
+
+Planned from the master plan at the user's request after M9 merged, and cut `claude/infinity-m10-1796880103` from `origin/main` (`3466995`).
+
+The existing engines (`crossmarket.align`, `regimes.rule_states` and `GaussianHMM`, `amqi_x.anomalies`) were wrapped as derived features in `research/infinity/features.py`, not rebuilt. Candidates stay `information_relation` records with a `feature_spec`, so the M9 verifier, the graph and meta-research read one kind.
+
+Design choices that differ from the plan are listed in `docs/INFINITY_EXECUTION_STATUS.md` (CP-022): a causal refit schedule for the HMM and the isolation forest, a two-part beyond-own gate (a near-copy common shock passed conditional MI alone), and a standardised per-level heterogeneity statistic (pooled MI made `regime_planted` power 0).
+
+Defects found and fixed in the same change: the sensitivity grid's builder shadowed the variant functions; truncation probes on prefixes too short for a cross feature; an M10 field that would have changed every M9 holdout query hash; reverse cross-asset questions skipped as "already tested" because their wording has the same words; workflow inputs that were required.
+
+Real data: BTC and ETH H1 carry no information about each other's next bar beyond their own state, despite r = 0.84 within the hour. Volatility clustering inside the high-volatility regime passed the holdout and the regime-specific gate on both and is held at `supported_not_robust` by sample adequacy. Nothing here is tradable.
+
+Verified here: ruff clean; `518 passed, 1 skipped, 1 warning in 346.43s (0:05:46)` with PostgreSQL 16; module registry ok; secret scan clean. NOT RUN: Android Gradle (no Android change), Compose, a real-data cycle on PostgreSQL. CI pending at the time of writing.
+
 ## 2026-12-09 — THANOS Infinity M9: scientific validation
 
 Cut `claude/infinity-m9-1796858330` from `origin/main` (`462377e`), because PR #31 had merged and force pushes are forbidden.

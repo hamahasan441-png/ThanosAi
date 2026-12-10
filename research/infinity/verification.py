@@ -60,7 +60,7 @@ from sqlalchemy.orm import Session
 from research.amqi_x.knowledge import KnowledgeStore, RecordRow, _record, digest
 from research.discovery.bars import TIMEFRAMES, Bars, resample
 from research.infinity import controls, reliability, sensitivity, temporal
-from research.infinity.engine import state
+from research.infinity import features as fx
 from research.infinity.finding import (
     Finding,
     FindingError,
@@ -205,6 +205,11 @@ class _Ctx:
     others: list[tuple[str, Bars]]
     holdout: dict[str, Any] | None
     cfg: VerifyConfig
+    # state() plus the finding's derived features (M10); ``build_full`` sees
+    # the partner instrument's full version, for the holdout stage only.
+    build: fx.Builder
+    build_full: fx.Builder
+    partner: dict[str, Any] | None = None
 
 
 Loader = Callable[[str, str], Bars]
@@ -241,6 +246,45 @@ class Verifier:
             bars = bars.slice(len(bars) - cfg.max_rows, len(bars))
         return bars, holdout
 
+    def _builders(self, f: Finding, bars: Bars, cfg: VerifyConfig
+                  ) -> tuple[fx.Builder, fx.Builder, dict[str, Any] | None]:
+        """Builders for a finding's derived features. A cross-asset partner is
+        cut before its own active holdout for the research stages; its full
+        version is used only by the holdout stage."""
+        specs = [f.feature_spec] if f.feature_spec else []
+        partner = None
+        research_others: dict[str, Bars] = {}
+        full_others: dict[str, Bars] = {}
+        try:
+            for spec in specs:
+                spec = fx.check_spec(spec)
+                if spec["family"] != "cross_asset":
+                    continue
+                a, b = self._split(spec["dataset"])
+                full = self.load(a, b)
+                cut = self.holdouts.active_cut(full.instrument, full.timeframe)
+                research = full if cut is None else full.slice(
+                    0, int(np.searchsorted(full.t, cut)))
+                full_others[spec["dataset"]] = full
+                research_others[spec["dataset"]] = research
+                partner = {
+                    "dataset": spec["dataset"],
+                    "instrument": full.instrument,
+                    "timeframe": full.timeframe,
+                    "source": full.source,
+                    "content_hash_full_version": full.content_hash(),
+                    "content_hash_research_region": research.content_hash(),
+                    "rows_research_region": len(research),
+                    "holdout_cut": cut,
+                }
+            build = fx.Builder(specs, research_others, condition=f.condition, target=f.target,
+                               seed=cfg.seed)
+            build_full = build.with_others(full_others)
+            build(bars, window=cfg.window)
+        except (fx.FeatureError, KeyError) as exc:
+            raise VerificationError(f"derived feature cannot be rebuilt: {exc}") from exc
+        return build, build_full, partner
+
     def context(self, record_id: str, cfg: VerifyConfig) -> _Ctx:
         rec = self.store.get(record_id)
         if rec is None:
@@ -272,16 +316,20 @@ class Verifier:
             except Exception:  # noqa: BLE001 - a missing replication set is reported, not fatal
                 continue
             others.append((other, ob))
+        build, build_full, partner = self._builders(f, bars, cfg)
         return _Ctx(
             record=rec,
             finding=f,
             label=label,
             bars_full=full,
             bars=bars,
-            st=state(bars, window=cfg.window),
+            st=build(bars, window=cfg.window),
             others=others,
             holdout=holdout,
             cfg=cfg,
+            build=build,
+            build_full=build_full,
+            partner=partner,
         )
 
     # ------------------------------------------------------------ stages
@@ -314,12 +362,20 @@ class Verifier:
                 "candidate_record": c.record["record_id"],
                 "candidate_record_hash": c.record["record_hash"],
                 "candidate_hash_verified": self.store.verify(c.record["record_id"]),
+                "cross_asset_partner": c.partner,
+                "derived_feature": c.finding.feature_spec,
+                "condition": c.finding.condition,
             },
         }
 
     def _leakage(self, c: _Ctx) -> dict[str, Any]:
         f, cfg = c.finding, c.cfg
-        aud = temporal.audit(c.bars, c.st)
+        aud = temporal.audit(c.bars, c.st, build=c.build)
+        clock = None
+        if c.partner is not None:
+            # A partner whose timestamps are offset leaks the next bar.
+            other = c.build.others[c.partner["dataset"]]
+            clock = fx.clock_check(c.bars, other)
         w = temporal.purge_width(f, c.st)
         emb = w["width"]
         try:
@@ -329,8 +385,9 @@ class Verifier:
         except temporal.LeakageError as exc:
             folds_ok, fold_error = False, str(exc)
         return {
-            "passed": bool(aud["passed"] and folds_ok),
+            "passed": bool(aud["passed"] and folds_ok and not (clock or {}).get("flagged")),
             "audit": aud,
+            "clock": clock,
             "purge": w,
             "folds_checked": folds_ok,
             "fold_error": fold_error,
@@ -349,7 +406,7 @@ class Verifier:
         scopes = [{"scope": f"{c.bars.instrument} {c.bars.timeframe}", **_slim_sign(home)}]
         reps = []
         for label, ob in c.others:
-            ost = state(ob, window=cfg.window)
+            ost = c.build(ob, window=cfg.window)
             ofit, otest = chronological(ost["rows"])
             o = verify_sign(f, ost, ob, fit=ofit, test=otest, alpha=cfg.alpha,
                             permutations=cfg.permutations, seed=cfg.seed)
@@ -361,7 +418,7 @@ class Verifier:
                    if step and s > step and s % step == 0 and len(c.bars) * step / s >= 1500]
         if coarser and f.directional_target:
             hb = resample(c.bars, coarser[0])
-            hst = state(hb, window=cfg.window)
+            hst = c.build(hb, window=cfg.window)
             hfit, htest = chronological(hst["rows"])
             h = verify_sign(f, hst, hb, fit=hfit, test=htest, alpha=cfg.alpha,
                             permutations=cfg.permutations, seed=cfg.seed)
@@ -388,7 +445,8 @@ class Verifier:
     def _sensitivity(self, c: _Ctx) -> dict[str, Any]:
         cfg = c.cfg
         out = sensitivity.analyse(c.finding, c.bars, window=cfg.window, alpha=cfg.alpha,
-                                  permutations=cfg.permutations, seed=cfg.seed)
+                                  permutations=cfg.permutations, seed=cfg.seed, build=c.build,
+                                  extra=_regime_method_variant(c.finding, c.build))
         return {"passed": out["classification"] == "stable", **out}
 
     def _cv(self, c: _Ctx) -> dict[str, Any]:
@@ -461,7 +519,7 @@ class Verifier:
                                                  or 0.0)
         reps = []
         for label, ob in c.others:
-            oeff = self._effect(f, state(ob, window=cfg.window))
+            oeff = self._effect(f, c.build(ob, window=cfg.window))
             if oeff is None:
                 continue
             oci = reliability.block_bootstrap_ci(oeff[0], oeff[1], seed=cfg.seed)
@@ -493,9 +551,43 @@ class Verifier:
 
     def _adversarial(self, c: _Ctx) -> dict[str, Any]:
         cfg = c.cfg
-        out = controls.candidate_checks(c.finding, c.st, alpha=cfg.alpha,
+        f = c.finding
+        out = controls.candidate_checks(f, c.st, alpha=cfg.alpha,
                                         permutations=cfg.permutations, seed=cfg.seed)
-        return {"passed": out["passed"], "checks": out["checks"]}
+        res: dict[str, Any] = {"passed": out["passed"], "checks": out["checks"]}
+        n = int(c.st["rows"])
+        fit, test = chronological(n)
+        own = fx.own_variable(f.feature_spec)
+        if own is not None:
+            # Common-shock control: B must add information beyond A's own
+            # variable and be more informative than it.
+            bo = fx.beyond_own(
+                c.st["info_features"][f.source], c.st["info_features"][own],
+                c.st["targets"][f.target].values, measure=f.measure or "mi", lag=f.lag,
+                bins=f.bins, fit=fit, test=test, permutations=cfg.permutations,
+                alpha=cfg.alpha, seed=cfg.seed,
+            )
+            res["beyond_own"] = bo
+            res["passed"] = bool(res["passed"] and bo["passed"])
+        if f.condition is not None:
+            feat = f.condition["feature"]
+            levels = c.st["derived"][feat]["levels"]
+            raw = fx.Builder([f.feature_spec] if f.feature_spec else [],
+                             c.build.others, seed=cfg.seed)(c.bars, window=cfg.window)
+            raw = fx.extend(raw, c.bars, [f.condition["spec"]], window=cfg.window,
+                            seed=cfg.seed)
+            het = fx.heterogeneity(
+                raw["info_features"][f.source], raw["targets"][f.target].values,
+                raw["info_features"][feat], levels.index(f.condition["level"]), bins=f.bins,
+                fit=fit, test=test, permutations=cfg.permutations, seed=cfg.seed,
+                scale=raw["info_features"]["rv20"], scale_x=f.source in fx.SCALE_FREE,
+            )
+            hp = het.get("p")
+            het["passed"] = bool(hp is not None and np.isfinite(hp) and hp <= cfg.alpha
+                                 and (het.get("difference_nats") or 0) > 0)
+            res["regime_specific"] = het
+            res["passed"] = bool(res["passed"] and het["passed"])
+        return res
 
     def _holdout(self, c: _Ctx, actor: str) -> dict[str, Any]:
         f, cfg = c.finding, c.cfg
@@ -513,7 +605,7 @@ class Verifier:
         w = temporal.purge_width(f, c.st)
 
         def evaluate(bars: Bars, start: int) -> dict[str, Any]:
-            st = state(bars, window=cfg.window)
+            st = c.build_full(bars, window=cfg.window)
             n = int(st["rows"])
             fit = np.zeros(n, dtype=bool)
             lo = max(0, start - (cfg.max_rows or start))
@@ -534,9 +626,32 @@ class Verifier:
             else None,
             "config": {k: v for k, v in cfg.as_dict().items() if k != "holdout_id"},
         }
+        if f.feature_spec or f.condition:
+            # Only for M10 findings, so an M9 query hashes exactly as before.
+            query["derived"] = {"feature": f.feature_spec, "condition": f.condition}
+        partner_h = None
+        if c.partner is not None:
+            ph = [x for x in self.holdouts.list(instrument=c.partner["instrument"])
+                  if x["dataset"] == c.partner["dataset"] and x["timeframe"]
+                  == c.partner["timeframe"] and x["status"] == "active"]
+            partner_h = ph[0] if ph else None
+            if partner_h is None and c.partner["holdout_cut"] is not None:
+                # The partner's holdout rows would be read without a logged
+                # access on its own registration.
+                return {"passed": None, "status": "not_run_partner_holdout_unmatched",
+                        "holdout": h["record_id"],
+                        "reason": "the cross-asset partner has an active holdout on another "
+                                  "dataset version; its rows cannot be read here"}
         try:
-            out = self.holdouts.evaluate(h["record_id"], config=query, bars=c.bars_full,
-                                         fn=evaluate, parent=c.record["record_id"], actor=actor)
+            if partner_h is not None:
+                out = self.holdouts.evaluate_joint(
+                    h["record_id"], partner_h["record_id"], config=query, bars=c.bars_full,
+                    partner_bars=c.build_full.others[c.partner["dataset"]], fn=evaluate,
+                    parent=c.record["record_id"], actor=actor)
+            else:
+                out = self.holdouts.evaluate(h["record_id"], config=query, bars=c.bars_full,
+                                             fn=evaluate, parent=c.record["record_id"],
+                                             actor=actor)
         except HoldoutError as exc:
             return {"passed": False if exc.code != "holdout_budget" else None,
                     "status": exc.code, "reason": str(exc), "holdout": h["record_id"]}
@@ -545,6 +660,7 @@ class Verifier:
             "passed": res.get("status") == "supported",
             "status": "evaluated" if not out["repeated"] else "repeat_served_from_record",
             "holdout": h["record_id"],
+            "partner_holdout": partner_h["record_id"] if partner_h else None,
             "result": res,
         }
 
@@ -682,9 +798,16 @@ class Verifier:
                 ]
             return "inconclusive", ["direction not established", *sign["home"].get("reasons", [])]
         flags = sign.get("home", {}).get("flags") or []
+        adv = done["adversarial"]
         gates = {
             # A reversal that may be bid-ask bounce is never a robust direction.
             "no_bounce_flag": not (f.directional_target and flags),
+            # M10: a cross-asset source must beat the home instrument's own
+            # variable; a regime-conditional relation must be regime-specific.
+            "cross_asset_beyond_own": "beyond_own" not in adv
+            or bool(adv["beyond_own"].get("passed")),
+            "regime_specific": "regime_specific" not in adv
+            or bool(adv["regime_specific"].get("passed")),
             "sensitivity_stable": sens["classification"] == "stable",
             "purged_cv": bool(done["purged_cv"]["passed"]),
             "reliability": bool(done["reliability"]["passed"]),
@@ -721,7 +844,8 @@ class Verifier:
             "feature_definitions": {
                 **{v.name: v.definition for v in c.st["variables"]
                    if v.name in temporal.inputs_of(f)},
-                **({f.source: "state feature known at the close of bar t"}
+                **({f.source: (c.st.get("derived", {}).get(f.source, {}).get("definition")
+                               or "state feature known at the close of bar t")}
                    if f.kind == "relation" else {}),
                 f.target: c.st["targets"][f.target].definition,
             },
@@ -969,6 +1093,32 @@ class Verifier:
         )
         return {"verdict": verdict, "record_id": rec["record_id"], "original": report_id,
                 "again": again["record_id"], "original_hash": a, "new_hash": b}
+
+
+def _regime_method_variant(f: Finding, build: fx.Builder) -> list[sensitivity.Variant]:
+    """Sensitivity to how the regime is detected: the rule-based volatility
+    regime and the HMM state stand in for each other (low/calm, normal,
+    high/turbulent)."""
+    if f.condition is None or f.kind != "relation":
+        return []
+    feat = f.condition["feature"]
+    pair = {"regime.vol": ("hmm", {"low": "calm", "normal": "normal", "high": "turbulent"}),
+            "regime.hmm": ("vol", {"calm": "low", "normal": "normal", "turbulent": "high"})}
+    if feat not in pair:
+        return []
+    name, mapping = pair[feat]
+    level = mapping.get(f.condition["level"])
+    if level is None:
+        return []
+    alt = fx.Builder([f.feature_spec] if f.feature_spec else [], build.others,
+                     condition={"feature": f"regime.{name}", "level": level,
+                                "spec": fx.regime_spec(name)},
+                     target=f.target, seed=build.seed)
+
+    def make(b: Bars, ff: Finding, st: dict[str, Any], s: int) -> Any:
+        return alt(b, window=int(st["window"])), {}
+
+    return [sensitivity.Variant(f"regime_method_{name}", "regime_method", make)]
 
 
 def _hashable(done: dict[str, dict[str, Any]]) -> dict[str, Any]:

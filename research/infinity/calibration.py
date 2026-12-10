@@ -41,9 +41,11 @@ class CalibrationConfig:
     base_seed: int = 0
 
     def check(self) -> None:
-        unknown = [s for s in self.scenarios if s not in controls.SCENARIOS]
+        unknown = [s for s in self.scenarios if s not in controls.ALL_SCENARIOS]
         if unknown or not self.scenarios:
-            raise CalibrationError(f"unknown scenarios {unknown}; use {list(controls.SCENARIOS)}")
+            raise CalibrationError(
+                f"unknown scenarios {unknown}; use {list(controls.ALL_SCENARIOS)}"
+            )
         if not 3 <= self.seeds <= MAX_SEEDS:
             raise CalibrationError(f"seeds must be 3..{MAX_SEEDS}")
         if not 1500 <= self.n <= MAX_ROWS:

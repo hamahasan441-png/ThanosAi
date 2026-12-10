@@ -19,7 +19,7 @@ import hashlib
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
@@ -71,11 +71,18 @@ def _mine(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [r for r in records if r["source"].startswith(SOURCE)]
 
 
+QuestionKind = Literal["information", "dynamics", "equation", "cross_asset", "regime", "anomaly"]
+
+
 class CycleIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     datasets: list[str] = Field(min_length=1, max_length=6)
     max_questions: int = Field(default=4, ge=1, le=12)
     seed: int = Field(default=0, ge=0, le=2**31 - 1)
+    # M10: question kinds (default: the M1-M9 kinds) and, for cross_asset,
+    # the other instruments' datasets whose state is asked about.
+    kinds: list[QuestionKind] | None = Field(default=None, min_length=1, max_length=6)
+    cross_sources: list[str] = Field(default_factory=list, max_length=4)
 
 
 class VerifyConfigIn(BaseModel):
@@ -161,6 +168,9 @@ def start_cycle(request: Request, body: CycleIn) -> dict[str, Any]:
     rt = _rt(request)
     with _guard():
         rt.resolve(body.datasets)  # refuse unknown datasets before queueing
+        rt.check_cross(body.datasets, body.kinds, body.cross_sources)
+        if body.cross_sources:
+            rt.resolve(body.cross_sources)
     wf = getattr(request.app.state, "workflows", None)
     if wf is None:
         raise AppError(
@@ -171,12 +181,15 @@ def start_cycle(request: Request, body: CycleIn) -> dict[str, Any]:
         )
     # The same request within one minute is the same cycle (double submit).
     minute = int(time.time() // 60)
-    key = f"infinity:{','.join(body.datasets)}:{body.max_questions}:{body.seed}:{minute}"
+    kinds = list(dict.fromkeys(body.kinds)) if body.kinds else None
+    key = (f"infinity:{','.join(body.datasets)}:{body.max_questions}:{body.seed}:"
+           f"{','.join(kinds or [])}:{','.join(body.cross_sources)}:{minute}")
     with _guard():
         ensure_workflows(wf.engine)
         ex, created = wf.engine.start(
             "infinity.cycle",
-            {"datasets": body.datasets, "max_questions": body.max_questions, "seed": body.seed},
+            {"datasets": body.datasets, "max_questions": body.max_questions, "seed": body.seed,
+             "kinds": kinds, "cross_sources": body.cross_sources},
             idempotency_key=key[:200],
             actor=f"infinity@{actor}",
         )

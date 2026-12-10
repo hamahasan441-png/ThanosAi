@@ -390,21 +390,35 @@ def audit_feature(fn: Callable[[Bars], np.ndarray], bars: Bars, *, probes: int =
 
 
 def audit_state(
-    bars: Bars, *, window: int = 20, probes: int = 6, seed: int = 0, max_rows: int = 4000
+    bars: Bars, *, window: int = 20, probes: int = 6, seed: int = 0, max_rows: int = 4000,
+    build: Callable[..., dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Every ``state()`` input recomputed on truncated bars (same criterion
-    as ``check_lookahead``; one ``state()`` per cut covers every input)."""
+    as ``check_lookahead``; one ``state()`` per cut covers every input).
+    ``build`` (a ``features.Builder``) adds the derived features, so the
+    cross-asset, regime and anomaly inputs are audited the same way."""
     from research.infinity.engine import state
 
+    if build is None:
+        build = state
     if len(bars) > max_rows:
         bars = bars.slice(len(bars) - max_rows, len(bars))
-    full = state(bars, window=window)
+    full = build(bars, window=window)
     rng = np.random.default_rng(seed)
-    lo = min(len(bars) - 1, 60)
+    # Derived features (a cross-asset alignment needs 300 shared bars) are
+    # probed from a later first cut.
+    lo = min(len(bars) - 1, 60 if build is state else 600)
     cuts = sorted(set(rng.integers(lo, len(bars), size=probes).tolist()))
     leaks: dict[str, list[int]] = {}
+    refused: list[int] = []
     for cut in cuts:
-        part = state(bars.slice(0, cut + 1), window=window)
+        try:
+            part = build(bars.slice(0, cut + 1), window=window)
+        except ValueError:
+            # A derived feature refuses too short a prefix: nothing is
+            # compared at this cut, and the cut is reported.
+            refused.append(int(cut))
+            continue
         arrays = {
             **{v.name: (v.values, pv.values)
                for v, pv in zip(full["variables"], part["variables"], strict=True)},
@@ -415,8 +429,11 @@ def audit_state(
             a, b = a_part[cut], a_full[cut]
             if not (np.isnan(a) and np.isnan(b)) and not np.isclose(a, b, rtol=1e-9, atol=1e-12):
                 leaks.setdefault(name, []).append(int(cut))
-    return {"inputs": len(full["variables"]) + len(full["info_features"]), "cuts": cuts,
-            "leaks": leaks, "passed": not leaks}
+    out = {"inputs": len(full["variables"]) + len(full["info_features"]), "cuts": cuts,
+           "leaks": leaks, "passed": not leaks and len(refused) < len(cuts)}
+    if refused:
+        out["cuts_refused"] = refused
+    return out
 
 
 def audit_label_identity(
@@ -440,8 +457,9 @@ def audit(
     st: dict[str, Any],
     *,
     extra: dict[str, Callable[[Bars], np.ndarray]] | None = None,
+    build: Callable[..., dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    look = audit_state(bars, window=int(st.get("window", 20)))
+    look = audit_state(bars, window=int(st.get("window", 20)), build=build)
     ident = audit_label_identity(
         {**st["info_features"], **{v.name: v.values for v in st["variables"]}},
         {k: v.values for k, v in st["targets"].items()},

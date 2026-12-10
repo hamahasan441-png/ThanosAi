@@ -37,6 +37,28 @@ Pass rules, fixed before running:
 Results are rates with Wilson intervals. Nothing in a synthetic run is
 market evidence; the records are graded ``experimental`` at most.
 
+**M10 scenarios** (pairs of instruments, regimes and anomalies; run through
+``features`` and the same relation test):
+
+=======================  =================================  =================
+scenario                 planted truth                      required outcome
+=======================  =================================  =================
+xa_independent           two independent random walks       no cross-asset
+                                                            finding
+xa_common_shock          B is a noisy copy of A (shared     nothing beyond
+                         volatility, no lead)               A's own state
+xa_planted_lead          B's return leads A's by one bar    detected, positive
+xa_timestamp_leak        B's labels one bar early           clock flagged
+regime_planted           AR +0.3 only in the high-          regime-specific
+                         volatility regime                  relation detected
+regime_null              Gaussian random walk (regime       no regime-specific
+                         labels carry no information)       relation
+anomaly_planted          jumps followed by 10 bars of       magnitude found,
+                         higher volatility                  no direction
+anomaly_null             Gaussian random walk               no anomaly
+                                                            finding
+=======================  =================================  =================
+
 **Candidate checks** apply the same idea to one real finding on its own data:
 a placebo source (circular shift by a third), shuffled targets, and a
 50-bar time shift whose dependence must be weaker than the aligned one.
@@ -52,6 +74,7 @@ from typing import Any
 import numpy as np
 
 from research.discovery.bars import Bars, timeframe_seconds
+from research.infinity import features as fx
 from research.infinity.engine import state
 from research.infinity.finding import Finding, chronological, retest
 from research.infinity.sign import verify_sign, wilson
@@ -218,6 +241,207 @@ SCENARIOS: dict[str, dict[str, Any]] = {
 }
 
 
+# ---------------------------------------------------------- M10 scenarios
+def _pair(r_a: np.ndarray, r_b: np.ndarray, seed: int, name: str) -> tuple[Bars, Bars]:
+    a = bars_from(r_a, None, seed, name)
+    b = bars_from(r_b, None, seed + 1, name)
+    a.instrument, b.instrument = "SYN_A", "SYN_B"
+    return a, b
+
+
+def _switching(n: int, rng: np.random.Generator) -> np.ndarray:
+    """Persistent two-state volatility regime (1 = high), switching w.p. 1%."""
+    st_, out = 0, np.empty(n, dtype=np.int64)
+    for i in range(n):
+        if rng.random() < 0.01:
+            st_ = 1 - st_
+        out[i] = st_
+    return out
+
+
+def generate_m10(name: str, n: int, seed: int) -> tuple[Bars, Bars | None]:
+    rng = np.random.default_rng(seed)
+    if name == "xa_independent":
+        return _pair(rng.normal(0, 0.01, n), rng.normal(0, 0.01, n), seed, name)
+    if name == "xa_common_shock":
+        common = _garch(n, rng)
+        sd = float(np.std(common))
+        return _pair(common + rng.normal(0, 0.2 * sd, n), common + rng.normal(0, 0.2 * sd, n),
+                     seed, name)
+    if name == "xa_planted_lead":
+        rb = rng.normal(0, 0.01, n)
+        ra = 0.6 * rb + rng.normal(0, 0.008, n)
+        ra[1:] += 0.3 * rb[:-1]
+        return _pair(ra, rb, seed, name)
+    if name == "xa_timestamp_leak":
+        ra = rng.normal(0, 0.01, n)
+        rb = 0.8 * ra + rng.normal(0, 0.006, n)
+        # B's bar labelled t carries the move of bar t+1.
+        return _pair(ra, np.concatenate((rb[1:], [0.0])), seed, name)
+    if name == "regime_planted":
+        regime = _switching(n, rng)
+        sd = np.where(regime == 1, 0.02, 0.005)
+        e = rng.normal(0, 1, n) * sd
+        r = np.zeros(n)
+        for i in range(1, n):
+            r[i] = (0.3 * r[i - 1] if regime[i - 1] == 1 else 0.0) + e[i]
+        return bars_from(r, None, seed, name), None
+    if name == "regime_null":
+        return bars_from(rng.normal(0, 0.01, n), None, seed, name), None
+    if name == "anomaly_planted":
+        r = rng.normal(0, 0.006, n)
+        boost = np.zeros(n)
+        for j in np.flatnonzero(rng.random(n) < 0.01):
+            r[j] += rng.choice([-1, 1]) * 0.05
+            boost[j + 1 : j + 11] = 1.0
+        r *= 1 + 2.0 * boost
+        return bars_from(r, None, seed, name), None
+    if name == "anomaly_null":
+        return bars_from(rng.normal(0, 0.01, n), None, seed, name), None
+    raise ValueError(f"unknown scenario {name!r}")
+
+
+M10_SCENARIOS: dict[str, dict[str, Any]] = {
+    "xa_independent": {"kind": "cross_asset", "truth": "none"},
+    "xa_common_shock": {"kind": "cross_asset", "truth": "nothing beyond own"},
+    "xa_planted_lead": {"kind": "cross_asset", "truth": "positive lead"},
+    "xa_timestamp_leak": {"kind": "cross_asset", "truth": "clock offset"},
+    "regime_planted": {"kind": "regime", "truth": "regime-specific relation"},
+    "regime_null": {"kind": "regime", "truth": "none"},
+    "anomaly_planted": {"kind": "anomaly", "truth": "magnitude only"},
+    "anomaly_null": {"kind": "anomaly", "truth": "none"},
+}
+ALL_SCENARIOS = (*SCENARIOS, *M10_SCENARIOS)
+
+
+def _rel(x: np.ndarray, y: np.ndarray, fit: np.ndarray, test: slice, *, permutations: int,
+         alpha: float, seed: int) -> dict[str, Any]:
+    from research.infinity.finding import relation_test
+
+    return relation_test(x, y, measure="mi", lag=0, bins=6, fit=fit, test=test,
+                         permutations=permutations, alpha=alpha, seed=seed)
+
+
+def _m10_run(name: str, n: int, seed: int, alpha: float, permutations: int) -> dict[str, Any]:
+    a, b = generate_m10(name, n, seed)
+    kind = M10_SCENARIOS[name]["kind"]
+    common = {"permutations": permutations, "alpha": alpha, "seed": seed}
+    if kind == "cross_asset":
+        assert b is not None
+        bl = fx.Builder([fx.cross_spec("b@1", b.instrument, v) for v in ("logret", "absret")],
+                        {"b@1": b})
+        st = bl(a)
+        fit, test = chronological(st["rows"])
+        clock = fx.clock_check(a, b)
+        out: dict[str, Any] = {"seed": seed, "clock_flagged": clock["flagged"]}
+        for tag, src, tgt in (("direction", "logret", "next_ret"),
+                              ("magnitude", "absret", "next_absret")):
+            x = st["info_features"][f"xa.{b.instrument}.{src}"]
+            y = st["targets"][tgt].values
+            r = _rel(x, y, fit, test, **common)
+            bo = fx.beyond_own(x, st["info_features"][src], y, measure="mi", lag=0, bins=6,
+                               fit=fit, test=test, **common)
+            from research.infinity.sign import spearman
+
+            rho = spearman(x[test], y[test])
+            out[tag] = bool(r["status"] == "supported" and bo["passed"] and not clock["flagged"])
+            out[f"{tag}_sign"] = int(np.sign(rho)) if np.isfinite(rho) else 0
+        return out
+    if kind == "regime":
+        bl = fx.Builder([fx.regime_spec("vol")])
+        st = bl(a)
+        fit, test = chronological(st["rows"])
+        codes = st["info_features"]["regime.vol"]
+        hi = fx.RULE_LEVELS["vol"][1].index("high")
+        x, y = st["info_features"]["logret"], st["targets"]["next_ret"].values
+        r = _rel(x, np.where(codes == hi, y, np.nan), fit, test, **common)
+        het = fx.heterogeneity(x, y, codes, hi, bins=6, fit=fit, test=test,
+                               permutations=permutations, seed=seed,
+                               scale=st["info_features"]["rv20"])
+        hp = het.get("p")
+        ok = bool(r["status"] == "supported" and hp is not None and np.isfinite(hp)
+                  and hp <= alpha and (het.get("difference_nats") or 0) > 0)
+        return {"seed": seed, "regime_specific": ok}
+    bl = fx.Builder([fx.anomaly_spec("abs_ret_z")])
+    st = bl(a)
+    fit, test = chronological(st["rows"])
+    x = st["info_features"]["anomaly.abs_ret_z"]
+    mag = _rel(x, st["targets"]["next_absret"].values, fit, test, **common)
+    sg = verify_sign(
+        Finding(kind="relation", subject="control:anomaly", target="next_ret",
+                source="anomaly.abs_ret_z", measure="mi", lag=0),
+        st, a, fit=fit, test=test, alpha=alpha, permutations=permutations, seed=seed,
+    )
+    return {"seed": seed, "magnitude": mag["status"] == "supported",
+            "direction": sg.get("direction") in ("positive", "negative")}
+
+
+def _rate_check(hits: int, k: int, *, power: bool, alpha: float) -> dict[str, Any]:
+    if power:
+        return {"count": hits, "rate": hits / k, "ci": wilson(hits, k),
+                "passed": hits / k >= POWER_FLOOR}
+    p = _binom_upper(hits, k, alpha)
+    return {"count": hits, "rate": hits / k, "ci": wilson(hits, k), "binomial_tail_p": p,
+            "passed": p > FPR_TAIL}
+
+
+def run_m10_scenario(name: str, *, seeds: int = 10, n: int = 6000, alpha: float = 0.05,
+                     permutations: int = 99, base_seed: int = 0) -> dict[str, Any]:
+    started = time.monotonic()
+    rows = [_m10_run(name, n, base_seed + 1000 * s + 7, alpha, permutations)
+            for s in range(seeds)]
+    k = len(rows)
+
+    def count(key: str, cond: Callable[[dict[str, Any]], bool] | None = None) -> int:
+        return sum(bool(r.get(key)) and (cond is None or cond(r)) for r in rows)
+
+    checks: dict[str, Any] = {}
+    if name == "xa_independent":
+        checks["cross_direction_false_positive"] = _rate_check(count("direction"), k,
+                                                               power=False, alpha=alpha)
+        checks["cross_magnitude_false_positive"] = _rate_check(count("magnitude"), k,
+                                                               power=False, alpha=alpha)
+    elif name == "xa_common_shock":
+        checks["beyond_own_false_positive"] = _rate_check(count("magnitude"), k, power=False,
+                                                          alpha=alpha)
+        checks["cross_direction_false_positive"] = _rate_check(count("direction"), k,
+                                                               power=False, alpha=alpha)
+    elif name == "xa_planted_lead":
+        right = count("direction", lambda r: r["direction_sign"] > 0)
+        wrong = count("direction", lambda r: r["direction_sign"] < 0)
+        checks["cross_direction_power"] = {**_rate_check(right, k, power=True, alpha=alpha),
+                                           "wrong_sign": wrong}
+        checks["cross_direction_power"]["passed"] &= wrong == 0
+    elif name == "xa_timestamp_leak":
+        checks["clock_flagged"] = _rate_check(count("clock_flagged"), k, power=True,
+                                              alpha=alpha)
+        checks["cross_direction_false_positive"] = _rate_check(count("direction"), k,
+                                                               power=False, alpha=alpha)
+    elif name == "regime_planted":
+        checks["regime_specific_power"] = _rate_check(count("regime_specific"), k, power=True,
+                                                      alpha=alpha)
+    elif name == "regime_null":
+        checks["regime_specific_false_positive"] = _rate_check(count("regime_specific"), k,
+                                                               power=False, alpha=alpha)
+    elif name == "anomaly_planted":
+        checks["magnitude_power"] = _rate_check(count("magnitude"), k, power=True, alpha=alpha)
+        checks["direction_false_positive"] = _rate_check(count("direction"), k, power=False,
+                                                         alpha=alpha)
+    else:
+        checks["magnitude_false_positive"] = _rate_check(count("magnitude"), k, power=False,
+                                                         alpha=alpha)
+    return {
+        "scenario": name,
+        "truth": M10_SCENARIOS[name],
+        "seeds": k,
+        "rows_per_series": n,
+        "checks": checks,
+        "passed": all(c["passed"] for c in checks.values()),
+        "runs": rows,
+        "seconds": round(time.monotonic() - started, 2),
+    }
+
+
 # ------------------------------------------------------------- integrity
 def integrity(bars: Bars) -> dict[str, Any]:
     """Structural checks on a bar series before any test is trusted."""
@@ -262,6 +486,9 @@ def run_scenario(
     permutations: int = 99,
     base_seed: int = 0,
 ) -> dict[str, Any]:
+    if name in M10_SCENARIOS:
+        return run_m10_scenario(name, seeds=seeds, n=n, alpha=alpha,
+                                permutations=permutations, base_seed=base_seed)
     truth = SCENARIOS[name]
     started = time.monotonic()
     rows = []

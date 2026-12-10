@@ -14,10 +14,10 @@ Section 2 of the directive lists twenty discovery methods. This table states, fo
 | 8 | Information-theoretic discovery | Implemented: MI and TE with shift nulls, BH and a later-split re-test | `information.py` |
 | 9 | Bayesian hypothesis updating | Implemented as an *upper bound* (Sellke–Bayarri–Berger). No full Bayesian model comparison | `hypothesis.posterior_upper_bound` |
 | 10 | Nonlinear relationships | Implemented: MI captures any dependence; GP fits nonlinear forms | `information.py`, `mathlab.py` |
-| 11 | Regime discovery | Earlier phase only | `research/intelligence/regimes.py`, AMQI X `regime` records |
-| 12 | Structural breaks | Earlier phase only, as named in code; not re-verified in this audit | `research/intelligence/regimes.py`, `research/amqi_x/anomalies.py` |
-| 13 | Anomaly discovery | Earlier phase only | `research/amqi_x/anomalies.py` |
-| 14 | Cross-asset relationships | Partial: survivors are replicated across assets. No cross-asset *predictor* (BTC feature → ETH target) in Infinity; AMQI X has cross-market studies | `engine.py`; `research/amqi_x/markets.py`, `research/intelligence/crossmarket.py` |
+| 11 | Regime discovery | Implemented since M10: question kind `regime` (does the regime label carry information; is a relation regime-specific, against a circular shift of the labels). Rule-based and HMM regimes, fitted causally | `features.py`, `engine.py`; engines in `research/intelligence/regimes.py` |
+| 12 | Structural breaks | Earlier phase only: CUSUM change points exist but are not an Infinity question kind | `research/intelligence/regimes.py`, `research/amqi_x/anomalies.py` |
+| 13 | Anomaly discovery | Implemented since M10: question kind `anomaly` (robust z-scores and an isolation-forest score as sources; magnitude only unless the sign stage establishes a direction) | `features.py`; engines in `research/amqi_x/anomalies.py` |
+| 14 | Cross-asset relationships | Implemented since M10: question kind `cross_asset` (another instrument's state at the close of bar t about the home target), aligned by shared open time, with a clock check and a beyond-own gate against common shocks. One partner per finding | `features.py`, `engine.py`, `verification.py` |
 | 15 | Temporal patterns | Earlier phase only | `research/amqi_x/motifs.py`, `grammar.py` |
 | 16 | Mathematical feature discovery | Partial: the sparse library builds products and ratios of admissible dimension. Features are not yet proposed from GP subtrees | `mathlab.library` |
 | 17 | Counterfactual research | Earlier phase only: the historical time machine | `research/amqi_x/time_machine.py` |

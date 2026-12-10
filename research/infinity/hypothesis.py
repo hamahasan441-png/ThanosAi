@@ -224,6 +224,17 @@ TEMPLATES = {
         "Can the one-step change of {target} on {instrument} {timeframe} be described "
         "by a sparse function of the current state ({variables})?"
     ),
+    "cross_asset": (
+        "Does the state of {source_instrument} at the close of bar t carry information about "
+        "{target} on {instrument} {timeframe} beyond what {instrument}'s own state carries?"
+    ),
+    "regime": (
+        "Does the market regime, or a relation that holds only inside one regime, carry "
+        "information about {target} on {instrument} {timeframe}?"
+    ),
+    "anomaly": (
+        "Do anomalous bars carry information about {target} on {instrument} {timeframe}?"
+    ),
     "transfer": (
         "Does a relation found on {source_instrument} reappear, with the same sign, "
         "on {instrument} {timeframe} without refitting its structure?"
@@ -286,6 +297,35 @@ def generate_questions(
                     "question": TEMPLATES["dynamics"].format(target=target, **fmt),
                 }
             )
+        # M10 kinds: only when the catalogue offers them.
+        derived_targets = [*ds["targets"], *ds.get("info_targets", [])]
+        for src in ds.get("cross_sources", []):
+            for target in derived_targets:
+                out.append(
+                    {
+                        "key": f"cross_asset|{key}|{target}|{src['label']}",
+                        "kind": "cross_asset",
+                        "dataset": key,
+                        "target": target,
+                        "cross_source": src["label"],
+                        "question": TEMPLATES["cross_asset"].format(
+                            target=target, source_instrument=src["instrument"], **fmt
+                        ),
+                    }
+                )
+        for kind in ("regime", "anomaly"):
+            if not ds.get(kind):
+                continue
+            for target in derived_targets:
+                out.append(
+                    {
+                        "key": f"{kind}|{key}|{target}",
+                        "kind": kind,
+                        "dataset": key,
+                        "target": target,
+                        "question": TEMPLATES[kind].format(target=target, **fmt),
+                    }
+                )
     for q in out:
         q["already_explored"] = q["key"] in explored
     return out[:max_questions]

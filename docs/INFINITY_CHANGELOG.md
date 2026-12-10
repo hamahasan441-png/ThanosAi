@@ -2,6 +2,16 @@
 
 The repository-wide changelog is `CHANGELOG.md`. This file lists Infinity changes only.
 
+## Infinity M10 — 2026-12-10 (CP-022)
+
+Cross-asset predictors and the regime and anomaly engines as Infinity question kinds. No migration, no new route, no new dependency.
+
+- **New:** `research/infinity/features.py` (derived feature families with JSON specs; reuses `crossmarket`, `regimes`, `amqi_x.anomalies` unchanged).
+- **Changed:** `engine.py` and `hypothesis.py` (kinds `cross_asset`, `regime`, `anomaly`; `run_cycle(cross=…)`; reverse cross questions are judged by key), `finding.py` (`feature_spec`, `condition`), `verification.py` (partner loading, clock check, gates `cross_asset_beyond_own` and `regime_specific`, joint holdout), `holdout.py` (`evaluate_joint`), `sensitivity.py` and `temporal.py` (`build=`), `controls.py` and `calibration.py` (8 scenarios).
+- **API:** `POST /infinity/cycles` takes `kinds` and `cross_sources` (≤ 4); workflow `infinity.cycle` and task `infinity.cycle.run` take them as optional inputs.
+- **Tests:** `test_infinity_m10.py` (15, one on PostgreSQL).
+- **Real data:** BTC/ETH H1: no cross-asset predictor beyond own state; regime-conditional volatility clustering `supported_not_robust` on both.
+
 ## Infinity M9 — 2026-12-09 (CP-021)
 
 Scientific validation, adversarial verification and evidence integrity. No migration: every new artefact is an append-only, hash-verified record in the AMQI X knowledge store.

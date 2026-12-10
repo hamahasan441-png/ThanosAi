@@ -111,8 +111,8 @@ flowchart LR
 | M7 | Bounded discovery cycle with controls and replication; API; worker task | 2, 3, 8 (partial), 12 (partial) | **done** |
 | M8 | Real-data cycles on BTC, ETH and EURUSD | 1 | **done** (CP-020) |
 | M9 | Scientific validation, adversarial verification and evidence integrity: sign, sensitivity, leakage, purged CV, holdout protocol, calibration, reliability, evidence packages, reproduction | 12 + the M9 directive | **done** (CP-021; see "M9" below) |
-| M10 | Cross-asset predictors and the regime and anomaly engines as Infinity question kinds | 2 | next |
-| M11 | Android Infinity screen | 1 | planned |
+| M10 | Cross-asset predictors and the regime and anomaly engines as Infinity question kinds | 2 | **done** (CP-022; see "M10" below) |
+| M11 | Android Infinity screen | 1 | next |
 | M12 | Governed Infinity agents (22 roles) with debate records | 11 | planned |
 | M13 | Compute universe: parallel jobs, quotas, isolation | 8 | planned |
 | M14 | Cross-disciplinary adapter (physics, control and game-theory models as hypothesis templates) | 9 | planned |
@@ -124,6 +124,19 @@ flowchart LR
 
 - CP-020: M1–M8 were built on branch `ccr-f4dff11e-himdw7`, opened as draft PR #31 together with Phase 14. Phase 14 merged first as PR #31 (`d8a7705`), so M1–M8 were re-sent as PR #32 and merged as `462377e`.
 - CP-021: M9 was specified by a separate directive ("THANOS INFINITY — M9: Scientific Validation, Adversarial Verification & Evidence Integrity") and built on branch `claude/infinity-m9-1796858330` from `462377e`.
+- CP-022: M10 was planned from this file at the user's request after M9 merged (PR #33, `3466995`), and built on branch `claude/infinity-m10-1796880103` (draft PR #34).
+
+## M10 (CP-022)
+
+| Item | Status | Where |
+| --- | --- | --- |
+| Derived feature families (cross-asset, regime, anomaly) with JSON specs, causal fits and truncation-audited | IMPLEMENTED AND VERIFIED | `research/infinity/features.py` |
+| Question kinds `cross_asset`, `regime`, `anomaly` with placebos in the cycle-wide BH family | IMPLEMENTED AND VERIFIED | `engine.py`, `hypothesis.py` |
+| Verifier support: partner loading, clock check, gates `cross_asset_beyond_own` and `regime_specific`, regime-method sensitivity, joint holdout | IMPLEMENTED AND VERIFIED | `verification.py`, `holdout.py`, `sensitivity.py`, `temporal.py` |
+| 8 calibration scenarios | IMPLEMENTED AND VERIFIED at 6,000 rows; two power targets missed at 3,000 | `controls.py`; CP-022 |
+| API: `kinds` and `cross_sources` on `POST /infinity/cycles` | IMPLEMENTED AND VERIFIED | no new route or policy |
+| Real data: BTC/ETH H1 cycles and pre-declared verification | done | no cross-asset predictor beyond own state; regime-conditional volatility clustering `supported_not_robust` |
+| Market-wide factors from several instruments, structural-break (CUSUM) questions | not built | `INFINITY_NEXT_ACTIONS.md` |
 
 ## M9 (CP-021)
 

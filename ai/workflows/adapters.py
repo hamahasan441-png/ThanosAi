@@ -608,6 +608,8 @@ def _infinity_cycle(caps: Capabilities) -> Callable[..., Completed]:
                 [str(d) for d in inputs["datasets"]],
                 max_questions=int(inputs.get("max_questions") or 4),
                 seed=int(inputs.get("seed") or 0),
+                kinds=[str(k) for k in inputs["kinds"]] if inputs.get("kinds") else None,
+                cross_sources=[str(c) for c in inputs.get("cross_sources") or []],
             )
         except (KnowledgeError, ValueError) as exc:
             raise TaskError("rejected", str(exc), code="infinity_cycle") from exc
@@ -1063,6 +1065,8 @@ def build_registry(caps: Capabilities) -> TaskRegistry:
                 "datasets": _f("array"),
                 "max_questions": _f("integer", required=False),
                 "seed": _f("integer", required=False),
+                "kinds": _f("array", required=False),
+                "cross_sources": _f("array", required=False),
             },
             output_schema={"cycle_id": _f("string"), "questions_run": _f("integer")},
             permissions=("research_compute",),

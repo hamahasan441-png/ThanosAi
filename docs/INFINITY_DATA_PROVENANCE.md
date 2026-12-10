@@ -51,4 +51,8 @@ The CP-020 versions (13,127 rows) are exact prefixes of these. The verification 
 
 Each version has a registered holdout from 2024-07-01 00:00 UTC (epoch 1719792000), 4,416 rows, bound to the version and its content hash, with a budget of 12 configurations. Only the holdout stage reads those rows, and every read is recorded. No route returns holdout rows.
 
+## M10 real-data run (CP-022)
+
+No data was acquired for M10. The cycles used the CP-021 versions above, cut at their registered holdouts (13,127 research rows each). Cross-asset features use the other instrument's bars at the same open time; Binance H1 bars of both instruments open on the hour in UTC, so the clocks agree (the clock check found the strongest correlation at lag 0). Two holdout configurations were used, one per instrument, for the pre-declared candidates; neither read was joint.
+
 Calibration uses synthetic series only (`series: synthetic`). They are generated per seed, never stored as market data, and never mixed with historical datasets.

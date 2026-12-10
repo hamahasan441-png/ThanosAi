@@ -345,3 +345,65 @@ class HoldoutRegistry:
         self._access(reg, outcome="evaluated", evaluated=True, repeat=False, result=result,
                      seq=seq, **common)
         return {"repeated": False, "result": result, "holdout": holdout_id}
+
+    def evaluate_joint(
+        self,
+        holdout_id: str,
+        partner_id: str,
+        *,
+        config: dict[str, Any],
+        bars: Bars,
+        partner_bars: Bars,
+        fn: Callable[[Bars, int], dict[str, Any]],
+        parent: str | None = None,
+        actor: str = "system",
+    ) -> dict[str, Any]:
+        """A finding that reads two instruments inside their holdouts (a
+        cross-asset relation) uses both registrations: each must be active,
+        match its bars and have budget left, and each logs the access. The
+        query runs once, through ``evaluate`` on the first registration."""
+        p = self.scan(partner_id)
+        preg = self.store.get(partner_id)
+        if preg is None:
+            raise HoldoutError("unknown holdout", code="holdout_not_found")
+        seq = len(p["accesses"])
+        qhash = digest(config)
+        common = {"query_hash": qhash, "actor": actor, "parent": parent, "config": config}
+        if p["status"] != "active":
+            self._access(preg, outcome="refused_invalidated", evaluated=False, repeat=False,
+                         result=None, seq=seq, **common)
+            raise HoldoutError("the partner holdout is invalidated", code="holdout_invalidated")
+        if partner_bars.content_hash() != preg["payload"]["content_hash"]:
+            self._access(preg, outcome="refused_version_mismatch", evaluated=False,
+                         repeat=False, result=None, seq=seq, **common)
+            raise HoldoutError("partner bars do not match the registered dataset version",
+                               code="holdout_version_mismatch")
+        prior = [self.store.get(a["record_id"]) for a in p["accesses"]
+                 if a["outcome"] == "evaluated"]
+        seen = any(a and a["payload"]["query_hash"] == qhash for a in prior)
+        if not seen and p["distinct_configurations"] >= preg["payload"]["budget"]:
+            self._access(preg, outcome="refused_budget", evaluated=False, repeat=False,
+                         result=None, seq=seq, **common)
+            raise HoldoutError("partner holdout configuration budget exhausted",
+                               code="holdout_budget")
+        if (not seen and parent
+                and any(a and a["payload"].get("derived_from") == parent for a in prior)):
+            self.invalidate(partner_id, f"configuration for {parent} changed after it had "
+                            "already been evaluated on this holdout (adaptive reuse)", actor)
+            self._access(preg, outcome="refused_adaptive_reuse", evaluated=False, repeat=False,
+                         result=None, seq=seq, **common)
+            raise HoldoutError("adaptive reuse of the partner holdout; it is now invalidated",
+                               code="holdout_invalidated")
+        out = self.evaluate(holdout_id, config=config, bars=bars, fn=fn, parent=parent,
+                            actor=actor)
+        if seen or out["repeated"]:
+            self._access(preg, outcome="repeat_served_from_record", evaluated=False, repeat=True,
+                         result=out["result"], seq=seq, **common)
+        else:
+            self.store.touch_holdout(
+                f"infinity_holdout:{partner_id}", preg["payload"]["holdout_start"], qhash,
+                f"infinity verification, partner of {holdout_id} ({actor})",
+            )
+            self._access(preg, outcome="evaluated", evaluated=True, repeat=False,
+                         result=out["result"], seq=seq, **common)
+        return {**out, "partner": partner_id}
