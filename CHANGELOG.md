@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased — THANOS Infinity M9
+
+Scientific validation, adversarial verification and evidence integrity for Infinity findings (see `docs/INFINITY_VALIDATION_STANDARD.md`). `APP_VERSION` stays 0.14.0. No migration; new record kinds go into the existing AMQI knowledge store. No new dependency. Live trading stays hard-disabled, and nothing in `research/infinity` imports `research.trading`.
+
+- `research/infinity/`:
+  - `finding.py`: re-loads a stored candidate and re-runs its test on chronological cuts, with bin edges fitted on fit rows only.
+  - `sign.py`: direction separate from magnitude (Spearman with a block-bootstrap CI, hit rate, conditional MI given magnitude deciles), lag-1 autocorrelation, Roll bounce and sign-reversal tests, and cross-asset and cross-timeframe sign consistency. A magnitude finding never yields a direction; an unsigned replication is `rejected_directional`.
+  - `temporal.py`: purged and embargoed CV with fold-only preprocessing; a leakage audit that catches look-ahead, truncation drift and three planted leaks.
+  - `sensitivity.py`: an 11-dimension pre-declared grid with the classes stable, parameter_dependent, fragile, failed and inconclusive.
+  - `reliability.py`: a stationary block bootstrap, power and minimum detectable effect, sample adequacy, and an evidence score that refuses profit.
+  - `holdout.py`: holdout registration bound to dataset version and content hash, an access log, a configuration budget, repeat-query detection, contamination and invalidation.
+  - `controls.py` and `calibration.py`: a 14-scenario adversarial battery and resumable calibration runs.
+  - `verification.py`: eight resumable stages, verdict gates (including `no_bounce_flag`), an evidence package per finding, `validation_evidence` written through the knowledge graph, and `reproduce`.
+  - `engine.py`: `respect_holdouts` cuts rows at a registered holdout; `window` and per-feature lookback metadata. `meta.py`: verification survival per method.
+- `research/amqi_x/knowledge.py`: seven record kinds for verification, calibration and holdouts.
+- Backend: workflows `infinity.verify` and `infinity.calibrate` (stage by stage, with pause, resume, cancel and worker recovery), 9 routes under `/api/v1/infinity` with route policies and security matrix rows, and setting `THANOS_INFINITY_VERIFY_STAGE_SECONDS`.
+- Tests: `test_infinity_m9_science.py` (25), `test_infinity_m9_verification.py` (14, including PostgreSQL), `test_infinity_m9_api.py` (4).
+- Real data: BTCUSDT and ETHUSDT H1 verified against an untouched 2024-07..12 holdout (CHECKPOINTS CP-021).
+
 ## Unreleased — THANOS Infinity M1–M8
 
 The first milestones of the THANOS ∞ directive (see `docs/INFINITY_MASTER_PLAN.md`). `APP_VERSION` stays 0.14.0. No migration; records go into the existing AMQI knowledge store. Live trading stays hard-disabled.

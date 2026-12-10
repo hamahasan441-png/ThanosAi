@@ -542,6 +542,29 @@ POLICY: dict[tuple[str, str], R] = {
     ("POST", "/infinity/meta/allocation"): R(
         "authenticated", "research:write", "compute", "default", True
     ),
+    ("POST", "/infinity/verifications"): R(
+        "authenticated", "research:write", "write", "heavy", True
+    ),
+    ("GET", "/infinity/verifications"): R(
+        "authenticated", "research:read", "read", "default", False
+    ),
+    ("GET", "/infinity/verifications/{run_id}"): R(
+        "authenticated", "research:read", "read", "default", False
+    ),
+    ("POST", "/infinity/verifications/{report_id}/reproduce"): R(
+        "authenticated", "research:write", "write", "heavy", True
+    ),
+    ("POST", "/infinity/calibrations"): R(
+        "authenticated", "research:write", "write", "heavy", True
+    ),
+    ("GET", "/infinity/calibrations"): R(
+        "authenticated", "research:read", "read", "default", False
+    ),
+    ("POST", "/infinity/holdouts"): R("authenticated", "research:write", "write", "default", True),
+    ("GET", "/infinity/holdouts"): R("authenticated", "research:read", "read", "default", False),
+    ("GET", "/infinity/holdouts/{holdout_id}"): R(
+        "authenticated", "research:read", "read", "default", False
+    ),
     ("GET", "/trading/status"): R("authenticated", "trading:read", "read", "default", False),
     ("GET", "/trading/mt5/status"): R("authenticated", "trading:read", "read", "default", False),
     ("POST", "/trading/mt5/bridge"): R("bridge", None, "write", "bridge", False),

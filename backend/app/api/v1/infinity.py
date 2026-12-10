@@ -5,10 +5,17 @@ need ``research:read``. Starting a cycle and recording an allocation
 recommendation need ``research:write``; a cycle runs in the Phase 10 worker
 (workflow ``infinity.cycle``). Nothing here needs a model provider, places
 orders, or changes any policy or permission.
+
+M9 adds verification of a stored finding (workflow ``infinity.verify``),
+the adversarial calibration battery (workflow ``infinity.calibrate``) and
+registered holdouts. Starting either workflow, reproducing a report and
+registering a holdout need ``research:write``. Pause, resume and cancel are
+the ``/workflows/executions/{id}`` controls. No route returns holdout bars.
 """
 
 from __future__ import annotations
 
+import hashlib
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -23,8 +30,11 @@ from app.core.errors import AppError
 from app.services.infinity_runtime import InfinityRuntime, ensure_workflows
 from research.amqi_x.knowledge import KnowledgeError
 from research.infinity import hypothesis as hy
+from research.infinity.calibration import CalibrationError
 from research.infinity.graph import EPISTEMIC, GraphError, KnowledgeGraph
+from research.infinity.holdout import HoldoutError
 from research.infinity.meta import METHODS, MetaResearch
+from research.infinity.verification import STAGES, VERDICTS, VerificationError
 
 router = APIRouter(prefix="/infinity")
 CONTROL = "THANOS Infinity cycles are"
@@ -35,6 +45,9 @@ SOURCE = "infinity."
 def _guard() -> Iterator[None]:
     try:
         yield
+    except HoldoutError as exc:
+        status = 404 if exc.code == "holdout_not_found" else 409
+        raise AppError(exc.code, str(exc), status) from exc
     except (KnowledgeError, GraphError) as exc:
         raise AppError("infinity_rejected", str(exc), 409) from exc
     except ValueError as exc:
@@ -63,6 +76,47 @@ class CycleIn(BaseModel):
     datasets: list[str] = Field(min_length=1, max_length=6)
     max_questions: int = Field(default=4, ge=1, le=12)
     seed: int = Field(default=0, ge=0, le=2**31 - 1)
+
+
+class VerifyConfigIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    alpha: float = Field(default=0.05, gt=0, le=0.1)
+    permutations: int = Field(default=99, ge=49, le=499)
+    cv_folds: int = Field(default=5, ge=3, le=10)
+    cv_permutations: int = Field(default=49, ge=49, le=199)
+    max_rows: int | None = Field(default=None, ge=2_000, le=200_000)
+    window: int = Field(default=20, ge=5, le=100)
+    seed: int = Field(default=0, ge=0, le=2**31 - 1)
+    holdout_id: str | None = Field(default=None, max_length=40)
+    dataset: str | None = Field(
+        default=None, max_length=200,
+        description="dataset_id@version of the same instrument and timeframe to verify on",
+    )
+
+
+class VerificationIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    record_id: str = Field(min_length=3, max_length=40)
+    config: VerifyConfigIn = Field(default_factory=VerifyConfigIn)
+
+
+class CalibrationIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    scenarios: list[str] | None = Field(default=None, min_length=1, max_length=20)
+    seeds: int = Field(default=10, ge=3, le=50)
+    n: int = Field(default=6000, ge=1500, le=50_000)
+    alpha: float = Field(default=0.05, gt=0, le=0.1)
+    permutations: int = Field(default=99, ge=29, le=499)
+    base_seed: int = Field(default=0, ge=0, le=2**31 - 1)
+
+
+class HoldoutIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    dataset: str = Field(min_length=3, max_length=200, description="dataset_id@version")
+    holdout_start: int | None = Field(default=None, gt=0, description="epoch seconds")
+    last_rows: int | None = Field(default=None, ge=200, le=200_000)
+    budget: int = Field(default=5, ge=1, le=25)
+    purpose: str = Field(default="", max_length=300)
 
 
 class AllocationIn(BaseModel):
@@ -232,3 +286,198 @@ def meta_allocation(request: Request, body: AllocationIn) -> dict[str, Any]:
     rt = _rt(request)
     with _guard():
         return MetaResearch(rt.store).allocate(body.budget_seconds, seed=body.seed)
+
+
+# ----------------------------------------------------------------- M9
+def _wf(request: Request) -> Any:
+    wf = getattr(request.app.state, "workflows", None)
+    if wf is None:
+        raise AppError(
+            "workflows_not_configured",
+            "Infinity verification executes in the Phase 10 worker; set THANOS_WORKFLOW_URL "
+            "or THANOS_DATABASE_URL and run the worker.",
+            503,
+        )
+    return wf
+
+
+def _run_id(prefix: str, body: dict[str, Any]) -> str:
+    # The same request is the same run: its finished stages are reused, so a
+    # resubmission (for example after a cancel) resumes instead of repeating.
+    # The idempotency key adds the minute, so only a double submit shares an
+    # execution.
+    h = hashlib.sha256(repr(sorted(body.items())).encode()).hexdigest()[:20]
+    return f"{prefix}_{h}"
+
+
+def _execution(wf: Any, workflow_id: str, run_id: str) -> dict[str, Any] | None:
+    try:
+        rows = wf.engine.list_executions(workflow_id=workflow_id, limit=200)
+    except (EngineError, TypeError):
+        return None
+    for ex in rows:
+        if (ex.get("inputs") or {}).get("run_id") == run_id:
+            return {"workflow_run_id": ex["id"], "status": ex["status"]}
+    return None
+
+
+def _controls(ex_id: str) -> dict[str, str]:
+    base = f"/api/v1/workflows/executions/{ex_id}"
+    return {"pause": f"{base}/pause", "resume": f"{base}/resume", "cancel": f"{base}/cancel"}
+
+
+@router.post("/verifications", status_code=202)
+def start_verification(request: Request, body: VerificationIn) -> dict[str, Any]:
+    actor = _trusted(request, CONTROL)
+    rt = _rt(request)
+    raw = body.config.model_dump()
+    with _guard():
+        rec = rt.store.get(body.record_id)
+        if rec is None:
+            raise AppError("unknown_record", f"no record {body.record_id}", 404)
+        if rec["kind"] not in ("equation", "information_relation"):
+            raise AppError("invalid_request", "only equation and information_relation "
+                           "records can be verified", 400)
+        cfg = rt.verify_config(raw)
+        rt.verifier().context(body.record_id, cfg)  # refuse an unloadable finding now
+    run_id = _run_id("vr", {"record": body.record_id, **cfg.as_dict()})
+    wf = _wf(request)
+    with _guard():
+        ensure_workflows(wf.engine)
+        ex, created = wf.engine.start(
+            "infinity.verify",
+            {"run_id": run_id, "record_id": body.record_id, "config": cfg.as_dict()},
+            idempotency_key=f"infinity-verify:{run_id}:{int(time.time() // 60)}",
+            actor=f"infinity@{actor}",
+        )
+    wf.kick()
+    return {"created": created, "run_id": run_id, "workflow_run_id": ex["id"],
+            "status": ex["status"], "controls": _controls(ex["id"])}
+
+
+@router.get("/verifications")
+def verifications(
+    request: Request,
+    record_id: str | None = Query(default=None, max_length=40),
+    verdict: str | None = Query(default=None, max_length=40),
+    limit: int = Query(default=50, ge=1, le=200),
+) -> dict[str, Any]:
+    rt = _rt(request)
+    if verdict and verdict not in VERDICTS:
+        raise AppError("invalid_request", f"use one of {list(VERDICTS)}", 400)
+    out = []
+    for r in rt.verifier().reports(record_id=record_id, limit=500):
+        p = r["payload"]
+        if verdict and p["verdict"] != verdict:
+            continue
+        out.append({"report_id": r["record_id"], "run_id": p["run_id"],
+                    "record_id": p["record_id"], "subject": p["subject"],
+                    "verdict": p["verdict"], "evidence_grade": r["evidence_grade"],
+                    "stages": p["stages"], "created_at": r["created_at"]})
+        if len(out) >= limit:
+            break
+    return {"verifications": out, "stages": list(STAGES), "verdicts": list(VERDICTS)}
+
+
+@router.get("/verifications/{run_id}")
+def verification(request: Request, run_id: str) -> dict[str, Any]:
+    rt = _rt(request)
+    if len(run_id) > 64:
+        raise AppError("invalid_request", "run_id is too long", 400)
+    v = rt.verifier()
+    prog = v.progress(run_id)
+    rep = v.report(run_id)
+    wf = getattr(request.app.state, "workflows", None)
+    ex = _execution(wf, "infinity.verify", run_id) if wf is not None else None
+    if rep is None and not any(s["done"] for s in prog["stages"]) and ex is None:
+        raise AppError("unknown_verification", f"no verification run {run_id}", 404)
+    return {
+        "progress": prog,
+        "report": rep,
+        "verified": rt.store.verify(rep["record_id"]) if rep else None,
+        "execution": ex,
+        "controls": _controls(ex["workflow_run_id"]) if ex else None,
+    }
+
+
+@router.post("/verifications/{report_id}/reproduce")
+def reproduce_verification(request: Request, report_id: str) -> dict[str, Any]:
+    actor = _trusted(request, CONTROL)
+    rt = _rt(request)
+    with _guard():
+        try:
+            return rt.verifier().reproduce(report_id, actor=f"infinity@{actor}")
+        except VerificationError as exc:
+            raise AppError("unknown_report", str(exc), 404) from exc
+
+
+@router.post("/calibrations", status_code=202)
+def start_calibration(request: Request, body: CalibrationIn) -> dict[str, Any]:
+    actor = _trusted(request, CONTROL)
+    rt = _rt(request)
+    with _guard():
+        try:
+            cfg = rt.calibration_config(body.model_dump())
+        except CalibrationError as exc:
+            raise AppError("invalid_request", str(exc), 400) from exc
+    run_id = _run_id("cal", cfg.as_dict() | {"scenarios": tuple(cfg.scenarios)})
+    wf = _wf(request)
+    with _guard():
+        ensure_workflows(wf.engine)
+        ex, created = wf.engine.start(
+            "infinity.calibrate",
+            {"run_id": run_id, "config": cfg.as_dict()},
+            idempotency_key=f"infinity-calibrate:{run_id}:{int(time.time() // 60)}",
+            actor=f"infinity@{actor}",
+        )
+    wf.kick()
+    return {"created": created, "run_id": run_id, "workflow_run_id": ex["id"],
+            "status": ex["status"], "controls": _controls(ex["id"])}
+
+
+@router.get("/calibrations")
+def calibrations(request: Request, limit: int = Query(default=20, ge=1, le=100)) -> dict[str, Any]:
+    rt = _rt(request)
+    return {
+        "calibrations": [
+            {"report_id": r["record_id"], "created_at": r["created_at"], **r["payload"]}
+            for r in rt.calibration().reports(limit=limit)
+        ]
+    }
+
+
+@router.post("/holdouts", status_code=201)
+def register_holdout(request: Request, body: HoldoutIn) -> dict[str, Any]:
+    actor = _trusted(request, CONTROL)
+    rt = _rt(request)
+    if (body.holdout_start is None) == (body.last_rows is None):
+        raise AppError("invalid_request", "give exactly one of holdout_start and last_rows", 400)
+    with _guard():
+        ds = rt.resolve([body.dataset])[0]
+        bars = ds.bars
+        if body.last_rows is not None:
+            if body.last_rows >= len(bars):
+                raise ValueError("last_rows must leave research bars before the holdout")
+            start = int(bars.t[len(bars) - body.last_rows])
+        else:
+            start = int(body.holdout_start or 0)
+        return rt.holdouts().register(
+            dataset_id=ds.dataset_id, version=ds.version, bars=bars, holdout_start=start,
+            budget=body.budget, purpose=body.purpose, actor=f"infinity@{actor}",
+        )
+
+
+@router.get("/holdouts")
+def holdouts(
+    request: Request, instrument: str | None = Query(default=None, max_length=32)
+) -> dict[str, Any]:
+    rt = _rt(request)
+    return {"holdouts": rt.holdouts().list(instrument=instrument)}
+
+
+@router.get("/holdouts/{holdout_id}")
+def holdout(request: Request, holdout_id: str) -> dict[str, Any]:
+    rt = _rt(request)
+    with _guard():
+        h = rt.holdouts().get(holdout_id)
+    return h

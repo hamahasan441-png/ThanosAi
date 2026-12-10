@@ -157,8 +157,75 @@ class MetaResearch:
             parents=parents,
         )
 
+    def record_verification(
+        self,
+        *,
+        method: str,
+        run_id: str,
+        record_id: str,
+        verdict: str,
+        dataset: str,
+        instrument: str,
+        timeframe: str,
+        data_end: int,
+    ) -> dict[str, Any]:
+        """One M9 verification outcome for a finding produced by ``method``.
+        Stored as a ``method_run`` with ``stage = verification``; it never
+        counts as a discovery run."""
+        if method not in METHODS:
+            raise MetaError(f"unknown method {method!r}")
+        return self.store.add(
+            kind="method_run",
+            source="infinity.meta",
+            dataset=dataset,
+            instrument=instrument,
+            timeframe=timeframe,
+            series="historical",
+            data_end=data_end,
+            code_version=CODE_VERSION,
+            config={"verification": run_id, "method": method},
+            evidence_grade="not_graded",
+            confidence={"basis": "verification verdict"},
+            limitations=["one verification of one finding"],
+            title=f"verification of a {method} finding: {verdict}"[:300],
+            payload={
+                "epistemic": "observation",
+                "stage": "verification",
+                "method": method,
+                "method_version": METHODS[method].version,
+                "run_id": run_id,
+                "record_id": record_id,
+                "verdict": verdict,
+            },
+            parents=[(record_id, "tests")],
+        )
+
+    def verification_performance(self) -> dict[str, Any]:
+        runs = [
+            r
+            for r in self.store.records(kind="method_run", limit=500)
+            if r["payload"].get("stage") == "verification"
+        ]
+        out: dict[str, dict[str, Any]] = {}
+        for m in METHODS:
+            mine = [r["payload"]["verdict"] for r in runs if r["payload"]["method"] == m]
+            robust = sum(v == "robust_under_stress" for v in mine)
+            mean, lo, hi = beta_interval(robust, len(mine))
+            out[m] = {
+                "verified": len(mine),
+                "by_verdict": {v: mine.count(v) for v in sorted(set(mine))},
+                "robust": robust,
+                "robust_rate_posterior_mean": round(mean, 4),
+                "robust_rate_90": [round(lo, 4), round(hi, 4)],
+            }
+        return {"methods": out, "verifications_considered": len(runs)}
+
     def performance(self) -> dict[str, Any]:
-        runs = self.store.records(kind="method_run", limit=500)
+        runs = [
+            r
+            for r in self.store.records(kind="method_run", limit=500)
+            if r["payload"].get("stage") != "verification"
+        ]
         agg: dict[str, dict[str, float]] = {
             m: {"runs": 0, "candidates": 0, "survivors": 0, "reproduced": 0, "seconds": 0.0}
             for m in METHODS
@@ -187,6 +254,7 @@ class MetaResearch:
             "methods": out,
             "runs_considered": len(runs),
             "definition": "reproduction rate = reproduced / candidates; Beta(1,1) prior",
+            "verification": self.verification_performance(),
         }
 
     def allocate(

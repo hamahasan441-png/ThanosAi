@@ -37,3 +37,18 @@ Hypotheses also store a `reproducibility` block: the code version, the seed, the
 3. Run `research.infinity.engine.run_cycle` against an empty store, because questions already explored are skipped.
 
 **Caveat.** GP is bounded by wall-clock time (`gp_seconds`), so on another machine the number of generations, and with it the result, can differ. The sparse search and the information scan are deterministic for a given seed.
+
+## M9 verification data and holdouts (CP-021)
+
+Binance BTCUSDT and ETHUSDT H1 were acquired again on 2026-12-09 through the existing `AcquisitionService` (`data-api.binance.vision`; `api.binance.com` answered 451 from this network). They cover 2023-01-01 to 2024-12-31.
+
+| Dataset | Version | Rows | Missing bars | Quality | Raw data hash |
+| --- | --- | --- | --- | --- | --- |
+| `binance_btcusdt_h1` | `6c553938382664886415` | 17,543 | 1 | accepted_with_warnings | `e0a47b97…8e298` |
+| `binance_ethusdt_h1` | `d7ed9c6d23c83405187d` | 17,543 | 1 | accepted_with_warnings | `8e5ad291…0738e` |
+
+The CP-020 versions (13,127 rows) are exact prefixes of these. The verification integrity stage refuses a candidate whose data is not an exact prefix of the version it is verified on (`version_substitution`).
+
+Each version has a registered holdout from 2024-07-01 00:00 UTC (epoch 1719792000), 4,416 rows, bound to the version and its content hash, with a budget of 12 configurations. Only the holdout stage reads those rows, and every read is recorded. No route returns holdout rows.
+
+Calibration uses synthetic series only (`series: synthetic`). They are generated per seed, never stored as market data, and never mixed with historical datasets.

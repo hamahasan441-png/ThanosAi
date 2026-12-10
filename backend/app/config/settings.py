@@ -80,6 +80,9 @@ class Settings(BaseSettings):
     # for the next cycle, so cycles continue the agenda instead of repeating.
     infinity_cycle_seconds: float = Field(default=45.0, ge=10, le=70)
     infinity_max_rows: int = Field(default=20_000, ge=1_000, le=200_000)
+    # M9 verification and calibration: seconds of stages per worker call
+    # (at least one stage always runs; the step timeout is 120 s).
+    infinity_verify_stage_seconds: float = Field(default=45.0, ge=5, le=70)
     # Trading (Phase 13): paper trading, risk and the read-only MT5 bridge.
     # Without a bridge secret the bridge is not_configured and refuses every
     # message. The secret is shared with the MQL5 EA and never returned.

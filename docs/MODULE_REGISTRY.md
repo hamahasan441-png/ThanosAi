@@ -243,10 +243,12 @@ THANOS Infinity extends this module (`research/infinity/`, `/api/v1/infinity`, w
 - a knowledge graph with epistemic statuses and contradiction records;
 - meta-research with protected validation parameters.
 
-It writes to the same knowledge store, and no migration was added. Real-data cycles on BTCUSDT and ETHUSDT H1, replicated on EURUSD M1, are recorded in CHECKPOINTS CP-020. It remains IMPLEMENTED, not VERIFIED:
+It writes to the same knowledge store, and no migration was added. Real-data cycles on BTCUSDT and ETHUSDT H1, replicated on EURUSD M1, are recorded in CHECKPOINTS CP-020.
 
-- the directive was truncated in section 12;
-- there is no section-12 verification suite on Infinity candidates;
+Infinity M9 (CHECKPOINTS CP-021) adds a verification suite for those candidates: sign and bid–ask bounce tests, a sensitivity grid, purged and embargoed CV with a leakage audit, a hash-bound holdout registry, an adversarial calibration battery, block-bootstrap reliability, and an evidence package per finding (workflows `infinity.verify` and `infinity.calibrate`). It was run on real BTCUSDT and ETHUSDT H1 data with an untouched second-half-2024 holdout. The module remains IMPLEMENTED, not VERIFIED:
+
+- the directive was truncated in section 12, so evidence levels stop at 2;
+- calibration uses 10 seeds per scenario, so its error rates have wide intervals;
 - there is no Android screen;
 - the 22 agents, the compute universe, strategy invention and code self-improvement are not built.
 

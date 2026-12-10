@@ -671,3 +671,40 @@ Phase 01 stops here.
   - evidence levels above 2 (directive text truncated in §12);
   - CI, which had not run on this commit at the time of writing.
 - **Recovery:** revert the Infinity commit. There is no migration. Infinity records already written to a knowledge store stay there as ordinary append-only records; the reverted code no longer reads them.
+
+## CP-021 — THANOS Infinity M9: scientific validation and adversarial verification (unreleased)
+
+- Date: 2026-12-09
+- Parent: `462377e` (Infinity M1–M8, merged as PR #32). Branch `claude/infinity-m9-1796858330`.
+- **History note.** CP-020 above names branch `ccr-f4dff11e-himdw7` and draft PR #31. PR #31 merged Phase 14 first, so M1–M8 went in through PR #32. CP-020 is kept as written.
+- **Scope:**
+  - new `research/infinity/` modules: `finding.py`, `sign.py`, `temporal.py`, `sensitivity.py`, `reliability.py`, `holdout.py`, `controls.py`, `calibration.py`, `verification.py`;
+  - `research/infinity/engine.py` (holdout cut, `window`, lookback metadata) and `meta.py` (verification survival);
+  - `research/amqi_x/knowledge.py` (seven record kinds);
+  - backend: workflows `infinity.verify` and `infinity.calibrate`, 9 routes, route policies and security matrix rows, setting `THANOS_INFINITY_VERIFY_STAGE_SECONDS`, two events;
+  - tests: `test_infinity_m9_science.py` (25), `test_infinity_m9_verification.py` (14), `test_infinity_m9_api.py` (4);
+  - Infinity docs and the recovery set.
+- **No migration. No new dependency.** No Android file changed.
+- **Ruff:** `ruff check backend ai scripts research` → `All checks passed!`
+- **Repository checks:** `module registry ok: 15 modules`; `secret scan clean`.
+- **Backend tests** (local, Python 3.13, PostgreSQL 16):
+
+  | Command | Result |
+  | --- | --- |
+  | `THANOS_TEST_POSTGRES_URL=postgresql+psycopg://thanos@127.0.0.1:55432/wftest pytest -q` (in `backend/`) | `503 passed, 1 skipped, 1 warning in 242.17s (0:04:02)` |
+
+  The skip is the Phase 07 Docker sandbox test. The PostgreSQL M9 test ran (it writes verification records and the holdout register into its own schema).
+- **Real-data verification** (Binance BTCUSDT and ETHUSDT H1, 17,543 rows each; holdout from 2024-07-01, 4,416 rows each, budget 12):
+  - robust_under_stress: `next_range` equation, `rv20 → next_range`, `absret → next_absret` on both; `dlog_range` on BTC. All are magnitude findings with no direction.
+  - supported_not_robust: the negative `logret` direction on both (bid–ask bounce flag; lag-1 sign-reversal t ≈ −8.7); `dlog_range` on ETH (purged CV failed).
+  - inconclusive: TE `logret → next_ret` on both. Rejected: TE `logret → next_up` on both.
+  - Reproduce of the BTC `dlog_range` verification: `reproduced` (identical `result_hash`).
+  - Details: `docs/INFINITY_EXECUTION_STATUS.md`.
+- **Calibration** (14 scenarios × 10 seeds): failed at 3,000 rows (power 0.7 on positively autocorrelated noise; 4 of 80 directional false alarms); met at 6,000 (no false alarm) and 10,000 rows (1 of 80 directional, 2 of 20 magnitude false alarms).
+- **NOT RUN:**
+  - Android Gradle (no Android change);
+  - Compose (no Docker daemon);
+  - a full Infinity discovery cycle on PostgreSQL;
+  - evidence levels above 2 (directive text truncated in §12);
+  - CI, which had not finished on this commit at the time of writing.
+- **Recovery:** revert the M9 commit. There is no migration. Verification, holdout and calibration records already written stay as ordinary append-only records; the reverted code no longer reads them. With the revert, `run_cycle` no longer cuts at registered holdouts, so do not run cycles on a store whose holdouts must stay untouched.

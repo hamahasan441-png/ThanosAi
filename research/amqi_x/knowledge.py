@@ -59,6 +59,14 @@ KINDS = (
     "method_run",
     "contradiction",
     "meta_experiment",
+    # THANOS Infinity M9: verification, holdout protocol and calibration.
+    "verification_stage",
+    "verification_report",
+    "verification_reproduction",
+    "holdout_registration",
+    "holdout_access",
+    "holdout_invalidation",
+    "calibration_report",
 )
 # Evidence grades reuse the Phase 09 ladder; descriptive records are not graded.
 GRADES = (

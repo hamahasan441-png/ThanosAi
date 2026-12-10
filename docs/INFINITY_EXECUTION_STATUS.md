@@ -1,5 +1,109 @@
 # THANOS Infinity: execution status
 
+## Checkpoint CP-021 (M9: scientific validation and adversarial verification)
+
+- **Branch.** `claude/infinity-m9-1796858330`, cut from `origin/main` at `462377e` (Infinity M1–M8, merged as PR #32). The M9 commit sits on top; its SHA is in `git log`.
+- **Scope.** Verification of existing Infinity candidates. No candidate engine was rebuilt, no migration was added, and nothing touches `research/trading`.
+- **Milestones.** M1–M9 are done. M10–M16 are not started. M17 is blocked on the missing directive text.
+
+### Capabilities added
+
+| Capability | Code | Tests |
+| --- | --- | --- |
+| Candidate re-loading from stored records, chronological 60/20/20 cuts, fit-only bin edges | `research/infinity/finding.py` | all three M9 files |
+| Direction: Spearman with block-bootstrap CI, hit rate, conditional MI given magnitude deciles, lag-1 autocorrelation, Roll bounce and sign-reversal tests, cross-asset and cross-timeframe sign consistency | `research/infinity/sign.py` | science, verification |
+| Purged and embargoed CV with fold-only preprocessing; leakage audit (look-ahead, truncation, three planted leaks) | `research/infinity/temporal.py` | science |
+| Pre-declared sensitivity grid (11 dimensions) and the five classes | `research/infinity/sensitivity.py` | science |
+| Stationary block bootstrap, power and MDE, sample adequacy, evidence score without profit | `research/infinity/reliability.py` | science |
+| Holdout registry: registration bound to version and content hash, access log, budget, repeat detection, contamination and invalidation | `research/infinity/holdout.py` | verification, api |
+| Adversarial battery: 14 scenarios and the candidate-specific placebo, shuffled-label and time-shift checks | `research/infinity/controls.py`, `research/infinity/calibration.py` | science, verification, api |
+| Verification orchestrator: 8 resumable stages, evidence package, verdict gates, reproduce | `research/infinity/verification.py` | verification, api |
+| Meta-research verification survival per method | `research/infinity/meta.py` | verification |
+| Workflows `infinity.verify` and `infinity.calibrate`, 9 routes, route policies | `backend/app/services/infinity_runtime.py`, `backend/app/api/v1/infinity.py`, `ai/workflows/adapters.py` | api |
+
+Test files: `backend/tests/test_infinity_m9_science.py` (25 tests), `test_infinity_m9_verification.py` (14) and `test_infinity_m9_api.py` (4).
+
+### Tests executed
+
+| Command | Result |
+| --- | --- |
+| `ruff check backend ai scripts research` | `All checks passed!` |
+| `THANOS_TEST_POSTGRES_URL=… pytest -q tests/test_infinity*.py` (in `backend/`) | `60 passed, 1 warning in 37.01s` |
+| `THANOS_TEST_POSTGRES_URL=postgresql+psycopg://thanos@127.0.0.1:55432/wftest pytest -q` (in `backend/`) | `503 passed, 1 skipped, 1 warning in 242.17s (0:04:02)` |
+| `python scripts/check_module_registry.py` | `module registry ok: 15 modules` |
+| `python scripts/check_secrets.py` | `secret scan clean` |
+| Android Gradle | NOT RUN: no Android file changed |
+| Docker Compose | NOT RUN: no Docker daemon |
+
+The PostgreSQL test writes verification records and the holdout register into a fresh schema on a real PostgreSQL 16 server. This closes the CP-020 gap "Infinity records written to PostgreSQL: NOT RUN".
+
+### Real-data verification (2026-12-09)
+
+**Data.** Binance BTCUSDT and ETHUSDT H1, 2023-01-01 to 2024-12-31, acquired again through `AcquisitionService` from `data-api.binance.vision`: 17,543 rows each, versions `6c553938382664886415` (BTC) and `d7ed9c6d23c83405187d` (ETH), one missing bar each, `accepted_with_warnings`. The CP-020 versions (13,127 rows) are exact prefixes of these, which the integrity stage checks.
+
+**Holdouts.** One per instrument, starting 2024-07-01 00:00 UTC (4,416 rows each), budget 12 configurations:
+
+| Instrument | Holdout record | Accesses | Distinct configurations | Budget left | Status |
+| --- | --- | --- | --- | --- | --- |
+| BTCUSDT | `kr_49c3a8e1ff6c46c088f8baa131821` | 9 | 8 | 4 | active |
+| ETHUSDT | `kr_14d9225494fa4e299f757befb4f76` | 8 | 8 | 4 | active |
+
+BTC shows one access more than its configurations because the reproduce run asked an identical query and was served the stored result.
+
+The candidates were found by the CP-020 cycles on the data before the holdout, so the holdout was never read by discovery.
+
+**Verdicts.** Eight CP-020 headline candidates per instrument:
+
+| Candidate | BTCUSDT | ETHUSDT |
+| --- | --- | --- |
+| `dlog_range` sparse equation | robust_under_stress (holdout R² 0.225) | supported_not_robust: purged CV failed (holdout R² 0.259) |
+| MI `logret → next_ret` | supported_not_robust: bounce flag | supported_not_robust: bounce flag |
+| TE `logret → next_ret`, lag 1 | inconclusive: direction not established | inconclusive: direction not established; sensitivity parameter_dependent (0.67) |
+| MI `logret → next_up` | supported_not_robust: bounce flag | supported_not_robust: bounce flag |
+| TE `logret → next_up`, lag 1 | rejected on the holdout (p = 0.06); sensitivity parameter_dependent (0.44) | rejected: the base fails; sensitivity failed (0.17); holdout p = 0.23 |
+| MI `absret → next_absret` | robust_under_stress | robust_under_stress |
+| MI `rv20 → next_range` | robust_under_stress (holdout 0.081 nats) | robust_under_stress (0.080 nats) |
+| `next_range = a + b·(absret + rv20)` | robust_under_stress (holdout R² 0.262) | robust_under_stress (holdout R² 0.285) |
+
+**What this says.**
+
+1. Every robust finding is a **magnitude** finding (volatility clustering and range mean reversion). Each carries `magnitude_only` and has no direction. None of them is a trading signal.
+2. The `logret` direction is **negative**: Spearman ρ ≈ −0.071 (BTC) and −0.073 (ETH), with CIs that exclude 0, and hit rates of 0.535 and 0.533. The sign agrees on BTC, ETH and EURUSD M1. The sign of consecutive price changes reverses far more than chance (lag-1 t ≈ −8.7 on BTC and ETH, −4.4 on EURUSD). That is the signature of bid–ask bounce, so the gate `no_bounce_flag` keeps these relations at supported_not_robust. They are not evidence of a predictable move.
+3. Transfer-entropy relations on direction were either inconclusive or rejected.
+4. **Reproduce.** Re-running the BTC `dlog_range` verification gave the same `result_hash` (`8ab8d154…`): `reproduced`.
+5. **Meta-research verification survival.**
+
+   | Method | Verified | Robust | Posterior mean | 90% interval |
+   | --- | --- | --- | --- | --- |
+   | Information scan | 12 | 4 | 0.357 | 0.165–0.572 |
+   | Sparse regression | 3 | 2 | 0.60 | 0.25–0.90 |
+   | Genetic programming | 2 | 2 | 0.75 | 0.37–0.98 |
+
+   The samples are far too small to prefer one method.
+
+### Calibration (adversarial battery, 14 scenarios × 10 seeds, α = 0.05, 99 permutations)
+
+| Rows per series | Result | Direction false positives (negative scenarios) | Magnitude false positives | Lowest power | Seconds |
+| --- | --- | --- | --- | --- | --- |
+| 3,000 | **failed** | 4 of 80 (random walk, GARCH, duplicates, nonstationary: 1 each) | 0 of 20 | coloured noise (+): 7 of 10, below the 0.8 floor | 10.1 |
+| 6,000 | met | 0 of 80 | 0 of 20 | 10 of 10 everywhere | 12.1 |
+| 10,000 | met | 1 of 80 (time-shifted) | 2 of 20 (random walk, white noise) | 10 of 10 everywhere | 15.4 |
+
+GARCH volatility clustering was detected as magnitude (10 of 10 at 6,000 and 10,000 rows), never as a direction. Duplicated observations and missing intervals were flagged by integrity in every seed. Ten seeds give wide Wilson intervals; see `INFINITY_KNOWN_LIMITATIONS.md`.
+
+### NOT RUN or blocked
+
+- Evidence levels above 2: the directive text is truncated in §12.
+- Android and Compose.
+- CI on the M9 commit, until it finishes.
+- A holdout for EURUSD M1: no newer Dukascopy bars were acquired in this session.
+
+---
+
+## Checkpoint CP-020 history note
+
+CP-020 below was written on `ccr-f4dff11e-himdw7` while draft PR #31 carried it. PR #31 merged the Phase 14 commits first, so M1–M8 were merged separately as PR #32 (`462377e`). The text below is kept as written.
+
 ## Checkpoint CP-020 (first Infinity milestone)
 
 - **Branch.** `ccr-f4dff11e-himdw7`. The base is `bacfbd8` (Phase 14, CP-019). The Infinity commit sits on top; its SHA is in `git log`. Draft PR #31 carries this branch.
