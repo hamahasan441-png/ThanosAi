@@ -1,14 +1,14 @@
 # Phase 14 API security matrix
 
-Updated for THANOS Infinity M15: the twenty `/infinity` routes of M1–M9 are included (M10 and M11 added none), plus the 25 M12 routes: 17 for the Idea Lab (`/infinity/ideas`, `/infinity/proposals`, `/infinity/suggestions`, `/infinity/agents`) and 8 for provider intelligence (`/ai/intelligence`), the M13 route `GET /infinity/compute`, the M14 route `GET /infinity/templates`, and the four M15 Strategy DNA routes (`POST` and `GET /infinity/strategies`, `GET /infinity/strategies/{dna_id}`, `GET /infinity/strategies/{dna_id}/package`).
+Updated for THANOS Infinity M16: the twenty `/infinity` routes of M1–M9 are included (M10 and M11 added none), plus the 25 M12 routes: 17 for the Idea Lab (`/infinity/ideas`, `/infinity/proposals`, `/infinity/suggestions`, `/infinity/agents`) and 8 for provider intelligence (`/ai/intelligence`), the M13 route `GET /infinity/compute`, the M14 route `GET /infinity/templates`, and the four M15 Strategy DNA routes (`POST` and `GET /infinity/strategies`, `GET /infinity/strategies/{dna_id}`, `GET /infinity/strategies/{dna_id}/package`), and the six M16 self-improvement routes under `/infinity/improvements` (list, propose, detail, `evaluate`, `decision`, `patch`).
 
 This file is generated from `backend/app/security/route_policy.py`, the table the server enforces. A test (`test_route_inventory_equals_the_policy_table` in `backend/tests/test_phase14_api.py`) fails when a served route has no entry, or when an entry names no served route. Regenerate this file whenever the table changes.
 
 ## Totals
 
-- **373 policy entries:** 372 served routes under `/api/v1` plus `/docs/oauth2-redirect`.
-  - By auth: 366 `authenticated`, 6 `public`, 1 `bridge`.
-  - By kind: 209 `read`, 30 `compute`, 86 `write`, 48 `admin`.
+- **379 policy entries:** 378 served routes under `/api/v1` plus `/docs/oauth2-redirect`.
+  - By auth: 372 `authenticated`, 6 `public`, 1 `bridge`.
+  - By kind: 212 `read`, 31 `compute`, 87 `write`, 49 `admin`.
 - **Public routes:**
   - `GET /health` and `GET /ready`;
   - `POST /identity/login`, which is rate-limited in the `auth` bucket;
@@ -326,6 +326,12 @@ This file is generated from `backend/app/security/route_policy.py`, the table th
 | GET | `/infinity/strategies` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | GET | `/infinity/strategies/{dna_id}` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | GET | `/infinity/strategies/{dna_id}/package` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| GET | `/infinity/improvements` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| POST | `/infinity/improvements` | authenticated | research:write | write | default | yes | Res Adm Own, svc |
+| GET | `/infinity/improvements/{proposal_id}` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| POST | `/infinity/improvements/{proposal_id}/evaluate` | authenticated | engineering:run | compute | heavy | yes | Adm Own, svc |
+| POST | `/infinity/improvements/{proposal_id}/decision` | authenticated | engineering:approve | admin | default | yes | Adm Own |
+| GET | `/infinity/improvements/{proposal_id}/patch` | authenticated | research:read | read | default | yes | Obs Res Op Adm Own, svc |
 | GET | `/infinity/ideas` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | POST | `/infinity/ideas` | authenticated | research:write | write | default | yes | Res Adm Own, svc |
 | GET | `/infinity/ideas/{idea_id}` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |

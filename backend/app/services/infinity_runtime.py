@@ -19,24 +19,34 @@ M12 adds the Idea & Hypothesis Lab (``idea_runtime``): the governed council
 runs as the resumable workflow ``infinity.idea_review`` and the provider
 benchmark as ``infinity.provider_benchmark``. An approved research proposal
 starts ``infinity.cycle``.
+
+M16 adds self-improvement proposals (``research.infinity.improve``). The
+regression gate of one proposal runs as ``infinity.improvement`` in the
+Docker sandbox (``THANOS_IMPROVEMENT_SANDBOX_IMAGE``); with no reachable
+daemon or image it is recorded as blocked. The source checkout
+(``THANOS_IMPROVEMENT_SOURCE_PATH``) is only read.
 """
 
 from __future__ import annotations
 
 import hashlib
+import tempfile
 import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from ai.compute import isolation as iso
 from ai.compute.pool import shared_pool
 from ai.compute.quota import QuotaPolicy, admit, usage_of
 from ai.compute.resources import ResourceRequest, host_capacity
+from ai.engineering.sandbox import DisabledRunner, DockerRunner, Limits, WorkspaceManager
 from app.config.settings import Settings
 from app.services.amqi_runtime import AmqiRuntime
 from research.amqi_x.knowledge import KnowledgeStore
 from research.discovery.bars import Bars
 from research.discovery.datasets import DatasetStore
+from research.infinity import improve as im
 from research.infinity import strategy_dna as sd
 from research.infinity import templates as tp
 from research.infinity.calibration import Calibration, CalibrationConfig
@@ -153,6 +163,30 @@ INVENT_WORKFLOW: dict[str, Any] = {
     "outputs": {"result": "$steps.invent.output"},
     "timeout_s": STEP_TIMEOUT_S * 2,
 }
+# M16: the sandbox regression gate of one self-improvement proposal. One call:
+# base and patched test runs, ruff and the benchmark, each bounded by the
+# sandbox timeout. Not retried: a second gate is a new, separate evaluation.
+IMPROVE_STEP_TIMEOUT_S = 3600
+IMPROVE_WORKFLOW: dict[str, Any] = {
+    "id": "infinity.improvement",
+    "name": "THANOS Infinity improvement gate",
+    "description": "Built in (Infinity M16). Runs the Infinity tests, ruff and a fixed-seed "
+    "calibration benchmark on the base and the patched commit of one proposal in the Docker "
+    "sandbox and records the comparison. Never writes to the source tree or applies a patch.",
+    "input_schema": {"proposal_id": {"type": "string"}},
+    "steps": [
+        {
+            "id": "gate",
+            "type": "task",
+            "task": "infinity.improvement.evaluate",
+            "inputs": {"proposal_id": "$input.proposal_id"},
+            "timeout_s": IMPROVE_STEP_TIMEOUT_S,
+            "retry": {"max_attempts": 1},
+        }
+    ],
+    "outputs": {"result": "$steps.gate.output"},
+    "timeout_s": IMPROVE_STEP_TIMEOUT_S + 60,
+}
 from app.services.idea_runtime import (  # noqa: E402 - after the M9 specs it extends
     BENCHMARK_WORKFLOW,
     IDEA_REVIEW_WORKFLOW,
@@ -169,7 +203,7 @@ class AdmissionRefused(Exception):
 
 
 WORKFLOWS = (CYCLE_WORKFLOW, VERIFY_WORKFLOW, CALIBRATE_WORKFLOW, IDEA_REVIEW_WORKFLOW,
-             BENCHMARK_WORKFLOW, INVENT_WORKFLOW)
+             BENCHMARK_WORKFLOW, INVENT_WORKFLOW, IMPROVE_WORKFLOW)
 
 
 @dataclass
@@ -185,6 +219,9 @@ class InfinityRuntime:
     # M15: the Phase 08 ResearchStore (strategy DNA ladder, negative knowledge);
     # None when the discovery runtime is not configured.
     research: Any = None
+    # M16: the sandbox runner for improvement gates; built from settings when
+    # None (tests inject one that records runs without executing them).
+    improvement_runner: Any = None
 
     def ideas(self) -> IdeaService:
         if self.settings is None:
@@ -263,6 +300,36 @@ class InfinityRuntime:
 
         return sd.package(self.store, self.require_research(), self.load, dna_id, version,
                           contracts)
+
+    # ------------------------------------------------------------- M16
+    def improvement_source(self) -> im.Source:
+        raw = self.settings.improvement_source_path if self.settings else None
+        if not raw or not Path(raw).is_absolute():
+            raise im.ImprovementError(
+                "improvements_not_configured",
+                "self-improvement proposals need THANOS_IMPROVEMENT_SOURCE_PATH, an absolute "
+                "path to a git checkout of this repository (read only)", 503)
+        return im.Source(Path(raw))
+
+    def improvement_workspaces(self) -> WorkspaceManager:
+        runner = self.improvement_runner
+        settings = self.settings
+        if runner is None:
+            if settings is not None and settings.sandbox_runtime == "docker":
+                runner = DockerRunner(settings.improvement_sandbox_image, Limits(
+                    cpus=f"{settings.sandbox_cpus:g}", memory=f"{settings.sandbox_memory_mb}m",
+                    pids=settings.sandbox_pids, timeout_seconds=settings.sandbox_timeout_seconds))
+            else:
+                runner = DisabledRunner()
+        base = (settings.engineering_workspace_root if settings else None) or str(
+            Path(tempfile.gettempdir()) / "thanos-engineering")
+        return WorkspaceManager(Path(base) / "improvements", runner)
+
+    def improvement_gate(self, proposal_id: str, actor: str = "system:infinity"
+                         ) -> dict[str, Any]:
+        timeout = self.settings.sandbox_timeout_seconds if self.settings else 600.0
+        return im.evaluate(self.store, self.improvement_source(), self.improvement_workspaces(),
+                           proposal_id, im.GateConfig(timeout_seconds=timeout), actor=actor)
 
     def resolve(self, wanted: list[str]) -> list[Dataset]:
         rows = {

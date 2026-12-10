@@ -41,6 +41,12 @@ class Settings(BaseSettings):
     sandbox_memory_mb: int = Field(default=1024, ge=128, le=65536)
     sandbox_pids: int = Field(default=256, ge=16, le=4096)
     sandbox_timeout_seconds: float = Field(default=600.0, gt=0, le=3600)
+    # Infinity M16: the git checkout self-improvement proposals are planned
+    # against (read only; the system never writes to it) and the sandbox image
+    # with the backend's own packages for the regression gate. Unset leaves
+    # proposals not_configured.
+    improvement_source_path: str | None = None
+    improvement_sandbox_image: str = "thanos-sandbox-research:0.16"
     # Discovery engine (Phase 08): offline research over local datasets.
     # Unset leaves it not_configured. research_url defaults to SQLite inside
     # research_data_path.
@@ -187,6 +193,7 @@ class Settings(BaseSettings):
         "agent_state_path",
         "engineering_state_path",
         "engineering_workspace_root",
+        "improvement_source_path",
         "research_data_path",
         "research_url",
         "workflow_url",

@@ -87,6 +87,21 @@ private class FakeRepo : InfinityRepository {
         invented += recordId
         return Started(true, "sd_1", "wfx_s", "queued")
     }
+    var gateStatus = "blocked"
+    val decided = mutableListOf<Triple<String, String, String>>()
+    var decideFailure: InfinityException? = null
+    var evaluateCalls = 0
+    private fun row(id: String, state: String) = ImprovementRow(id, "t", "user:a", "human", state, "abc", listOf("research/infinity/novelty.py"), emptyList())
+    override suspend fun improvements() = ImprovementBook(listOf(row("kr_p", "proposed")), true, "docker", mapOf("holdout.py" to "holdout_registry"), listOf("apply a patch"))
+    override suspend fun improvement(id: String) = ImprovementDetail(row(id, "evaluated_$gateStatus"), "m", "--- a/x\n+++ b/x\n", 0,
+        listOf(GateRow("kr_g", 1, gateStatus, gateStatus != "blocked", "docker", listOf("sandbox unavailable: docker_daemon_unreachable"))),
+        decided.lastOrNull()?.let { ImprovementDecision(it.second, "user:b", it.third, "m16-$id-abc") }, true)
+    override suspend fun evaluateImprovement(id: String): Started { evaluateCalls++; return Started(true, null, "wfx_g", "queued") }
+    override suspend fun decideImprovement(id: String, decision: String, reason: String): ImprovementDecision {
+        decideFailure?.let { throw it }
+        decided += Triple(id, decision, reason)
+        return ImprovementDecision(decision, "user:b", reason, if (decision == "approve") "m16-$id-abc" else null)
+    }
     override suspend fun reproduce(reportId: String) = Reproduction("reproduced", "kr_r", "aaa", "aaa")
     override suspend fun holdouts() = emptyList<HoldoutView>()
     override suspend fun contradictions() = emptyList<ContradictionRow>()
@@ -273,6 +288,42 @@ class InfinityControllerTest {
         assertTrue(c.state.value.message!!.text.contains("no M9 report"))
         assertEquals(Tone.Failure, c.state.value.message!!.tone)
         assertFalse("${InfinityController.ActionInvent}:kr_eq" in c.state.value.busy)
+    }
+
+    @Test
+    fun aBlockedGateOffersNoApprovalAndABlankReasonSendsNothing() {
+        repo.runsScript += listOf(run("wfx_g", "queued"))
+        c.loadImprovements()
+        assertEquals("proposed", c.state.value.improvements.data!!.rows.single().state)
+        c.evaluateImprovement("kr_p")
+        assertEquals(1, repo.evaluateCalls)
+        assertTrue(c.state.value.message!!.text.contains("Sandbox gate accepted"))
+        val d = c.state.value.improvement.data!!
+        assertEquals("blocked", d.gates.single().status)
+        assertFalse(d.gates.single().ran)
+        assertFalse(d.mayApprove) // blocked is never a pass
+        c.decideImprovement("kr_p", "approve", "   ")
+        assertTrue(repo.decided.isEmpty())
+        assertEquals(Tone.Failure, c.state.value.message!!.tone)
+        c.decideImprovement("kr_p", "merge", "x")
+        assertTrue(repo.decided.isEmpty())
+    }
+
+    @Test
+    fun aDecisionSaysNothingWasAppliedAndARefusalShowsTheBackendReason() {
+        repo.gateStatus = "passed"
+        repo.decideFailure = InfinityException(Problem(ProblemKind.Forbidden, "self_approval", "the proposer cannot approve their own proposal"))
+        c.decideImprovement("kr_p", "approve", "reviewed")
+        assertTrue(c.state.value.message!!.text.contains("cannot approve their own"))
+        assertFalse("${InfinityController.ActionDecide}:kr_p" in c.state.value.busy)
+        repo.decideFailure = null
+        c.decideImprovement("kr_p", "approve", " reviewed the diff ")
+        assertEquals(Triple("kr_p", "approve", "reviewed the diff"), repo.decided.single())
+        assertTrue(c.state.value.message!!.text.contains("Nothing was applied"))
+        val d = c.state.value.improvement.data!!
+        assertEquals("approve", d.decision!!.decision)
+        assertFalse(d.mayApprove)
+        assertFalse(d.mayReject)
     }
 
     private fun finding(id: String) = FindingDetail(id, id, "information_relation", true, Badge("x", Tone.Neutral), emptyList(), null, true)

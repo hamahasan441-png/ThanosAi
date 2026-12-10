@@ -19,6 +19,10 @@ import ai.thanos.domain.infinity.ComputeView
 import ai.thanos.domain.infinity.TemplateCatalogue
 import ai.thanos.domain.infinity.StrategyBook
 import ai.thanos.core.network.InventRequestBody
+import ai.thanos.core.network.ImprovementDecisionBody
+import ai.thanos.domain.infinity.ImprovementBook
+import ai.thanos.domain.infinity.ImprovementDecision
+import ai.thanos.domain.infinity.ImprovementDetail
 import ai.thanos.domain.infinity.CycleRequest
 import ai.thanos.domain.infinity.CycleSummary
 import ai.thanos.domain.infinity.DatasetOption
@@ -244,6 +248,18 @@ class InfinityRemoteRepository(
         val s = api.startInvention(InventRequestBody(recordId))
         Started(s.created, s.runId, s.workflowRunId, s.status)
     }
+
+    override suspend fun improvements(): ImprovementBook = call { improvementBook(api.improvements(limit = 100)) }
+
+    override suspend fun improvement(id: String): ImprovementDetail = call { improvementDetail(api.improvement(id)) }
+
+    override suspend fun evaluateImprovement(id: String): Started = call {
+        val s = api.evaluateImprovement(id)
+        Started(s.created, s.runId, s.workflowRunId, s.status)
+    }
+
+    override suspend fun decideImprovement(id: String, decision: String, reason: String): ImprovementDecision =
+        call { improvementDecision(api.decideImprovement(id, ImprovementDecisionBody(decision, reason)).decision) }
 
     override suspend fun cycles(): List<CycleSummary> = call { api.cycles(limit = 50).cycles.map(::cycleSummary) }
 

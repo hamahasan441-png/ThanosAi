@@ -61,6 +61,10 @@ It is `python:3.12-slim` plus `pytest==9.2.0` and `ruff==0.17.6`. The backend co
 | `THANOS_SANDBOX_PIDS` | `256` |
 | `THANOS_SANDBOX_TIMEOUT_SECONDS` | `600` |
 
+## Research image (M16)
+
+The Infinity self-improvement gate (`docs/INFINITY_SELF_IMPROVEMENT.md`) uses the same `DockerRunner`, limits and workspace manager with a second image, `thanos-sandbox-research:0.16` (`infrastructure/docker/sandbox-research.Dockerfile`, set by `THANOS_IMPROVEMENT_SANDBOX_IMAGE`). It adds the backend's Python dependencies, pytest, ruff and hypothesis, because the container has no network. It runs as uid 65534. The image has not been built, and the gate has not run in Docker (no daemon in the build environment).
+
 ## Verified
 
 `test_docker_sandbox_isolation_for_real` runs when a daemon and the image exist. In the Phase 07 session it ran and passed: uid 65534, no network, read-only root, writable workspace, and the planted bug failed for real.

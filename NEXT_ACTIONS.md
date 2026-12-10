@@ -1,8 +1,12 @@
 # Next actions
 
-THANOS Infinity M1–M14 is merged (PRs #32–#38). M15, strategy invention with Strategy DNA (CP-027), is on `claude/infinity-m15-1796920689`. See `docs/INFINITY_NEXT_ACTIONS.md` and `docs/INFINITY_STRATEGY_DNA.md`. Next for Infinity:
+THANOS Infinity M1–M15 is merged (PRs #32–#39), with CI fixes in PR #40. M16, controlled self-improvement as proposals only (CP-028), is on `claude/infinity-m16-1796933402`. All sixteen milestones of `docs/INFINITY_MASTER_PLAN.md` are now built. See `docs/INFINITY_NEXT_ACTIONS.md` and `docs/INFINITY_SELF_IMPROVEMENT.md`. Next for Infinity:
 
-- Confirm CI on the M15 commit.
+- Confirm CI on the M16 commit.
+- Self-improvement follow-ups:
+  - build `thanos-sandbox-research:0.16` where Docker runs, and run one real gate on a harmless proposal;
+  - a second person approves it, and a person applies the patch and runs the full suite.
+  See `docs/INFINITY_NEXT_ACTIONS.md` item 9.
 - Strategy DNA follow-ups:
   - a real `next_ret` finding that M9 judges `robust_under_stress`, which none is yet;
   - bars newer than each dataset M9 read, for an independent Phase 13 holdout;
@@ -13,9 +17,9 @@ THANOS Infinity M1–M14 is merged (PRs #32–#38). M15, strategy invention with
 - Run an isolated parallel cycle on the Compose worker (`docker compose up`) and compare the reported host with the API's. Neither the worker container nor Docker was run for M13 (no Docker daemon).
 - Compute hardening: a separate user and a cgroup or container per job, kernel-measured usage, and cross-worker scheduling. See `docs/INFINITY_NEXT_ACTIONS.md` item 8a.
 - Live provider tests (M12): configure one provider key on a backend (environment only), run `POST /api/v1/ai/intelligence/probes`, and record the result as live only if a real request succeeded. No provider has been called for real.
-- Install the debug APK on an emulator and walk the Idea Lab and the compute panel against a running backend. Nothing has been run on a device.
-- Receive the rest of the directive after §12 "LEVEL 2 — INITIAL EXPERIMENT" before defining higher evidence levels.
-- M16 (controlled self-improvement) in `docs/INFINITY_MASTER_PLAN.md` starts only when the user asks, preferably in a new session. M14 and M15 were started in the previous milestone's session only because the user asked for them explicitly.
+- Install the debug APK on an emulator and walk the Idea Lab, the compute panel and the Improvements tab against a running backend. Nothing has been run on a device.
+- Receive the rest of the directive: §12 after "LEVEL 2 — INITIAL EXPERIMENT", and the texts of §6, §9 and §10, to check M14–M16 against them.
+- The master plan has no milestone after M16. Further work needs the user's direction, preferably in a new session. M14, M15 and M16 were started in the previous milestone's session only because the user asked for them explicitly.
 
 Phase 14 security and governance (0.14.0) is on this branch. Do not start Phase 15 until the user sends that prompt.
 

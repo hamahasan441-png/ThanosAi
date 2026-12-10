@@ -27,10 +27,23 @@ The actor that starts a cycle is the authenticated principal. In disabled-auth d
 - **Templates (M14).** A template is static code in `research/infinity/templates.py`. The API validates template ids against that registry (422 otherwise), and a template runs as an ordinary cycle experiment, with no new privilege, file, network or provider access. `GET /infinity/templates` is read-only.
 - **Immutability.** Records, lineage, trials and decisions cannot be updated or deleted. A contradiction adds a record and changes neither claim.
 
-## Self-improvement (section 6)
+## Self-improvement (section 6, M16)
 
-**Not built.** Infinity has no code path that edits source code, configuration files, permissions or deployment.
+**Proposals only.** Infinity still has no code path that writes source code, configuration, permissions or deployment. M16 adds proposals: recorded change sets that the system checks, tests in the Phase 07 Docker sandbox and, after approval, turns into a versioned forward patch and a reverse patch. A person applies the patch with `git apply`. See `INFINITY_SELF_IMPROVEMENT.md`.
 
-The only versioned, reversible change it can make is to its own search parameters, through a measured meta-experiment, with rollback.
+- **Allowlist in code.** Only `research/infinity/*.py` search and analysis modules and new `test_infinity_*` files. Refused by name:
+  - security, permissions, settings and secrets;
+  - trading, MT5, risk, promotion and brokers;
+  - migrations, CI and Docker files;
+  - `AGENTS.md` and the sandbox itself;
+  - the M9 gates, the holdout registry, the strategy route and agent governance;
+  - M16 and its tests.
 
-Section 6 asks for a code-change proposal pipeline: sandbox, benchmarks, regression gate and a human approval gate. That pipeline is future work. The rule in `AGENTS.md` stands: no self-modification of production code or security policy without review, tests, a version and a rollback.
+  Existing tests are never modified or deleted.
+- **Static checks.** Phase 07 review plus a ban on process, network, dynamic-code, filesystem and cross-layer constructs.
+- **Gate.** Base and patched runs of the Infinity tests, ruff and a fixed-seed calibration benchmark, only in the sandbox (`--network none`, no capabilities, read-only root). Without Docker the gate is `blocked`, never `passed`.
+- **Approval.** `engineering:approve` (never held by a service token), admin with an Idempotency-Key, refused for the proposer and without a passed gate on the same diff. One decision per proposal.
+- **Proposers.** A user or a service token. Agents are refused; no model drafts proposals.
+- **Search parameters.** As before, the search parameters can still change only through a measured meta-experiment, with rollback.
+
+The `AGENTS.md` rule is met for this path. Production code changes only after review (a person other than the proposer), tests (the sandbox gate), a version (the decision record) and a rollback (the reverse patch). Security policy is out of reach.

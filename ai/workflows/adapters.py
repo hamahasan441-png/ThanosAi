@@ -706,6 +706,28 @@ def _infinity_invent(caps: Capabilities) -> Callable[..., Completed]:
     return step
 
 
+def _infinity_improvement(caps: Capabilities) -> Callable[..., Completed]:
+    """M16: the sandbox regression gate of one self-improvement proposal."""
+
+    def step(ctx: ExecutionContext, inputs: dict[str, Any]) -> Completed:
+        rt = caps.infinity
+        assert rt is not None
+        from research.amqi_x.knowledge import KnowledgeError
+        from research.infinity.improve import ImprovementError
+
+        try:
+            out = rt.improvement_gate(str(inputs["proposal_id"]),
+                                      actor=f"workflow:{ctx.execution_id}"[:64])
+        except (KnowledgeError, ImprovementError) as exc:
+            raise TaskError("rejected", str(exc), code="infinity_improvement") from exc
+        p = out["payload"]
+        summary = {"proposal_id": str(inputs["proposal_id"]), "evaluation_id": out["record_id"],
+                   "status": p["status"], "gate": p["gate"], "attempt": int(p["attempt"])}
+        return Completed(summary, (("infinity.improvement.finished", summary),))
+
+    return step
+
+
 def _infinity_ideas(caps: Capabilities, kind: str) -> Callable[..., Any]:
     """M12: one call runs council roles (or benchmark items) within the stage
     budget; each finished role or item is a record, so the next poll, a retry
@@ -1216,6 +1238,27 @@ def build_registry(caps: Capabilities) -> TaskRegistry:
             approval_required=False,
             external_access=(),
             run=_infinity_invent(caps),
+        ),
+        caps.infinity is not None,
+    )
+    add(
+        TaskSpec(
+            id="infinity.improvement.evaluate",
+            name="Gate a THANOS Infinity self-improvement proposal",
+            description="M16: the Infinity tests, ruff and a fixed-seed calibration benchmark "
+            "on the base and the patched commit, only in the Docker sandbox (no network). "
+            "Blocked without a daemon; never writes to the source tree or applies a patch.",
+            version="1",
+            capability="infinity",
+            input_schema={"proposal_id": _f("string", max_length=40)},
+            output_schema={"evaluation_id": _f("string"), "status": _f("string")},
+            permissions=("research_compute",),
+            timeout_s=3600,
+            retryable=False,
+            idempotent=False,
+            approval_required=False,
+            external_access=(),
+            run=_infinity_improvement(caps),
         ),
         caps.infinity is not None,
     )

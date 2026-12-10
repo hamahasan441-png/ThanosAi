@@ -275,3 +275,11 @@ The archive rate-limits. A 429 is returned to the client as `market_data_unavail
   - The package is returned, not registered (by design).
   - The M15 Android changes ran on the JVM and Robolectric only (NOT RUN on a device).
   See `docs/INFINITY_STRATEGY_DNA.md`.
+- M16 self-improvement (§6) is built from the one-line definition only, because the section text was not received. It produces proposals; nothing changes the source tree.
+  - The real Docker regression gate is NOT RUN: the daemon is unreachable here, so every gate ended `blocked`. The gate logic is verified with a scripted runner that executes nothing.
+  - The research sandbox image (`infrastructure/docker/sandbox-research.Dockerfile`) is not built.
+  - No proposal has passed a real gate, been approved or been applied.
+  - A passed gate is evidence from the Infinity tests and a fixed benchmark, not proof.
+  - No agent drafts proposals; agent principals are refused.
+  - The M16 Android changes ran on the JVM and Robolectric only (NOT RUN on a device).
+  See `docs/INFINITY_SELF_IMPROVEMENT.md`.

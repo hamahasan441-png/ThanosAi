@@ -581,6 +581,15 @@ POLICY: dict[tuple[str, str], R] = {
     ("GET", "/infinity/strategies/{dna_id}/package"): R(
         "authenticated", "research:read", "read", "default", False
     ),
+    # Infinity M16: self-improvement proposals. The gate runs in the Docker
+    # sandbox (engineering:run); the decision is engineering:approve, admin
+    # (Idempotency-Key), refused for the proposer, and applies nothing.
+    ("GET", "/infinity/improvements"): R("authenticated", "research:read", "read", "default", False),
+    ("POST", "/infinity/improvements"): R("authenticated", "research:write", "write", "default", True),
+    ("GET", "/infinity/improvements/{proposal_id}"): R("authenticated", "research:read", "read", "default", False),
+    ("POST", "/infinity/improvements/{proposal_id}/evaluate"): R("authenticated", "engineering:run", "compute", "heavy", True),
+    ("POST", "/infinity/improvements/{proposal_id}/decision"): R("authenticated", "engineering:approve", "admin", "default", True),
+    ("GET", "/infinity/improvements/{proposal_id}/patch"): R("authenticated", "research:read", "read", "default", True),
     # Infinity M12: Idea & Hypothesis Lab. Provider calls also need ai:invoke
     # (checked in the handler when a review asks for providers).
     ("GET", "/infinity/ideas"): R("authenticated", "research:read", "read", "default", False),

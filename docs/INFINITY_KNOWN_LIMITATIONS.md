@@ -33,7 +33,7 @@ Repository-wide issues are kept in `KNOWN_ISSUES.md`. This file lists only what 
 14. **The allocation recommendation is never applied automatically.** *(design: human decision)*
 15. ~~No Android screen for Infinity.~~ Resolved in M11 (CP-023) and extended in M12 (CP-024); see the Android sections below.
 16. **PostgreSQL.** Infinity adds no tables. Since M9 a test writes verification, stage, holdout and reproduction records to real PostgreSQL 16 (`test_verification_and_holdout_records_on_postgresql`). Discovery cycles themselves still ran on SQLite only. *(partly run)*
-17. **Section 6 of the directive is not built as an Infinity component.** This is controlled self-improvement (M16). The 22 agents (section 11) were built in M12, the compute universe (section 8) in M13, the cross-disciplinary adapter (section 9) in M14 and strategy invention (section 10) in M15, the last three from their one-line definitions (the section texts were not received). See `INFINITY_MASTER_PLAN.md`. *(unfinished)*
+17. ~~Section 6 of the directive is not built.~~ M16 (CP-028) built controlled self-improvement as proposals only, from the one-line definition (the section text was not received); see the M16 section below. The 22 agents (section 11) were built in M12, the compute universe (section 8) in M13, the cross-disciplinary adapter (section 9) in M14 and strategy invention (section 10) in M15.
 18. **The directive itself is incomplete.** Its text ends inside section 12. *(blocked on the user's text)*
 
 ## Android (M11)
@@ -95,3 +95,14 @@ Repository-wide issues are kept in `KNOWN_ISSUES.md`. This file lists only what 
 - **The grid is fixed.** Four entry quantiles, three exit menus and three side modes; other rule shapes (sizing by signal, time filters, multi-finding rules) are not searched. *(design)*
 - **The package is not registered.** Registering it, the Phase 13 evaluation and paper trading are human actions on the `/trading` routes; promotion is a human action on `/discovery`. Live trading is disabled. *(design: human decision)*
 - **Directive section 10 was not received.** M15 implements the one-line definition only. *(blocked on the user's text)*
+
+## Self-improvement (M16)
+
+- **The real sandbox gate has never run.** The Docker daemon is unreachable in the build environment, so every gate here ended `blocked` (`docker_daemon_unreachable`). The comparison logic is verified with a scripted runner that reads the workspace and executes nothing. No proposal has passed a real gate, and none has been approved or applied. *(NOT RUN)*
+- **The research sandbox image is not built.** `infrastructure/docker/sandbox-research.Dockerfile` installs the backend dependencies plus pytest, ruff and hypothesis. It was written, not built or scanned. *(NOT RUN)*
+- **A passed gate is evidence, not proof.** It runs the existing Infinity tests and a fixed-seed calibration benchmark (five scenarios, five seeds). A change can pass them and still be wrong somewhere they do not look; the human reviewer reads the diff. *(design)*
+- **No agent proposes.** Proposals come from a person or a service token; agent principals are refused, and no model drafts a change. *(unfinished; needs a configured provider)*
+- **The allowlist is narrow on purpose.** Only `research/infinity/*.py` modules outside the protected list, and new `test_infinity_*` files. Whole-file `create` and `replace` only; no delete, rename or partial hunk. *(design)*
+- **The static ban is syntactic.** It finds forbidden imports and calls in the `ast`. Code that reaches the same effect indirectly would be caught only by the sandbox (no network, read-only root) and by the reviewer. *(design)*
+- **Nothing is applied by the system.** A person applies the approved patch with `git apply` and reverts with the reverse patch. If the base commit moved, the patch may no longer apply (`applies_to_head: false`). *(design: human decision)*
+- **Directive section 6 was not received.** M16 implements the one-line definition only. *(blocked on the user's text)*

@@ -874,6 +874,110 @@ data class InventRequestBody(
     val config: InventConfigBody = InventConfigBody(),
 )
 
+// ------------------------------------------------- Self-improvement (M16)
+/** One proposal row from GET /infinity/improvements. [state] is the lifecycle the backend derives. */
+@Serializable
+data class ImprovementRowDto(
+    @SerialName("proposal_id") val proposalId: String = "",
+    val title: String = "",
+    val author: String = "",
+    @SerialName("author_kind") val authorKind: String = "",
+    val status: String = "",
+    val state: String? = null,
+    @SerialName("base_commit") val baseCommit: String = "",
+    val paths: List<String> = emptyList(),
+    val reasons: List<String> = emptyList(),
+    @SerialName("diff_sha256") val diffSha256: String = "",
+    @SerialName("created_at") val createdAt: Double = 0.0,
+)
+
+@Serializable
+data class ImprovementPolicyDto(
+    val editable: String = "",
+    @SerialName("new_tests") val newTests: String = "",
+    @SerialName("protected_modules") val protectedModules: Map<String, String> = emptyMap(),
+    val never: List<String> = emptyList(),
+)
+
+/** GET /infinity/improvements. */
+@Serializable
+data class ImprovementListDto(
+    val proposals: List<ImprovementRowDto> = emptyList(),
+    val policy: ImprovementPolicyDto = ImprovementPolicyDto(),
+    @SerialName("source_configured") val sourceConfigured: Boolean = false,
+    @SerialName("sandbox_runtime") val sandboxRuntime: String = "",
+)
+
+@Serializable
+data class StaticCheckDto(val blocking: Int = 0)
+
+@Serializable
+data class ImprovementPayloadDto(
+    val motivation: String = "",
+    val diff: String = "",
+    @SerialName("reverse_diff_sha256") val reverseDiffSha256: String = "",
+    val static: StaticCheckDto = StaticCheckDto(),
+)
+
+@Serializable
+data class ImprovementRecordDto(
+    @SerialName("record_id") val recordId: String = "",
+    val payload: ImprovementPayloadDto = ImprovementPayloadDto(),
+)
+
+/** One sandbox gate (improvement_evaluation record payload). */
+@Serializable
+data class GatePayloadDto(
+    val status: String = "",
+    val gate: String = "",
+    val reasons: List<String> = emptyList(),
+    val runner: String = "",
+    val attempt: Int = 0,
+    val seconds: Double? = null,
+)
+
+@Serializable
+data class GateRecordDto(
+    @SerialName("record_id") val recordId: String = "",
+    @SerialName("created_at") val createdAt: Double = 0.0,
+    val payload: GatePayloadDto = GatePayloadDto(),
+)
+
+@Serializable
+data class DecisionPayloadDto(
+    val decision: String = "",
+    val actor: String = "",
+    val reason: String = "",
+    val version: String? = null,
+    @SerialName("applied_by_system") val appliedBySystem: Boolean = false,
+)
+
+@Serializable
+data class DecisionRecordDto(
+    @SerialName("record_id") val recordId: String = "",
+    val payload: DecisionPayloadDto = DecisionPayloadDto(),
+)
+
+/** GET /infinity/improvements/{id}: the proposal, every gate (oldest first) and the decision. */
+@Serializable
+data class ImprovementDetailDto(
+    val proposal: ImprovementRecordDto = ImprovementRecordDto(),
+    val summary: ImprovementRowDto = ImprovementRowDto(),
+    val state: String = "",
+    val evaluations: List<GateRecordDto> = emptyList(),
+    val decision: DecisionRecordDto? = null,
+    val verified: Boolean = false,
+)
+
+@Serializable
+data class ImprovementDecisionBody(val decision: String, val reason: String)
+
+@Serializable
+data class ImprovementDecisionDto(
+    val decision: DecisionRecordDto = DecisionRecordDto(),
+    @SerialName("applied_by_system") val appliedBySystem: Boolean = false,
+)
+
 // ------------------------------------------------------------------ API
 interface InfinityApi {
     @GET("infinity/status")
@@ -942,6 +1046,24 @@ interface InfinityApi {
     /** M15: invent strategies from one finding (400 with reasons when the gate refuses). */
     @POST("infinity/strategies")
     suspend fun startInvention(@Body body: InventRequestBody): StartedDto
+
+    /** M16: self-improvement proposals (never applied by the system). */
+    @GET("infinity/improvements")
+    suspend fun improvements(@Query("limit") limit: Int = 50): ImprovementListDto
+
+    @GET("infinity/improvements/{proposalId}")
+    suspend fun improvement(@Path("proposalId") proposalId: String): ImprovementDetailDto
+
+    /** M16: start the sandbox regression gate (blocked without Docker, never passed). */
+    @POST("infinity/improvements/{proposalId}/evaluate")
+    suspend fun evaluateImprovement(@Path("proposalId") proposalId: String): StartedDto
+
+    /** M16: approve or reject (admin; the backend refuses the proposer and an unpassed gate). */
+    @POST("infinity/improvements/{proposalId}/decision")
+    suspend fun decideImprovement(
+        @Path("proposalId") proposalId: String,
+        @Body body: ImprovementDecisionBody,
+    ): ImprovementDecisionDto
 
     @GET("infinity/calibrations")
     suspend fun calibrations(@Query("limit") limit: Int = 20): CalibrationListDto

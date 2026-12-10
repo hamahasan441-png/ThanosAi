@@ -1106,3 +1106,83 @@ Phase 01 stops here.
 - **Recovery:** revert the M15 commits. There is no migration.
   - `strategy_dna` records already written stay in the knowledge store; the reverted code's `KINDS` check would refuse only new writes.
   - Phase 08 strategy versions registered by an invention stay in `ResearchStore`. Any version whose spec has a `finding` condition would fail validation after the revert.
+
+## CP-028 — THANOS Infinity M16: controlled self-improvement, proposals only (unreleased)
+
+- **Date:** 2026-12-10. **Parent:** `f2a42f2` (CI fixes, PR #40). **Branch:** `claude/infinity-m16-1796933402`.
+- **Directive.** The user sent "دواتر" (next) after the CI fixes. They were told that an earlier instruction had excluded M16, that the §6 text was not received, and that `AGENTS.md` advises a new session. They answered "بەڵێ" (yes) and approved the plan ("بەڵێ دەست پێ بکە"). M16 implements the master plan's definition, "Controlled self-improvement of code: proposals, sandbox, regression gate, human approval", as proposals only.
+- **Scope.**
+  - `research/infinity/improve.py`:
+    - proposals of whole-file `create`/`replace` operations (at most 10, 200 kB of diff) against a named base commit, read with `git show` from `THANOS_IMPROVEMENT_SOURCE_PATH`;
+    - an allowlist in code: `research/infinity/*.py` outside the protected modules (holdout, verification, controls, calibration, sign, reliability, temporal, sensitivity, strategy_dna, signal, agents, compute_jobs, improve, `__init__`), and new `backend/tests/test_infinity_*.py` files;
+    - hard refusals for security, permissions, settings, secrets, trading, MT5, migrations, CI, Docker, `AGENTS.md`, `SECURITY_POLICY`, the sandbox, M16 and its tests. An existing test cannot be modified or deleted;
+    - static checks: Phase 07 `review()` plus an `ast` ban on newly added process, network, dynamic-code, filesystem and cross-layer imports and calls;
+    - refused proposals recorded with their reasons;
+    - the regression gate (`run_gate`) in the Phase 07 workspace and `DockerRunner`: the base and the patched commit each run the Infinity tests (with a pytest plugin in `improve.py` that writes per-test outcomes), a fixed-seed calibration benchmark (five scenarios × five seeds, 3,000 rows, 49 permutations) and ruff. The patched run must lose no test, add no ruff finding and fail no benchmark scenario that passed. Without a runner the gate is `blocked`;
+    - `decide`: approval needs a principal other than the proposer (403 `self_approval`), the latest gate `passed` and the same diff hash. It records the version `m16-<proposal>-<sha12>` with `applied_by_system: false`. One decision per proposal;
+    - `patch`: the forward or reverse patch, with `applies_to_head` from `git apply --check`.
+  - Knowledge kinds `improvement_proposal`, `improvement_evaluation` and `improvement_decision` (no migration).
+  - Settings `improvement_source_path` and `improvement_sandbox_image`. Workflow `infinity.improvement`, task `infinity.improvement.evaluate` (not retried), and event `infinity.improvement.finished`.
+  - API under `/api/v1/infinity/improvements`:
+    - `GET` list and `GET /{id}` (research:read);
+    - `POST` propose (research:write, audited; 400 `proposal_refused` with reasons; agent principals refused with 403);
+    - `POST /{id}/evaluate` (engineering:run, compute, heavy);
+    - `POST /{id}/decision` (engineering:approve, admin, Idempotency-Key; a service token can never hold this permission);
+    - `GET /{id}/patch` (research:read, audited).
+
+    `docs/PHASE14_API_SECURITY_MATRIX.md` totals 379 entries (378 served; 372 authenticated, 6 public, 1 bridge; 212 read, 31 compute, 87 write, 49 admin), checked against the policy table.
+  - `infrastructure/docker/sandbox-research.Dockerfile`: the gate's image (not built).
+  - Android: an Improvements research tab.
+- **No migration. No new dependency.** Nothing in the system writes to the source tree; a person applies an approved patch. Live trading stays hard-disabled.
+- **Test changes to existing files.** Neither change weakens a check:
+  - `test_infinity_m15.py` asserted exactly 373 policy entries; it now asserts at least 373, and `test_infinity_m16.py` asserts the exact 379.
+  - `test_infinity_m10.py` subtracts later milestones' routes before checking its exact 342. `/infinity/improvements` was added to that list, as M12–M15 were.
+- **Corrections made during development:**
+  - knowledge records are keyed `record_id`, not `id`;
+  - the API self-approval test now proposes and decides through the API, because the principal id is `user:<id>`;
+  - the new event type had to be registered in `ai/workflows/events.py`;
+  - at 1,500 rows and three seeds the benchmark's planted-feature scenario failed now and then, so it was enlarged.
+- **Ruff:** `ruff check backend ai scripts research` gave `All checks passed!`
+- **Repository checks:**
+  - `module registry ok: 15 modules`;
+  - `secret scan clean`;
+  - `android structure present (12 paths)`;
+  - the CI bandit command (`bandit -q -r backend/app ai research -ll -b .bandit-baseline.json`) exited 0.
+- **Backend tests** (local, Python 3.13, PostgreSQL 16):
+
+  | Command | Result |
+  | --- | --- |
+  | `THANOS_TEST_POSTGRES_URL=postgresql+psycopg://thanos@127.0.0.1:55432/wftest pytest -q` (in `backend/`) | `649 passed, 1 skipped, 1 warning in 378.20s (0:06:18)` |
+
+  - The skip is the Docker sandbox test (`tests/test_phase07.py`: no daemon). The warning is Starlette's deprecation notice for its test client.
+  - An earlier full run gave `1 failed, 648 passed, 1 skipped`. The failure was the M10 route count above, fixed.
+  - The new file is `test_infinity_m16.py` (50 tests). It covers:
+    - every refused path class, the allowed paths and the recorded refusals;
+    - the construct ban, where a legacy import is not blamed;
+    - the Phase 07 secret and vacuous-test refusals;
+    - plan errors, and diff and reverse-patch round trips with `git apply`;
+    - the gate blocked with `DisabledRunner`, with a `DockerRunner` whose binary is missing, and with an unavailable runner;
+    - with a scripted runner that executes nothing: pass, a breaking patch, a ruff regression and a benchmark regression;
+    - the comparison rules;
+    - benchmark reproducibility;
+    - the pytest hook on trusted code in a subprocess;
+    - self-approval refused, versioned patches, reject and a stale diff;
+    - the API with enforced authentication: 401s, the exact 379-entry policy, a full flow through the worker, 428 without an Idempotency-Key, self-approval 403 and the owner's approval 200, and 503 when no source path is configured.
+- **Android** (local; Gradle 8.14.3; SDK platform 35). `gradle --offline --rerun-tasks :domain:test :core:network:test :data:test :feature:infinity:testDebugUnitTest :app:assembleDebug` gave `BUILD SUCCESSFUL in 1m 23s` (146 tasks executed) and produced `app-debug.apk`:
+
+  | Module | Tests | Failures |
+  | --- | --- | --- |
+  | `:domain` | 40 | 0 |
+  | `:core:network` | 74 | 0 |
+  | `:data` | 17 | 0 |
+  | `:feature:infinity` | 35 (Compose UI, Robolectric) | 0 |
+
+  Six new fixtures are unedited responses from a local backend with enforced authentication and no Docker daemon. They include a gate `blocked` with `docker_daemon_unreachable`, a 400 `proposal_refused` and a 409 `gate_not_passed`.
+- **NOT RUN:**
+  - the real Docker regression gate: the `docker` CLI exists, but the daemon is unreachable, so every gate here was `blocked`. No proposal passed a real gate, was approved or was applied;
+  - building `thanos-sandbox-research:0.16`;
+  - the app on a device or emulator, or against a backend whose gate passed;
+  - Android lint.
+- **Recovery:** revert the M16 commit. There is no migration and nothing was applied to the source tree.
+  - `improvement_*` records already written stay in the knowledge store; the reverted code's `KINDS` check would refuse only new writes.
+  - Sandbox workspaces are removed after each gate. A leftover one under `<engineering_workspace_root>/improvements` can be deleted.
