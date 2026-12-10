@@ -792,3 +792,47 @@ Phase 01 stops here.
 - **Recovery:** revert the M11 commit. There is no migration.
   - The reverted `_controls` returns the old, unserved path again.
   - Hypothesis records written after M11 for regime-conditional relations carry `specification.condition`. The reverted engine ignores it, and the reverted engine computes those ids differently, so a rerun would write new hypothesis records rather than reuse them.
+
+## CP-024 — THANOS Infinity M12: Idea Lab, governed council, provider intelligence (unreleased)
+
+- **Date:** 2026-12-10. **Parent:** `439bb1d` (M11 merge). **Branch:** `claude/infinity-m12-1796887285`.
+- **Scope.**
+  - Idea Lab (`research/infinity/ideas.py`, `ideabuilder.py`): ideas with versions, interpretation, candidate hypotheses with adversarial review, formalization, and research proposals. A proposal starts `infinity.cycle` only after a human approves it; results still go through the unchanged M9 verifier. An idea is never evidence.
+  - Governed council (`research/infinity/agents.py`): 22 roles. Every operation is checked against Phase 14 agent governance before it runs, and each debate is stored as a record. New prohibited operations: `holdout.read`, `approval.override`, `risk.modify`, `code.modify`, `orders.place`, `strategy.promote`, `evidence.upgrade`.
+  - Providers: native Anthropic and Gemini adapters beside the OpenAI-compatible one. Model metadata is marked verified, declared or unknown; prices are used only when declared with a source. Discovery, explained routing, a governed executor with cost and call limits (`idea_review_max_provider_calls=12`), six routing modes, and a research benchmark (`ai/benchmarks/research_v1.json`).
+  - API: 25 routes (17 under `/api/v1/infinity`, 8 under `/api/v1/ai/intelligence`), every one authenticated and listed in the route policy. `docs/PHASE14_API_SECURITY_MATRIX.md` now totals 367 entries (366 served; 360 authenticated, 6 public, 1 bridge).
+  - Android: Idea Lab (ideas, Hypothesis Studio, council debate, proposal with a confirmation before approval) and Providers screens inside the Infinity navigation.
+- **No migration.** Records use the existing knowledge store (11 record kinds added to `research/amqi_x/knowledge.py`). **No new dependency.** Providers are called over the existing HTTP client; keys come from settings and environment variables only and are never logged or returned.
+- **Ruff:** `ruff check backend ai scripts research` gave `All checks passed!`
+- **Repository checks:** `module registry ok: 15 modules`; `secret scan clean`; `present (12 paths)` for the Android structure. The CI bandit command (`bandit -q -r backend/app ai research -ll -b .bandit-baseline.json`) exited 0. Nothing new imports `research.trading`.
+- **Backend tests** (local, Python 3.13, PostgreSQL 16):
+
+  | Command | Result |
+  | --- | --- |
+  | `THANOS_TEST_POSTGRES_URL=postgresql+psycopg://thanos@127.0.0.1:55432/wftest pytest -q` (in `backend/`) | `549 passed, 1 skipped, 1 warning in 364.59s (0:06:04)` |
+
+  The skip is `tests/test_phase07.py:483: docker daemon or sandbox image unavailable`. The new tests are `test_infinity_m12_lab.py` (14), `test_infinity_m12_providers.py` (11) and `test_infinity_m12_api.py` (6).
+- **Android** (local; Gradle 8.14.3; SDK platform 35). The command `gradle --offline --rerun-tasks :domain:test :core:network:test :data:test :feature:infinity:testDebugUnitTest :app:assembleDebug` gave `BUILD SUCCESSFUL in 1m 5s`, and produced `app-debug.apk`:
+
+  | Module | Tests | Failures |
+  | --- | --- | --- |
+  | `:domain` | 32 | 0 |
+  | `:core:network` | 70 | 0 |
+  | `:data` | 12 | 0 |
+  | `:feature:infinity` | 27 (Compose UI, Robolectric) | 0 |
+
+  Dependencies came from Google's Maven Central mirror through an uncommitted init script, as in CP-023.
+- **Fixtures.** `android/core/network/src/test/resources/infinity/idealab/*.json` are 19 unedited backend responses. A scratch test drove the M12 API chain with a mocked Anthropic transport and wrote them; it was removed afterwards. They were checked for paths and keys.
+- **Providers.** Configured: none. Called live: none. Mocked in tests: Anthropic, Gemini and OpenAI-compatible. No live provider outcome is claimed. The blocker is that no credential is available in this environment.
+- **Defects found during the work and fixed before the runs above:**
+  - Kotlin DTO redeclarations between `IdeaLabApi.kt` and `InfinityApi.kt`, reported only as an internal compiler error. The duplicates were removed and the rest renamed (`Lab*Dto`).
+  - Four fixture assertions assumed data the backend does not produce (candidate count, idea status, an ineligible route candidate, path count). They now match the captured responses.
+  - Ambiguous Compose matchers and duplicate dialog labels; confirm buttons now carry distinct text.
+  - `test_infinity_m10.py` counted every Infinity route; it now excludes the M12 routes so the M10 assertion keeps its meaning.
+- **NOT RUN:**
+  - any live provider call (no credential);
+  - the app on a device or emulator, or against a live backend;
+  - Android lint;
+  - Docker Compose (no Docker daemon);
+  - CI, which had not finished on this commit at the time of writing.
+- **Recovery:** revert the M12 commits. There is no migration. Idea Lab, council and provider records written after M12 stay in the knowledge store as rows of kinds the reverted code does not read; they do not affect earlier record kinds.

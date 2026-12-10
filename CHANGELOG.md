@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased — THANOS Infinity M12
+
+Human-guided Idea & Hypothesis Lab, governed multi-agent council and multi-provider orchestration. `APP_VERSION` stays 0.14.0. No migration and no new dependency. Live trading stays hard-disabled.
+
+- **Idea Lab** (`research/infinity/ideas.py`, `ideabuilder.py`):
+  - ideas with three separate origins, five statuses, versions, decisions and history;
+  - deterministic interpretation that asks clarification questions instead of guessing;
+  - 10 candidate categories and formal hypotheses that keep the idea id, version, wording and transformation history;
+  - research proposals with a content hash, run only after human approval as one `infinity.cycle` that M9 still verifies.
+- **Council** (`research/infinity/agents.py`):
+  - 22 role contracts, registered in the Phase 14 agent registry (kind `infinity_role`) and checked before every operation;
+  - new prohibited operations: `holdout.read`, `approval.override`, `risk.modify`, `code.modify`, `orders.place`, `strategy.promote`, `evidence.upgrade`;
+  - reviews over 12 adversarial dimensions with debate records; workflow `infinity.idea_review`.
+- **Providers:**
+  - native Anthropic and Gemini adapters (no SDK); the OpenAI-compatible adapter reads Retry-After, maps billing errors and lists models;
+  - sourced prices only; controlled discovery; explained routing;
+  - a governed executor (retries, jitter, cooldown, circuit, timeout, cancel, idempotency, budget, no silent switch from a pinned model);
+  - six multi-provider modes;
+  - a versioned benchmark (workflow `infinity.provider_benchmark`).
+- **API:** 25 authenticated routes (17 Idea Lab, 8 provider intelligence) with Phase 14 policies; the matrix has 367 entries.
+- **Android:** Idea Lab and Provider Intelligence sections in the Infinity graph: My ideas, New idea, AI suggestions, Research proposals, Agent council, Hypothesis Studio, Debate room, Idea history and the proposal page.
+- **Fixed during M12:**
+  - the interpreter read "higher volume" as an upward return direction;
+  - a proposal's stored payload status overrode its effective status;
+  - `graph.search` results were filtered by a field they do not have.
+- **No provider was live-tested.** There is no credential in the build environment; every provider test is mocked.
+
 ## Unreleased — THANOS Infinity M11
 
 - **Android: THANOS Infinity command center.**

@@ -1,0 +1,19 @@
+{
+ "actor": "127.0.0.1",
+ "error_kind": null,
+ "latency_ms": 0.46203800002331263,
+ "mocked": true,
+ "model": "claude-test",
+ "outcome": "passed",
+ "prompt_hash": "88306951b18d4726ab2a341566edd12498c5a9dfe96dffa3362cbb0075bad5a0",
+ "provider": "anthropic",
+ "purpose": "live_test",
+ "record_id": "kr_9813907675d940b69110596c06d81",
+ "response_excerpt": "ready",
+ "status": "succeeded",
+ "usage": {
+  "input_tokens": 10,
+  "output_tokens": 3,
+  "total_tokens": 13
+ }
+}

@@ -10,7 +10,7 @@ Phase means the development phase that is expected to implement the module body.
 
 ## MODULE 01 — Android Application
 
-CP-023 (Infinity M11) added `:feature:infinity`, the THANOS Infinity command center over the real API (`docs/android/INFINITY_ANDROID.md`). It passed JVM and Robolectric UI tests and a local `:app:assembleDebug`, and has not been run on a device. Phase 02 added `:feature:command`, bottom navigation, and pending screens. Still not a finished client. No prices and no streams. Agent and Memory screens are wired. Assemble of those screens failed on `5bf797c` and is not green yet.
+CP-024 (Infinity M12) added the Idea Lab (My ideas, AI suggestions, Hypothesis Studio, Agent council, Debate room, Research proposals, Idea history) and Provider Intelligence to `:feature:infinity`, with `IdeaLabApi`, `IdeaLabController` and `IdeaLabRemoteRepository`. They passed JVM and Robolectric tests and `:app:assembleDebug`; nothing ran on a device. CP-023 (Infinity M11) added `:feature:infinity`, the THANOS Infinity command center over the real API (`docs/android/INFINITY_ANDROID.md`). It passed JVM and Robolectric UI tests and a local `:app:assembleDebug`, and has not been run on a device. Phase 02 added `:feature:command`, bottom navigation, and pending screens. Still not a finished client. No prices and no streams. Agent and Memory screens are wired. Assemble of those screens failed on `5bf797c` and is not green yet.
 
 
 Status: SCAFFOLDED
@@ -38,6 +38,18 @@ Phase: 03
 Phase 03 code: `OpenAICompatibleProvider`, `StrategyRouter`, `complete_with_fallback`, `POST /api/v1/ai/chat`, `POST /api/v1/ai/chat/stream`, `GET /api/v1/ai/models`, `GET /api/v1/ai/providers`.
 
 Live provider calls are not marked verified. `live_tested` is false. Prices stay unknown unless `price_source` is set. Adaptive scoring is not implemented.
+
+Infinity M12 (CP-024) extends this module without a second provider layer. It adds:
+- native Anthropic and Gemini adapters over `httpx`, with no SDK;
+- `Retry-After`, billing mapping and model listing for the OpenAI-compatible adapter;
+- registry metadata marked verified, declared or unknown, and prices only with a source and a date;
+- controlled discovery and explained routing (`ai/routing/explain.py`);
+- a governed executor (`ai/routing/executor.py`) with retries, backoff with jitter, cooldown, circuit breaker, timeout, cancellation, idempotency and budget; a pinned model never switches silently;
+- six multi-provider modes (`ai/routing/multi.py`);
+- a versioned benchmark (`ai/benchmarks/`) that never ranks from one run;
+- 8 routes under `/api/v1/ai/intelligence`.
+
+Every provider test is mocked. No provider was live-tested, because the build environment holds no credential. See `docs/INFINITY_PROVIDER_INTELLIGENCE.md`.
 
 Phase 01 code remains: `AIProvider`, `ModelRegistry`, `AIRequest`, `AIResponse`, `InMemoryModelRegistry`, `CapabilityModelRouter`.
 
@@ -249,8 +261,19 @@ Infinity M9 (CHECKPOINTS CP-021) adds a verification suite for those candidates:
 
 - the directive was truncated in section 12, so evidence levels stop at 2;
 - calibration uses 10 seeds per scenario, so its error rates have wide intervals;
-- there is no Android screen;
-- the 22 agents, the compute universe, strategy invention and code self-improvement are not built.
+- the Android client (M11, M12) has not run on a device;
+- no provider was live-tested;
+- the compute universe, strategy invention and code self-improvement are not built.
+
+Infinity M12 (CP-024) adds the Idea & Hypothesis Lab and a governed council (`research/infinity/ideas.py`, `ideabuilder.py`, `agents.py`; `docs/INFINITY_IDEA_LAB.md`):
+- human, AI-suggested and imported ideas with versions and decisions;
+- interpretation that asks clarification questions instead of guessing;
+- 10 candidate categories and formal hypotheses that keep the user's wording;
+- research proposals that run only after human approval, as one `infinity.cycle` that M9 still verifies;
+- 22 role contracts checked by the Phase 14 agent registry before every operation, with debate records;
+- workflows `infinity.idea_review` and `infinity.provider_benchmark`, and 17 routes.
+
+No migration: 11 new record kinds in the knowledge store.
 
 ## MODULE 12 — Trading and MT5
 

@@ -1,0 +1,49 @@
+{
+ "created_at": 1796899766.5775783,
+ "created_by": "127.0.0.1",
+ "decisions": [],
+ "evidence_level": {
+  "level": 0,
+  "name": "untested_idea"
+ },
+ "fields": {
+  "description": "When volume is far above normal, the next bar's absolute return is larger.",
+  "expected_relationship": "higher volume at bar t, larger absolute return in the next bar",
+  "market": "BTCUSDT",
+  "timeframe": "H1",
+  "title": "Large volume bars precede larger next-bar moves"
+ },
+ "idea_id": "id_3dfa5c948e1840469f0c",
+ "latest_record_id": "kr_16d35a13182f4077b524d1512d006",
+ "origin": "human",
+ "origin_detail": {},
+ "original": {
+  "description": "When volume is far above normal, the next bar's absolute return is larger.",
+  "expected_relationship": "higher volume at bar t, larger absolute return in the next bar",
+  "market": "BTCUSDT",
+  "timeframe": "H1",
+  "title": "Large volume bars precede larger next-bar moves"
+ },
+ "record_id": "kr_16d35a13182f4077b524d1512d006",
+ "status": "awaiting_review",
+ "title": "Large volume bars precede larger next-bar moves",
+ "verified": true,
+ "version": 1,
+ "versions": [
+  {
+   "at": 1796899766.5775783,
+   "by": "127.0.0.1",
+   "changed": [],
+   "fields": {
+    "description": "When volume is far above normal, the next bar's absolute return is larger.",
+    "expected_relationship": "higher volume at bar t, larger absolute return in the next bar",
+    "market": "BTCUSDT",
+    "timeframe": "H1",
+    "title": "Large volume bars precede larger next-bar moves"
+   },
+   "note": "original input",
+   "record_id": "kr_16d35a13182f4077b524d1512d006",
+   "version": 1
+  }
+ ]
+}

@@ -1,0 +1,13 @@
+{
+ "proposals": [
+  {
+   "created_at": 1796899766.7019541,
+   "idea_id": "id_3dfa5c948e1840469f0c",
+   "idea_title": "Large volume bars precede larger next-bar moves",
+   "record_id": "kr_5f99f8d45ee44bf4b2afd41f17447",
+   "research_question": "logret at bar t carries information about the size of the next bar's move (not its direction)",
+   "status": "awaiting_approval",
+   "workflow_run_id": null
+  }
+ ]
+}

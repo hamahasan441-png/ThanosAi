@@ -1,5 +1,7 @@
 # Provider adapters
 
+Infinity M12 adds native adapters for Anthropic (`ai/providers/anthropic.py`) and Gemini (`ai/providers/gemini.py`), plus Retry-After, billing mapping and model listing for the OpenAI-compatible adapter. Configuration, live-test status (none live-tested) and routing are described in `INFINITY_PROVIDER_INTELLIGENCE.md`.
+
 One adapter, `OpenAICompatibleProvider`, speaks `/chat/completions` for:
 
 | Provider | Base URL setting | Credential |

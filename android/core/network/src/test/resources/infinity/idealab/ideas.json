@@ -1,0 +1,49 @@
+{
+ "actions": [
+  "submit",
+  "accept",
+  "reject",
+  "archive",
+  "restore"
+ ],
+ "fields": [
+  "title",
+  "description",
+  "market",
+  "timeframe",
+  "domain",
+  "expected_relationship",
+  "expression",
+  "feature",
+  "observations",
+  "assumptions",
+  "alternatives",
+  "data_preference",
+  "instructions"
+ ],
+ "ideas": [
+  {
+   "created_at": 1796899766.5775783,
+   "created_by": "127.0.0.1",
+   "idea_id": "id_3dfa5c948e1840469f0c",
+   "market": "BTCUSDT",
+   "origin": "human",
+   "status": "awaiting_review",
+   "timeframe": "H1",
+   "title": "Large volume bars precede larger next-bar moves",
+   "version": 2
+  }
+ ],
+ "origins": [
+  "human",
+  "ai_suggested",
+  "imported"
+ ],
+ "statuses": [
+  "draft",
+  "awaiting_review",
+  "accepted",
+  "rejected",
+  "archived"
+ ]
+}

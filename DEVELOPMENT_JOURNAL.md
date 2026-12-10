@@ -1,5 +1,26 @@
 # Development journal
 
+## 2026-12-10 — THANOS Infinity M12: Idea Lab, governed council, provider intelligence
+
+- **Reuse over rebuild.** Ideas, proposals, council sessions and provider runs are records in the existing knowledge store (11 new kinds, no migration).
+  - Reviews and benchmarks are Phase 10 workflows.
+  - Approval launches the existing `infinity.cycle`, so M9 stays the only path to evidence.
+  - The 22 roles are registered in the Phase 14 agent registry rather than in a parallel one.
+  - The provider work extends `ai/providers`, `ai/routing` and `ai_gateway`.
+- **Asking instead of guessing.**
+  - The interpreter turns vague words into clarification questions.
+  - Formalizing refuses unanswered questions.
+  - A bug where "higher volume" read as an upward return direction was found by a test and fixed.
+- **No fake capability.**
+  - A price needs a source and a date. Capabilities are verified, declared or unknown.
+  - A model that did not run is listed as not consulted.
+  - A probe through a test double is stored as `mocked: true`, and the app labels it.
+  - No provider credential exists here, so nothing was live-tested, and the docs say so.
+- **A security guard held.** The Phase 14 test forbidding "live" in route paths rejected `/ai/intelligence/live-tests`. The route was renamed `/probes` rather than weakening the test.
+- **Android.** A second graph-scoped ViewModel over a JVM-tested `IdeaLabController`.
+  - Its DTO tests decode 19 unedited backend responses captured from the M12 API test chain.
+  - Approvals and probes need a confirmation; nothing shows as done before the backend confirms it.
+
 ## 2026-12-10 — THANOS Infinity M11: Android command center
 
 - **Audit first.**

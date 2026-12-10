@@ -142,7 +142,25 @@ class Settings(BaseSettings):
     vllm_base_url: str | None = None
     vllm_api_key: SecretStr | None = None
     vllm_models: str = ""
+    # M12: native adapters. Without a key the provider is not configured.
+    anthropic_api_key: SecretStr | None = None
+    anthropic_base_url: str = "https://api.anthropic.com"
+    anthropic_models: str = ""
+    gemini_api_key: SecretStr | None = None
+    gemini_base_url: str = "https://generativelanguage.googleapis.com"
+    gemini_models: str = ""
     declared_streaming_models: str = ""
+    # "model=<input $/M>|<output $/M>|<source>|<retrieved YYYY-MM-DD>;...". A price
+    # without a source and a retrieval date is refused; none is ever assumed.
+    declared_model_prices: str = ""
+    # "model=<context window>|<max output tokens>;...", as the operator declares.
+    declared_model_limits: str = ""
+    # "model=<integer priority>;...". Used only by the best_quality strategy.
+    declared_model_priorities: str = ""
+    # M12 Idea Lab: a council session never spends more than this on providers
+    # when prices are known (unknown prices are reported, not assumed zero).
+    idea_review_max_cost_usd: float | None = Field(default=None, ge=0)
+    idea_review_max_provider_calls: int = Field(default=12, ge=0, le=200)
     # "model=tag|tag;other=tag". Reasoning, coding, and research routing only
     # pick a model whose tag the operator declared here.
     declared_model_tags: str = ""

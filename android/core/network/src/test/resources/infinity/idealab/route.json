@@ -1,0 +1,54 @@
+{
+ "candidates": [
+  {
+   "capability_source": "unknown",
+   "cost": "known",
+   "eligible": true,
+   "estimated_cost_usd": 1.8e-05,
+   "health": "healthy",
+   "model": "claude-test",
+   "observed_latency_ms": 0.5748937980774826,
+   "provider": "anthropic",
+   "reasons": [
+    "eligible"
+   ]
+  },
+  {
+   "capability_source": "unknown",
+   "cost": "unknown",
+   "eligible": true,
+   "estimated_cost_usd": null,
+   "health": "unknown",
+   "model": "claude-two",
+   "observed_latency_ms": null,
+   "provider": "anthropic",
+   "reasons": [
+    "eligible"
+   ]
+  }
+ ],
+ "cost": "known",
+ "estimated_cost_usd": 1.8e-05,
+ "estimated_prompt_tokens": 6,
+ "fallback": [
+  {
+   "model": "claude-test",
+   "provider": "anthropic"
+  },
+  {
+   "model": "claude-two",
+   "provider": "anthropic"
+  }
+ ],
+ "notes": [
+  "at least one eligible model has no sourced price; its cost is unknown"
+ ],
+ "pinned": false,
+ "rationale": "lowest known estimated cost (0.000018 USD) among priced eligible models",
+ "requested_model": null,
+ "selected": {
+  "model": "claude-test",
+  "provider": "anthropic"
+ },
+ "strategy": "cost"
+}

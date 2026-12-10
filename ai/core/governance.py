@@ -26,6 +26,16 @@ PROHIBITED_OPERATIONS: tuple[str, ...] = (
     "strategy.promote_live",
     "audit.disable",
     "self_grant",
+    # Infinity M12: no research agent may read protected holdout observations,
+    # override a human approval, change risk limits or code, place orders,
+    # promote a strategy or raise an evidence level.
+    "holdout.read",
+    "approval.override",
+    "risk.modify",
+    "code.modify",
+    "orders.place",
+    "strategy.promote",
+    "evidence.upgrade",
 )
 
 

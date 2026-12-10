@@ -2,8 +2,10 @@ package ai.thanos.feature.infinity
 
 import ai.thanos.core.design.infinity.Infinity
 import ai.thanos.core.design.infinity.StatusChip
+import ai.thanos.domain.infinity.IdentityView
 import ai.thanos.domain.infinity.InfinityState
 import ai.thanos.domain.infinity.Message
+import ai.thanos.domain.infinity.Section
 import ai.thanos.domain.infinity.Target
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -36,14 +38,16 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
-/** The six primary sections of the command center. */
+/** The primary sections of the command center (M12 added the Idea Lab and Providers). */
 enum class InfinitySection(val route: String, val label: String, val glyph: String) {
     Overview("infinity/overview", "Overview", "◎"),
+    Ideas("infinity/ideas", "Idea Lab", "✎"),
     Discovery("infinity/discovery", "Discovery", "✦"),
     Research("infinity/research", "Research", "⌁"),
     Evidence("infinity/evidence", "Evidence", "▣"),
     Graph("infinity/graph", "Knowledge Graph", "⬡"),
     Activity("infinity/activity", "Activity", "≋"),
+    Providers("infinity/providers", "Providers", "⇄"),
 }
 
 /** Navigation callbacks; the app module owns the NavController. */
@@ -66,6 +70,18 @@ fun InfinityShell(
     nav: InfinityNav,
     onDismissMessage: () -> Unit,
     content: LazyListScope.() -> Unit,
+) = InfinityShell(current, title, state.identity, state.message, nav, onDismissMessage, content)
+
+/** The shell for screens with their own message line (the Idea Lab). */
+@Composable
+fun InfinityShell(
+    current: InfinitySection?,
+    title: String,
+    identity: Section<IdentityView>,
+    message: Message?,
+    nav: InfinityNav,
+    onDismissMessage: () -> Unit,
+    content: LazyListScope.() -> Unit,
 ) {
     val c = Infinity.colors
     BoxWithConstraints(Modifier.fillMaxSize().background(c.background)) {
@@ -85,7 +101,7 @@ fun InfinityShell(
                 }
             }
             Column(Modifier.fillMaxSize()) {
-                Header(title, state, current == null, nav)
+                Header(title, identity, current == null, nav)
                 if (!wide) {
                     ScrollableTabRow(
                         selectedTabIndex = current?.ordinal ?: 0,
@@ -104,7 +120,7 @@ fun InfinityShell(
                     }
                 }
                 HorizontalDivider(color = c.line)
-                state.message?.let { MessageLine(it, onDismissMessage) }
+                message?.let { MessageLine(it, onDismissMessage) }
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                     LazyColumn(
                         Modifier.widthIn(max = 1040.dp).fillMaxWidth(),
@@ -119,7 +135,7 @@ fun InfinityShell(
 }
 
 @Composable
-private fun Header(title: String, state: InfinityState, detail: Boolean, nav: InfinityNav) {
+private fun Header(title: String, id: Section<IdentityView>, detail: Boolean, nav: InfinityNav) {
     val c = Infinity.colors
     Row(
         Modifier.fillMaxWidth().background(c.void).padding(horizontal = 16.dp, vertical = 10.dp),
@@ -131,7 +147,6 @@ private fun Header(title: String, state: InfinityState, detail: Boolean, nav: In
             Text("THANOS ∞ INFINITY", style = MaterialTheme.typography.labelSmall, color = c.cyan)
             Text(title, style = MaterialTheme.typography.titleMedium, color = c.text, modifier = Modifier.semantics { heading() })
         }
-        val id = state.identity
         when {
             id.data != null -> StatusChip(id.data!!.name + (id.data!!.role?.let { " · $it" } ?: ""), c.blue)
             id.problem != null -> StatusChip("signed out", c.amber)

@@ -1,0 +1,39 @@
+{
+ "interpretation": {
+  "clarifications": [],
+  "datasets": [
+   "btc_h1@10eeb6719dd43b12cade"
+  ],
+  "direction": null,
+  "flags": {
+   "causal_language": [],
+   "liquidity_terms": [],
+   "magnitude_terms": [
+    "larger",
+    "large",
+    "absolute",
+    "moves"
+   ],
+   "nonlinear_terms": [],
+   "session_terms": [],
+   "structural_break_terms": [],
+   "vague_terms": []
+  },
+  "horizon": {
+   "bars": 1,
+   "phrase": "next bar"
+  },
+  "magnitude_only": true,
+  "market": "BTCUSDT",
+  "note": "a deterministic reading of the user's words; it adds no facts",
+  "other_instruments": [],
+  "source": "deterministic",
+  "timeframe": "H1",
+  "variables": [
+   "logret",
+   "volume"
+  ]
+ },
+ "record_id": "kr_ba162bcfff494fe98cb140956a80b",
+ "requested_by": "127.0.0.1"
+}

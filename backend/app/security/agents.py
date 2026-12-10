@@ -94,6 +94,29 @@ def catalogue_policies() -> list[AgentPolicy]:
     return out
 
 
+def infinity_policies() -> list[AgentPolicy]:
+    """Infinity M12 council roles. Their code contract is the ceiling."""
+    from research.infinity.agents import ROLES
+
+    return [
+        AgentPolicy(
+            agent_id=r.agent_id,
+            kind="infinity_role",
+            description=r.description,
+            operations=tuple(o for o in r.allowed_ops if o not in PROHIBITED_OPERATIONS),
+            data_sources=("idea_records", "dataset_metadata", "knowledge_graph"),
+            access="read_write",  # writes only its own contribution record
+            network="provider_only" if r.provider != "none" else "none",
+            calls_per_day=r.calls_per_day,
+            timeout_s=r.timeout_s,
+            max_retries=r.max_retries,
+            workflow_types=("infinity.idea_review",),
+            prohibited=r.forbidden_ops,
+        )
+        for r in ROLES
+    ]
+
+
 def task_policies(registry: Any) -> list[AgentPolicy]:
     out = []
     for task_id in registry.ids():
@@ -141,6 +164,8 @@ class AgentRegistry:
         self.monitor = monitor
         self.clock = clock
         self._declared: dict[str, AgentPolicy] = {p.agent_id: p for p in catalogue_policies()}
+        for p in infinity_policies():
+            self._declared.setdefault(p.agent_id, p)
 
     def register_tasks(self, registry: Any) -> None:
         for p in task_policies(registry):

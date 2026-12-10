@@ -2,9 +2,13 @@
 
 Section 11 of the directive asks for a research organization of 22 agents. Each agent would have a contract, limited permissions, budgets, audit records, failure handling and a versioned configuration. Agents would be able to debate, and the agent that generates a hypothesis must not be its only validator.
 
-## What exists today
+## Update: M12 (CP-024)
 
-**No Infinity agents are built.** A discovery cycle is a deterministic pipeline. Its roles are separated by function, not by agent:
+The 22 agents now exist as governed role contracts in `research/infinity/agents.py`. Each operation is checked by the Phase 14 agent registry, and debates are recorded. They review **ideas** in the Idea Lab (`docs/INFINITY_IDEA_LAB.md`). They do not run inside the discovery cycle, and they never validate a finding: M9 does that. The rest of this file describes the discovery cycle, which is unchanged.
+
+## What exists today (discovery cycle)
+
+**The discovery cycle has no agents.** A discovery cycle is a deterministic pipeline. Its roles are separated by function, not by agent:
 
 | Role | Implemented by | Independent of the generator? |
 | --- | --- | --- |
