@@ -157,6 +157,32 @@ class FakeRepo : InfinityRepository {
         listOf("live trading", "broker orders"), true,
     )
     override suspend fun startInvention(recordId: String): Started { inventCalls++; return Started(true, "sd_1", "wr-s", "queued") }
+    val decisions = mutableListOf<Triple<String, String, String>>()
+    var gateCalls = 0
+    private val passedRow = ai.thanos.domain.infinity.ImprovementRow("kr_imp1", "annotate novelty score", "user:alice", "human",
+        "evaluated_passed", "ab37d6b7ad40", listOf("research/infinity/novelty.py"), emptyList())
+    private val blockedRow = ai.thanos.domain.infinity.ImprovementRow("kr_imp2", "speed up novelty", "user:alice", "human",
+        "evaluated_blocked", "ab37d6b7ad40", listOf("research/infinity/novelty.py"), emptyList())
+    private val refusedRow = ai.thanos.domain.infinity.ImprovementRow("kr_imp3", "widen access", "user:alice", "human",
+        "refused", "ab37d6b7ad40", emptyList(), listOf("backend/app/security/rbac.py: protected:security"))
+    override suspend fun improvements() = ai.thanos.domain.infinity.ImprovementBook(listOf(passedRow, blockedRow, refusedRow), true, "docker",
+        mapOf("holdout.py" to "holdout_registry"), listOf("write to the source tree", "apply a patch"))
+    override suspend fun improvement(id: String): ai.thanos.domain.infinity.ImprovementDetail {
+        val row = listOf(passedRow, blockedRow, refusedRow).first { it.id == id }
+        val gate = when (row.state) {
+            "evaluated_passed" -> listOf(ai.thanos.domain.infinity.GateRow("kr_g1", 1, "passed", true, "docker", emptyList()))
+            "evaluated_blocked" -> listOf(ai.thanos.domain.infinity.GateRow("kr_g2", 1, "blocked", false, "docker",
+                listOf("sandbox unavailable: docker_daemon_unreachable")))
+            else -> emptyList()
+        }
+        return ai.thanos.domain.infinity.ImprovementDetail(row, "document the score", "--- a/research/infinity/novelty.py\n" +
+            "+++ b/research/infinity/novelty.py\n-    return x + 1\n+    return x + 1  # same value\n", 0, gate, null, true)
+    }
+    override suspend fun evaluateImprovement(id: String): Started { gateCalls++; return Started(true, null, "wr-g", "queued") }
+    override suspend fun decideImprovement(id: String, decision: String, reason: String): ai.thanos.domain.infinity.ImprovementDecision {
+        decisions += Triple(id, decision, reason)
+        return ai.thanos.domain.infinity.ImprovementDecision(decision, "user:bob", reason, if (decision == "approve") "m16-$id-abc" else null)
+    }
     override suspend fun reproduce(reportId: String) = Reproduction("reproduced", "rec-1", "aaa", "aaa")
     override suspend fun holdouts() = listOf(holdout)
     override suspend fun contradictions() = listOf(ContradictionRow("rec-x", "regime.vol → absret", "sign differs", "open", true,

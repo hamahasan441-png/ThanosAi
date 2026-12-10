@@ -198,6 +198,44 @@ class InfinityApiTest {
     }
 
     @Test
+    fun decodesImprovementProposalsTheBlockedGateAndTheRefusals() {
+        // improvements.json, improvement_detail.json, improvement_evaluate.json, improvement_refused.json and
+        // improvement_decision_refused.json: unedited M16 responses from the local enforced test backend. The
+        // container had no reachable Docker daemon, so the gate is blocked, as it must be.
+        val list = infinityJson.decodeFromString<ImprovementListDto>(body("improvements.json"))
+        assertTrue(list.sourceConfigured)
+        val (proposed, refused) = list.proposals
+        assertEquals("evaluated_blocked", proposed.state)
+        assertEquals(listOf("research/infinity/novelty.py"), proposed.paths)
+        assertEquals("refused", refused.state)
+        assertEquals(listOf("backend/app/security/rbac.py: protected:security"), refused.reasons)
+        assertEquals("m9_gate", list.policy.protectedModules["verification.py"])
+        assertTrue("apply a patch" in list.policy.never)
+        val detail = infinityJson.decodeFromString<ImprovementDetailDto>(body("improvement_detail.json"))
+        assertEquals("evaluated_blocked", detail.state)
+        assertTrue(detail.verified)
+        assertNull(detail.decision)
+        assertTrue(detail.proposal.payload.diff.contains("+    return x + 1  # same value"))
+        val gate = detail.evaluations.single().payload
+        assertEquals("blocked", gate.status)
+        assertEquals("not_run", gate.gate)
+        assertTrue(gate.reasons.single().startsWith("sandbox unavailable"))
+        val started = infinityJson.decodeFromString<StartedDto>(body("improvement_evaluate.json"))
+        assertEquals("queued", started.status)
+        assertTrue(started.created)
+        val refusal = apiFailure(HttpException(Response.error<Any>(400,
+            body("improvement_refused.json").toResponseBody("application/json".toMediaType()))))
+        assertEquals("proposal_refused", refusal.code)
+        val notPassed = apiFailure(HttpException(Response.error<Any>(409,
+            body("improvement_decision_refused.json").toResponseBody("application/json".toMediaType()))))
+        assertEquals("gate_not_passed", notPassed.code)
+        assertTrue("blocked" in notPassed.message)
+        val req = infinityJson.parseToJsonElement(
+            infinityJson.encodeToString(ImprovementDecisionBody("reject", "not needed"))).jsonObject
+        assertEquals("reject", req.getValue("decision").jsonPrimitive.content)
+    }
+
+    @Test
     fun decodesStrategyDnaRecordsTheGateAndTheRefusal() {
         // strategies.json, strategy_started.json, strategy_refused.json: unedited M15 responses from the
         // local test backend (synthetic P-feedback data; enforced app, researcher and observer tokens).

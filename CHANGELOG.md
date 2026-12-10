@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased — THANOS Infinity M16
+
+Controlled self-improvement as proposals only (directive §6). The section text was not received, so the master plan's one-line definition was implemented within the plan the user approved. `APP_VERSION` stays 0.14.0. No migration and no new dependency. The system never writes to its own source tree; a person applies an approved patch.
+
+- **`research/infinity/improve.py`:**
+  - whole-file `create`/`replace` proposals for `research/infinity/*.py` modules outside a protected list and new `backend/tests/test_infinity_*.py` files;
+  - hard refusals for security, permissions, settings, trading, MT5, migrations, CI, Docker, `AGENTS.md`, `SECURITY_POLICY`, the sandbox, the M9 gates, the holdout registry, agent governance and M16 itself and its tests. Existing tests cannot be modified or deleted;
+  - static checks: Phase 07 review plus an `ast` ban on newly added process, network, dynamic-code, filesystem and cross-layer constructs;
+  - a regression gate in the Phase 07 Docker sandbox: Infinity tests, ruff and a fixed-seed calibration benchmark on base and patched commits; `blocked` without Docker;
+  - decisions by a principal other than the proposer, only after a passed gate on the same diff, with a version and forward and reverse patches;
+  - three knowledge kinds (`improvement_proposal`, `improvement_evaluation`, `improvement_decision`).
+- **Backend:**
+  - settings `THANOS_IMPROVEMENT_SOURCE_PATH` and `THANOS_IMPROVEMENT_SANDBOX_IMAGE`;
+  - workflow `infinity.improvement` with the event `infinity.improvement.finished`;
+  - routes under `/api/v1/infinity/improvements`: list, propose, detail, evaluate (engineering:run), decision (engineering:approve, admin, Idempotency-Key) and patch.
+  The route policy and the security matrix have 379 entries.
+- **`infrastructure/docker/sandbox-research.Dockerfile`:** the gate's image (not built).
+- **Android:** an Improvements research tab with the diff, the gates, and approve or reject behind a reason and a confirmation. There is no apply control.
+- **Tests:** `backend/tests/test_infinity_m16.py` (50); 6 new Android tests. `test_infinity_m15.py` now checks that the policy has at least 373 entries; the exact count is checked in the M16 test.
+- **NOT RUN:** the real Docker gate (no daemon), the image build, and the app on a device.
+
 ## Unreleased — CI fixes
 
 - **`backend/tests/test_phase09.py`:** the raw-file tamper test picked the first `.bi5` that `rglob` returned, but re-acquires only 2024-01-05. When the filesystem listed 2024-01-08 first, the test failed with `{'cached': 1} == {'corrupt_raw': 1}` (CI runs #64 and #79). It now names the 2024-01-05 file. No assertion was weakened.

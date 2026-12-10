@@ -1,0 +1,1 @@
+{"error":{"code":"proposal_refused","message":"backend/app/security/rbac.py: protected:security","request_id":"665a493c-939a-43b9-8fb7-ce3456dada6c","details":{"reasons":["backend/app/security/rbac.py: protected:security"],"proposal_id":"kr_afb437f1af4f418392f6f6a79d782"}}}

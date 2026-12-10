@@ -63,6 +63,11 @@ KINDS = (
     "model_test",
     # THANOS Infinity M15: Strategy DNA invented from an M9-verified finding.
     "strategy_dna",
+    # THANOS Infinity M16: self-improvement proposals, their sandbox gates and
+    # the human decision. The system never applies a patch.
+    "improvement_proposal",
+    "improvement_evaluation",
+    "improvement_decision",
     # THANOS Infinity M9: verification, holdout protocol and calibration.
     "verification_stage",
     "verification_report",

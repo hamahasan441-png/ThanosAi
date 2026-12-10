@@ -2,6 +2,21 @@
 
 The repository-wide changelog is `CHANGELOG.md`. This file lists Infinity changes only.
 
+## Infinity M16 — 2026-12-10 (CP-028)
+
+- **Proposals** (`improve.py`): whole-file `create`/`replace` change sets for `research/infinity/*.py` modules outside a protected list and for new `test_infinity_*` files.
+  - Security, settings, trading, migrations, CI, `AGENTS.md`, the sandbox, the M9 gates, the holdout and M16 itself are refused by name.
+  - Existing tests are never modified or deleted. Refused proposals are recorded with their reasons.
+- **Static checks:** Phase 07 review plus an `ast` ban on process, network, dynamic-code, filesystem and cross-layer constructs (only constructs the change adds are counted).
+- **Gate:** base and patched runs of the Infinity tests, ruff and a fixed-seed calibration benchmark in the Phase 07 Docker sandbox; `blocked` without Docker. Workflow `infinity.improvement`, event `infinity.improvement.finished`.
+- **Decision:** `engineering:approve`, refused for the proposer and without a passed gate on the same diff; version `m16-<proposal>-<sha12>`; forward and reverse patches. The system applies nothing.
+- **Records:** three knowledge kinds (`improvement_proposal`, `improvement_evaluation`, `improvement_decision`); no migration and no dependency.
+- **API:** six routes under `/infinity/improvements`. The route policy has 379 entries.
+- **Android:** an Improvements research tab with the diff, the gates, and approve or reject behind a reason and a confirmation. There is no apply button.
+- **Sandbox image:** `infrastructure/docker/sandbox-research.Dockerfile` (not built).
+- **Tests:** `test_infinity_m16.py` (50); 5 new Android tests.
+- **NOT RUN:** the real Docker gate (no daemon).
+
 ## Infinity M15 — 2026-12-10 (CP-027)
 
 - **Signal** (`signal.py`): a verified `next_ret` equation as a causal signal with frozen coefficients, centred on the training median, no intercept. It is a new `finding` condition in the Phase 08 spec (`research/discovery/strategy.py`), imported lazily; existing fingerprints are unchanged.

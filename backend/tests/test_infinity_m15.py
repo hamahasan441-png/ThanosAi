@@ -285,7 +285,7 @@ def test_strategy_routes_are_authenticated_and_policy_counted(tmp_path):
         if k[0] == "GET":
             assert (pol.auth, pol.permission, pol.mutation) == ("authenticated",
                                                                 "research:read", "read")
-    assert len(POLICY) == 373
+    assert len(POLICY) >= 373  # M16 adds six; its test holds the exact count
     env = Env(tmp_path, workflow_url=f"sqlite:///{tmp_path / 'wf.db'}")
     for method, path in (("GET", f"{V}/strategies"), ("GET", f"{V}/strategies/kr_x"),
                          ("GET", f"{V}/strategies/kr_x/package?version=abcdef12"),

@@ -33,6 +33,13 @@ interface InfinityRepository {
     suspend fun strategies(recordId: String?): StrategyBook
     /** M15: invent strategies from one finding; the backend refuses (with reasons) unless M9 passed it. */
     suspend fun startInvention(recordId: String): Started
+    /** M16: self-improvement proposals; the system never applies one. */
+    suspend fun improvements(): ImprovementBook
+    suspend fun improvement(id: String): ImprovementDetail
+    /** M16: start the sandbox gate. Without Docker the backend records it as blocked. */
+    suspend fun evaluateImprovement(id: String): Started
+    /** M16: approve or reject. The backend refuses the proposer and an approval without a passed gate. */
+    suspend fun decideImprovement(id: String, decision: String, reason: String): ImprovementDecision
     suspend fun reproduce(reportId: String): Reproduction
     suspend fun holdouts(): List<HoldoutView>
     suspend fun contradictions(): List<ContradictionRow>
@@ -58,6 +65,9 @@ data class InfinityState(
     val templates: Section<TemplateCatalogue> = Section(),
     /** M15: Strategy DNA records (all findings). */
     val strategies: Section<StrategyBook> = Section(),
+    /** M16: self-improvement proposals and the one opened. */
+    val improvements: Section<ImprovementBook> = Section(),
+    val improvement: Section<ImprovementDetail> = Section(),
     val cycles: Section<List<CycleSummary>> = Section(),
     val questions: Section<List<QuestionRow>> = Section(),
     val hypotheses: Section<List<HypothesisRow>> = Section(),
@@ -170,6 +180,8 @@ class InfinityController(
         load({ it.templates }, { s, v -> s.copy(templates = v) }) { repo.templates() }
     }
     fun loadStrategies() = load({ it.strategies }, { s, v -> s.copy(strategies = v) }) { repo.strategies(null) }
+    fun loadImprovements() = load({ it.improvements }, { s, v -> s.copy(improvements = v) }) { repo.improvements() }
+    fun openImprovement(id: String) = load({ it.improvement }, { s, v -> s.copy(improvement = v) }) { repo.improvement(id) }
     fun loadQuestions() = load({ it.questions }, { s, v -> s.copy(questions = v) }) { repo.questions() }
 
     fun loadHypotheses(classification: String? = _state.value.hypothesisFilter) {
@@ -361,6 +373,32 @@ class InfinityController(
         loadStrategies()
     }
 
+    /** M16: the gate runs only in the Docker sandbox; a blocked gate is shown as blocked, not as a result. */
+    fun evaluateImprovement(id: String) = act("$ActionGate:$id", {
+        val s = repo.evaluateImprovement(id)
+        startedText("Sandbox gate", s) to Tone.Info
+    }) {
+        loadRuns()
+        openImprovement(id)
+    }
+
+    /** M16: a human decision; nothing is applied. A blank reason is not sent. */
+    fun decideImprovement(id: String, decision: String, reason: String) {
+        if (reason.isBlank() || decision !in ImprovementDecisions) {
+            _state.update { it.copy(message = Message(++messageId, "A decision needs approve or reject and a reason.", Tone.Failure)) }
+            return
+        }
+        act("$ActionDecide:$id", {
+            val d = repo.decideImprovement(id, decision, reason.trim())
+            val text = if (d.decision == "approve") "Approved as ${d.version}. Nothing was applied: a person applies the patch."
+            else "Rejected. The proposal stays on record."
+            text to Tone.Info
+        }) {
+            loadImprovements()
+            openImprovement(id)
+        }
+    }
+
     fun reproduce(reportId: String) = act("$ActionReproduce:$reportId", {
         val r = repo.reproduce(reportId)
         val tone = if (r.verdict == "reproduced") Tone.Verified else Tone.Uncertain
@@ -400,6 +438,9 @@ class InfinityController(
         const val ActionVerify = "verify"
         const val ActionReproduce = "reproduce"
         const val ActionInvent = "invent"
+        const val ActionGate = "gate"
+        const val ActionDecide = "decide"
+        val ImprovementDecisions = setOf("approve", "reject")
         const val ActionControl = "control"
         val RunActions = setOf("pause", "resume", "cancel")
         private val StopPolling = setOf(ProblemKind.SignedOut, ProblemKind.Forbidden, ProblemKind.NotFound, ProblemKind.NotConfigured)

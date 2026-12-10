@@ -1,5 +1,24 @@
 # Development journal
 
+## 2026-12-10 — THANOS Infinity M16: controlled self-improvement, proposals only
+
+- **Section 6 text was not received.** M16 implements the master plan's line "Controlled self-improvement of code: proposals, sandbox, regression gate, human approval". The user asked for it after being told that `AGENTS.md` advises a new session and that an earlier instruction had excluded M16, and approved the plan.
+- **Proposals, not self-modification.** The `AGENTS.md` rule asks for review, tests, a version and a rollback. The design gives each one an owner:
+  - review is a person other than the proposer;
+  - tests are the sandbox gate;
+  - the version is the decision record;
+  - the rollback is the reverse patch.
+  The system writes nothing to the source tree, and a person runs `git apply`.
+- **The allowlist is code, not a prompt.** `classify` refuses by path before anything else runs. Security, settings, trading, migrations, CI, the sandbox, the M9 gates, the holdout and M16 itself are named. Changing an existing test is refused, so a change cannot weaken the tests that judge it.
+- **Only new constructs count.** The `ast` ban compares base and patched code, so a legacy `os` import in an allowed module does not block an unrelated edit, while a new `subprocess` import does.
+- **Reuse.** The Phase 07 change sets, review, workspace manager, Docker runner and git helpers do the work. The gate runs base and patched in the same container settings and compares tests, ruff and a benchmark. A pytest plugin inside `improve.py` writes the per-test outcomes as JSON lines.
+- **The benchmark had to be big enough.** At 1,500 rows and three seeds the planted-feature scenario failed now and then, which would make honest proposals fail. It is now five seeds at 3,000 rows with 49 permutations, about 1.8 s, and passes deterministically.
+- **Blocked is not passed.** Without a Docker daemon the gate records `blocked` with the reason, and approval requires `passed`. Here every real gate was blocked, which the docs and the Android fixtures show as it is.
+- **Bugs found in testing.**
+  - Knowledge records use `record_id`, not `id`.
+  - The API compares principal ids (`user:<id>`), so the self-approval test now proposes and decides through the API.
+  - The new event type had to be registered.
+
 ## 2026-12-10 — THANOS Infinity M15: strategy invention with Strategy DNA
 
 - **Section 10 text was not received.** M15 implements the master plan's line "Strategy invention with Strategy DNA, routed through the Phase 11–13 ladders", and the docs say so. The user asked for it in the M14 session after being told about the `AGENTS.md` rule.

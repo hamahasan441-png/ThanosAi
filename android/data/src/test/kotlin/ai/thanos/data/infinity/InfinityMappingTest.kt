@@ -201,4 +201,21 @@ class InfinityMappingTest {
         assertEquals("robust_under_stress", b.gate!!.requiredVerdict)
         assertTrue(b.never.any { it.contains("live") })
     }
+
+    @Test
+    fun aBlockedGateIsShownAsBlockedAndOffersNoApproval() {
+        val book = improvementBook(fixture<ai.thanos.core.network.ImprovementListDto>("improvements.json"))
+        assertEquals(listOf("evaluated_blocked", "refused"), book.rows.map { it.state })
+        assertEquals(12, book.rows[0].baseCommit.length)
+        assertTrue(book.rows[1].reasons.single().contains("protected:security"))
+        assertEquals("holdout_registry", book.protectedModules["holdout.py"])
+        val d = improvementDetail(fixture<ai.thanos.core.network.ImprovementDetailDto>("improvement_detail.json"))
+        val gate = d.gates.single()
+        assertEquals("blocked", gate.status)
+        assertFalse(gate.ran) // the sandbox never ran: no test result exists
+        assertFalse(d.mayApprove)
+        assertTrue(d.mayReject)
+        assertTrue(d.diff.contains("research/infinity/novelty.py"))
+        assertEquals(0, d.blockingFindings)
+    }
 }

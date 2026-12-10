@@ -117,7 +117,7 @@ flowchart LR
 | M13 | Compute universe: parallel jobs, quotas, isolation | 8 | **done** (CP-025; see "M13" below; process containment, not a kernel sandbox; no GPU) |
 | M14 | Cross-disciplinary adapter (physics, control and game-theory models as hypothesis templates) | 9 | **done** (CP-026; see "M14" below; nine templates, two untestable on stored data; only linear-equation templates reach M9) |
 | M15 | Strategy invention with Strategy DNA, routed through the Phase 11–13 ladders | 10 | **done** (CP-027; see "M15" below; gated on M9 `robust_under_stress` + `next_ret`; nothing invented from real data, because no directional finding passed M9) |
-| M16 | Controlled self-improvement of code: proposals, sandbox, regression gate, human approval | 6 | planned; must not touch security, trading safety or permissions |
+| M16 | Controlled self-improvement of code: proposals, sandbox, regression gate, human approval | 6 | **done** (CP-028; see "M16" below; proposals only, never applied by the system; the real Docker gate was NOT RUN: no daemon) |
 | M17 | The rest of section 12 and anything after it | 12+ | **blocked: text not received** |
 
 ## History of this plan
@@ -129,6 +129,7 @@ flowchart LR
 - CP-025: M13 was started at the user's request ("start m13") after M12 merged (PR #36, `6d8c5f1`). The text of directive section 8 was not received, so M13 implements the one-line definition in this table. Built on branch `claude/infinity-m13-1796901849`.
 - CP-026: M14 was started at the user's request ("start m14") after M13 merged (PR #37, `74d3dc8`). The text of directive section 9 was not received, so M14 implements the one-line definition in this table. Built on branch `claude/infinity-m14-1796917361`.
 - CP-027: M15 was started at the user's request ("M15") in the M14 session, after M14 merged (PR #38, `e563804`); the user was told that `AGENTS.md` advises a new session. The text of directive section 10 was not received, so M15 implements the one-line definition in this table. Built on branch `claude/infinity-m15-1796920689`.
+- CP-028: M16 was started at the user's request ("دواتر", then "بەڵێ" and "بەڵێ دەست پێ بکە" to the plan) in the M14/M15 session, after the CI fixes merged (PR #40, `f2a42f2`); the user was told that `AGENTS.md` advises a new session and that an earlier instruction had excluded M16. The text of directive section 6 was not received, so M16 implements the one-line definition in this table within the approved plan: proposals only, a fixed allowlist, the Docker sandbox gate, and approval by someone other than the proposer. Built on branch `claude/infinity-m16-1796933402`.
 - CP-022: M10 was planned from this file at the user's request after M9 merged (PR #33, `3466995`), and built on branch `claude/infinity-m10-1796880103` (draft PR #34).
 
 ## M10 (CP-022)
@@ -231,3 +232,16 @@ It reuses the app's networking, auth, Hilt and navigation, and adds no runtime d
 | Android: Invent panel on equation findings, Strategy DNA research tab | IMPLEMENTED AND VERIFIED on the JVM; not run on a device | `docs/android/INFINITY_ANDROID.md` |
 | A strategy invented from real data | NOT PRODUCED | no real `next_ret` finding reached `robust_under_stress` (CP-027) |
 | Derived or cross-asset features in a signal; automatic Phase 13 registration; any promotion, paper or live action | NOT BUILT (the last two by design) | `INFINITY_STRATEGY_DNA.md` |
+
+## M16 (CP-028)
+
+| Item | Status | Where |
+| --- | --- | --- |
+| Allowlist in code: `research/infinity/*.py` except protected modules, new `test_infinity_*` files only; security, permissions, settings, trading, MT5, migrations, CI, AGENTS.md, the sandbox, the M9 gates, the holdout and M16 itself refused by name; no delete or move | IMPLEMENTED AND VERIFIED | `research/infinity/improve.py` (`classify`, `plan`) |
+| Static checks: Phase 07 `review()` plus an `ast` ban on process, network, dynamic-code, filesystem and cross-layer imports and calls | IMPLEMENTED AND VERIFIED | `improve.static_checks`, `improve.forbidden` |
+| Proposal, evaluation and decision records (three kinds, no migration), refused proposals recorded with reasons | IMPLEMENTED AND VERIFIED | `research/amqi_x/knowledge.py`, `improve.propose/evaluate/decide` |
+| Regression gate in the Phase 07 Docker sandbox: Infinity tests, ruff and a fixed-seed benchmark on base and patched commits; blocked without Docker | IMPLEMENTED; comparison logic VERIFIED with a scripted runner; **the real Docker run NOT RUN** (no daemon here) | `improve.run_gate`; workflow `infinity.improvement`; `infrastructure/docker/sandbox-research.Dockerfile` (not built) |
+| Human decision: `engineering:approve`, admin with Idempotency-Key, refused for the proposer and without a passed gate; versioned forward and reverse patches; nothing applied | IMPLEMENTED AND VERIFIED (enforced-auth API tests) | `backend/app/api/v1/improvements.py`; Phase 14 policy (379 entries) |
+| Android Improvements tab: diff, gates, approve and reject behind a reason and a confirmation; no apply button | IMPLEMENTED AND VERIFIED on the JVM; not run on a device | `docs/android/INFINITY_ANDROID.md` |
+| Agent-drafted proposals (needs a configured provider) | NOT BUILT; agent principals are refused | `INFINITY_SELF_IMPROVEMENT.md` |
+| A proposal that passed a real sandbox gate, or an applied patch | NOT PRODUCED | CP-028 |

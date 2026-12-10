@@ -1,5 +1,25 @@
 # THANOS Infinity: execution status
 
+## Checkpoint CP-028 (M16: controlled self-improvement, proposals only)
+
+- **Branch.** `claude/infinity-m16-1796933402`, cut from `origin/main` at `f2a42f2` (CI fixes, merged as PR #40).
+- **Scope.** See `INFINITY_SELF_IMPROVEMENT.md`.
+  - Proposals for `research/infinity/*.py` and new `test_infinity_*` files, with an allowlist and hard refusals in code (`improve.py`).
+  - Static checks (Phase 07 review plus an `ast` ban).
+  - A regression gate in the Phase 07 Docker sandbox, through the workflow `infinity.improvement`: the Infinity tests, ruff and a fixed-seed calibration benchmark, base against patched.
+  - A human decision by someone other than the proposer, with versioned forward and reverse patches. The system applies nothing.
+  - Six routes (the policy has 379 entries) and the Android Improvements tab.
+
+  Milestones M1–M16 are done.
+- **Directive.** The text of section 6 was not received. M16 implements the master plan's one-line definition within the plan the user approved.
+- **Started in the M14/M15 session.** The user was told that `AGENTS.md` advises a new session and that an earlier instruction had excluded M16, and asked for it ("دواتر", "بەڵێ", "بەڵێ دەست پێ بکە").
+- **Benchmark.** Five scenarios × five seeds at 3,000 rows, 49 permutations: all pass, about 1.8 s, identical across runs.
+- **Tests executed.** See `CHECKPOINTS.md` CP-028.
+- **NOT RUN.**
+  - The real Docker gate: the daemon is unreachable here, so every gate was `blocked`. No proposal passed a real gate, was approved or was applied.
+  - Building the research sandbox image.
+  - The Android app on a device or emulator; Android lint.
+
 ## Checkpoint CP-027 (M15: strategy invention with Strategy DNA)
 
 - **Branch.** `claude/infinity-m15-1796920689`, cut from `origin/main` at `e563804` (M14, merged as PR #38).

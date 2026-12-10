@@ -272,6 +272,48 @@ class InfinityScreensTest {
     }
 
     @Test
+    fun improvements_tab_shows_a_blocked_gate_as_not_run_and_offers_no_approval() {
+        show { ResearchScreen(it, c, nav) }
+        rule.onNodeWithTag("tab-Improvements").performClick()
+        rule.waitForIdle()
+        scrollToTag("proposal-kr_imp3")
+        scrollTo("backend/app/security/rbac.py: protected:security")
+        scrollToTag("open-kr_imp2")
+        rule.onNodeWithTag("open-kr_imp2").performClick()
+        rule.waitForIdle()
+        scrollTo("Gate #1: blocked (the sandbox did not run)")
+        scrollTo("Approval needs a passed sandbox gate on this diff.")
+        scrollToTag("reason-kr_imp2")
+        rule.onNodeWithTag("reason-kr_imp2").performTextInput("reviewed")
+        scrollToTag("approve-kr_imp2")
+        rule.onNodeWithTag("approve-kr_imp2").assertIsNotEnabled()
+        rule.onAllNodes(hasText("Apply", substring = false)).assertCountEquals(0)
+    }
+
+    @Test
+    fun approving_needs_a_reason_and_a_confirmation_and_applies_nothing() {
+        show { ResearchScreen(it, c, nav) }
+        rule.onNodeWithTag("tab-Improvements").performClick()
+        rule.waitForIdle()
+        scrollToTag("open-kr_imp1")
+        rule.onNodeWithTag("open-kr_imp1").performClick()
+        rule.waitForIdle()
+        scrollToTag("diff-kr_imp1")
+        scrollToTag("approve-kr_imp1")
+        rule.onNodeWithTag("approve-kr_imp1").assertIsNotEnabled() // no reason yet
+        scrollToTag("reason-kr_imp1")
+        rule.onNodeWithTag("reason-kr_imp1").performTextInput("reviewed the diff")
+        scrollToTag("approve-kr_imp1")
+        rule.onNodeWithTag("approve-kr_imp1").performClick()
+        rule.waitForIdle()
+        assertEquals(0, repo.decisions.size) // only the confirmation dialog is open
+        rule.onNodeWithText("Yes, approve").performClick()
+        rule.waitForIdle()
+        assertEquals(Triple("kr_imp1", "approve", "reviewed the diff"), repo.decisions.single())
+        rule.onNodeWithText("Nothing was applied", substring = true).assertExists()
+    }
+
+    @Test
     fun invent_is_not_offered_on_an_information_relation() {
         show { FindingScreen("rec-1", it, c, nav) }
         rule.waitForIdle()

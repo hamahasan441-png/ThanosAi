@@ -26,7 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 
-private val researchTabs = listOf("Cross-asset", "Regime", "Anomaly", "Model templates", "Strategy DNA")
+private val researchTabs = listOf("Cross-asset", "Regime", "Anomaly", "Model templates", "Strategy DNA", "Improvements")
 
 fun isCrossAsset(h: HypothesisRow) = h.kind == "cross_asset" || h.relation?.source?.startsWith("xa.") == true
 fun isRegime(h: HypothesisRow) = h.relation?.let { it.source.startsWith("regime.") || it.conditionFeature != null } == true
@@ -42,6 +42,7 @@ fun isTemplate(h: HypothesisRow) = h.kind == "template"
 fun ResearchScreen(state: InfinityState, c: InfinityController, nav: InfinityNav) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var sortByQ by rememberSaveable { mutableStateOf(true) }
+    var selectedProposal by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         c.loadHypotheses(null)
         c.loadCycles()
@@ -49,6 +50,7 @@ fun ResearchScreen(state: InfinityState, c: InfinityController, nav: InfinityNav
     LaunchedEffect(tab) {
         if (tab == 3) c.loadTemplates()
         if (tab == 4) c.loadStrategies()
+        if (tab == 5) c.loadImprovements()
     }
     InfinityShell(InfinitySection.Research, "Research modules", state, nav, c::dismissMessage) {
         item("tabs") { SubTabs(researchTabs, tab) { tab = it } }
@@ -63,7 +65,11 @@ fun ResearchScreen(state: InfinityState, c: InfinityController, nav: InfinityNav
             1 -> regime(state, c, nav, sortByQ) { sortByQ = it }
             2 -> anomaly(state, c, nav, sortByQ) { sortByQ = it }
             3 -> templates(state, c, nav, sortByQ) { sortByQ = it }
-            else -> strategyDna(state, c, nav)
+            4 -> strategyDna(state, c, nav)
+            else -> improvements(state, c, selectedProposal) { id ->
+                selectedProposal = id
+                id?.let(c::openImprovement)
+            }
         }
     }
 }

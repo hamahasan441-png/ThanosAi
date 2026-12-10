@@ -280,3 +280,42 @@ Not run:
 - instrumented tests or any run on a device or emulator, because none is available;
 - Android lint;
 - the app against a live backend.
+
+## M16: Improvements (CP-028)
+
+No route, dependency or module was added. `InfinityApi` gained `GET infinity/improvements`, `GET infinity/improvements/{id}`, `POST infinity/improvements/{id}/evaluate` and `POST infinity/improvements/{id}/decision` (with an Idempotency-Key). The app cannot create a proposal, and it has no apply control.
+
+- **Research section, tab "Improvements".**
+  - The list shows each proposal with its state, author, author kind, files and refusal reasons.
+  - The page states the backend's "never" list, and warns when no source tree is configured or the sandbox runtime is not Docker (every gate would then be blocked).
+- **Proposal page.**
+  - The diff and the static checks.
+  - Every gate, with tests, ruff and benchmark for base and patched. A blocked gate is labelled "(the sandbox did not run)".
+  - A "Run the sandbox gate" button (`gate-`), which needs `engineering:run`; a second tap is ignored while the request is in flight.
+- **Decision.**
+  - Reject (`reject-`) is offered on an open proposal. Approve (`approve-`) is enabled only after a passed gate on the current diff, and otherwise the page says so. The backend also refuses approval by the proposer (403 `self_approval`); the app shows the backend's reason.
+  - Both need a reason (`reason-`) and a confirmation dialog.
+  - The success message says that nothing was applied, and gives the version and the patch route.
+
+### Tests (executed for CP-028)
+
+`gradle --offline --rerun-tasks :domain:test :core:network:test :data:test :feature:infinity:testDebugUnitTest :app:assembleDebug` gave `BUILD SUCCESSFUL in 1m 23s` (146 tasks executed) and produced `app-debug.apk`.
+
+| Module | Tests (all) | New in M16 | Failures |
+| --- | --- | --- | --- |
+| `:domain` | 40 | `InfinityControllerTest.aBlockedGateOffersNoApprovalAndABlankReasonSendsNothing`, `aDecisionSaysNothingWasAppliedAndARefusalShowsTheBackendReason` | 0 |
+| `:core:network` | 74 | `InfinityApiTest.decodesImprovementProposalsTheBlockedGateAndTheRefusals` | 0 |
+| `:data` | 17 | `InfinityMappingTest.aBlockedGateIsShownAsBlockedAndOffersNoApproval` | 0 |
+| `:feature:infinity` | 35 | `InfinityScreensTest.improvements_tab_shows_a_blocked_gate_as_not_run_and_offers_no_approval`, `approving_needs_a_reason_and_a_confirmation_and_applies_nothing` | 0 |
+
+The fixtures in `core/network/src/test/resources/infinity/` are unedited responses from a local backend with enforced authentication and no Docker daemon:
+- `improvements.json` and `improvement_detail.json`: the gate is `blocked`, `docker_daemon_unreachable`.
+- `improvement_created.json` and `improvement_evaluate.json`.
+- `improvement_refused.json`: 400 `proposal_refused`.
+- `improvement_decision_refused.json`: 409 `gate_not_passed`.
+
+Not run:
+- any run on a device or emulator;
+- Android lint;
+- the app against a backend whose gate passed.
+
