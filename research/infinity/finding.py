@@ -56,6 +56,11 @@ class Finding:
     method: str = ""
     record_id: str | None = None
     dataset: str | None = None
+    # M10: a derived source (cross-asset, regime or anomaly feature) and an
+    # optional regime condition on the target; both rebuilt by
+    # ``features.Builder``.
+    feature_spec: dict[str, Any] | None = field(default=None, compare=False)
+    condition: dict[str, Any] | None = field(default=None, compare=False)
 
     @property
     def directional_target(self) -> bool:
@@ -80,6 +85,8 @@ def from_record(rec: dict[str, Any]) -> Finding:
             method="information_scan",
             record_id=rec["record_id"],
             dataset=rec["dataset"],
+            feature_spec=rel.get("feature_spec"),
+            condition=rel.get("condition"),
         )
     if rec["kind"] == "equation":
         if not p.get("structure_spec"):

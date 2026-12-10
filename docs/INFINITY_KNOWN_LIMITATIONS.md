@@ -19,6 +19,11 @@ Repository-wide issues are kept in `KNOWN_ISSUES.md`. This file lists only what 
 21. **Candidate controls can fire by chance.** Each of the three adversarial controls is tested at α/3; a control fired on a true planted finding in 1 of 20 seeds. That makes a true finding `rejected` now and then, never the reverse. *(design)*
 22. **Sensitivity at one α.** Variants are BH-adjusted within the grid, and the grid is fixed; it does not explore every combination of dimensions. *(design)*
 
+23. **Cross-asset alignment is by shared open time only.** B is used on the bars both instruments have; nothing is filled forward; a coarser partner is refused. Instruments that close at different wall-clock times (an exchange session versus 24/7 crypto) are not adjusted for. The clock check catches a one- or two-bar offset, not a sub-bar one. *(design)*
+24. **Model-based features need long series.** The HMM state and the isolation-forest score start at bar 1,000 and purge their whole fit window (≈ 2,500 rows) in purged CV, so on series under about 10,000 rows they rarely pass purged CV. *(design)*
+25. **The `regime_planted` calibration sits at the power floor** (8 of 10 seeds at 6,000 rows during development). Regime-conditional findings are harder to confirm than unconditional ones. *(design)*
+26. **One partner per cross-asset finding.** A finding uses one other instrument; market-wide factors from several instruments are not built. *(unfinished)*
+
 ## Engineering
 
 10. **Questions come from templates.** There is no open grammar of research designs and no LLM proposer. *(unfinished)*

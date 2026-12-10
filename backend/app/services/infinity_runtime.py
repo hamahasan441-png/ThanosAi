@@ -27,7 +27,7 @@ from research.amqi_x.knowledge import KnowledgeStore
 from research.discovery.bars import Bars
 from research.discovery.datasets import DatasetStore
 from research.infinity.calibration import Calibration, CalibrationConfig
-from research.infinity.engine import CycleConfig, Dataset, run_cycle
+from research.infinity.engine import KINDS, CycleConfig, Dataset, run_cycle
 from research.infinity.holdout import HoldoutRegistry
 from research.infinity.verification import Verifier, VerifyConfig
 
@@ -42,6 +42,9 @@ CYCLE_WORKFLOW: dict[str, Any] = {
         "datasets": {"type": "array", "description": "dataset_id@version; first is home"},
         "max_questions": {"type": "integer"},
         "seed": {"type": "integer"},
+        "kinds": {"type": "array", "description": "question kinds; null = the default set"},
+        "cross_sources": {"type": "array", "description": "dataset_id@version of other "
+                          "instruments for cross_asset questions"},
     },
     "steps": [
         {
@@ -52,6 +55,8 @@ CYCLE_WORKFLOW: dict[str, Any] = {
                 "datasets": "$input.datasets",
                 "max_questions": "$input.max_questions",
                 "seed": "$input.seed",
+                "kinds": "$input.kinds",
+                "cross_sources": "$input.cross_sources",
             },
             "timeout_s": STEP_TIMEOUT_S,
             "retry": {"max_attempts": 2, "retry_on": ["timeout", "database", "worker_lost"]},
@@ -167,11 +172,31 @@ class InfinityRuntime:
             out.append(Dataset(d["dataset_id"], d["version"], bars))
         return out
 
-    def cycle(self, datasets: list[str], *, max_questions: int, seed: int) -> dict[str, Any]:
+    @staticmethod
+    def check_cross(datasets: list[str], kinds: list[str] | None,
+                    cross_sources: list[str]) -> None:
+        unknown = [k for k in (kinds or []) if k not in KINDS]
+        if unknown:
+            raise ValueError(f"unknown question kinds {unknown}; use {list(KINDS)}")
+        if len(cross_sources) > 4:
+            raise ValueError("at most 4 cross-asset sources")
+        if cross_sources and "cross_asset" not in (kinds or []):
+            raise ValueError("cross_sources need the cross_asset question kind")
+        if kinds and "cross_asset" in kinds and not cross_sources:
+            raise ValueError("the cross_asset question kind needs at least one cross source")
+        same = [c for c in cross_sources if c in datasets]
+        if same or len(set(cross_sources)) != len(cross_sources):
+            raise ValueError("a cross source must be another dataset, listed once")
+
+    def cycle(self, datasets: list[str], *, max_questions: int, seed: int,
+              kinds: list[str] | None = None,
+              cross_sources: list[str] | None = None) -> dict[str, Any]:
         if not 1 <= len(datasets) <= 6:
             raise ValueError("a cycle takes 1 to 6 datasets")
         if not 1 <= max_questions <= 12:
             raise ValueError("max_questions must be 1..12")
+        cross_sources = list(cross_sources or [])
+        self.check_cross(datasets, kinds, cross_sources)
         cfg = CycleConfig(
             max_seconds=self.cycle_seconds,
             max_questions=max_questions,
@@ -179,7 +204,10 @@ class InfinityRuntime:
             seed=seed,
             gp_seconds=1.0,
         )
-        return run_cycle(self.store, self.resolve(datasets), cfg)
+        if kinds:
+            cfg.kinds = tuple(dict.fromkeys(kinds))
+        cross = self.resolve(cross_sources) if cross_sources else None
+        return run_cycle(self.store, self.resolve(datasets), cfg, cross=cross)
 
 
 def build_infinity(settings: Settings, amqi: AmqiRuntime | None) -> InfinityRuntime | None:

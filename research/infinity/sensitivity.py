@@ -120,7 +120,14 @@ def _fit_rows(n: int) -> np.ndarray:
     return chronological(n)[0]
 
 
-def grid(base_timeframe: str, rows: int) -> list[Variant]:
+def _categorical(f: Finding, st: dict[str, Any]) -> bool:
+    return bool(st.get("derived", {}).get(f.source or "", {}).get("categorical"))
+
+
+def grid(base_timeframe: str, rows: int, rebuild: Callable[..., dict[str, Any]] = state
+         ) -> list[Variant]:
+    """``rebuild`` recomputes the state (``state`` or a ``features.Builder``
+    that adds the finding's derived features)."""
     v: list[Variant] = []
 
     def rel_only(fn: Callable[..., Any]) -> Callable[..., Any]:
@@ -129,14 +136,24 @@ def grid(base_timeframe: str, rows: int) -> list[Variant]:
 
         return wrap
 
+    def numeric(fn: Callable[..., Any]) -> Callable[..., Any]:
+        # binning, bin counts, transforms and rescaling are undefined for a
+        # categorical source (a regime label).
+        def wrap(b: Bars, f: Finding, st: dict[str, Any], seed: int) -> Any:
+            if f.kind != "relation" or _categorical(f, st):
+                return None
+            return fn(b, f, st, seed)
+
+        return wrap
+
     v.append(Variant("binning_uniform", "binning",
-                     rel_only(lambda b, f, st, s: (st, {"binning": "uniform"}))))
+                     numeric(lambda b, f, st, s: (st, {"binning": "uniform"}))))
     for k in (4, 6, 8, 10):
         v.append(
             Variant(
                 f"bins_{k}",
                 "bins",
-                rel_only(lambda b, f, st, s, k=k: None if k == f.bins else (st, {"bins": k})),
+                numeric(lambda b, f, st, s, k=k: None if k == f.bins else (st, {"bins": k})),
             )
         )
 
@@ -159,7 +176,7 @@ def grid(base_timeframe: str, rows: int) -> list[Variant]:
         def build(b: Bars, f: Finding, st: dict[str, Any], s: int) -> Any:
             if not set(inputs_of(f)) & WINDOW_INPUTS:
                 return None
-            return state(b, window=w), {}
+            return rebuild(b, window=w), {}
 
         return build
 
@@ -170,7 +187,7 @@ def grid(base_timeframe: str, rows: int) -> list[Variant]:
             Variant(
                 f"transform_{kind}",
                 "transform",
-                rel_only(
+                numeric(
                     lambda b, f, st, s, kind=kind: (
                         st,
                         {
@@ -183,7 +200,7 @@ def grid(base_timeframe: str, rows: int) -> list[Variant]:
         )
 
     def volnorm(b: Bars, f: Finding, st: dict[str, Any], s: int) -> Any:
-        if f.kind != "relation" or f.source == "rv20":
+        if f.kind != "relation" or f.source == "rv20" or _categorical(f, st):
             return None
         rv = st["info_features"]["rv20"]
         with np.errstate(divide="ignore", invalid="ignore"):
@@ -205,7 +222,7 @@ def grid(base_timeframe: str, rows: int) -> list[Variant]:
             Variant(
                 f"resample_{tf}",
                 "sampling",
-                lambda b, f, st, s, tf=tf: (state(resample(b, tf), window=int(st["window"])), {}),
+                lambda b, f, st, s, tf=tf: (rebuild(resample(b, tf), window=int(st["window"])), {}),
             )
         )
 
@@ -227,7 +244,7 @@ def grid(base_timeframe: str, rows: int) -> list[Variant]:
                 f"gaps_{int(share * 100)}pct",
                 "missing",
                 lambda b, f, st, s, share=share: (
-                    state(_drop_gaps(b, share, s), window=int(st["window"])),
+                    rebuild(_drop_gaps(b, share, s), window=int(st["window"])),
                     {},
                 ),
             )
@@ -293,15 +310,20 @@ def analyse(
     seed: int = 0,
     max_variants: int = 40,
     deadline: Callable[[], bool] | None = None,
+    build: Callable[..., dict[str, Any]] | None = None,
+    extra: list[Variant] | None = None,
 ) -> dict[str, Any]:
-    """Run the grid for one finding on one dataset."""
+    """Run the grid for one finding on one dataset. ``build`` replaces
+    ``state`` for findings on derived features; ``extra`` variants are
+    appended to the pre-declared grid (the M10 regime-method variant)."""
+    build = build or state
     if max_rows and len(bars) > max_rows:
         bars = bars.slice(len(bars) - max_rows, len(bars))
-    base_st = state(bars, window=window)
+    base_st = build(bars, window=window)
     fit, test = chronological(base_st["rows"])
     base = retest(f, base_st, fit=fit, test=test, permutations=permutations, alpha=alpha, seed=seed)
     base_sign = _sign_of(f, base_st, {}, base)
-    variants = grid(bars.timeframe, base_st["rows"])[:max_variants]
+    variants = (grid(bars.timeframe, base_st["rows"], build) + list(extra or []))[:max_variants]
     rows: list[dict[str, Any]] = []
     for i, var in enumerate(variants):
         if deadline is not None and deadline():

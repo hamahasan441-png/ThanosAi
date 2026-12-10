@@ -91,6 +91,24 @@ binning (uniform vs quantile), bins (4/6/8/10), lag (1/2/3/5), rolling window (1
 
 `research/infinity/controls.py` runs 14 synthetic scenarios with known truth through the same functions (random walk, white noise, AR(1) ±0.15, GARCH, regime switch, structural break, planted feature, planted TE, shuffled labels, time-shifted relation, duplicates, missing intervals, nonstationary variance). Negative controls must keep a binomial upper-tail p > 0.01 for their false-positive count at α; planted effects need power ≥ 0.8 with no wrong sign. Measured results are in `CHECKPOINTS.md` (CP-021).
 
+### Derived findings (M10)
+
+Cross-asset, regime and anomaly candidates are ordinary `information_relation` records whose `relation` adds `feature_spec` (the JSON that rebuilds the derived feature) and, for a regime-conditional relation, `condition` (`feature`, `level`, `spec`). The verifier rebuilds the feature with `features.Builder` in every stage and keeps every M9 gate. It adds:
+
+| Addition | Rule | Code |
+| --- | --- | --- |
+| partner data | the other instrument's dataset is loaded and cut at its own earliest active holdout for every research stage; its lineage (both content hashes, rows, cut) is in the evidence package | `Verifier._builders` |
+| clock check (leakage stage) | corr(B_t, A_{t+k}) for k = −2..2; flagged, and the leakage stage fails, when the strongest lag is not 0, beats lag 0 by more than 0.05 in \|r\| and has p < 0.01 | `features.clock_check` |
+| gate `cross_asset_beyond_own` | B must carry information beyond A's own variable: conditional MI I(B; y \| A) above a circular-shift null of B at α, **and** the block-bootstrap CI of MI(B; y) − MI(A; y) (TE for TE) lies above 0. A common shock fails the second part | `features.beyond_own` |
+| gate `regime_specific` | the relation's MI inside the regime level minus the mean per-level MI in the other levels, with y (and a scale-free x) standardised by rv20, beats a circular shift of the regime labels at α with a positive difference | `features.heterogeneity` |
+| sensitivity | categorical sources skip binning, bin count, transform and volatility-normalisation variants; a regime-conditional relation gains a `regime_method` variant (rule-based volatility regime ↔ HMM state: low/calm, normal, high/turbulent) | `sensitivity.analyse(build=, extra=)` |
+| leakage audit | the truncation audit recomputes the derived features too; derived features are probed from bar 600, and a cut a feature refuses is reported, not compared | `temporal.audit_state(build=)` |
+| holdout | a cross-asset finding reads both instruments inside their holdouts, so the evaluation needs both registrations (`evaluate_joint`): each must be active, match its version and have budget left, and each logs the access. A partner whose active holdout is on another dataset version is not read (`not_run_partner_holdout_unmatched`) | `HoldoutRegistry.evaluate_joint` |
+
+Model-based features (the HMM state and the isolation-forest score) are fitted causally: the first fit uses bars 0–999, and a refit every 2,000 bars uses at most the previous 2,000. Their declared lookback is the whole fit window, so purged CV purges up to about 2,500 rows around each test fold. On short series this makes `purged_cv` hard to pass; that is intended.
+
+M10 calibration scenarios (controls `generate_m10`): `xa_independent`, `xa_common_shock` (no finding beyond A's own state), `xa_planted_lead` (right sign), `xa_timestamp_leak` (flagged by the clock check), `regime_planted` (regime-conditional), `regime_null`, `anomaly_planted` (magnitude only, never a direction), `anomaly_null`. Same pass rules as above.
+
 ## What this standard does not include
 
 - **Alternative explanations beyond volatility:** direction is tested conditional on magnitude, but no other confounder (session, day-of-week, market-wide factor) is conditioned on.

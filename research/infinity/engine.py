@@ -36,6 +36,7 @@ from research.amqi_x.knowledge import KnowledgeStore, digest
 from research.discovery.bars import Bars
 from research.discovery.features import atr, efficiency_ratio, log_returns, rolling_std, sma
 from research.discovery.stats import benjamini_hochberg
+from research.infinity import features as fx
 from research.infinity import hypothesis as hy
 from research.infinity.graph import KnowledgeGraph, claim, jaccard, tokens
 from research.infinity.information import (
@@ -93,6 +94,12 @@ class CycleConfig:
     kinds: tuple[str, ...] = ("information", "dynamics", "equation")
     # Never read bars inside a registered, active holdout (M9 protocol).
     respect_holdouts: bool = True
+    # M10 derived-feature kinds ("cross_asset", "regime", "anomaly") run only
+    # when listed in ``kinds``; the cross-asset sources are run_cycle(cross=).
+    cross_variables: tuple[str, ...] = ("logret", "absret", "rv20")
+    regime_features: tuple[str, ...] = ("vol", "hmm")
+    regime_base_features: tuple[str, ...] = ("logret", "absret", "rv20", "range_rel")
+    anomaly_features: tuple[str, ...] = ("abs_ret_z", "range_z", "iforest")
     extra: dict[str, Any] = field(default_factory=dict)
 
 
@@ -291,14 +298,146 @@ def _archive(store: KnowledgeStore, env: dict[str, np.ndarray]) -> NoveltyArchiv
     return arc
 
 
+DERIVED_KINDS = ("cross_asset", "regime", "anomaly")
+KINDS = ("information", "dynamics", "equation", *DERIVED_KINDS)
+
+
+def _derived_state(
+    home: Dataset,
+    st: dict[str, Any],
+    cross: list[Dataset],
+    cfg: CycleConfig,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The home state with every derived feature the selected kinds need,
+    and a report of what was built, refused and checked."""
+    bars = home.bars
+    if cfg.max_rows and len(bars) > cfg.max_rows:
+        bars = bars.slice(len(bars) - cfg.max_rows, len(bars))
+    report: dict[str, Any] = {"built": [], "refused": [], "clock": {}}
+    specs: list[dict[str, Any]] = []
+    others: dict[str, Bars] = {}
+    if "cross_asset" in cfg.kinds:
+        for d in cross:
+            if d.bars.instrument.upper() == bars.instrument.upper():
+                report["refused"].append({"source": d.label, "reason": "same instrument"})
+                continue
+            try:
+                report["clock"][d.label] = fx.clock_check(bars, d.bars)
+            except fx.FeatureError as exc:
+                report["refused"].append({"source": d.label, "reason": str(exc)})
+                continue
+            others[d.label] = d.bars
+            specs += [fx.cross_spec(d.label, d.bars.instrument, v) for v in cfg.cross_variables]
+    if "regime" in cfg.kinds:
+        specs += [fx.regime_spec(r) for r in cfg.regime_features]
+    if "anomaly" in cfg.kinds:
+        specs += [fx.anomaly_spec(a) for a in cfg.anomaly_features]
+    out = st
+    for spec in specs:
+        try:
+            out = fx.extend(out, bars, [spec], window=int(st.get("window", 20)), others=others,
+                            seed=cfg.seed)
+            report["built"].append(fx.name_of(spec))
+        except fx.FeatureError as exc:
+            report["refused"].append({"feature": fx.name_of(spec), "reason": str(exc)})
+    report["sources"] = others
+    return out, report
+
+
+def _derived_scan(
+    q: dict[str, Any],
+    st: dict[str, Any],
+    target: Variable,
+    cfg: CycleConfig,
+    p: dict[str, Any],
+    derived: dict[str, Any],
+) -> list[tuple[dict[str, Any], dict[str, Any]]]:
+    """Scans for one M10 question. Returns (scan result, extras) pairs; each
+    extra dict is merged into the relations of its scan."""
+    n = len(target.values)
+    split = int(st["rows"] * 0.6)
+    fit = np.zeros(n, dtype=bool)
+    fit[:split] = True
+    test = slice(split, n)
+    info = st["info_features"]
+    meta = st.get("derived", {})
+    bins = int(p.get("bins", 6))
+    lags = tuple(p.get("lags", [1, 2]))
+    common = {"permutations": cfg.permutations, "alpha": cfg.alpha, "seed": cfg.seed}
+
+    def run(feats: dict[str, np.ndarray], y: np.ndarray, lg: tuple[int, ...]) -> dict[str, Any]:
+        return scan(feats, {q["target"]: y}, split=split, lags=lg, bins=bins, **common)
+
+    out: list[tuple[dict[str, Any], dict[str, Any]]] = []
+    if q["kind"] == "cross_asset":
+        src = q["cross_source"]
+        names = [k for k, m in meta.items()
+                 if m["spec"].get("family") == "cross_asset" and m["spec"]["dataset"] == src]
+        if not names:
+            return out
+        feats = {k: info[k] for k in names}
+        first = next((k for k in names if k.endswith(".logret")), names[0])
+        feats["placebo_xa"] = np.roll(info[first], n // 3)
+        out.append((run(feats, target.values, lags), {"clock": derived["clock"].get(src)}))
+        return out
+    if q["kind"] == "anomaly":
+        names = [k for k, m in meta.items() if m["spec"].get("family") == "anomaly"
+                 and np.isfinite(info[k]).sum() >= 200]
+        if not names:
+            return out
+        feats = {k: info[k] for k in names}
+        feats["placebo_anomaly"] = np.roll(info[names[0]], n // 3)
+        out.append((run(feats, target.values, lags), {}))
+        return out
+    # regime: the label itself, then relations inside each level
+    names = [k for k, m in meta.items() if m["spec"].get("family") == "regime"]
+    if not names:
+        return out
+    feats = {k: info[k] for k in names}
+    feats["placebo_regime"] = np.roll(info[names[0]], n // 3)
+    out.append((run(feats, target.values, lags), {}))
+    base = {k: info[k] for k in cfg.regime_base_features if k in info}
+    for rname in names:
+        m = meta[rname]
+        for li, level in enumerate(m["levels"]):
+            mask = info[rname] == li
+            if mask[:split].sum() < 300 or mask[split:].sum() < 200:
+                continue
+            y = np.where(mask, target.values, np.nan)
+            feats = dict(base)
+            feats["placebo_logret"] = np.roll(info["logret"], n // 3)
+            res = run(feats, y, ())
+            cond = {"feature": rname, "level": level, "spec": m["spec"]}
+            het = {}
+            for rel in res["relations"]:
+                if rel["status"] == "statistically_interesting" and not rel["source"].startswith(
+                        "placebo_"):
+                    het[rel["source"]] = fx.heterogeneity(
+                        info[rel["source"]], target.values, info[rname], li, bins=bins,
+                        fit=fit, test=test, permutations=cfg.permutations, seed=cfg.seed,
+                        scale=info["rv20"], scale_x=rel["source"] in fx.SCALE_FREE)
+            out.append((res, {"condition": cond, "heterogeneity": het}))
+    return out
+
+
 def run_cycle(
-    store: KnowledgeStore, datasets: list[Dataset], config: CycleConfig | None = None
+    store: KnowledgeStore,
+    datasets: list[Dataset],
+    config: CycleConfig | None = None,
+    *,
+    cross: list[Dataset] | None = None,
 ) -> dict[str, Any]:
     """``datasets[0]`` is where questions are asked; every other dataset is
-    used only to replicate what survives there."""
+    used only to replicate what survives there. ``cross`` lists other
+    instruments whose state may carry information about the home dataset
+    (M10 ``cross_asset`` questions)."""
     if not datasets:
         raise ValueError("a discovery cycle needs at least one dataset")
     cfg = config or CycleConfig()
+    unknown = [k for k in cfg.kinds if k not in KINDS]
+    if unknown:
+        raise ValueError(f"unknown question kinds {unknown}; use {list(KINDS)}")
+    cross = list(cross or [])
     started = time.monotonic()
     cycle_id = "ic_" + uuid.uuid4().hex[:20]
     holdout_cuts: dict[str, int] = {}
@@ -310,12 +449,22 @@ def run_cycle(
                 holdout_cuts[d.label] = cut
             cut_sets.append(cd)
         datasets = cut_sets
+        cut_cross = []
+        for d in cross:
+            cd, cut = before_holdout(store, d)
+            if cut is not None:
+                holdout_cuts[d.label] = cut
+            cut_cross.append(cd)
+        cross = cut_cross
     graph = KnowledgeGraph(store)
     meta = MetaResearch(store)
     params = {m: meta.active(m)["parameters"] for m in METHODS}
     home = datasets[0]
     st = state(home.bars, cfg.max_rows)
     others = [(d, state(d.bars, cfg.max_rows)) for d in datasets[1:]]
+    derived: dict[str, Any] = {"built": [], "refused": [], "clock": {}, "sources": {}}
+    if set(cfg.kinds) & set(DERIVED_KINDS):
+        st, derived = _derived_state(home, st, cross, cfg)
     rec_base = {
         "dataset": home.label,
         "instrument": st["instrument"],
@@ -334,6 +483,12 @@ def run_cycle(
             "targets": list(cfg.targets),
             "state_targets": list(cfg.state_targets),
             "info_targets": list(cfg.info_targets),
+            "cross_sources": [
+                {"label": lb, "instrument": b.instrument}
+                for lb, b in derived["sources"].items()
+            ],
+            "regime": any(k.startswith("regime.") for k in derived["built"]),
+            "anomaly": any(k.startswith("anomaly.") for k in derived["built"]),
         }
     }
     questions = [q for q in hy.generate_questions(catalogue, explored) if q["kind"] in cfg.kinds]
@@ -342,11 +497,19 @@ def run_cycle(
         "information": 20.0,
         "dynamics": 10.0,
         "equation": 10.0 + cfg.gp_seconds * (cfg.gp_null_runs + 1),
+        "cross_asset": 25.0,
+        "regime": 40.0,
+        "anomaly": 20.0,
     }
+    # The M10 kinds are information scans over derived features, so they
+    # report to the same method in meta-research.
     method_of = {
         "information": ["information_scan"],
         "dynamics": ["sparse_regression"],
         "equation": ["sparse_regression", "genetic_programming"],
+        "cross_asset": ["information_scan"],
+        "regime": ["information_scan"],
+        "anomaly": ["information_scan"],
     }
     for q in questions:
         sim = max((jaccard(tokens(q["question"]), tokens(t)) for t in past_texts), default=0.0)
@@ -413,7 +576,15 @@ def run_cycle(
                 skipped_time.append(f"{q['key']}:{method}")
                 continue
             t0 = time.monotonic()
-            if method == "information_scan":
+            if q["kind"] in DERIVED_KINDS:
+                p = params[method]
+                n_cand = 0
+                for res, extra in _derived_scan(q, st, target, cfg, p, derived):
+                    for rel in res["relations"]:
+                        c = _derived_candidate(q, qrec, res, rel, extra, st, cfg)
+                        candidates.append(c)
+                        n_cand += 1
+            elif method == "information_scan":
                 p = params[method]
                 feats = dict(st["info_features"])
                 # Negative control: a real feature, circularly shifted by a
@@ -546,7 +717,9 @@ def run_cycle(
             written.append(_write_rejection(store, graph, c, cycle_id, rec_base, st))
             continue
         reps = []
-        if c["status"] == "statistically_interesting":
+        if c["status"] == "statistically_interesting" and c.get("derived"):
+            reps = _replicate_derived(c, others, cfg, params, st)
+        elif c["status"] == "statistically_interesting":
             for d, ost in others:
                 if c["type"] == "equation":
                     r = replicate(
@@ -647,8 +820,15 @@ def run_cycle(
             for w in written
             if w["status_before_replication"] == "statistically_interesting"
         ],
-        "config": {k: v for k, v in cfg.__dict__.items() if k != "extra"},
+        "config": {k: (list(v) if isinstance(v, tuple) else v)
+                   for k, v in cfg.__dict__.items() if k != "extra"},
         "holdout_cuts": holdout_cuts,
+        "derived_features": {
+            "built": derived["built"],
+            "refused": derived["refused"],
+            "clock": derived["clock"],
+            "cross_sources": list(derived["sources"]),
+        },
         "method_parameters": params,
         "limitations": [
             "dependence and fitted equations are descriptions of these samples, not laws",
@@ -670,6 +850,126 @@ def run_cycle(
         **rec_base,
     )
     return summary
+
+
+def _derived_candidate(
+    q: dict[str, Any],
+    qrec: dict[str, Any],
+    res: dict[str, Any],
+    rel: dict[str, Any],
+    extra: dict[str, Any],
+    st: dict[str, Any],
+    cfg: CycleConfig,
+) -> dict[str, Any]:
+    """One candidate from an M10 scan. The method's own status is tightened:
+    a cross-asset relation must add information beyond the home instrument's
+    own variable and come from clocks that agree; a regime-conditional
+    relation must be stronger inside its regime than outside it."""
+    rel = dict(rel)
+    meta = st.get("derived", {}).get(rel["source"])
+    cond = extra.get("condition")
+    placebo = rel["source"].startswith("placebo_")
+    reasons = list(rel.get("reasons", []))
+    status = rel["status"]
+    if meta is not None:
+        rel["feature_spec"] = meta["spec"]
+        rel["feature_definition"] = meta["definition"]
+    if cond is not None:
+        rel["condition"] = cond
+    if not placebo and status == "statistically_interesting":
+        if q["kind"] == "cross_asset":
+            clock = extra.get("clock") or {}
+            rel["clock"] = {k: clock.get(k) for k in ("strongest_lag", "flagged",
+                                                       "correlation_by_lag")}
+            own = fx.own_variable(rel.get("feature_spec"))
+            n = len(st["targets"][q["target"]].values)
+            split = int(st["rows"] * 0.6)
+            fit = np.zeros(n, dtype=bool)
+            fit[:split] = True
+            bo = fx.beyond_own(
+                st["info_features"][rel["source"]], st["info_features"][own],
+                st["targets"][q["target"]].values, measure=rel["measure"], lag=rel["lag"],
+                bins=6, fit=fit, test=slice(split, n), permutations=cfg.permutations,
+                alpha=cfg.alpha, seed=cfg.seed,
+            ) if own else {"passed": False, "reasons": ["no own variable to compare"]}
+            rel["beyond_own"] = bo
+            if clock.get("flagged"):
+                status = "inconclusive"
+                reasons.append("the two instruments' clocks may be offset: " +
+                               str(clock.get("interpretation")))
+            elif not bo["passed"]:
+                status = "inconclusive"
+                reasons += bo.get("reasons", [])
+        if cond is not None:
+            het = extra.get("heterogeneity", {}).get(rel["source"]) or {}
+            rel["heterogeneity"] = het
+            hp = het.get("p")
+            if not (hp is not None and np.isfinite(hp) and hp <= cfg.alpha
+                    and (het.get("difference_nats") or 0) > 0):
+                status = "inconclusive"
+                reasons.append(
+                    "not specific to the regime: the relation is not stronger inside "
+                    f"{cond['feature']}={cond['level']} than outside it"
+                    + (f" (p={hp:.3g})" if hp is not None and np.isfinite(hp) else "")
+                )
+    rel["status"] = status
+    rel["reasons"] = reasons
+    where = f"|{cond['feature']}={cond['level']}" if cond else ""
+    return {
+        "type": "relation",
+        "method": "information_scan",
+        "question": q,
+        "question_record": qrec["record_id"],
+        "result": rel,
+        "primary_p": rel["train_p"],
+        "own_status": status,
+        "negative_control": placebo,
+        "derived": q["kind"],
+        "subject": (
+            f"info:{rel['measure']}:{rel['source']}->{rel['target']}{where}:lag{rel['lag']}"
+        ),
+        "method_detail": {**res["method"], "kind": q["kind"]},
+        "limitations": res["limitations"] + (
+            ["derived feature: " + rel["feature_definition"]] if meta is not None else []
+        ),
+    }
+
+
+def _replicate_derived(
+    c: dict[str, Any],
+    others: list[tuple[Dataset, dict[str, Any]]],
+    cfg: CycleConfig,
+    params: dict[str, Any],
+    home_st: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """Regime and anomaly relations are rebuilt on each other dataset and
+    tested once there. A cross-asset relation is specific to its pair of
+    instruments and is not replicated here (the verifier tests it on its
+    holdout and folds)."""
+    if c["derived"] == "cross_asset":
+        return []
+    rel = c["result"]
+    reps = []
+    for d, ost in others:
+        try:
+            b = fx.Builder([rel["feature_spec"]] if rel.get("feature_spec") else [],
+                           condition=rel.get("condition"), target=rel["target"], seed=cfg.seed)
+            xst = b(d.bars, cfg.max_rows, window=int(home_st.get("window", 20)))
+        except fx.FeatureError:
+            continue
+        r = replicate_relation(
+            rel, xst, bins=int(params["information_scan"].get("bins", 6)),
+            permutations=cfg.permutations, alpha=cfg.alpha, seed=cfg.seed,
+        )
+        r.update({
+            "dataset": d.label,
+            "instrument": ost["instrument"],
+            "timeframe": ost["timeframe"],
+            "source": ost["source"],
+            "same_source": ost["source"] == home_st["source"],
+        })
+        reps.append(r)
+    return reps
 
 
 def _count(written: list[dict[str, Any]]) -> dict[str, int]:
@@ -836,14 +1136,16 @@ def _write_candidate(
         statistic = eq["errors"]["test_r2"]
     else:
         rel = res
+        cond = rel.get("condition")
+        where = f" on bars where {cond['feature']} is {cond['level']}" if cond else ""
         h = hy.Hypothesis(
             question=q["question"],
             null_hypothesis=(
-                f"{rel['source']} carries no information about {rel['target']} "
+                f"{rel['source']} carries no information about {rel['target']}{where} "
                 f"({rel['measure']}, lag {rel['lag']}) beyond circular shifts."
             ),
             alternative_hypothesis=(
-                f"{rel['source']} carries information about {rel['target']} "
+                f"{rel['source']} carries information about {rel['target']}{where} "
                 f"({rel['measure']}, lag {rel['lag']})."
             ),
             specification={
@@ -858,7 +1160,8 @@ def _write_candidate(
                 "quantile bins fitted on the training split",
             ],
             data_requirements={"dataset": rec_base["dataset"], "rows": st["rows"]},
-            features={rel["source"]: "state feature known at bar t (dimensionless)"},
+            features={rel["source"]: rel.get("feature_definition")
+                      or "state feature known at bar t (dimensionless)"},
             targets={rel["target"]: st["targets"][rel["target"]].definition},
             expected_effect=(
                 "information above the shift null on train, confirmed on the later split"
