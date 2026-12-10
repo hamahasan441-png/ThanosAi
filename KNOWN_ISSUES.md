@@ -228,8 +228,12 @@ The archive rate-limits. A 429 is returned to the client as `market_data_unavail
 ## THANOS Infinity
 
 - The directive's §12 was received only up to "LEVEL 2 — INITIAL EXPERIMENT". Evidence levels above 2 are not defined, and no record claims one.
-- Infinity cycles were run on SQLite knowledge stores. Writing Infinity records into PostgreSQL was NOT RUN.
-- Real-data findings are volatility clustering, a known effect. Next-return equations were all rejected. Nothing is tradable, and no cycle assigns `robust_under_stress` or `economically_relevant`.
+- Infinity cycles were run on SQLite knowledge stores. Since M9, a test writes verification records and the holdout register into real PostgreSQL 16; a full Infinity cycle on PostgreSQL is still NOT RUN.
+- M9 verdicts on real BTCUSDT and ETHUSDT H1 data: every `robust_under_stress` finding is a magnitude effect (volatility clustering, range mean reversion) with no direction. The negative `logret` direction is flagged as possible bid–ask bounce and stays `supported_not_robust`.
+- M9 calibration met its targets at 6,000 and 10,000 rows per series, but failed at 3,000 (power 0.7 on positively autocorrelated noise; 4 of 80 directional false alarms). With 10 seeds per scenario, the error rates have wide intervals.
+- The candidate-specific controls use a Bonferroni level of α/3. In tests, one false alarm in 10 seeds is tolerated on a true planted finding.
+- Holdout integrity holds only if every reader goes through the holdout registry. The registry cannot stop code that loads the dataset directly.
+- Real-data findings are volatility clustering, a known effect. Next-return equations were all rejected. Nothing is tradable. No discovery cycle assigns `robust_under_stress`; only an M9 verification does. Nothing assigns `economically_relevant`.
 - Novelty is relative to this knowledge store only, not to the literature.
 - Meta-research allocation is a recommendation; it does not change running cycles. Protected parameters (alpha, nulls, splits) cannot be tuned.
 - Agents (§11) and the compute universe (§8) beyond budgets and the CPU path are not built. See `docs/INFINITY_KNOWN_LIMITATIONS.md`.

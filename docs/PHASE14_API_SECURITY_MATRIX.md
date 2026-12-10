@@ -1,14 +1,14 @@
 # Phase 14 API security matrix
 
-Updated for THANOS Infinity: the eleven `/infinity` routes are included.
+Updated for THANOS Infinity M9: the twenty `/infinity` routes are included (eleven from M1–M8, nine from M9: verifications, calibrations and holdouts).
 
 This file is generated from `backend/app/security/route_policy.py`, the table the server enforces. A test (`test_route_inventory_equals_the_policy_table` in `backend/tests/test_phase14_api.py`) fails when a served route has no entry, or when an entry names no served route. Regenerate this file whenever the table changes.
 
 ## Totals
 
-- **333 policy entries:** 332 served routes under `/api/v1` plus `/docs/oauth2-redirect`.
-  - By auth: 326 `authenticated`, 6 `public`, 1 `bridge`.
-  - By kind: 189 `read`, 22 `compute`, 75 `write`, 47 `admin`.
+- **342 policy entries:** 341 served routes under `/api/v1` plus `/docs/oauth2-redirect`.
+  - By auth: 335 `authenticated`, 6 `public`, 1 `bridge`.
+  - By kind: 194 `read`, 22 `compute`, 79 `write`, 47 `admin`.
 - **Public routes:**
   - `GET /health` and `GET /ready`;
   - `POST /identity/login`, which is rate-limited in the `auth` bucket;
@@ -63,7 +63,7 @@ This file is generated from `backend/app/security/route_policy.py`, the table th
 | `/workflow-dead-letters` | 1 | 0 | 0 |
 | `/quant` | 29 | 8 | 0 |
 | `/amqi` | 24 | 8 | 0 |
-| `/infinity` | 11 | 1 | 0 |
+| `/infinity` | 20 | 5 | 0 |
 | `/trading` | 46 | 14 | 9 |
 | `/identity` | 18 | 12 | 5 |
 | `/security` | 11 | 4 | 4 |
@@ -311,6 +311,15 @@ This file is generated from `backend/app/security/route_policy.py`, the table th
 | GET | `/infinity/as-of` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | GET | `/infinity/meta/performance` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | POST | `/infinity/meta/allocation` | authenticated | research:write | compute | default | yes | Res Adm Own, svc |
+| POST | `/infinity/verifications` | authenticated | research:write | write | heavy | yes | Res Adm Own, svc |
+| GET | `/infinity/verifications` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| GET | `/infinity/verifications/{run_id}` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| POST | `/infinity/verifications/{report_id}/reproduce` | authenticated | research:write | write | heavy | yes | Res Adm Own, svc |
+| POST | `/infinity/calibrations` | authenticated | research:write | write | heavy | yes | Res Adm Own, svc |
+| GET | `/infinity/calibrations` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| POST | `/infinity/holdouts` | authenticated | research:write | write | default | yes | Res Adm Own, svc |
+| GET | `/infinity/holdouts` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| GET | `/infinity/holdouts/{holdout_id}` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | GET | `/trading/status` | authenticated | trading:read | read | default | denials | Obs Res Op Adm Own, svc |
 | GET | `/trading/mt5/status` | authenticated | trading:read | read | default | denials | Obs Res Op Adm Own, svc |
 | POST | `/trading/mt5/bridge` | bridge | - | write | bridge | denials | MT5 terminal key (v2) |

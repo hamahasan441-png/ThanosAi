@@ -623,6 +623,44 @@ def _infinity_cycle(caps: Capabilities) -> Callable[..., Completed]:
     return step
 
 
+def _infinity_resumable(caps: Capabilities, kind: str) -> Callable[..., Any]:
+    """One worker call runs verification or calibration stages within the
+    runtime's stage budget; finished stages are records, so the next poll
+    (or a retry after a lost worker) continues where this call stopped."""
+
+    def step(ctx: ExecutionContext, inputs: dict[str, Any], ref: Any = None) -> Any:
+        rt = caps.infinity
+        assert rt is not None
+        from research.amqi_x.knowledge import KnowledgeError
+
+        run_id = str(inputs["run_id"])
+        try:
+            if kind == "verify":
+                out = rt.verify_step(run_id, str(inputs["record_id"]),
+                                     dict(inputs.get("config") or {}))
+            else:
+                out = rt.calibration_step(run_id, dict(inputs.get("config") or {}))
+        except (KnowledgeError, ValueError) as exc:
+            raise TaskError("rejected", str(exc), code=f"infinity_{kind}") from exc
+        if not out["done"]:
+            nxt = out.get("next_stage") or out.get("next_scenario")
+            return Pending({"run_id": run_id, "next": nxt}, 1.0)
+        rep = out["report"]
+        p = rep["payload"]
+        if kind == "verify":
+            summary = {"run_id": run_id, "report_id": rep["record_id"],
+                       "record_id": p["record_id"], "verdict": p["verdict"],
+                       "classifications": p.get("classifications")}
+            return Completed(summary, (("infinity.verification.finished", summary),))
+        # "outcome", not "passed": event keys resembling credentials are refused.
+        summary = {"run_id": run_id, "report_id": rep["record_id"],
+                   "outcome": "all_scenarios_met" if p["passed"] else "some_scenarios_failed",
+                   "scenarios": len(p["scenarios"])}
+        return Completed(summary, (("infinity.calibration.finished", summary),))
+
+    return step
+
+
 # -------------------------------------------------------------- trading
 def _trading_paper(caps: Capabilities) -> Callable[..., Any]:
     def step(ctx: ExecutionContext, inputs: dict[str, Any], ref: Any = None) -> Any:
@@ -1037,6 +1075,47 @@ def build_registry(caps: Capabilities) -> TaskRegistry:
         ),
         caps.infinity is not None,
     )
+    for kind, tid, name, desc, schema in (
+        (
+            "verify",
+            "infinity.verify.run",
+            "Verify a THANOS Infinity finding",
+            "M9 verification of one stored finding: integrity, leakage, sign, sensitivity, "
+            "purged CV, reliability, adversarial checks and the registered holdout. Offline; "
+            "each finished stage is an immutable record.",
+            {"run_id": _f("string", max_length=64), "record_id": _f("string", max_length=40),
+             "config": _f("object", required=False)},
+        ),
+        (
+            "calibrate",
+            "infinity.calibration.run",
+            "Calibrate the THANOS Infinity verification battery",
+            "M9 adversarial calibration on synthetic series: false-positive rate and power "
+            "per scenario. Offline; each finished scenario is an immutable record.",
+            {"run_id": _f("string", max_length=64), "config": _f("object", required=False)},
+        ),
+    ):
+        fn = _infinity_resumable(caps, kind)
+        add(
+            TaskSpec(
+                id=tid,
+                name=name,
+                description=desc,
+                version="1",
+                capability="infinity",
+                input_schema=schema,
+                output_schema={"run_id": _f("string"), "report_id": _f("string")},
+                permissions=("research_compute",),
+                timeout_s=12 * 3600,
+                retryable=True,
+                idempotent=True,
+                approval_required=False,
+                external_access=(),
+                run=fn,
+                poll=fn,
+            ),
+            caps.infinity is not None,
+        )
     paper = _trading_paper(caps)
     add(
         TaskSpec(

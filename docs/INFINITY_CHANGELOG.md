@@ -2,6 +2,18 @@
 
 The repository-wide changelog is `CHANGELOG.md`. This file lists Infinity changes only.
 
+## Infinity M9 — 2026-12-09 (CP-021)
+
+Scientific validation, adversarial verification and evidence integrity. No migration: every new artefact is an append-only, hash-verified record in the AMQI X knowledge store.
+
+- **`research/infinity/`:** `finding.py` (re-test any stored finding on given rows), `sign.py`, `sensitivity.py`, `temporal.py`, `holdout.py`, `controls.py`, `calibration.py`, `reliability.py`, `verification.py`.
+- **Changed:** `engine.py` (`state(window=…)`, per-input lookback and horizon metadata; cycles stop at the earliest active holdout), `meta.py` (verification performance per method; verification runs are excluded from discovery performance), `research/amqi_x/knowledge.py` (seven record kinds).
+- **`/api/v1/infinity`:** 9 routes (verifications, reproduce, calibrations, holdouts); policies and matrix rows.
+- **Workflows:** `infinity.verify` and `infinity.calibrate` (tasks `infinity.verify.run`, `infinity.calibration.run`), resumable stage by stage; events `infinity.verification.finished` and `infinity.calibration.finished`.
+- **Setting:** `THANOS_INFINITY_VERIFY_STAGE_SECONDS` (5–70, default 45).
+- **Tests:** `test_infinity_m9_science.py` (25), `test_infinity_m9_verification.py` (14, one on PostgreSQL), `test_infinity_m9_api.py` (4).
+- **Real data:** BTC and ETH H1 extended to 2024-12-31 from Binance; holdouts Jul–Dec 2024; 16 CP-020 candidates verified.
+
 ## Infinity M1–M8 — 2026-12-09 (CP-020)
 
 ### Added

@@ -1,5 +1,25 @@
 # Development journal
 
+## 2026-12-09 — THANOS Infinity M9: scientific validation
+
+Cut `claude/infinity-m9-1796858330` from `origin/main` (`462377e`), because PR #31 had merged and force pushes are forbidden.
+
+The audit found the validation pieces M9 needed already in the tree: `rigor.purged_kfold`, `bh_with_m`, `check_lookahead`, the AMQI holdout register, the trial ledger, and workflow `Pending`/poll with pause, resume and cancel. M9 composes them into a verifier instead of adding a second evidence system. Classifications go through the knowledge graph as new `validation_evidence` records, so contradictions keep both sides.
+
+Defects found while testing and fixed in the same change:
+
+- Reliability scored MI findings with Spearman. It now uses the finding's own effect (MI on fit-binned test data, or R² for equations).
+- With a small stage budget, a resumed verification or calibration ran no stage and looped forever. Each call now runs at least one stage.
+- A holdout query repeated from storage was treated as not evaluated, so `reproduce` reported `not_reproduced` on PostgreSQL. The verdict now uses the stored holdout result.
+- Synthetic control timestamps were not hour-aligned and the dataset store refused them.
+- An event payload key `passed` was refused as credential-like; it is now `outcome`.
+- The candidate placebo control fired on a true planted finding in 1 of 20 seeds. The candidate checks now use α/3 (Bonferroni over three controls).
+- **Real data exposed a gap.** The negative `logret` direction on BTC and ETH first graded robust: the autocovariance bounce test missed it. A sign-reversal test was added (lag-1 t ≈ −8.7), and gate `no_bounce_flag` keeps such relations at supported_not_robust.
+
+Real data: BTCUSDT and ETHUSDT H1 to the end of 2024, with an untouched holdout from July 2024. Only magnitude findings (volatility clustering, range mean reversion) became robust. Every directional relation was flagged, inconclusive or rejected. Nothing here is tradable.
+
+Verified here: ruff clean; `503 passed, 1 skipped, 1 warning in 242.17s (0:04:02)` with PostgreSQL 16; module registry ok; secret scan clean. NOT RUN: Android Gradle (no Android change), Compose, a full Infinity cycle on PostgreSQL. CI pending at the time of writing.
+
 ## 2026-12-09 — THANOS Infinity M1–M8
 
 Continued on `ccr-f4dff11e-himdw7` after the Phase 14 commits. The THANOS ∞ directive arrived truncated in §12, after "LEVEL 2 — INITIAL EXPERIMENT". Only the received text was built; evidence levels stop at 2.

@@ -11,7 +11,7 @@ Status words follow the directive:
 - BROKEN
 - BLOCKED BY EXTERNAL DEPENDENCY
 
-"VERIFIED" in this file means that the feature's automated tests ran and passed in this session's full suite (`460 passed, 1 skipped`, CP-020). Where a real-data run is recorded, the checkpoint is named. `docs/MODULE_REGISTRY.md` keeps its own, stricter vocabulary, and no module there is VERIFIED.
+"VERIFIED" in this file means that the feature's automated tests ran and passed in a full suite: `460 passed, 1 skipped` at CP-020, and the CP-021 line in `CHECKPOINTS.md` for M9. Where a real-data run is recorded, the checkpoint is named. `docs/MODULE_REGISTRY.md` keeps its own, stricter vocabulary, and no module there is VERIFIED.
 
 ## Section 1: audit of Phases 08–14
 
@@ -110,7 +110,7 @@ flowchart LR
 | M6 | Meta-research: registry, performance, allocation, meta-experiments, rollback | 5 | **done** (no API for meta-experiments) |
 | M7 | Bounded discovery cycle with controls and replication; API; worker task | 2, 3, 8 (partial), 12 (partial) | **done** |
 | M8 | Real-data cycles on BTC, ETH and EURUSD | 1 | **done** (CP-020) |
-| M9 | Section-12 verification suite on Infinity candidates (adversarial, sensitivity, leakage, purged CV, holdout) | 12 | next |
+| M9 | Scientific validation, adversarial verification and evidence integrity: sign, sensitivity, leakage, purged CV, holdout protocol, calibration, reliability, evidence packages, reproduction | 12 + the M9 directive | **done** (CP-021; see "M9" below) |
 | M10 | Cross-asset predictors and the regime and anomaly engines as Infinity question kinds | 2 | next |
 | M11 | Android Infinity screen | 1 | planned |
 | M12 | Governed Infinity agents (22 roles) with debate records | 11 | planned |
@@ -119,6 +119,28 @@ flowchart LR
 | M15 | Strategy invention with Strategy DNA, routed through the Phase 11–13 ladders | 10 | planned |
 | M16 | Controlled self-improvement of code: proposals, sandbox, regression gate, human approval | 6 | planned; must not touch security, trading safety or permissions |
 | M17 | The rest of section 12 and anything after it | 12+ | **blocked: text not received** |
+
+## History of this plan
+
+- CP-020: M1–M8 were built on branch `ccr-f4dff11e-himdw7`, opened as draft PR #31 together with Phase 14. Phase 14 merged first as PR #31 (`d8a7705`), so M1–M8 were re-sent as PR #32 and merged as `462377e`.
+- CP-021: M9 was specified by a separate directive ("THANOS INFINITY — M9: Scientific Validation, Adversarial Verification & Evidence Integrity") and built on branch `claude/infinity-m9-1796858330` from `462377e`.
+
+## M9 (CP-021)
+
+| Directive section | Status | Where |
+| --- | --- | --- |
+| 1 Audit | IMPLEMENTED AND VERIFIED | this file; the gaps named in CP-020 (no sign test, no sensitivity, no purged CV, no holdout on Infinity candidates) are closed |
+| 2 Directional sign verification | IMPLEMENTED AND VERIFIED | `research/infinity/sign.py`; `test_infinity_m9_science.py` |
+| 3 Sensitivity | IMPLEMENTED AND VERIFIED | `research/infinity/sensitivity.py` |
+| 4 Purged and embargoed CV, leakage | IMPLEMENTED AND VERIFIED | `research/infinity/temporal.py` (reuses `rigor.purged_kfold`, `data_quality.check_lookahead`, `check_split_leakage`) |
+| 5 Holdout integrity | IMPLEMENTED AND VERIFIED | `research/infinity/holdout.py` (reuses the AMQI X holdout register); real holdouts on BTC and ETH H1, Jul–Dec 2024 |
+| 6 Adversarial testing | IMPLEMENTED AND VERIFIED | `research/infinity/controls.py`, `calibration.py`; 14 scenarios × 10 seeds at three sample sizes |
+| 7 Statistical reliability | IMPLEMENTED AND VERIFIED | `research/infinity/reliability.py` |
+| 8 Evidence package | IMPLEMENTED AND VERIFIED | `research/infinity/verification.py` (`verification_report` records) |
+| 9 Integration | IMPLEMENTED AND VERIFIED | knowledge graph claims and contradictions, meta-research verification performance, the evidence ladder, the Phase 08 experiment registry, cycles honouring holdouts; no path to Phase 13 eligibility |
+| 10 API and workflow | IMPLEMENTED AND VERIFIED | 9 routes, workflows `infinity.verify` and `infinity.calibrate`, pause/resume/cancel through `/workflows` |
+| 11 Performance | IMPLEMENTED AND VERIFIED, within limits | 200,000-row series bounded by `max_rows`; determinism and resumption tested; no multi-process parallelism |
+| 12 Tests | IMPLEMENTED AND VERIFIED | `503 passed, 1 skipped` with PostgreSQL 16 (CP-021); Android NOT RUN (no Android change); CI pending at the time of writing |
 
 ## Completion
 

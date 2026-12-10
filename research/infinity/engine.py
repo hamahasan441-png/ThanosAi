@@ -91,13 +91,24 @@ class CycleConfig:
     # Direction only: MI with next_ret cannot tell direction from magnitude.
     info_targets: tuple[str, ...] = ("next_up",)
     kinds: tuple[str, ...] = ("information", "dynamics", "equation")
+    # Never read bars inside a registered, active holdout (M9 protocol).
+    respect_holdouts: bool = True
     extra: dict[str, Any] = field(default_factory=dict)
 
 
 # ------------------------------------------------------------------ state
-def state(bars: Bars, max_rows: int | None = None) -> dict[str, Any]:
+def state(bars: Bars, max_rows: int | None = None, *, window: int = 20) -> dict[str, Any]:
     """Causal state variables (known at the close of bar t, with units) and
-    forward targets (labels only, never inputs)."""
+    forward targets (labels only, never inputs).
+
+    ``window`` is the rolling window of ``vol20``, ``rv20`` and ``er20``. The
+    names stay the same for every window so a stored structure can be rebuilt
+    under a sensitivity variant; the definitions say which window was used.
+    ``lookback`` gives, per input, how many past bars it reads (its value at
+    t is available at the close of t); ``horizon`` gives, per target, how many
+    future bars it reads."""
+    if window < 2:
+        raise ValueError("window must be at least 2")
     if max_rows and len(bars.close) > max_rows:
         cut = len(bars.close) - max_rows
         bars = Bars(
@@ -120,20 +131,21 @@ def state(bars: Bars, max_rows: int | None = None) -> dict[str, Any]:
     ret = log_returns(c)
     rng_ = h - lo
     atr14 = atr(bars, 14)
-    vol20 = sma(v, 20)
-    rv20 = rolling_std(np.nan_to_num(ret, nan=0.0), 20)
-    rv20[:20] = np.nan
-    er20 = efficiency_ratio(c, 20)
+    w = int(window)
+    vol20 = sma(v, w)
+    rv20 = rolling_std(np.nan_to_num(ret, nan=0.0), w)
+    rv20[:w] = np.nan
+    er20 = efficiency_ratio(c, w)
     variables = [
         Variable("close", c, dim(1), "close price of bar t"),
         Variable("range", rng_, dim(1), "high minus low of bar t"),
         Variable("atr14", atr14, dim(1), "Wilder ATR(14) through bar t"),
         Variable("volume", v, dim(volume=1), "volume of bar t as supplied by the source"),
-        Variable("vol20", vol20, dim(volume=1), "mean volume of the last 20 bars"),
+        Variable("vol20", vol20, dim(volume=1), f"mean volume of the last {w} bars"),
         Variable("logret", ret, D, "log return of bar t"),
         Variable("absret", np.abs(ret), D, "absolute log return of bar t"),
-        Variable("rv20", rv20, D, "standard deviation of the last 20 log returns"),
-        Variable("er20", er20, D, "Kaufman efficiency ratio over 20 bars"),
+        Variable("rv20", rv20, D, f"standard deviation of the last {w} log returns"),
+        Variable("er20", er20, D, f"Kaufman efficiency ratio over {w} bars"),
     ]
     with np.errstate(divide="ignore", invalid="ignore"):
         nxt_range = np.full(n, np.nan)
@@ -170,10 +182,28 @@ def state(bars: Bars, max_rows: int | None = None) -> dict[str, Any]:
             "1 if the log return of bar t+1 is positive, else 0",
         ),
     }
+    lookback = {
+        "close": 0,
+        "range": 0,
+        "atr14": 42,  # Wilder ATR is recursive; three periods bound its memory
+        "volume": 0,
+        "vol20": w,
+        "logret": 1,
+        "absret": 1,
+        "rv20": w + 1,
+        "er20": w,
+        "range_rel": 0,
+        "atr_rel": 42,
+        "volume_rel": w,
+    }
     return {
         "variables": variables,
         "info_features": info,
         "targets": targets,
+        "lookback": lookback,
+        "horizon": {name: 1 for name in targets},
+        "window": w,
+        "t": np.asarray(bars.t, dtype=np.int64),
         "rows": n,
         "instrument": bars.instrument,
         "timeframe": bars.timeframe,
@@ -226,6 +256,18 @@ def replicate_relation(
 
 
 # ---------------------------------------------------------------- cycle
+def before_holdout(store: KnowledgeStore, d: Dataset) -> tuple[Dataset, int | None]:
+    """The dataset cut just before the earliest active holdout on its
+    instrument and timeframe, so a cycle cannot read holdout bars."""
+    from research.infinity.holdout import HoldoutRegistry
+
+    cut = HoldoutRegistry(store).active_cut(d.bars.instrument, d.bars.timeframe)
+    if cut is None:
+        return d, None
+    k = int(np.searchsorted(d.bars.t, cut))
+    return Dataset(d.dataset_id, d.version, d.bars.slice(0, k)), cut
+
+
 def _explored(store: KnowledgeStore) -> tuple[set[str], list[str]]:
     keys, texts = set(), []
     for r in store.records(kind="research_question", limit=500):
@@ -259,6 +301,15 @@ def run_cycle(
     cfg = config or CycleConfig()
     started = time.monotonic()
     cycle_id = "ic_" + uuid.uuid4().hex[:20]
+    holdout_cuts: dict[str, int] = {}
+    if cfg.respect_holdouts:
+        cut_sets = []
+        for d in datasets:
+            cd, cut = before_holdout(store, d)
+            if cut is not None:
+                holdout_cuts[d.label] = cut
+            cut_sets.append(cd)
+        datasets = cut_sets
     graph = KnowledgeGraph(store)
     meta = MetaResearch(store)
     params = {m: meta.active(m)["parameters"] for m in METHODS}
@@ -597,6 +648,7 @@ def run_cycle(
             if w["status_before_replication"] == "statistically_interesting"
         ],
         "config": {k: v for k, v in cfg.__dict__.items() if k != "extra"},
+        "holdout_cuts": holdout_cuts,
         "method_parameters": params,
         "limitations": [
             "dependence and fitted equations are descriptions of these samples, not laws",
