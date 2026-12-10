@@ -584,7 +584,10 @@ def test_acquisition_keeps_raw_bytes_and_records_failures(tmp_path: Path) -> Non
     assert r1["failed_days"][0]["reason"] == "HTTP 429"
     assert r1["dataset"]["rows"] == 120
     assert r2["day_status"]["cached"] == 2
-    raw = next((tmp_path / "raw" / "dukascopy" / "XAUUSD").rglob("*.bi5"))
+    # Tamper with the day that is re-acquired below. Two days were fetched, and
+    # rglob order depends on the filesystem, so the file is named, not picked.
+    raw = tmp_path / "raw" / "dukascopy" / "XAUUSD" / "2024" / "01" / "05.bi5"
+    assert raw.exists()
     assert raw.with_suffix(".sha256").exists()
     bars = ds.load(r1["dataset"]["dataset_id"], r1["dataset"]["version"], allow_rejected=True)
     assert bars.meta["raw_manifest_hash"] == r1["raw_manifest_hash"]
