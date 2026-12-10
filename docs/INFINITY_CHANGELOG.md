@@ -2,6 +2,23 @@
 
 The repository-wide changelog is `CHANGELOG.md`. This file lists Infinity changes only.
 
+## Infinity M13 — 2026-12-10 (CP-025)
+
+- **Compute layer** (`ai/compute`):
+  - isolated jobs in child processes (address-space, CPU, file, open-file and wall limits; stripped environment; process-group kill; allowlisted result loader);
+  - a parallel pool with a memory budget and deadlines;
+  - per-principal admission quotas.
+  See `INFINITY_COMPUTE.md`.
+- **Cycles:** `isolation=process` runs a cycle's experiments as isolated parallel jobs (`CycleCompute`, job `infinity.experiment`), giving the same findings as a serial cycle. A failed job is reported, and its question stays open. Each report carries `compute`.
+- **API:**
+  - `POST /infinity/cycles` takes `parallelism` and `isolation`; quota refusals are 429 and unavailable isolation is 503;
+  - Idea Lab approvals are admitted by the same quotas;
+  - new `GET /infinity/compute` (authenticated, `research:read`).
+- **Settings:** six `THANOS_INFINITY_*` compute variables. No migration and no dependency.
+- **Android:** an execution choice and a compute panel in Discovery.
+- **Tests:** `test_infinity_m13.py` (17); 5 new Android tests.
+- **Real data:** BTCUSDT and ETHUSDT H1 before the 2024-07-01 holdout. Serial 25.9 s, parallel 16.0 s, identical results.
+
 ## Infinity M12 — 2026-12-10 (CP-024)
 
 - **Idea & Hypothesis Lab** (`ideas.py`, `ideabuilder.py`): ideas, versions, decisions, interpretation with clarifications, 10 candidate categories, formal hypotheses and research proposals. Approval starts one `infinity.cycle`. See `INFINITY_IDEA_LAB.md`.

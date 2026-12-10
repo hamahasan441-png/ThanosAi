@@ -56,6 +56,11 @@ private class FakeRepo : InfinityRepository {
         lastCycle = request
         return cycleGate?.await() ?: Started(true, null, "wfx_c", "queued")
     }
+    var computeCalls = 0
+    override suspend fun compute(): ComputeView {
+        computeCalls++
+        return ComputeView(emptyList(), "not supported", true, emptyList(), emptyList(), emptyList(), 4, emptyList(), "")
+    }
     override suspend fun cycles() = emptyList<CycleSummary>()
     override suspend fun questions() = emptyList<QuestionRow>()
     override suspend fun hypotheses(classification: String?) = emptyList<HypothesisRow>()
@@ -139,6 +144,17 @@ class InfinityControllerTest {
         assertTrue(s.message!!.text.contains("accepted by the backend"))
         assertEquals(listOf("regime", "anomaly"), repo.lastCycle!!.kinds)
         assertEquals("wfx_c", s.runs.data!!.single().id) // run list refreshed after acceptance
+    }
+
+    @Test
+    fun anIsolatedParallelCycleSendsItsComputeChoiceAndRefreshesTheQuota() {
+        repo.runsScript += listOf(run("wfx_c", "queued"))
+        c.editCycleForm { it.copy(datasets = listOf("a@1"), isolated = true, parallelism = "4") }
+        c.startCycle()
+        assertEquals(4, repo.lastCycle!!.parallelism)
+        assertEquals("process", repo.lastCycle!!.isolation)
+        assertEquals(1, repo.computeCalls) // usage reloaded after the backend accepted the cycle
+        assertTrue(c.state.value.compute.data!!.isolationAvailable)
     }
 
     @Test

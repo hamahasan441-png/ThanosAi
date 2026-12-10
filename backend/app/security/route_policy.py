@@ -526,6 +526,8 @@ POLICY: dict[tuple[str, str], R] = {
     ("GET", "/infinity/status"): R("authenticated", "research:read", "read", "default", False),
     ("POST", "/infinity/cycles"): R("authenticated", "research:write", "write", "heavy", True),
     ("GET", "/infinity/cycles"): R("authenticated", "research:read", "read", "default", False),
+    # Infinity M13: compute capacity, limits and the caller's own quota usage.
+    ("GET", "/infinity/compute"): R("authenticated", "research:read", "read", "default", False),
     ("GET", "/infinity/questions"): R("authenticated", "research:read", "read", "default", False),
     ("GET", "/infinity/hypotheses"): R("authenticated", "research:read", "read", "default", False),
     ("GET", "/infinity/records/{record_id}"): R(

@@ -1,14 +1,14 @@
 # Phase 14 API security matrix
 
-Updated for THANOS Infinity M12: the twenty `/infinity` routes of M1–M9 are included (M10 and M11 added none), plus the 25 M12 routes: 17 for the Idea Lab (`/infinity/ideas`, `/infinity/proposals`, `/infinity/suggestions`, `/infinity/agents`) and 8 for provider intelligence (`/ai/intelligence`).
+Updated for THANOS Infinity M13: the twenty `/infinity` routes of M1–M9 are included (M10 and M11 added none), plus the 25 M12 routes: 17 for the Idea Lab (`/infinity/ideas`, `/infinity/proposals`, `/infinity/suggestions`, `/infinity/agents`) and 8 for provider intelligence (`/ai/intelligence`), and the M13 route `GET /infinity/compute`.
 
 This file is generated from `backend/app/security/route_policy.py`, the table the server enforces. A test (`test_route_inventory_equals_the_policy_table` in `backend/tests/test_phase14_api.py`) fails when a served route has no entry, or when an entry names no served route. Regenerate this file whenever the table changes.
 
 ## Totals
 
-- **367 policy entries:** 366 served routes under `/api/v1` plus `/docs/oauth2-redirect`.
-  - By auth: 360 `authenticated`, 6 `public`, 1 `bridge`.
-  - By kind: 204 `read`, 29 `compute`, 86 `write`, 48 `admin`.
+- **368 policy entries:** 367 served routes under `/api/v1` plus `/docs/oauth2-redirect`.
+  - By auth: 361 `authenticated`, 6 `public`, 1 `bridge`.
+  - By kind: 205 `read`, 29 `compute`, 86 `write`, 48 `admin`.
 - **Public routes:**
   - `GET /health` and `GET /ready`;
   - `POST /identity/login`, which is rate-limited in the `auth` bucket;
@@ -303,6 +303,7 @@ This file is generated from `backend/app/security/route_policy.py`, the table th
 | GET | `/infinity/status` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | POST | `/infinity/cycles` | authenticated | research:write | write | heavy | yes | Res Adm Own, svc |
 | GET | `/infinity/cycles` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| GET | `/infinity/compute` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | GET | `/infinity/questions` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | GET | `/infinity/hypotheses` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | GET | `/infinity/records/{record_id}` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |

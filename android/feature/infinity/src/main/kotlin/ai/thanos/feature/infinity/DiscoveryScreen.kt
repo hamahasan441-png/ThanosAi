@@ -5,6 +5,7 @@ import ai.thanos.core.design.infinity.CountBars
 import ai.thanos.core.design.infinity.Infinity
 import ai.thanos.core.design.infinity.TerminalPanel
 import ai.thanos.domain.infinity.ClockView
+import ai.thanos.domain.infinity.ComputeView
 import ai.thanos.domain.infinity.CycleSummary
 import ai.thanos.domain.infinity.HypothesisRow
 import ai.thanos.domain.infinity.InfinityController
@@ -45,7 +46,7 @@ fun DiscoveryScreen(state: InfinityState, c: InfinityController, nav: InfinityNa
     var tab by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(tab) {
         when (tab) {
-            0 -> { c.loadIdentity(); c.loadDatasets() }
+            0 -> { c.loadIdentity(); c.loadDatasets(); c.loadCompute() }
             1 -> c.loadCycles()
             2 -> c.loadQuestions()
             else -> c.loadHypotheses()
@@ -150,6 +151,30 @@ private fun androidx.compose.foundation.lazy.LazyListScope.launchItems(state: In
                         modifier = Modifier.weight(1f).testTag("seed"),
                     )
                 }
+                Text("Execution", style = MaterialTheme.typography.titleSmall, color = Infinity.colors.text)
+                val isolation = state.compute.data
+                ChoiceChips(listOf(false, true), { it == form.isolated }, { if (it) "Isolated processes" else "In the worker" }) { iso ->
+                    c.editCycleForm { f -> f.copy(isolated = iso, parallelism = if (iso) f.parallelism else "1") }
+                }
+                if (form.isolated) {
+                    OutlinedTextField(
+                        value = form.parallelism,
+                        onValueChange = { v -> c.editCycleForm { it.copy(parallelism = v.take(2)) } },
+                        label = { Text("Parallel jobs (1–${isolation?.maxParallel ?: 32})") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth().testTag("parallelism"),
+                    )
+                    Muted("Each experiment runs in its own process with CPU, memory and wall-clock limits and no inherited " +
+                        "credentials. Results are merged in question order, so they equal a run in the worker. A failed job is " +
+                        "reported and its question stays open.")
+                    if (isolation != null && !isolation.isolationAvailable) {
+                        Body("This deployment reports isolated processes as unavailable; the backend will refuse this request.",
+                            Infinity.colors.amber)
+                    }
+                } else {
+                    Muted("Experiments run one after another inside the worker call.")
+                }
                 if (state.cycleErrors.isNotEmpty()) {
                     androidx.compose.foundation.layout.Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
                         state.cycleErrors.forEach { Text(it, color = Infinity.colors.red, style = MaterialTheme.typography.bodySmall) }
@@ -163,6 +188,35 @@ private fun androidx.compose.foundation.lazy.LazyListScope.launchItems(state: In
                 Muted("The backend treats an identical request in the same minute as the same cycle and reuses its run.")
             }
         }
+    }
+    sectionItems("compute", state.compute, "Requesting compute limits…", "No compute status",
+        "GET /infinity/compute returned nothing.", { false }, c::loadCompute) { cv ->
+        item("compute") { ComputePanel(cv) }
+    }
+}
+
+@Composable
+private fun ComputePanel(cv: ComputeView) {
+    TerminalPanel(title = "Compute", modifier = Modifier.testTag("compute-panel")) {
+        Muted("Measured by the backend. Quotas are checked when a cycle is submitted; a cycle is charged its CPU upper bound.")
+        Facts(cv.host)
+        Facts(listOf(ai.thanos.domain.infinity.Fact("GPU", cv.gpu)))
+        Facts(cv.isolation)
+        Facts(cv.limits)
+        Text("Your quota", style = MaterialTheme.typography.titleSmall, color = Infinity.colors.text)
+        Facts(cv.quota)
+        if (cv.recent.isNotEmpty()) {
+            Text("Your recent cycles", style = MaterialTheme.typography.titleSmall, color = Infinity.colors.text)
+            cv.recent.forEach { r ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BadgeChip(ai.thanos.domain.infinity.Badge(r.status, ai.thanos.domain.infinity.Tone.Neutral))
+                    Muted("${r.workflowRunId} · ${r.charged}")
+                }
+                Body(r.summary, toneColor(r.tone))
+                r.failures.forEach { Text(it, color = Infinity.colors.red, style = MaterialTheme.typography.bodySmall) }
+            }
+        }
+        if (cv.ledgerNote.isNotBlank()) Muted("Usage counts ${cv.ledgerNote}.")
     }
 }
 

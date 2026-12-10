@@ -1,5 +1,18 @@
 # THANOS Infinity: execution status
 
+## Checkpoint CP-025 (M13: compute universe)
+
+- **Branch.** `claude/infinity-m13-1796901849`, cut from `origin/main` at `6d8c5f1` (M12, merged as PR #36).
+- **Scope.** Isolated jobs, a parallel pool and per-principal quotas (`ai/compute`); discovery cycles with `isolation=process` and `parallelism`; `GET /infinity/compute`; and the Android execution choice and compute panel. See `INFINITY_COMPUTE.md`. Milestones M1–M13 are done; M14–M16 are not started.
+- **Directive.** The text of section 8 was not received. M13 implements the master plan's one-line definition.
+- **Real data.** BTCUSDT and ETHUSDT H1, using only bars before the registered 2024-07-01 holdout. The serial cycle took 25.9 s and the cycle with 4 parallel jobs took 16.0 s, with identical results (73 candidates).
+- **Tests executed.** See `CHECKPOINTS.md` CP-025.
+- **NOT RUN.**
+  - Kernel-level isolation: none exists to test.
+  - A GPU job: none is supported.
+  - The Compose worker (no Docker daemon).
+  - The Android app on a device or emulator; Android lint.
+
 ## Checkpoint CP-024 (M12: Idea Lab, governed council, provider intelligence)
 
 - **Branch.** `claude/infinity-m12-1796887285`, cut from `origin/main` at `439bb1d` (M11, merged as PR #35).

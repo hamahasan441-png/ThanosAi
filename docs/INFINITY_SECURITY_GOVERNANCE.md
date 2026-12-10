@@ -8,7 +8,7 @@ The 11 `/api/v1/infinity` routes are in `backend/app/security/route_policy.py`. 
 
 | Route | Auth | Permission | Kind | Audit |
 | --- | --- | --- | --- | --- |
-| `GET /infinity/status`, `/cycles`, `/questions`, `/hypotheses`, `/records/{id}`, `/search`, `/contradictions`, `/as-of`, `/meta/performance` | authenticated | `research:read` | read | denials |
+| `GET /infinity/status`, `/cycles`, `/questions`, `/hypotheses`, `/records/{id}`, `/search`, `/contradictions`, `/as-of`, `/meta/performance`, `/compute` (M13) | authenticated | `research:read` | read | denials |
 | `POST /infinity/cycles` | authenticated | `research:write` | write, heavy rate class | yes |
 | `POST /infinity/meta/allocation` | authenticated | `research:write` | compute | yes |
 
@@ -20,6 +20,7 @@ The actor that starts a cycle is the authenticated principal. In disabled-auth d
 - **No policy path.** Infinity cannot write to the route policy, RBAC, agent grants, the audit chain or security settings. Meta-research changes only search parameters that are registered as tunable. Validation parameters are protected (`MetaError`).
 - **No provider.** No model is called. A future LLM assistant may propose questions, but calculations, validation and grading stay deterministic code.
 - **Budgets.** A cycle has a wall-clock budget, a question-count budget and a row cap. The worker step timeout is 120 s. A retry repeats no work.
+- **Compute (M13).** Per-principal quotas are checked when a cycle is admitted (429 on refusal), including cycles started from an approved Idea Lab proposal. Isolated jobs run only functions that a `research.*` module registers. Their child processes get no `THANOS_*` variable, key or token, and their results are loaded through an allowlist. This is resource containment, not a sandbox for untrusted code; see `INFINITY_COMPUTE.md`.
 - **Immutability.** Records, lineage, trials and decisions cannot be updated or deleted. A contradiction adds a record and changes neither claim.
 
 ## Self-improvement (section 6)

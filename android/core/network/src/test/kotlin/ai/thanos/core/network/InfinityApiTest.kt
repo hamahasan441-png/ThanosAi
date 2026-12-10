@@ -143,12 +143,15 @@ class InfinityApiTest {
         val defaults = infinityJson.encodeToString(
             CycleRequestBody(listOf("a@1"), maxQuestions = 4, seed = 0, kinds = null, crossSources = emptyList()),
         )
-        assertEquals("""{"datasets":["a@1"],"max_questions":4,"seed":0,"cross_sources":[]}""", defaults)
+        assertEquals(
+            """{"datasets":["a@1"],"max_questions":4,"seed":0,"cross_sources":[],"parallelism":1,"isolation":"none"}""",
+            defaults,
+        )
         val cross = infinityJson.encodeToString(
-            CycleRequestBody(listOf("a@1"), 6, 7, listOf("cross_asset"), listOf("b@2")),
+            CycleRequestBody(listOf("a@1"), 6, 7, listOf("cross_asset"), listOf("b@2"), parallelism = 2, isolation = "process"),
         )
         val keys = infinityJson.parseToJsonElement(cross).jsonObject.keys
-        assertEquals(setOf("datasets", "max_questions", "seed", "kinds", "cross_sources"), keys)
+        assertEquals(setOf("datasets", "max_questions", "seed", "kinds", "cross_sources", "parallelism", "isolation"), keys)
         val verify = infinityJson.encodeToString(VerificationRequestBody("kr_1", VerifyConfigBody(holdoutId = "kr_h")))
         val cfg = infinityJson.parseToJsonElement(verify).jsonObject.getValue("config").jsonObject
         assertEquals(setOf("alpha", "permutations", "cv_folds", "cv_permutations", "window", "seed", "holdout_id"), cfg.keys)
@@ -169,6 +172,27 @@ class InfinityApiTest {
         )
         assertEquals("http_422", apiFailure(unprocessable).code)
         assertTrue(apiFailure(IOException("reset")).offline)
+    }
+
+    @Test
+    fun decodesComputeStatusFromTheBackend() {
+        // compute.json: an unedited M13 response after one isolated cycle with parallelism 2
+        // (synthetic dataset, local test backend).
+        val c = infinityJson.decodeFromString<ComputeDto>(body("compute.json"))
+        assertFalse(c.host.gpu.supported)
+        assertNull(c.host.gpu.detected)
+        assertTrue(c.isolation.available)
+        assertTrue("not a sandbox" in c.isolation.boundary)
+        assertEquals(2, c.pool.maxParallel)
+        assertEquals(1024, c.jobLimits.memoryMb)
+        assertEquals(listOf("infinity.experiment"), c.registeredJobs)
+        assertEquals(70.0, c.usage?.chargedCpuSeconds24h ?: 0.0, 0.0)
+        val run = c.recentCycles.single().compute
+        assertNotNull(run)
+        assertEquals("isolated_processes", run!!.mode)
+        assertEquals(run.jobs, run.succeeded)
+        assertTrue(run.failed.isEmpty())
+        assertFalse(run.incomplete)
     }
 
     @Test

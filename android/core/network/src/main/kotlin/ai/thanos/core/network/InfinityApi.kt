@@ -88,6 +88,9 @@ data class CycleRequestBody(
     val seed: Int,
     val kinds: List<String>?,
     @SerialName("cross_sources") val crossSources: List<String>,
+    /** M13: experiments as isolated child processes; parallelism > 1 needs "process". */
+    val parallelism: Int = 1,
+    val isolation: String = "none",
 )
 
 @Serializable
@@ -681,6 +684,104 @@ data class MetaPerformanceDto(
     val verification: VerificationMetaDto = VerificationMetaDto(),
 )
 
+// ------------------------------------------------------------- compute (M13)
+@Serializable
+data class ComputeGpuDto(
+    val supported: Boolean = false,
+    val detected: Boolean? = null,
+    val note: String = "",
+)
+
+@Serializable
+data class ComputeHostDto(
+    val cpus: Int? = null,
+    @SerialName("memory_mb") val memoryMb: Int? = null,
+    @SerialName("cgroup_memory_limit_mb") val cgroupMemoryLimitMb: Int? = null,
+    @SerialName("cgroup_cpu_quota") val cgroupCpuQuota: Double? = null,
+    val gpu: ComputeGpuDto = ComputeGpuDto(),
+    @SerialName("measured_by") val measuredBy: String = "",
+)
+
+@Serializable
+data class ComputeIsolationDto(val available: Boolean = false, val detail: String = "", val boundary: String = "")
+
+@Serializable
+data class ComputePoolDto(
+    @SerialName("max_parallel") val maxParallel: Int = 0,
+    @SerialName("memory_budget_mb") val memoryBudgetMb: Int = 0,
+    val scope: String = "",
+)
+
+@Serializable
+data class ComputeLimitsDto(
+    @SerialName("cpu_seconds") val cpuSeconds: Double = 0.0,
+    @SerialName("memory_mb") val memoryMb: Int = 0,
+    @SerialName("wall_seconds") val wallSeconds: Double = 0.0,
+    val gpus: Int = 0,
+    @SerialName("max_output_mb") val maxOutputMb: Int = 0,
+    val threads: Int = 0,
+)
+
+@Serializable
+data class ComputeQuotaDto(
+    @SerialName("max_active_runs") val maxActiveRuns: Int = 0,
+    @SerialName("cpu_seconds_per_day") val cpuSecondsPerDay: Double = 0.0,
+)
+
+@Serializable
+data class ComputeUsageDto(
+    @SerialName("active_runs") val activeRuns: Int = 0,
+    @SerialName("charged_cpu_seconds_24h") val chargedCpuSeconds24h: Double = 0.0,
+    @SerialName("runs_24h") val runs24h: Int = 0,
+)
+
+@Serializable
+data class ComputeFailureDto(
+    val question: String = "",
+    val method: String = "",
+    val status: String = "",
+    val error: String = "",
+)
+
+@Serializable
+data class CycleComputeDto(
+    val mode: String = "",
+    val parallelism: Int = 1,
+    val jobs: Int? = null,
+    val succeeded: Int? = null,
+    val failed: List<ComputeFailureDto> = emptyList(),
+    val skipped: Int? = null,
+    @SerialName("cpu_s_reported") val cpuSecondsReported: Double? = null,
+    @SerialName("cpu_s_unreported_jobs") val unreportedJobs: Int? = null,
+    @SerialName("max_rss_mb") val maxRssMb: Double? = null,
+    @SerialName("wall_s") val wallSeconds: Double? = null,
+    val incomplete: Boolean = false,
+)
+
+@Serializable
+data class ComputeRecentDto(
+    @SerialName("workflow_run_id") val workflowRunId: String = "",
+    val status: String = "",
+    @SerialName("created_at") val createdAt: Double = 0.0,
+    @SerialName("charge_cpu_s") val chargeCpuSeconds: Double? = null,
+    val compute: CycleComputeDto? = null,
+)
+
+/** GET /infinity/compute: measured host, isolation, limits, the caller's quota and recent cycles. */
+@Serializable
+data class ComputeDto(
+    val host: ComputeHostDto = ComputeHostDto(),
+    val isolation: ComputeIsolationDto = ComputeIsolationDto(),
+    val pool: ComputePoolDto = ComputePoolDto(),
+    @SerialName("job_limits") val jobLimits: ComputeLimitsDto = ComputeLimitsDto(),
+    @SerialName("cycle_seconds") val cycleSeconds: Double = 0.0,
+    val quota: ComputeQuotaDto = ComputeQuotaDto(),
+    @SerialName("registered_jobs") val registeredJobs: List<String> = emptyList(),
+    val usage: ComputeUsageDto? = null,
+    val ledger: String = "",
+    @SerialName("recent_cycles") val recentCycles: List<ComputeRecentDto> = emptyList(),
+)
+
 // ------------------------------------------------------------------ API
 interface InfinityApi {
     @GET("infinity/status")
@@ -688,6 +789,9 @@ interface InfinityApi {
 
     @POST("infinity/cycles")
     suspend fun startCycle(@Body body: CycleRequestBody): StartedDto
+
+    @GET("infinity/compute")
+    suspend fun compute(): ComputeDto
 
     @GET("infinity/cycles")
     suspend fun cycles(@Query("limit") limit: Int = 20): CycleListDto

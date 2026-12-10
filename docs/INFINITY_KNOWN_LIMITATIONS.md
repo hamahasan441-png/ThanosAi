@@ -27,13 +27,13 @@ Repository-wide issues are kept in `KNOWN_ISSUES.md`. This file lists only what 
 ## Engineering
 
 10. **Questions come from templates.** There is no open grammar of research designs. Since M12 a human idea can become a question through the Idea Lab, and four council roles may consult a model, but no model proposes cycle questions on its own. *(unfinished)*
-11. **Cycles run serially in one worker call.** There is no parallel job universe with per-job CPU or RAM quotas (section 8). *(unfinished)*
+11. ~~Cycles run serially in one worker call.~~ Since M13 (CP-025) a cycle can run its experiments as isolated parallel jobs under per-job limits and per-principal quotas; see the compute section below.
 12. **Contradiction lookup scans payload text.** It needs an indexed subject column, and so a migration, at large scale. *(scale limit)*
 13. **The meta-experiment calibration suite is not served by the API.** Only the tests exercise it. (The M9 adversarial calibration battery is served: `POST /infinity/calibrations`.) *(unfinished)*
 14. **The allocation recommendation is never applied automatically.** *(design: human decision)*
 15. ~~No Android screen for Infinity.~~ Resolved in M11 (CP-023) and extended in M12 (CP-024); see the Android sections below.
 16. **PostgreSQL.** Infinity adds no tables. Since M9 a test writes verification, stage, holdout and reproduction records to real PostgreSQL 16 (`test_verification_and_holdout_records_on_postgresql`). Discovery cycles themselves still ran on SQLite only. *(partly run)*
-17. **Sections 6, 8, 9, 10 and 11 of the directive are not built as Infinity components.** These are controlled self-improvement, the compute universe, the cross-disciplinary adapter and strategy invention. The 22 agents (section 11) were built in M12. See `INFINITY_MASTER_PLAN.md`. *(unfinished)*
+17. **Sections 6, 9 and 10 of the directive are not built as Infinity components.** These are controlled self-improvement, the cross-disciplinary adapter and strategy invention. The 22 agents (section 11) were built in M12, and the compute universe (section 8) in M13 (from its one-line definition; the section text was not received). See `INFINITY_MASTER_PLAN.md`. *(unfinished)*
 18. **The directive itself is incomplete.** Its text ends inside section 12. *(blocked on the user's text)*
 
 ## Android (M11)
@@ -61,3 +61,17 @@ Repository-wide issues are kept in `KNOWN_ISSUES.md`. This file lists only what 
 - **Not run on a device, against a live backend, or with a real provider.** Only JVM and Robolectric tests were executed.
 - **No benchmark or compare screen.** Those routes exist but have no Android view yet. The app shows no score.
 - **Probe and discovery buttons** appear for any signed-in user. The backend enforces `ai:invoke` and returns 403 to observers; the button is not hidden by role.
+
+## Compute (M13)
+
+- **Containment, not a sandbox.** A job runs THANOS's own registered research code in a child process with rlimits and a stripped environment. There is no network namespace, cgroup, seccomp filter or separate user. The socket block only covers Python's `socket` module, and a child can read files the worker's user can read. *(design; kernel isolation not built)*
+- **No GPU.** A request for a GPU is refused with `gpu_unavailable`. GPU detection is not attempted and is reported as unknown. *(unfinished)*
+- **CPU and memory are reported by the child.** A child killed by a limit or a timeout reports nothing; the cycle counts such jobs as `cpu_s_unreported_jobs`. *(design)*
+- **Charges are upper bounds and never refunded.** A cycle that finishes early still uses its whole charge for 24 hours. *(design: a killed child cannot report what it used)*
+- **The ledger is the last 500 cycle executions.** Older executions are not counted toward the 24-hour window, so more than 500 cycles a day would under-count. *(scale limit; no table added)*
+- **One pool per worker process.** Several worker processes each enforce their own limits; nothing schedules jobs across them by free memory or CPU. *(unfinished)*
+- **Host capacity is measured by the API process.** The worker that runs a job may be on another host; the response says so. *(design)*
+- **Only discovery experiments are isolated.** Selection, the multiple-testing family, replication, verification and calibration still run in the worker process. *(unfinished)*
+- **Address-space limits are coarse.** `RLIMIT_AS` counts virtual memory, so libraries that reserve large address ranges can fail below the configured megabytes; the default 1,024 MB was enough for every real-data job (peak RSS 90.6 MB). *(design)*
+- **Parallel equals serial only for seeded methods within their time budgets.** GP is bounded by wall-clock time and may differ under load. *(design)*
+

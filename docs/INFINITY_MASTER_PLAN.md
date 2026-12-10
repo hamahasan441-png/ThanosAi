@@ -114,7 +114,7 @@ flowchart LR
 | M10 | Cross-asset predictors and the regime and anomaly engines as Infinity question kinds | 2 | **done** (CP-022; see "M10" below) |
 | M11 | Android Infinity command center: six sections, finding and verification pages, real API only | 1 + the M11 directive | **done** (CP-023; see "M11" below; nothing run on a device) |
 | M12 | Governed Infinity agents (22 roles) with debate records; extended by the M12 directive with the human Idea & Hypothesis Lab and multi-provider orchestration | 11 + the M12 directive | **done** (CP-024; see "M12" below; no provider live-tested) |
-| M13 | Compute universe: parallel jobs, quotas, isolation | 8 | planned |
+| M13 | Compute universe: parallel jobs, quotas, isolation | 8 | **done** (CP-025; see "M13" below; process containment, not a kernel sandbox; no GPU) |
 | M14 | Cross-disciplinary adapter (physics, control and game-theory models as hypothesis templates) | 9 | planned |
 | M15 | Strategy invention with Strategy DNA, routed through the Phase 11–13 ladders | 10 | planned |
 | M16 | Controlled self-improvement of code: proposals, sandbox, regression gate, human approval | 6 | planned; must not touch security, trading safety or permissions |
@@ -126,6 +126,7 @@ flowchart LR
 - CP-021: M9 was specified by a separate directive ("THANOS INFINITY — M9: Scientific Validation, Adversarial Verification & Evidence Integrity") and built on branch `claude/infinity-m9-1796858330` from `462377e`.
 - CP-023: M11 was specified by a separate directive ("THANOS INFINITY — M11: The Ultimate Android Scientific Research Command Center") and built on branch `claude/infinity-m11-1796882839` from `2c7c548` (M10, PR #34).
 - CP-024: M12 was specified by a separate directive ("THANOS INFINITY — M12: Human-Guided Idea & Hypothesis Lab + Governed Multi-Agent Intelligence + Real Multi-Provider Orchestration") and built on branch `claude/infinity-m12-1796887285` from `439bb1d` (M11, PR #35).
+- CP-025: M13 was started at the user's request ("start m13") after M12 merged (PR #36, `6d8c5f1`). The text of directive section 8 was not received, so M13 implements the one-line definition in this table. Built on branch `claude/infinity-m13-1796901849`.
 - CP-022: M10 was planned from this file at the user's request after M9 merged (PR #33, `3466995`), and built on branch `claude/infinity-m10-1796880103` (draft PR #34).
 
 ## M10 (CP-022)
@@ -188,3 +189,17 @@ It reuses the app's networking, auth, Hilt and navigation, and adds no runtime d
 | G. Android | IMPLEMENTED AND VERIFIED on the JVM; not run on a device | `docs/android/INFINITY_ANDROID.md` |
 | H. Tests | IMPLEMENTED AND VERIFIED | 31 backend tests in three files; 43 new Android tests |
 | I. Docs | done | this file, CP-024 and the files it lists |
+
+## M13 (CP-025)
+
+| Item | Status | Where |
+| --- | --- | --- |
+| Isolated jobs: registered research functions in child processes with address-space, CPU, file and wall limits, a stripped environment, a process-group kill and an allowlisted result loader | IMPLEMENTED AND VERIFIED | `ai/compute/isolation.py`, `child.py`; `INFINITY_COMPUTE.md` |
+| Parallel jobs under a slot and memory budget, with deadlines | IMPLEMENTED AND VERIFIED | `ai/compute/pool.py` |
+| Discovery cycle experiments as isolated parallel jobs; the same findings as a serial cycle; failed jobs reported and their questions left open | IMPLEMENTED AND VERIFIED | `research/infinity/engine.py` (`CycleCompute`), `compute_jobs.py` |
+| Per-principal admission quotas (active cycles, CPU seconds in 24 h), charged at the upper bound when a cycle is admitted | IMPLEMENTED AND VERIFIED | `ai/compute/quota.py`, `InfinityRuntime.admit_cycle`; no migration |
+| `GET /infinity/compute` and the `parallelism` and `isolation` fields of `POST /infinity/cycles` | IMPLEMENTED AND VERIFIED | `backend/app/api/v1/infinity.py`; Phase 14 policy |
+| Android: execution choice and compute panel | IMPLEMENTED AND VERIFIED on the JVM; not run on a device | `docs/android/INFINITY_ANDROID.md` |
+| GPU jobs, kernel-level isolation (namespaces, cgroups, seccomp), a cross-worker scheduler | NOT BUILT | `INFINITY_COMPUTE.md` "Not built"; `INFINITY_KNOWN_LIMITATIONS.md` |
+| Isolated verification and calibration stages | NOT BUILT | they still run in the worker |
+

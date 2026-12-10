@@ -97,11 +97,28 @@ class FakeRepo : InfinityRepository {
         notes = listOf("Backend health is not scientific validity."),
     )
     override suspend fun datasets() = listOf(DatasetOption("btc@1", "BTCUSDT", "H1", 20000), DatasetOption("eth@1", "ETHUSDT", "H1", 20000))
+    var lastCycle: CycleRequest? = null
+    var isolationAvailable = true
     override suspend fun startCycle(request: CycleRequest): Started {
         cycleCalls++
+        lastCycle = request
         cycleGate?.await()
         return Started(true, null, "wr-9", "queued")
     }
+    override suspend fun compute() = ai.thanos.domain.infinity.ComputeView(
+        host = listOf(Fact("CPUs", "4"), Fact("Memory", "16087 MB")),
+        gpu = "Not supported. GPUs are neither detected nor used",
+        isolationAvailable = isolationAvailable,
+        isolation = listOf(Fact("Boundary", "not a sandbox for untrusted code")),
+        limits = listOf(Fact("Parallel jobs (pool)", "4 per worker process")),
+        quota = listOf(Fact("Active cycles", "1 of 4")),
+        maxParallel = 4,
+        recent = listOf(
+            ai.thanos.domain.infinity.ComputeRunView("wfx_9", "completed", "70 CPU s charged",
+                "Incomplete: 1 of 2 jobs succeeded", Tone.Failure, listOf("q1 · sparse_regression: memory_limit (MemoryError)")),
+        ),
+        ledgerNote = "the 500 most recent infinity.cycle executions",
+    )
     override suspend fun cycles() = listOf(CycleSummary("rec-c", "cy-1", "btc@1", 1_700_000_000.0, listOf(Fact("Candidates", "3")),
         emptyList(), listOf("cross_asset"), listOf("xa.ETHUSDT.logret"), emptyList(),
         listOf(ai.thanos.domain.infinity.ClockView("eth@1", 19000, 0, false, true, "no lead", listOf(0 to 0.6, 1 to 0.01))),

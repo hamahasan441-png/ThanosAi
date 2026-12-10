@@ -263,7 +263,7 @@ Infinity M9 (CHECKPOINTS CP-021) adds a verification suite for those candidates:
 - calibration uses 10 seeds per scenario, so its error rates have wide intervals;
 - the Android client (M11, M12) has not run on a device;
 - no provider was live-tested;
-- the compute universe, strategy invention and code self-improvement are not built.
+- strategy invention and code self-improvement are not built; the compute universe (M13, CP-025) isolates and parallelises discovery experiments only, with process limits and no kernel sandbox or GPU.
 
 Infinity M12 (CP-024) adds the Idea & Hypothesis Lab and a governed council (`research/infinity/ideas.py`, `ideabuilder.py`, `agents.py`; `docs/INFINITY_IDEA_LAB.md`):
 - human, AI-suggested and imported ideas with versions and decisions;

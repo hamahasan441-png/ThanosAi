@@ -355,10 +355,14 @@ def decide_proposal(request: Request, proposal_id: str,
     wf = _wf(request)
     with _ideas_guard():
         ensure_workflows(wf.engine)
+        # M13: an approved proposal is admitted under the approver's quota.
+        admission = svc.rt.admit_cycle(wf.engine, actor, f"idea-proposal:{r['record_id']}",
+                                       max_questions=launch["max_questions"])
         ex, _created = wf.engine.start(
             "infinity.cycle",
             {"datasets": launch["datasets"], "max_questions": launch["max_questions"],
-             "seed": launch["seed"], "kinds": kinds, "cross_sources": launch["cross_sources"]},
+             "seed": launch["seed"], "kinds": kinds, "cross_sources": launch["cross_sources"],
+             **admission},
             idempotency_key=f"idea-proposal:{r['record_id']}",
             actor=f"infinity@{actor}",
         )

@@ -29,6 +29,21 @@ class InfinityFormsTest {
     }
 
     @Test
+    fun parallelJobsNeedIsolatedProcesses() {
+        // M13: CycleIn.parallelism 1..32; InfinityRuntime.check_compute refuses parallel in-process runs.
+        val base = CycleForm(datasets = listOf("a@1"))
+        assertTrue(errors(base.copy(parallelism = "2")).any { "needs isolated processes" in it })
+        assertTrue(errors(base.copy(isolated = true, parallelism = "0")).any { "1 to 32" in it })
+        assertTrue(errors(base.copy(isolated = true, parallelism = "x")).any { "1 to 32" in it })
+        val r = validateCycle(base.copy(isolated = true, parallelism = " 3 ")).first!!
+        assertEquals(3, r.parallelism)
+        assertEquals("process", r.isolation)
+        val serial = validateCycle(base).first!!
+        assertEquals(1, serial.parallelism)
+        assertEquals("none", serial.isolation)
+    }
+
+    @Test
     fun verifyRulesMatchVerifyConfigIn() {
         assertNotNull(validateVerify("kr_1", VerifyForm()).first)
         assertTrue(validateVerify("kr_1", VerifyForm(alpha = "0.2")).second.any { "Alpha" in it })
