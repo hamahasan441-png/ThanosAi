@@ -3,12 +3,15 @@ package ai.thanos.app.di
 import ai.thanos.app.BuildConfig
 import ai.thanos.app.KeystoreTokenStore
 import ai.thanos.core.network.RetrofitDiscoveryApiFactory
+import ai.thanos.core.network.RetrofitIdeaLabApiFactory
 import ai.thanos.core.network.RetrofitInfinityApiFactory
 import ai.thanos.core.network.RetrofitSecurityApiFactory
 import ai.thanos.core.network.RetrofitWorkflowApiFactory
 import ai.thanos.data.UnprobedStatusRepository
+import ai.thanos.data.infinity.IdeaLabRemoteRepository
 import ai.thanos.data.infinity.InfinityRemoteRepository
 import ai.thanos.domain.SystemStatusRepository
+import ai.thanos.domain.infinity.IdeaLabRepository
 import ai.thanos.domain.infinity.InfinityRepository
 import dagger.Module
 import dagger.Provides
@@ -41,5 +44,13 @@ object AppModule {
         RetrofitWorkflowApiFactory().create(BuildConfig.API_BASE_URL),
         RetrofitDiscoveryApiFactory().create(BuildConfig.API_BASE_URL),
         RetrofitSecurityApiFactory().create(BuildConfig.API_BASE_URL),
+    )
+
+    /** The Idea Lab and provider intelligence (M12), over the same secure client. */
+    @Provides
+    @Singleton
+    fun provideIdeaLabRepository(): IdeaLabRepository = IdeaLabRemoteRepository(
+        RetrofitIdeaLabApiFactory().create(BuildConfig.API_BASE_URL),
+        RetrofitDiscoveryApiFactory().create(BuildConfig.API_BASE_URL),
     )
 }

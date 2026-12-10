@@ -126,3 +126,54 @@ The bottom bar's second slot, formerly the pending "chat" placeholder, now opens
 Not run:
 - instrumented tests on a device or emulator, because none is available here;
 - Android lint, which is not part of CI and was not run.
+
+## M12: Idea Lab and Provider Intelligence (CP-024)
+
+Two sections joined the shell, so the switcher now has eight: **Idea Lab** (`infinity/ideas`) and **Providers** (`infinity/providers`). They use the same secure client, Hilt and nested graph. A second graph-scoped ViewModel, `IdeaLabViewModel`, hosts the JVM-tested `IdeaLabController`. No dependency was added.
+
+| Screen | Route | Backend data |
+| --- | --- | --- |
+| My ideas (origin and status filters) | `infinity/ideas`, tab 1 | `GET /infinity/ideas?origin=&status=` |
+| New idea / Edit (new version) | `infinity/ideas`, tab 2; inline on the idea page | `POST /infinity/ideas`, `POST /infinity/ideas/{id}/versions` (only changed fields, against the loaded version) |
+| AI suggestions | `infinity/ideas`, tab 3 | `POST /infinity/suggestions`, `GET /infinity/ideas?origin=ai_suggested` |
+| Research proposals | `infinity/ideas`, tab 4 | `GET /infinity/proposals` |
+| Agent council (22 roles, allowed and forbidden operations, Phase 14 policy version) | `infinity/ideas`, tab 5 | `GET /infinity/agents` |
+| Hypothesis Studio: Idea, Studio, Council, History | `infinity/idea/{ideaId}` | `GET /infinity/ideas/{id}`, `POST …/decisions`, `…/interpretations`, `…/hypotheses`, `…/hypotheses/{cid}/formalize`, `…/proposals`, `…/reviews`; `GET /discovery/datasets` |
+| Debate room | `infinity/idea/{ideaId}/review/{sessionId}` | `GET /infinity/ideas/{id}/reviews/{sid}` (polled while visible; backoff on errors; stops when every role reported, the run ended or access was refused) |
+| Research proposal | `infinity/proposal/{proposalId}` | `GET /infinity/proposals/{id}`, `POST /infinity/proposals/{id}/decision` |
+| Provider Intelligence | `infinity/providers` | `GET /ai/intelligence/providers`, `POST /ai/intelligence/route`, `…/discovery`, `…/probes` |
+
+Rules the screens follow:
+- **Nothing is claimed before the backend confirms it.** Saving, deciding, formalizing, proposing, approving and probing show a busy state, then the backend's answer. A second tap while a request is open sends nothing.
+- **Confirmations.**
+  - Approving a proposal needs a confirmation dialog ("Approve and start"); the request carries the proposal hash.
+  - Rejecting or archiving an idea needs a confirmation.
+  - A probe needs a confirmation, because the provider may bill it.
+- **Clarifications.** The Studio shows the lab's open questions and refuses to formalize until each is answered: "nothing is assumed for you". Candidates that the engines cannot test say why.
+- **Colours.**
+  - No Idea Lab view uses emerald, because nothing here is verified evidence.
+  - Amber marks uncertainty: AI-suggested origin, awaiting approval, configured but not live-tested.
+  - Red marks failure.
+- **No fake indicators.**
+  - "Configured, not live-tested" is explicitly not an online indicator.
+  - A probe made through a test double is labelled MOCKED.
+  - A price is shown only with its source and date; otherwise "unknown (no sourced price)".
+  - A proposal's provider cost is "unknown" unless sourced.
+  - There is no benchmark score or ranking screen. The backend never ranks from one run, and no real run exists.
+- **Accessibility.** Buttons and chips have 48 dp targets (tested), headings are marked, errors are live regions, and the provider switch has a content description.
+
+### Tests (executed for CP-024)
+
+`gradle --rerun-tasks :domain:test :core:network:test :data:test :feature:infinity:testDebugUnitTest :app:assembleDebug` gave `BUILD SUCCESSFUL in 1m 5s` and produced `app-debug.apk`.
+
+| Module | Tests (all) | New in M12 | Failures |
+| --- | --- | --- | --- |
+| `:domain` | 32 | `IdeaLabControllerTest` 11, `IdeaLabFormsTest` 5 | 0 |
+| `:core:network` | 70 | `IdeaLabApiTest` 9 (19 unedited backend responses) | 0 |
+| `:data` | 12 | `IdeaLabMappingTest` 6 | 0 |
+| `:feature:infinity` | 27 | `IdeaLabScreensTest` 12 | 0 |
+
+Not run:
+- instrumented tests or any run on a device or emulator, because none is available;
+- Android lint;
+- the app against a live backend or a real provider.

@@ -309,7 +309,11 @@ def test_m10_adds_no_route_and_keeps_the_cycle_policy(tmp_path):
 
     from app.security.route_policy import POLICY
 
-    assert len(POLICY) == 342
+    # M10 added no route; M12's Idea Lab and provider routes came later.
+    m12 = [k for k in POLICY if k[1].startswith(("/infinity/ideas", "/infinity/proposals",
+                                                "/infinity/suggestions", "/infinity/agents",
+                                                "/ai/intelligence"))]
+    assert len(POLICY) - len(m12) == 342
     pol = POLICY[("POST", "/infinity/cycles")]
     assert (pol.auth, pol.permission, pol.mutation) == ("authenticated", "research:write",
                                                         "write")

@@ -1,0 +1,19 @@
+{
+ "controls": {
+  "cancel": "/api/v1/workflow-runs/wfx_adc8079e07a54f8499650e48/cancel",
+  "pause": "/api/v1/workflow-runs/wfx_adc8079e07a54f8499650e48/pause",
+  "resume": "/api/v1/workflow-runs/wfx_adc8079e07a54f8499650e48/resume"
+ },
+ "created": true,
+ "idea_version": 2,
+ "participants": [
+  {
+   "configured": true,
+   "model": "claude-test",
+   "provider": "anthropic"
+  }
+ ],
+ "session_id": "cs_94cdb63542da435d7fbd",
+ "status": "queued",
+ "workflow_run_id": "wfx_adc8079e07a54f8499650e48"
+}

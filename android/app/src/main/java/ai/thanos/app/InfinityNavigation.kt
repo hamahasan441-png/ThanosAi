@@ -1,12 +1,20 @@
 package ai.thanos.app
 
 import ai.thanos.core.design.infinity.InfinityTheme
+import ai.thanos.domain.infinity.IdentityView
 import ai.thanos.domain.infinity.InfinityController
+import ai.thanos.domain.infinity.Section
 import ai.thanos.domain.infinity.Target
 import ai.thanos.feature.infinity.ActivityScreen
 import ai.thanos.feature.infinity.DiscoveryScreen
 import ai.thanos.feature.infinity.EvidenceScreen
+import ai.thanos.feature.infinity.DebateScreen
 import ai.thanos.feature.infinity.FindingScreen
+import ai.thanos.feature.infinity.IdeaLabNav
+import ai.thanos.feature.infinity.IdeaScreen
+import ai.thanos.feature.infinity.IdeasScreen
+import ai.thanos.feature.infinity.ProposalScreen
+import ai.thanos.feature.infinity.ProvidersScreen
 import ai.thanos.feature.infinity.GraphScreen
 import ai.thanos.feature.infinity.InfinityNav
 import ai.thanos.feature.infinity.InfinitySection
@@ -32,6 +40,9 @@ import android.net.Uri
 const val InfinityGraphRoute = "infinity"
 private const val FindingRoute = "infinity/finding/{recordId}"
 private const val VerificationRoute = "infinity/verification/{runId}"
+private const val IdeaRoute = "infinity/idea/{ideaId}"
+private const val DebateRoute = "infinity/idea/{ideaId}/review/{sessionId}"
+private const val ProposalRoute = "infinity/proposal/{proposalId}"
 
 /** One ViewModel for the whole nested graph: scoped to the graph's back-stack entry. */
 @Composable
@@ -75,6 +86,30 @@ private fun infinityNav(nav: NavController, controller: InfinityController) = In
 private fun WhileVisible(vararg key: Any?, block: suspend () -> Unit) {
     val owner = LocalLifecycleOwner.current
     LaunchedEffect(owner, *key) { owner.repeatOnLifecycle(Lifecycle.State.STARTED) { block() } }
+}
+
+/** The Idea Lab ViewModel, scoped to the same graph entry; identity comes from the Infinity controller. */
+@Composable
+private fun IdeaLabPage(
+    nav: NavController,
+    entry: NavBackStackEntry,
+    content: @Composable (IdeaLabViewModel, Section<IdentityView>, IdeaLabNav) -> Unit,
+) {
+    val parent = remember(entry) { nav.getBackStackEntry(InfinityGraphRoute) }
+    val lab: IdeaLabViewModel = hiltViewModel(parent)
+    val vm = infinityViewModel(nav, entry)
+    val base = remember(nav, vm) { infinityNav(nav, vm.controller) }
+    val labNav = remember(base) {
+        IdeaLabNav(
+            base = base,
+            onIdea = { nav.navigate("infinity/idea/${Uri.encode(it)}") },
+            onProposal = { nav.navigate("infinity/proposal/${Uri.encode(it)}") },
+            onSession = { i, s -> nav.navigate("infinity/idea/${Uri.encode(i)}/review/${Uri.encode(s)}") },
+        )
+    }
+    val infinity by vm.controller.state.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { vm.controller.loadIdentity() }
+    InfinityTheme { content(lab, infinity.identity, labNav) }
 }
 
 @Composable
@@ -122,6 +157,41 @@ fun NavGraphBuilder.infinityGraph(nav: NavController) {
                 // Restart the watcher after each action message: a resumed run is active again.
                 WhileVisible(state.message?.id) { vm.controller.watchRuns() }
                 ActivityScreen(state, vm.controller, n)
+            }
+        }
+        composable(InfinitySection.Ideas.route) { e ->
+            IdeaLabPage(nav, e) { lab, identity, n ->
+                val state by lab.controller.state.collectAsStateWithLifecycle()
+                IdeasScreen(state, identity, lab.controller, n)
+            }
+        }
+        composable(InfinitySection.Providers.route) { e ->
+            IdeaLabPage(nav, e) { lab, identity, n ->
+                val state by lab.controller.state.collectAsStateWithLifecycle()
+                ProvidersScreen(state, identity, lab.controller, n.base)
+            }
+        }
+        composable(IdeaRoute) { e ->
+            val ideaId = e.arguments?.getString("ideaId").orEmpty()
+            IdeaLabPage(nav, e) { lab, identity, n ->
+                val state by lab.controller.state.collectAsStateWithLifecycle()
+                IdeaScreen(ideaId, state, identity, lab.controller, n)
+            }
+        }
+        composable(DebateRoute) { e ->
+            val ideaId = e.arguments?.getString("ideaId").orEmpty()
+            val sessionId = e.arguments?.getString("sessionId").orEmpty()
+            IdeaLabPage(nav, e) { lab, identity, n ->
+                val state by lab.controller.state.collectAsStateWithLifecycle()
+                WhileVisible(sessionId, state.message?.id) { lab.controller.watchSession(ideaId, sessionId) }
+                DebateScreen(ideaId, sessionId, state, identity, lab.controller, n)
+            }
+        }
+        composable(ProposalRoute) { e ->
+            val proposalId = e.arguments?.getString("proposalId").orEmpty()
+            IdeaLabPage(nav, e) { lab, identity, n ->
+                val state by lab.controller.state.collectAsStateWithLifecycle()
+                ProposalScreen(proposalId, state, identity, lab.controller, n)
             }
         }
         composable(FindingRoute) { e ->

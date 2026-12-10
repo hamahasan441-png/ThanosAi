@@ -74,6 +74,8 @@ def _govern(application: FastAPI, security: object) -> None:
     state = application.state
     if agents is not None:
         state.agents.governor = agents
+        if state.infinity is not None:
+            state.infinity.governor = agents
         if state.workflows is not None:
             agents.register_tasks(state.workflows.registry)
             state.workflows.engine.governor = agents

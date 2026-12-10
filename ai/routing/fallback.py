@@ -11,10 +11,14 @@ from ai.core.contracts import AIRequest, AIResponse, ContractError
 
 
 class ProviderCallError(ContractError):
-    def __init__(self, message: str, *, retryable: bool, kind: str) -> None:
+    def __init__(
+        self, message: str, *, retryable: bool, kind: str, retry_after: float | None = None
+    ) -> None:
         super().__init__(message)
         self.retryable = retryable
         self.kind = kind
+        # Seconds the provider asked us to wait (HTTP Retry-After), when it said.
+        self.retry_after = retry_after
 
 
 @dataclass(frozen=True)

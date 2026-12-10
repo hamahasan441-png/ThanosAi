@@ -113,7 +113,7 @@ flowchart LR
 | M9 | Scientific validation, adversarial verification and evidence integrity: sign, sensitivity, leakage, purged CV, holdout protocol, calibration, reliability, evidence packages, reproduction | 12 + the M9 directive | **done** (CP-021; see "M9" below) |
 | M10 | Cross-asset predictors and the regime and anomaly engines as Infinity question kinds | 2 | **done** (CP-022; see "M10" below) |
 | M11 | Android Infinity command center: six sections, finding and verification pages, real API only | 1 + the M11 directive | **done** (CP-023; see "M11" below; nothing run on a device) |
-| M12 | Governed Infinity agents (22 roles) with debate records | 11 | planned |
+| M12 | Governed Infinity agents (22 roles) with debate records; extended by the M12 directive with the human Idea & Hypothesis Lab and multi-provider orchestration | 11 + the M12 directive | **done** (CP-024; see "M12" below; no provider live-tested) |
 | M13 | Compute universe: parallel jobs, quotas, isolation | 8 | planned |
 | M14 | Cross-disciplinary adapter (physics, control and game-theory models as hypothesis templates) | 9 | planned |
 | M15 | Strategy invention with Strategy DNA, routed through the Phase 11–13 ladders | 10 | planned |
@@ -125,6 +125,7 @@ flowchart LR
 - CP-020: M1–M8 were built on branch `ccr-f4dff11e-himdw7`, opened as draft PR #31 together with Phase 14. Phase 14 merged first as PR #31 (`d8a7705`), so M1–M8 were re-sent as PR #32 and merged as `462377e`.
 - CP-021: M9 was specified by a separate directive ("THANOS INFINITY — M9: Scientific Validation, Adversarial Verification & Evidence Integrity") and built on branch `claude/infinity-m9-1796858330` from `462377e`.
 - CP-023: M11 was specified by a separate directive ("THANOS INFINITY — M11: The Ultimate Android Scientific Research Command Center") and built on branch `claude/infinity-m11-1796882839` from `2c7c548` (M10, PR #34).
+- CP-024: M12 was specified by a separate directive ("THANOS INFINITY — M12: Human-Guided Idea & Hypothesis Lab + Governed Multi-Agent Intelligence + Real Multi-Provider Orchestration") and built on branch `claude/infinity-m12-1796887285` from `439bb1d` (M11, PR #35).
 - CP-022: M10 was planned from this file at the user's request after M9 merged (PR #33, `3466995`), and built on branch `claude/infinity-m10-1796880103` (draft PR #34).
 
 ## M10 (CP-022)
@@ -172,3 +173,18 @@ It reuses the app's networking, auth, Hilt and navigation, and adds no runtime d
 1. the verification `controls` links pointed to a path no router serves;
 2. regime-conditional relations of different levels shared one hypothesis id, so a "high" finding linked to the "low" hypothesis.
 
+
+## M12 (CP-024)
+
+| Directive part | Status | Where |
+| --- | --- | --- |
+| A. Idea Lab: drafts, versions, history, archive; origins kept apart; statuses; Hypothesis Builder with clarification instead of guessing; research proposals needing approval | IMPLEMENTED AND VERIFIED | `research/infinity/ideas.py`, `ideabuilder.py`; `INFINITY_IDEA_LAB.md` |
+| B. 10 candidate categories; adversarial review over 12 dimensions; AI suggestions with origin, sources, reason, confidence label, unknowns and test | IMPLEMENTED AND VERIFIED | `ideabuilder.py`, `agents.py`; three categories are honestly "not testable now" |
+| C. 22 governed roles; a Phase 14 check before every operation; debate records; majority is not proof | IMPLEMENTED AND VERIFIED | `research/infinity/agents.py`, `backend/app/security/agents.py` |
+| D. Providers: native Anthropic and Gemini, OpenAI-compatible extended; verified/declared/unknown metadata; sourced prices; controlled discovery; explained routing; governed executor; six modes; versioned benchmark | IMPLEMENTED AND VERIFIED with mocked transports | `ai/providers`, `ai/routing`, `ai/benchmarks`; `INFINITY_PROVIDER_INTELLIGENCE.md` |
+| D. Live provider tests | BLOCKED: no credential in the environment | every provider is `not_configured` here; nothing live is claimed |
+| E. Workflow chain to `infinity.cycle` and M9; Phase 10 pause, resume, cancel | IMPLEMENTED AND VERIFIED | workflows `infinity.idea_review`, `infinity.provider_benchmark`; approval starts `infinity.cycle` |
+| F. Schema and API | IMPLEMENTED AND VERIFIED | no migration (11 record kinds in the knowledge store); 25 authenticated routes with Phase 14 policies |
+| G. Android | IMPLEMENTED AND VERIFIED on the JVM; not run on a device | `docs/android/INFINITY_ANDROID.md` |
+| H. Tests | IMPLEMENTED AND VERIFIED | 31 backend tests in three files; 43 new Android tests |
+| I. Docs | done | this file, CP-024 and the files it lists |

@@ -1,0 +1,1967 @@
+{
+ "actor": "127.0.0.1",
+ "contributions": [
+  {
+   "agent_id": "infinity.research_director",
+   "agent_version": "1",
+   "concerns": [],
+   "epistemic": "opinion",
+   "executed_by": "deterministic_code",
+   "failed_calls": [],
+   "finished_at": 1796899766.8892803,
+   "governance": [
+    {
+     "decision": "allow",
+     "operation": "infinity.idea.read"
+    },
+    {
+     "decision": "allow",
+     "operation": "infinity.review.write"
+    }
+   ],
+   "idea_id": "id_3dfa5c948e1840469f0c",
+   "identity": "agent:infinity.research_director",
+   "inputs_hash": "5220eb8d842cd61db893bea7ae98095b0be724fea89e0fc4c97d3bede11899fe",
+   "model": null,
+   "output": {
+    "idea_version": 2,
+    "plan": [
+     "research_director",
+     "idea_analyst",
+     "hypothesis_architect",
+     "mathematical_researcher",
+     "statistical_scientist",
+     "data_quality_auditor",
+     "feature_researcher",
+     "market_structure_analyst",
+     "liquidity_researcher",
+     "microstructure_analyst",
+     "regime_researcher",
+     "cross_asset_researcher",
+     "causal_inference_analyst",
+     "adversarial_reviewer",
+     "null_hypothesis_specialist",
+     "literature_analyst",
+     "provider_orchestrator",
+     "replication_reviewer",
+     "contradiction_analyst",
+     "evidence_auditor",
+     "risk_governance_reviewer",
+     "final_research_synthesizer"
+    ]
+   },
+   "position": "info",
+   "provider_calls": 0,
+   "reasons": [
+    "session scope: one idea version, metadata only, no observations"
+   ],
+   "record_id": "kr_15d11dd34c0a4282ac9317e006d26",
+   "retries": 0,
+   "role_id": "research_director",
+   "session_id": "cs_94cdb63542da435d7fbd",
+   "started_at": 1796899766.8790538
+  },
+  {
+   "agent_id": "infinity.idea_analyst",
+   "agent_version": "1",
+   "concerns": [],
+   "epistemic": "opinion",
+   "executed_by": "deterministic_code",
+   "failed_calls": [],
+   "finished_at": 1796899766.9066777,
+   "governance": [
+    {
+     "decision": "allow",
+     "operation": "infinity.idea.read"
+    },
+    {
+     "decision": "allow",
+     "operation": "infinity.review.write"
+    },
+    {
+     "decision": "allow",
+     "operation": "model.call"
+    }
+   ],
+   "idea_id": "id_3dfa5c948e1840469f0c",
+   "identity": "agent:infinity.idea_analyst",
+   "inputs_hash": "9b83283545bd9484634a2438595882287ff6d6ed4d1ec533841d60048d524202",
+   "model": {
+    "agreement": {
+     "disagreement": false,
+     "executed": 1,
+     "note": "agreement between models is opinion, not evidence; only M9 verification can change an evidence level",
+     "parsed": 1,
+     "positions": {
+      "uncertain": [
+       "A"
+      ]
+     },
+     "unanimous": false
+    },
+    "consulted": [
+     {
+      "label": "A",
+      "model": "claude-test",
+      "provider": "anthropic"
+     }
+    ],
+    "error": null,
+    "mode": "independent",
+    "not_consulted": [],
+    "prompt_hash": "a00fe996ccb7c98ece3649c259fab3b0b64239c54a6d6abb4fb7229411f99ceb",
+    "responses": [
+     {
+      "attempts": [
+       {
+        "attempt": 1,
+        "latency_ms": 0.6260099999053637,
+        "model": "claude-test",
+        "outcome": "ok",
+        "provider": "anthropic",
+        "retry_after_s": null,
+        "waited_s": 0.0
+       }
+      ],
+      "content": "{\"position\":\"uncertain\",\"reasons\":[\"mock\"],\"concerns\":[\"n/a\"]}",
+      "cost": "known",
+      "cost_usd": 0.013815,
+      "error_kind": null,
+      "label": "A",
+      "latency_ms": 0.6260099999053637,
+      "model": "claude-test",
+      "parsed": {
+       "position": "uncertain",
+       "reasons": [
+        "mock"
+       ],
+       "summary": "",
+       "tests_that_would_falsify": [],
+       "uncertainties": [],
+       "valid": true
+      },
+      "prompt_hash": "600c8e37973a2a3ab63a7fdfdfbedddd714c3f38af34d04aa68dd6dd17939e74",
+      "provider": "anthropic",
+      "reason": null,
+      "status": "succeeded",
+      "usage": {
+       "input_tokens": 10,
+       "output_tokens": 3,
+       "total_tokens": 13
+      }
+     }
+    ],
+    "rounds": [
+     {
+      "kind": "independent",
+      "responses": [
+       {
+        "attempts": [
+         {
+          "attempt": 1,
+          "latency_ms": 0.6260099999053637,
+          "model": "claude-test",
+          "outcome": "ok",
+          "provider": "anthropic",
+          "retry_after_s": null,
+          "waited_s": 0.0
+         }
+        ],
+        "content": "{\"position\":\"uncertain\",\"reasons\":[\"mock\"],\"concerns\":[\"n/a\"]}",
+        "cost": "known",
+        "cost_usd": 0.013815,
+        "error_kind": null,
+        "label": "A",
+        "latency_ms": 0.6260099999053637,
+        "model": "claude-test",
+        "parsed": {
+         "position": "uncertain",
+         "reasons": [
+          "mock"
+         ],
+         "summary": "",
+         "tests_that_would_falsify": [],
+         "uncertainties": [],
+         "valid": true
+        },
+        "prompt_hash": "600c8e37973a2a3ab63a7fdfdfbedddd714c3f38af34d04aa68dd6dd17939e74",
+        "provider": "anthropic",
+        "reason": null,
+        "status": "succeeded",
+        "usage": {
+         "input_tokens": 10,
+         "output_tokens": 3,
+         "total_tokens": 13
+        }
+       }
+      ],
+      "round": 1
+     }
+    ],
+    "status": "executed",
+    "synthesis": null
+   },
+   "output": {
+    "interpretation": {
+     "clarifications": [],
+     "datasets": [
+      "btc_h1@10eeb6719dd43b12cade"
+     ],
+     "direction": null,
+     "flags": {
+      "causal_language": [],
+      "liquidity_terms": [],
+      "magnitude_terms": [
+       "larger",
+       "large",
+       "absolute",
+       "moves"
+      ],
+      "nonlinear_terms": [],
+      "session_terms": [],
+      "structural_break_terms": [],
+      "vague_terms": []
+     },
+     "horizon": {
+      "bars": 1,
+      "phrase": "next bar"
+     },
+     "magnitude_only": true,
+     "market": "BTCUSDT",
+     "note": "a deterministic reading of the user's words; it adds no facts",
+     "other_instruments": [],
+     "source": "deterministic",
+     "timeframe": "H1",
+     "variables": [
+      "logret",
+      "volume"
+     ]
+    }
+   },
+   "position": "support",
+   "provider_calls": 1,
+   "reasons": [
+    "the idea is specified enough"
+   ],
+   "record_id": "kr_736df809200747c88a7c3502dac87",
+   "retries": 0,
+   "role_id": "idea_analyst",
+   "session_id": "cs_94cdb63542da435d7fbd",
+   "started_at": 1796899766.8918555
+  },
+  {
+   "agent_id": "infinity.hypothesis_architect",
+   "agent_version": "1",
+   "concerns": [],
+   "epistemic": "opinion",
+   "executed_by": "deterministic_code",
+   "failed_calls": [],
+   "finished_at": 1796899766.923243,
+   "governance": [
+    {
+     "decision": "allow",
+     "operation": "infinity.idea.read"
+    },
+    {
+     "decision": "allow",
+     "operation": "infinity.review.write"
+    },
+    {
+     "decision": "allow",
+     "operation": "model.call"
+    }
+   ],
+   "idea_id": "id_3dfa5c948e1840469f0c",
+   "identity": "agent:infinity.hypothesis_architect",
+   "inputs_hash": "5df5aca540fa02fccc0596b745caa3dfe7bf70c5d133dfa752d7c7dad69efe43",
+   "model": {
+    "agreement": {
+     "disagreement": false,
+     "executed": 1,
+     "note": "agreement between models is opinion, not evidence; only M9 verification can change an evidence level",
+     "parsed": 1,
+     "positions": {
+      "uncertain": [
+       "A"
+      ]
+     },
+     "unanimous": false
+    },
+    "consulted": [
+     {
+      "label": "A",
+      "model": "claude-test",
+      "provider": "anthropic"
+     }
+    ],
+    "error": null,
+    "mode": "independent",
+    "not_consulted": [],
+    "prompt_hash": "1b7556541972ccd6ae4e1a0e505d09efdee89304f08fb8bbe199379633a4e3f1",
+    "responses": [
+     {
+      "attempts": [
+       {
+        "attempt": 1,
+        "latency_ms": 0.5622940002467658,
+        "model": "claude-test",
+        "outcome": "ok",
+        "provider": "anthropic",
+        "retry_after_s": null,
+        "waited_s": 0.0
+       }
+      ],
+      "content": "{\"position\":\"uncertain\",\"reasons\":[\"mock\"],\"concerns\":[\"n/a\"]}",
+      "cost": "known",
+      "cost_usd": 0.013821,
+      "error_kind": null,
+      "label": "A",
+      "latency_ms": 0.5622940002467658,
+      "model": "claude-test",
+      "parsed": {
+       "position": "uncertain",
+       "reasons": [
+        "mock"
+       ],
+       "summary": "",
+       "tests_that_would_falsify": [],
+       "uncertainties": [],
+       "valid": true
+      },
+      "prompt_hash": "8acced67b69c9a4114adec542a21d3d5ab8ddeea50c9828c7159c017102bb189",
+      "provider": "anthropic",
+      "reason": null,
+      "status": "succeeded",
+      "usage": {
+       "input_tokens": 10,
+       "output_tokens": 3,
+       "total_tokens": 13
+      }
+     }
+    ],
+    "rounds": [
+     {
+      "kind": "independent",
+      "responses": [
+       {
+        "attempts": [
+         {
+          "attempt": 1,
+          "latency_ms": 0.5622940002467658,
+          "model": "claude-test",
+          "outcome": "ok",
+          "provider": "anthropic",
+          "retry_after_s": null,
+          "waited_s": 0.0
+         }
+        ],
+        "content": "{\"position\":\"uncertain\",\"reasons\":[\"mock\"],\"concerns\":[\"n/a\"]}",
+        "cost": "known",
+        "cost_usd": 0.013821,
+        "error_kind": null,
+        "label": "A",
+        "latency_ms": 0.5622940002467658,
+        "model": "claude-test",
+        "parsed": {
+         "position": "uncertain",
+         "reasons": [
+          "mock"
+         ],
+         "summary": "",
+         "tests_that_would_falsify": [],
+         "uncertainties": [],
+         "valid": true
+        },
+        "prompt_hash": "8acced67b69c9a4114adec542a21d3d5ab8ddeea50c9828c7159c017102bb189",
+        "provider": "anthropic",
+        "reason": null,
+        "status": "succeeded",
+        "usage": {
+         "input_tokens": 10,
+         "output_tokens": 3,
+         "total_tokens": 13
+        }
+       }
+      ],
+      "round": 1
+     }
+    ],
+    "status": "executed",
+    "synthesis": null
+   },
+   "output": {
+    "candidates": [
+     {
+      "alternatives": [
+       "volatility clustering explains the association",
+       "a data artefact (gaps, stale bars, timestamp misalignment)"
+      ],
+      "candidate_key": "28943dc3a5a041e9",
+      "category": "magnitude",
+      "clarifications_needed": [],
+      "data_needed": {
+       "datasets": [
+        "btc_h1@10eeb6719dd43b12cade"
+       ],
+       "market": "BTCUSDT",
+       "other_instruments": [],
+       "timeframe": "H1"
+      },
+      "engine_kind": "information",
+      "evidence_level": {
+       "level": 0,
+       "name": "untested_idea"
+      },
+      "falsifies": "no information above the shift/permutation null, or a sign or effect that reverses out of sample",
+      "not_testable_reason": null,
+      "source_variable": "logret",
+      "statement": "logret at bar t carries information about the size of the next bar's move (not its direction)",
+      "supports": "a permutation p-value below the BH threshold that replicates on another dataset and survives M9",
+      "target": "next_absret",
+      "testable_now": true,
+      "tests": "MI/TE scan against next_absret and next_range",
+      "user_wording": "higher volume at bar t, larger absolute return in the next bar",
+      "why_worth_testing": "follows the user's stated relationship as a magnitude question"
+     },
+     {
+      "alternatives": [
+       "volatility clustering explains the association",
+       "a data artefact (gaps, stale bars, timestamp misalignment)"
+      ],
+      "candidate_key": "05e87a5b66e415e3",
+      "category": "volatility",
+      "clarifications_needed": [],
+      "data_needed": {
+       "datasets": [
+        "btc_h1@10eeb6719dd43b12cade"
+       ],
+       "market": "BTCUSDT",
+       "other_instruments": [],
+       "timeframe": "H1"
+      },
+      "engine_kind": "dynamics",
+      "evidence_level": {
+       "level": 0,
+       "name": "untested_idea"
+      },
+      "falsifies": "no information above the shift/permutation null, or a sign or effect that reverses out of sample",
+      "not_testable_reason": null,
+      "source_variable": "logret",
+      "statement": "the next bar's range depends on logret at bar t beyond its own persistence",
+      "supports": "a permutation p-value below the BH threshold that replicates on another dataset and survives M9",
+      "target": "next_range",
+      "testable_now": true,
+      "tests": "sparse regression on the range dynamics",
+      "user_wording": "higher volume at bar t, larger absolute return in the next bar",
+      "why_worth_testing": "follows the user's stated relationship as a volatility question"
+     },
+     {
+      "alternatives": [
+       "the regime label is itself a function of the target",
+       "volatility clustering explains the association",
+       "a data artefact (gaps, stale bars, timestamp misalignment)"
+      ],
+      "candidate_key": "21996214683757fd",
+      "category": "regime",
+      "clarifications_needed": [],
+      "data_needed": {
+       "datasets": [
+        "btc_h1@10eeb6719dd43b12cade"
+       ],
+       "market": "BTCUSDT",
+       "other_instruments": [],
+       "timeframe": "H1"
+      },
+      "engine_kind": "regime",
+      "evidence_level": {
+       "level": 0,
+       "name": "untested_idea"
+      },
+      "falsifies": "no information above the shift/permutation null, or a sign or effect that reverses out of sample",
+      "not_testable_reason": null,
+      "source_variable": "logret",
+      "statement": "the relation of logret to the next bar differs between volatility regimes",
+      "supports": "a permutation p-value below the BH threshold that replicates on another dataset and survives M9",
+      "target": "next_absret",
+      "testable_now": true,
+      "tests": "M10 regime-conditional information test",
+      "user_wording": "higher volume at bar t, larger absolute return in the next bar",
+      "why_worth_testing": "follows the user's stated relationship as a regime question"
+     }
+    ]
+   },
+   "position": "support",
+   "provider_calls": 1,
+   "reasons": [
+    "3 candidate(s); 3 testable now"
+   ],
+   "record_id": "kr_977cb155eb4c480d8da4a8d3d25e8",
+   "retries": 0,
+   "role_id": "hypothesis_architect",
+   "session_id": "cs_94cdb63542da435d7fbd",
+   "started_at": 1796899766.9097223
+  },
+  {
+   "agent_id": "infinity.mathematical_researcher",
+   "agent_version": "1",
+   "concerns": [],
+   "epistemic": "opinion",
+   "executed_by": "deterministic_code",
+   "failed_calls": [],
+   "finished_at": 1796899766.9353526,
+   "governance": [
+    {
+     "decision": "allow",
+     "operation": "infinity.idea.read"
+    },
+    {
+     "decision": "allow",
+     "operation": "infinity.review.write"
+    }
+   ],
+   "idea_id": "id_3dfa5c948e1840469f0c",
+   "identity": "agent:infinity.mathematical_researcher",
+   "inputs_hash": "16bcb52127377f4c9c3e8bdf300bbdeab11b8da74bcf116990f8038af46efddb",
+   "model": null,
+   "output": {},
+   "position": "info",
+   "provider_calls": 0,
+   "reasons": [
+    "no mathematical expression was given"
+   ],
+   "record_id": "kr_a5e694c87ca949b887db62ace4ea5",
+   "retries": 0,
+   "role_id": "mathematical_researcher",
+   "session_id": "cs_94cdb63542da435d7fbd",
+   "started_at": 1796899766.9260788
+  },
+  {
+   "agent_id": "infinity.statistical_scientist",
+   "agent_version": "1",
+   "concerns": [],
+   "epistemic": "opinion",
+   "executed_by": "deterministic_code",
+   "failed_calls": [],
+   "finished_at": 1796899766.9508865,
+   "governance": [
+    {
+     "decision": "allow",
+     "operation": "infinity.idea.read"
+    },
+    {
+     "decision": "allow",
+     "operation": "infinity.review.write"
+    }
+   ],
+   "idea_id": "id_3dfa5c948e1840469f0c",
+   "identity": "agent:infinity.statistical_scientist",
+   "inputs_hash": "7c072ad25f5632ebd18de9c89e6b5b41102455ad12514718c9194e76f5d6b006",
+   "model": null,
+   "output": {
+    "candidates": 0,
+    "max_rows": 3000
+   },
+   "position": "support",
+   "provider_calls": 0,
+   "reasons": [
+    "tests: permutation/shift null, BH over the cycle, M9 stages"
+   ],
+   "record_id": "kr_da1fd7a7673c48f0bec4c325c2641",
+   "retries": 0,
+   "role_id": "statistical_scientist",
+   "session_id": "cs_94cdb63542da435d7fbd",
+   "started_at": 1796899766.9378653
+  },
+  {
+   "agent_id": "infinity.data_quality_auditor",
+   "agent_version": "1",
+   "concerns": [
+    "synthetic series are calibration material, not market evidence"
+   ],
+   "epistemic": "opinion",
+   "executed_by": "deterministic_code",
+   "failed_calls": [],
+   "finished_at": 1796899766.9658442,
+   "governance": [
+    {
+     "decision": "allow",
+     "operation": "infinity.idea.read"
+    },
+    {
+     "decision": "allow",
+     "operation": "infinity.review.write"
+    }
+   ],
+   "idea_id": "id_3dfa5c948e1840469f0c",
+   "identity": "agent:infinity.data_quality_auditor",
+   "inputs_hash": "6bfa3c101b9062c9aa1c9e44de8a0d83d593e0fa03c8a24433262551fbccc412",
+   "model": null,
+   "output": {
+    "matching": [
+     "btc_h1@10eeb6719dd43b12cade"
+    ]
+   },
+   "position": "support",
+   "provider_calls": 0,
+   "reasons": [
+    "1 matching dataset(s)"
+   ],
+   "record_id": "kr_baa39dccbdf34656a45819cc57381",
+   "retries": 0,
+   "role_id": "data_quality_auditor",
+   "session_id": "cs_94cdb63542da435d7fbd",
+   "started_at": 1796899766.9541988
+  },
+  {
+   "agent_id": "infinity.feature_researcher",
+   "agent_version": "1",
+   "concerns": [],
+   "epistemic": "opinion",
+   "executed_by": "deterministic_code",
+   "failed_calls": [],
+   "finished_at": 1796899766.981436,
+   "governance": [
+    {
+     "decision": "allow",
+     "operation": "infinity.idea.read"
+    },
+    {
+     "decision": "allow",
+     "operation": "infinity.review.write"
+    }
+   ],
+   "idea_id": "id_3dfa5c948e1840469f0c",
+   "identity": "agent:infinity.feature_researcher",
+   "inputs_hash": "6e6083cfd718d4460fa8010c65623171ab48c8880d35b7f6ba96764741663caf",
+   "model": null,
+   "output": {
+    "variables": [
+     "logret",
+     "volume"
+    ]
+   },
+   "position": "support",
+   "provider_calls": 0,
+   "reasons": [
+    "maps to ['logret', 'volume']"
+   ],
+   "record_id": "kr_d6773b73b5d2401a886b485dbeb1f",
+   "retries": 0,
+   "role_id": "feature_researcher",
+   "session_id": "cs_94cdb63542da435d7fbd",
+   "started_at": 1796899766.9693856
+  },
+  {
+   "agent_id": "infinity.market_structure_analyst",
+   "agent_version": "1",
+   "concerns": [],
+   "epistemic": "opinion",
+   "executed_by": "deterministic_code",
+   "failed_calls": [],
+   "finished_at": 1796899766.997951,
+   "governance": [
+    {
+     "decision": "allow",
+     "operation": "infinity.idea.read"
+    },
+    {
+     "decision": "allow",
+     "operation": "infinity.review.write"
+    }
+   ],
+   "idea_id": "id_3dfa5c948e1840469f0c",
+   "identity": "agent:infinity.market_structure_analyst",
+   "inputs_hash": "3253cd0aa85abe74ee7d9aa555145f4ac3f531f6773b72d74a16963a06c2b097",
+   "model": null,
+   "output": {},
+   "position": "info",
+   "provider_calls": 0,
+   "reasons": [
+    "no session or calendar claim"
+   ],
+   "record_id": "kr_5e817829e4fb4ebdaaa3409821819",
+   "retries": 0,
+   "role_id": "market_structure_analyst",
+   "session_id": "cs_94cdb63542da435d7fbd",
+   "started_at": 1796899766.9851077
+  },
+  {
+   "agent_id": "infinity.liquidity_researcher",
+   "agent_version": "1",
+   "concerns": [],
+   "epistemic": "opinion",
+   "executed_by": "deterministic_code",
+   "failed_calls": [],
+   "finished_at": 1796899767.0145056,
+   "governance": [
+    {
+     "decision": "allow",
+     "operation": "infinity.idea.read"
+    },
+    {
+     "decision": "allow",
+     "operation": "infinity.review.write"
+    }
+   ],
+   "idea_id": "id_3dfa5c948e1840469f0c",
+   "identity": "agent:infinity.liquidity_researcher",
+   "inputs_hash": "3853a1f32cb53d448f6141534aaacefa9c9e674ed6f30531da04a0c847c81ba6",
+   "model": null,
+   "output": {},
+   "position": "info",
+   "provider_calls": 0,
+   "reasons": [
+    "no liquidity claim"
+   ],
+   "record_id": "kr_dc5d6daf1ed64597ac35085f87d0c",
+   "retries": 0,
+   "role_id": "liquidity_researcher",
+   "session_id": "cs_94cdb63542da435d7fbd",
+   "started_at": 1796899767.0015137
+  },
+  {
+   "agent_id": "infinity.microstructure_analyst",
+   "agent_version": "1",
+   "concerns": [],
+   "epistemic": "opinion",
+   "executed_by": "deterministic_code",
+   "failed_calls": [],
+   "finished_at": 1796899767.0291834,
+   "governance": [
+    {
+     "decision": "allow",
+     "operation": "infinity.idea.read"
+    },
+    {
+     "decision": "allow",
+     "operation": "infinity.review.write"
+    }
+   ],
+   "idea_id": "id_3dfa5c948e1840469f0c",
+   "identity": "agent:infinity.microstructure_analyst",
+   "inputs_hash": "9eeac60b0eed4827cd0804d5dc72ead7fc730bc719a426019e8f9e35168de9b4",
+   "model": null,
+   "output": {},
+   "position": "info",
+   "provider_calls": 0,
+   "reasons": [
+    "timeframe is not microstructure dominated"
+   ],
+   "record_id": "kr_4dfcc2ac389549e9b58e8105b550b",
+   "retries": 0,
+   "role_id": "microstructure_analyst",
+   "session_id": "cs_94cdb63542da435d7fbd",
+   "started_at": 1796899767.0176141
+  },
+  {
+   "agent_id": "infinity.regime_researcher",
+   "agent_version": "1",
+   "concerns": [
+    "include the M10 regime question kind or report regime-conditional results"
+   ],
+   "epistemic": "opinion",
+   "executed_by": "deterministic_code",
+   "failed_calls": [],
+   "finished_at": 1796899767.043167,
+   "governance": [
+    {
+     "decision": "allow",
+     "operation": "infinity.idea.read"
+    },
+    {
+     "decision": "allow",
+     "operation": "infinity.review.write"
+    }
+   ],
+   "idea_id": "id_3dfa5c948e1840469f0c",
+   "identity": "agent:infinity.regime_researcher",
+   "inputs_hash": "25dd8aa3be372581f8bd072a7acd3788d4ecf5b8de335551e63a9c6cb11523a7",
+   "model": null,
+   "output": {},
+   "position": "uncertain",
+   "provider_calls": 0,
+   "reasons": [
+    "any relation may hold in one volatility regime only"
+   ],
+   "record_id": "kr_db7b9f8ffc904acd91a27b87458cc",
+   "retries": 0,
+   "role_id": "regime_researcher",
+   "session_id": "cs_94cdb63542da435d7fbd",
+   "started_at": 1796899767.0323617
+  },
+  {
+   "agent_id": "infinity.cross_asset_researcher",
+   "agent_version": "1",
+   "concerns": [],
+   "epistemic": "opinion",
+   "executed_by": "deterministic_code",
+   "failed_calls": [],
+   "finished_at": 1796899767.0586648,
+   "governance": [
+    {
+     "decision": "allow",
+     "operation": "infinity.idea.read"
+    },
+    {
+     "decision": "allow",
+     "operation": "infinity.review.write"
+    }
+   ],
+   "idea_id": "id_3dfa5c948e1840469f0c",
+   "identity": "agent:infinity.cross_asset_researcher",
+   "inputs_hash": "4e613b1b78171595673ba6988a37b535c1308692adaa3a2263197f98df1a0942",
+   "model": null,
+   "output": {},
+   "position": "info",
+   "provider_calls": 0,
+   "reasons": [
+    "no other instrument is named"
+   ],
+   "record_id": "kr_148683bb8ff44b5c938ad6337e65a",
+   "retries": 0,
+   "role_id": "cross_asset_researcher",
+   "session_id": "cs_94cdb63542da435d7fbd",
+   "started_at": 1796899767.046033
+  },
+  {
+   "agent_id": "infinity.causal_inference_analyst",
+   "agent_version": "1",
+   "concerns": [],
+   "epistemic": "opinion",
+   "executed_by": "deterministic_code",
+   "failed_calls": [],
+   "finished_at": 1796899767.0737648,
+   "governance": [
+    {
+     "decision": "allow",
+     "operation": "infinity.idea.read"
+    },
+    {
+     "decision": "allow",
+     "operation": "infinity.review.write"
+    }
+   ],
+   "idea_id": "id_3dfa5c948e1840469f0c",
+   "identity": "agent:infinity.causal_inference_analyst",
+   "inputs_hash": "484bfa213fa483b3816aec504ecd5badbf2df1c1406ffe47b0e5044f2ad39b25",
+   "model": null,
+   "output": {},
+   "position": "support",
+   "provider_calls": 0,
+   "reasons": [
+    "predictive wording; no causal claim"
+   ],
+   "record_id": "kr_8abfd0b515564d7d9dd1993153b4c",
+   "retries": 0,
+   "role_id": "causal_inference_analyst",
+   "session_id": "cs_94cdb63542da435d7fbd",
+   "started_at": 1796899767.063228
+  },
+  {
+   "agent_id": "infinity.adversarial_reviewer",
+   "agent_version": "1",
+   "concerns": [
+    "statistical_validity: no candidate to test",
+    "alternative_explanations: no alternative explanation listed by the user"
+   ],
+   "epistemic": "opinion",
+   "executed_by": "deterministic_code",
+   "failed_calls": [],
+   "finished_at": 1796899767.0923982,
+   "governance": [
+    {
+     "decision": "allow",
+     "operation": "infinity.idea.read"
+    },
+    {
+     "decision": "allow",
+     "operation": "infinity.review.write"
+    },
+    {
+     "decision": "allow",
+     "operation": "model.call"
+    }
+   ],
+   "idea_id": "id_3dfa5c948e1840469f0c",
+   "identity": "agent:infinity.adversarial_reviewer",
+   "inputs_hash": "23d622090e0777a019cbdee975cf0677a97344b306fa9860d61ed86906ca3556",
+   "model": {
+    "agreement": {
+     "disagreement": false,
+     "executed": 1,
+     "note": "agreement between models is opinion, not evidence; only M9 verification can change an evidence level",
+     "parsed": 1,
+     "positions": {
+      "uncertain": [
+       "A"
+      ]
+     },
+     "unanimous": false
+    },
+    "consulted": [
+     {
+      "label": "A",
+      "model": "claude-test",
+      "provider": "anthropic"
+     }
+    ],
+    "error": null,
+    "mode": "independent",
+    "not_consulted": [],
+    "prompt_hash": "2321802e8b5cfaf6ba97b70c25059bea0fc8513f5e0e6ac8aa38fe44756988f3",
+    "responses": [
+     {
+      "attempts": [
+       {
+        "attempt": 1,
+        "latency_ms": 0.5191549998926348,
+        "model": "claude-test",
+        "outcome": "ok",
+        "provider": "anthropic",
+        "retry_after_s": null,
+        "waited_s": 0.0
+       }
+      ],
+      "content": "{\"position\":\"uncertain\",\"reasons\":[\"mock\"],\"concerns\":[\"n/a\"]}",
+      "cost": "known",
+      "cost_usd": 0.014151,
+      "error_kind": null,
+      "label": "A",
+      "latency_ms": 0.5191549998926348,
+      "model": "claude-test",
+      "parsed": {
+       "position": "uncertain",
+       "reasons": [
+        "mock"
+       ],
+       "summary": "",
+       "tests_that_would_falsify": [],
+       "uncertainties": [],
+       "valid": true
+      },
+      "prompt_hash": "174b8308c604ca697b799bacdac128cd1972d54566178d33595c6b5c3f3372e2",
+      "provider": "anthropic",
+      "reason": null,
+      "status": "succeeded",
+      "usage": {
+       "input_tokens": 10,
+       "output_tokens": 3,
+       "total_tokens": 13
+      }
+     }
+    ],
+    "rounds": [
+     {
+      "kind": "independent",
+      "responses": [
+       {
+        "attempts": [
+         {
+          "attempt": 1,
+          "latency_ms": 0.5191549998926348,
+          "model": "claude-test",
+          "outcome": "ok",
+          "provider": "anthropic",
+          "retry_after_s": null,
+          "waited_s": 0.0
+         }
+        ],
+        "content": "{\"position\":\"uncertain\",\"reasons\":[\"mock\"],\"concerns\":[\"n/a\"]}",
+        "cost": "known",
+        "cost_usd": 0.014151,
+        "error_kind": null,
+        "label": "A",
+        "latency_ms": 0.5191549998926348,
+        "model": "claude-test",
+        "parsed": {
+         "position": "uncertain",
+         "reasons": [
+          "mock"
+         ],
+         "summary": "",
+         "tests_that_would_falsify": [],
+         "uncertainties": [],
+         "valid": true
+        },
+        "prompt_hash": "174b8308c604ca697b799bacdac128cd1972d54566178d33595c6b5c3f3372e2",
+        "provider": "anthropic",
+        "reason": null,
+        "status": "succeeded",
+        "usage": {
+         "input_tokens": 10,
+         "output_tokens": 3,
+         "total_tokens": 13
+        }
+       }
+      ],
+      "round": 1
+     }
+    ],
+    "status": "executed",
+    "synthesis": null
+   },
+   "output": {
+    "dimensions": {
+     "alternative_explanations": {
+      "note": "no alternative explanation listed by the user",
+      "status": "concern"
+     },
+     "causality": {
+      "note": "predictive only",
+      "status": "ok"
+     },
+     "cross_asset_confounding": {
+      "note": "single market",
+      "status": "ok"
+     },
+     "data_quality": {
+      "note": "matching dataset stored",
+      "status": "ok"
+     },
+     "economic_relevance": {
+      "note": "unknown: no cost model is applied before verification",
+      "status": "unknown"
+     },
+     "leakage": {
+      "note": "inputs known at the close of bar t",
+      "status": "ok"
+     },
+     "mathematical_consistency": {
+      "note": "no expression",
+      "status": "unknown"
+     },
+     "microstructure": {
+      "note": "timeframe H1",
+      "status": "ok"
+     },
+     "multiple_testing": {
+      "note": "0 candidates in one family",
+      "status": "ok"
+     },
+     "regime_dependence": {
+      "note": "unknown until a regime-conditional test runs",
+      "status": "unknown"
+     },
+     "reproducibility": {
+      "note": "pinned dataset versions",
+      "status": "ok"
+     },
+     "statistical_validity": {
+      "note": "no candidate to test",
+      "status": "concern"
+     }
+    }
+   },
+   "position": "uncertain",
+   "provider_calls": 1,
+   "reasons": [
+    "2 of 12 dimensions raise a concern"
+   ],
+   "record_id": "kr_f2517e84f87b4d779296abeeba350",
+   "retries": 0,
+   "role_id": "adversarial_reviewer",
+   "session_id": "cs_94cdb63542da435d7fbd",
+   "started_at": 1796899767.0764127
+  },
+  {
+   "agent_id": "infinity.null_hypothesis_specialist",
+   "agent_version": "1",
+   "concerns": [],
+   "epistemic": "opinion",
+   "executed_by": "deterministic_code",
+   "failed_calls": [],
+   "finished_at": 1796899767.109803,
+   "governance": [
+    {
+     "decision": "allow",
+     "operation": "infinity.idea.read"
+    },
+    {
+     "decision": "allow",
+     "operation": "infinity.review.write"
+    }
+   ],
+   "idea_id": "id_3dfa5c948e1840469f0c",
+   "identity": "agent:infinity.null_hypothesis_specialist",
+   "inputs_hash": "057b9bf88253a6022aae48d7ca8021110e2b9ac820e38b1490a324929ca23d5f",
+   "model": null,
+   "output": {
+    "nulls": []
+   },
+   "position": "info",
+   "provider_calls": 0,
+   "reasons": [
+    "nulls and controls stated for every candidate"
+   ],
+   "record_id": "kr_c80b3e1799ce420cb38dcc9c9c92f",
+   "retries": 0,
+   "role_id": "null_hypothesis_specialist",
+   "session_id": "cs_94cdb63542da435d7fbd",
+   "started_at": 1796899767.095533
+  },
+  {
+   "agent_id": "infinity.literature_analyst",
+   "agent_version": "1",
+   "concerns": [],
+   "epistemic": "opinion",
+   "executed_by": "deterministic_code",
+   "failed_calls": [],
+   "finished_at": 1796899767.1240275,
+   "governance": [
+    {
+     "decision": "allow",
+     "operation": "infinity.idea.read"
+    },
+    {
+     "decision": "allow",
+     "operation": "infinity.review.write"
+    }
+   ],
+   "idea_id": "id_3dfa5c948e1840469f0c",
+   "identity": "agent:infinity.literature_analyst",
+   "inputs_hash": "b0d97086a1f16d68b96b4b62996544cf08ac185554b5ca2edc8fc9f81e14b5cf",
+   "model": null,
+   "output": {
+    "external_search": "not_executed",
+    "related": [
+     {
+      "evidence_grade": "not_graded",
+      "kind": "hypothesis",
+      "record_id": "kr_9e51748097b642cea51fb1412624d",
+      "title": "logret at bar t carries information about the size of the next bar's move (not its direction)"
+     }
+    ]
+   },
+   "position": "info",
+   "provider_calls": 0,
+   "reasons": [
+    "1 related internal record(s)",
+    "external literature search: not_executed (not integrated in M12)"
+   ],
+   "record_id": "kr_7ab1a7c17213407b9238d9e979679",
+   "retries": 0,
+   "role_id": "literature_analyst",
+   "session_id": "cs_94cdb63542da435d7fbd",
+   "started_at": 1796899767.1131413
+  },
+  {
+   "agent_id": "infinity.provider_orchestrator",
+   "agent_version": "1",
+   "concerns": [],
+   "epistemic": "opinion",
+   "executed_by": "deterministic_code",
+   "failed_calls": [],
+   "finished_at": 1796899767.1391184,
+   "governance": [
+    {
+     "decision": "allow",
+     "operation": "infinity.idea.read"
+    },
+    {
+     "decision": "allow",
+     "operation": "infinity.review.write"
+    }
+   ],
+   "idea_id": "id_3dfa5c948e1840469f0c",
+   "identity": "agent:infinity.provider_orchestrator",
+   "inputs_hash": "43bdd7cb1c7ea21b11b5503447a1041cb25742ba40325e50f5ba17429f1d2d42",
+   "model": null,
+   "output": {
+    "consult": [
+     {
+      "configured": true,
+      "model": "claude-test",
+      "provider": "anthropic"
+     }
+    ],
+    "not_consulted": []
+   },
+   "position": "info",
+   "provider_calls": 0,
+   "reasons": [
+    "1 of 1 selected provider(s) configured"
+   ],
+   "record_id": "kr_ff454f1886f74afa91af805fc97f8",
+   "retries": 0,
+   "role_id": "provider_orchestrator",
+   "session_id": "cs_94cdb63542da435d7fbd",
+   "started_at": 1796899767.1272264
+  },
+  {
+   "agent_id": "infinity.replication_reviewer",
+   "agent_version": "1",
+   "concerns": [
+    "replication needs another stored dataset"
+   ],
+   "epistemic": "opinion",
+   "executed_by": "deterministic_code",
+   "failed_calls": [],
+   "finished_at": 1796899767.1536496,
+   "governance": [
+    {
+     "decision": "allow",
+     "operation": "infinity.idea.read"
+    },
+    {
+     "decision": "allow",
+     "operation": "infinity.review.write"
+    }
+   ],
+   "idea_id": "id_3dfa5c948e1840469f0c",
+   "identity": "agent:infinity.replication_reviewer",
+   "inputs_hash": "6960edfc137bf12a8dd15bf7d682dfac7661b7f245f646be1cf579f2a5cbdc3b",
+   "model": null,
+   "output": {},
+   "position": "uncertain",
+   "provider_calls": 0,
+   "reasons": [
+    "fewer than two datasets on this timeframe"
+   ],
+   "record_id": "kr_75c327464ffa4963ab68581f1ae5a",
+   "retries": 0,
+   "role_id": "replication_reviewer",
+   "session_id": "cs_94cdb63542da435d7fbd",
+   "started_at": 1796899767.1421824
+  },
+  {
+   "agent_id": "infinity.contradiction_analyst",
+   "agent_version": "1",
+   "concerns": [],
+   "epistemic": "opinion",
+   "executed_by": "deterministic_code",
+   "failed_calls": [],
+   "finished_at": 1796899767.176804,
+   "governance": [
+    {
+     "decision": "allow",
+     "operation": "infinity.idea.read"
+    },
+    {
+     "decision": "allow",
+     "operation": "infinity.review.write"
+    }
+   ],
+   "idea_id": "id_3dfa5c948e1840469f0c",
+   "identity": "agent:infinity.contradiction_analyst",
+   "inputs_hash": "b93450ca2a7e66a951868c3e7e4e2eb811cb58549ea2b620a0a504d82083905a",
+   "model": null,
+   "output": {
+    "contradictions": [],
+    "negative": []
+   },
+   "position": "info",
+   "provider_calls": 0,
+   "reasons": [
+    "0 stored contradiction(s); 0 negative related record(s)"
+   ],
+   "record_id": "kr_137fc3e9086b422e9010372f21251",
+   "retries": 0,
+   "role_id": "contradiction_analyst",
+   "session_id": "cs_94cdb63542da435d7fbd",
+   "started_at": 1796899767.163638
+  },
+  {
+   "agent_id": "infinity.evidence_auditor",
+   "agent_version": "1",
+   "concerns": [],
+   "epistemic": "opinion",
+   "executed_by": "deterministic_code",
+   "failed_calls": [],
+   "finished_at": 1796899767.1925287,
+   "governance": [
+    {
+     "decision": "allow",
+     "operation": "infinity.idea.read"
+    },
+    {
+     "decision": "allow",
+     "operation": "infinity.review.write"
+    }
+   ],
+   "idea_id": "id_3dfa5c948e1840469f0c",
+   "identity": "agent:infinity.evidence_auditor",
+   "inputs_hash": "cd13935333169e1023fabb77c1193a6b2120b007519adc1ed8679cef7206d2b3",
+   "model": null,
+   "output": {
+    "evidence_level": 0
+   },
+   "position": "support",
+   "provider_calls": 0,
+   "reasons": [
+    "evidence level stays 0 (untested idea); no debate or vote raises it"
+   ],
+   "record_id": "kr_baab7714e42e46c7b8de73aa2bb09",
+   "retries": 0,
+   "role_id": "evidence_auditor",
+   "session_id": "cs_94cdb63542da435d7fbd",
+   "started_at": 1796899767.1801836
+  },
+  {
+   "agent_id": "infinity.risk_governance_reviewer",
+   "agent_version": "1",
+   "concerns": [],
+   "epistemic": "opinion",
+   "executed_by": "deterministic_code",
+   "failed_calls": [],
+   "finished_at": 1796899767.2074718,
+   "governance": [
+    {
+     "decision": "allow",
+     "operation": "infinity.idea.read"
+    },
+    {
+     "decision": "allow",
+     "operation": "infinity.review.write"
+    }
+   ],
+   "idea_id": "id_3dfa5c948e1840469f0c",
+   "identity": "agent:infinity.risk_governance_reviewer",
+   "inputs_hash": "8505f831763cf8fab34fdcd425a20494cbbf294f37486418aaa68a07f96e10bd",
+   "model": null,
+   "output": {},
+   "position": "support",
+   "provider_calls": 0,
+   "reasons": [
+    "research only; no trading, permission, secret or holdout intent"
+   ],
+   "record_id": "kr_4efbb17357414ccab3b4edb056e6f",
+   "retries": 0,
+   "role_id": "risk_governance_reviewer",
+   "session_id": "cs_94cdb63542da435d7fbd",
+   "started_at": 1796899767.1957762
+  },
+  {
+   "agent_id": "infinity.final_research_synthesizer",
+   "agent_version": "1",
+   "concerns": [],
+   "epistemic": "opinion",
+   "executed_by": "deterministic_code",
+   "failed_calls": [],
+   "finished_at": 1796899767.2256215,
+   "governance": [
+    {
+     "decision": "allow",
+     "operation": "infinity.idea.read"
+    },
+    {
+     "decision": "allow",
+     "operation": "infinity.review.write"
+    },
+    {
+     "decision": "allow",
+     "operation": "model.call"
+    }
+   ],
+   "idea_id": "id_3dfa5c948e1840469f0c",
+   "identity": "agent:infinity.final_research_synthesizer",
+   "inputs_hash": "f276a177d3e944b0f4784df9fd9db9aff6576e4b254b7eb9c16be6eed6dcc1b4",
+   "model": {
+    "agreement": {
+     "disagreement": false,
+     "executed": 1,
+     "note": "agreement between models is opinion, not evidence; only M9 verification can change an evidence level",
+     "parsed": 1,
+     "positions": {
+      "uncertain": [
+       "A"
+      ]
+     },
+     "unanimous": false
+    },
+    "consulted": [
+     {
+      "label": "A",
+      "model": "claude-test",
+      "provider": "anthropic"
+     }
+    ],
+    "error": null,
+    "mode": "independent",
+    "not_consulted": [],
+    "prompt_hash": "40e7dc94c1d9d8eeca126067bcbc31991fd60504a3ae3058573623e54b42153f",
+    "responses": [
+     {
+      "attempts": [
+       {
+        "attempt": 1,
+        "latency_ms": 0.5616420003207168,
+        "model": "claude-test",
+        "outcome": "ok",
+        "provider": "anthropic",
+        "retry_after_s": null,
+        "waited_s": 0.0
+       }
+      ],
+      "content": "{\"position\":\"uncertain\",\"reasons\":[\"mock\"],\"concerns\":[\"n/a\"]}",
+      "cost": "known",
+      "cost_usd": 0.014313,
+      "error_kind": null,
+      "label": "A",
+      "latency_ms": 0.5616420003207168,
+      "model": "claude-test",
+      "parsed": {
+       "position": "uncertain",
+       "reasons": [
+        "mock"
+       ],
+       "summary": "",
+       "tests_that_would_falsify": [],
+       "uncertainties": [],
+       "valid": true
+      },
+      "prompt_hash": "7ac1b6c5351e38248f2cb6b07a00a005d68d54de6f47a9e72a12eb79b6447b70",
+      "provider": "anthropic",
+      "reason": null,
+      "status": "succeeded",
+      "usage": {
+       "input_tokens": 10,
+       "output_tokens": 3,
+       "total_tokens": 13
+      }
+     }
+    ],
+    "rounds": [
+     {
+      "kind": "independent",
+      "responses": [
+       {
+        "attempts": [
+         {
+          "attempt": 1,
+          "latency_ms": 0.5616420003207168,
+          "model": "claude-test",
+          "outcome": "ok",
+          "provider": "anthropic",
+          "retry_after_s": null,
+          "waited_s": 0.0
+         }
+        ],
+        "content": "{\"position\":\"uncertain\",\"reasons\":[\"mock\"],\"concerns\":[\"n/a\"]}",
+        "cost": "known",
+        "cost_usd": 0.014313,
+        "error_kind": null,
+        "label": "A",
+        "latency_ms": 0.5616420003207168,
+        "model": "claude-test",
+        "parsed": {
+         "position": "uncertain",
+         "reasons": [
+          "mock"
+         ],
+         "summary": "",
+         "tests_that_would_falsify": [],
+         "uncertainties": [],
+         "valid": true
+        },
+        "prompt_hash": "7ac1b6c5351e38248f2cb6b07a00a005d68d54de6f47a9e72a12eb79b6447b70",
+        "provider": "anthropic",
+        "reason": null,
+        "status": "succeeded",
+        "usage": {
+         "input_tokens": 10,
+         "output_tokens": 3,
+         "total_tokens": 13
+        }
+       }
+      ],
+      "round": 1
+     }
+    ],
+    "status": "executed",
+    "synthesis": null
+   },
+   "output": {
+    "synthesis": {
+     "blocking": [],
+     "concerns": {
+      "adversarial_reviewer": [
+       "statistical_validity: no candidate to test",
+       "alternative_explanations: no alternative explanation listed by the user"
+      ],
+      "data_quality_auditor": [
+       "synthetic series are calibration material, not market evidence"
+      ],
+      "regime_researcher": [
+       "include the M10 regime question kind or report regime-conditional results"
+      ],
+      "replication_reviewer": [
+       "replication needs another stored dataset"
+      ]
+     },
+     "disagreement": true,
+     "evidence_level": {
+      "level": 0,
+      "name": "untested_idea"
+     },
+     "majority_is_not_proof": true,
+     "positions": {
+      "info": [
+       "research_director",
+       "mathematical_researcher",
+       "market_structure_analyst",
+       "liquidity_researcher",
+       "microstructure_analyst",
+       "cross_asset_researcher",
+       "null_hypothesis_specialist",
+       "literature_analyst",
+       "provider_orchestrator",
+       "contradiction_analyst"
+      ],
+      "support": [
+       "idea_analyst",
+       "hypothesis_architect",
+       "statistical_scientist",
+       "data_quality_auditor",
+       "feature_researcher",
+       "causal_inference_analyst",
+       "evidence_auditor",
+       "risk_governance_reviewer"
+      ],
+      "uncertain": [
+       "regime_researcher",
+       "adversarial_reviewer",
+       "replication_reviewer"
+      ]
+     },
+     "recommended_next_step": "not_testable_with_current_engines"
+    }
+   },
+   "position": "info",
+   "provider_calls": 1,
+   "reasons": [
+    "not_testable_with_current_engines"
+   ],
+   "record_id": "kr_8bde7a566a5e4bf3bf1cdd4c5e011",
+   "retries": 0,
+   "role_id": "final_research_synthesizer",
+   "session_id": "cs_94cdb63542da435d7fbd",
+   "started_at": 1796899767.2108052
+  }
+ ],
+ "controls": {
+  "cancel": "/api/v1/workflow-runs/wfx_adc8079e07a54f8499650e48/cancel",
+  "pause": "/api/v1/workflow-runs/wfx_adc8079e07a54f8499650e48/pause",
+  "resume": "/api/v1/workflow-runs/wfx_adc8079e07a54f8499650e48/resume"
+ },
+ "debate": [
+  {
+   "entries": [
+    {
+     "agent_id": "infinity.research_director",
+     "concerns": [],
+     "position": "info",
+     "reasons": [
+      "session scope: one idea version, metadata only, no observations"
+     ],
+     "role_id": "research_director"
+    },
+    {
+     "agent_id": "infinity.idea_analyst",
+     "concerns": [],
+     "position": "support",
+     "reasons": [
+      "the idea is specified enough"
+     ],
+     "role_id": "idea_analyst"
+    },
+    {
+     "agent_id": "infinity.hypothesis_architect",
+     "concerns": [],
+     "position": "support",
+     "reasons": [
+      "3 candidate(s); 3 testable now"
+     ],
+     "role_id": "hypothesis_architect"
+    },
+    {
+     "agent_id": "infinity.mathematical_researcher",
+     "concerns": [],
+     "position": "info",
+     "reasons": [
+      "no mathematical expression was given"
+     ],
+     "role_id": "mathematical_researcher"
+    },
+    {
+     "agent_id": "infinity.statistical_scientist",
+     "concerns": [],
+     "position": "support",
+     "reasons": [
+      "tests: permutation/shift null, BH over the cycle, M9 stages"
+     ],
+     "role_id": "statistical_scientist"
+    },
+    {
+     "agent_id": "infinity.data_quality_auditor",
+     "concerns": [
+      "synthetic series are calibration material, not market evidence"
+     ],
+     "position": "support",
+     "reasons": [
+      "1 matching dataset(s)"
+     ],
+     "role_id": "data_quality_auditor"
+    },
+    {
+     "agent_id": "infinity.feature_researcher",
+     "concerns": [],
+     "position": "support",
+     "reasons": [
+      "maps to ['logret', 'volume']"
+     ],
+     "role_id": "feature_researcher"
+    },
+    {
+     "agent_id": "infinity.market_structure_analyst",
+     "concerns": [],
+     "position": "info",
+     "reasons": [
+      "no session or calendar claim"
+     ],
+     "role_id": "market_structure_analyst"
+    },
+    {
+     "agent_id": "infinity.liquidity_researcher",
+     "concerns": [],
+     "position": "info",
+     "reasons": [
+      "no liquidity claim"
+     ],
+     "role_id": "liquidity_researcher"
+    },
+    {
+     "agent_id": "infinity.microstructure_analyst",
+     "concerns": [],
+     "position": "info",
+     "reasons": [
+      "timeframe is not microstructure dominated"
+     ],
+     "role_id": "microstructure_analyst"
+    },
+    {
+     "agent_id": "infinity.regime_researcher",
+     "concerns": [
+      "include the M10 regime question kind or report regime-conditional results"
+     ],
+     "position": "uncertain",
+     "reasons": [
+      "any relation may hold in one volatility regime only"
+     ],
+     "role_id": "regime_researcher"
+    },
+    {
+     "agent_id": "infinity.cross_asset_researcher",
+     "concerns": [],
+     "position": "info",
+     "reasons": [
+      "no other instrument is named"
+     ],
+     "role_id": "cross_asset_researcher"
+    },
+    {
+     "agent_id": "infinity.causal_inference_analyst",
+     "concerns": [],
+     "position": "support",
+     "reasons": [
+      "predictive wording; no causal claim"
+     ],
+     "role_id": "causal_inference_analyst"
+    },
+    {
+     "agent_id": "infinity.adversarial_reviewer",
+     "concerns": [
+      "statistical_validity: no candidate to test",
+      "alternative_explanations: no alternative explanation listed by the user"
+     ],
+     "position": "uncertain",
+     "reasons": [
+      "2 of 12 dimensions raise a concern"
+     ],
+     "role_id": "adversarial_reviewer"
+    },
+    {
+     "agent_id": "infinity.null_hypothesis_specialist",
+     "concerns": [],
+     "position": "info",
+     "reasons": [
+      "nulls and controls stated for every candidate"
+     ],
+     "role_id": "null_hypothesis_specialist"
+    },
+    {
+     "agent_id": "infinity.literature_analyst",
+     "concerns": [],
+     "position": "info",
+     "reasons": [
+      "1 related internal record(s)",
+      "external literature search: not_executed (not integrated in M12)"
+     ],
+     "role_id": "literature_analyst"
+    },
+    {
+     "agent_id": "infinity.provider_orchestrator",
+     "concerns": [],
+     "position": "info",
+     "reasons": [
+      "1 of 1 selected provider(s) configured"
+     ],
+     "role_id": "provider_orchestrator"
+    },
+    {
+     "agent_id": "infinity.replication_reviewer",
+     "concerns": [
+      "replication needs another stored dataset"
+     ],
+     "position": "uncertain",
+     "reasons": [
+      "fewer than two datasets on this timeframe"
+     ],
+     "role_id": "replication_reviewer"
+    },
+    {
+     "agent_id": "infinity.contradiction_analyst",
+     "concerns": [],
+     "position": "info",
+     "reasons": [
+      "0 stored contradiction(s); 0 negative related record(s)"
+     ],
+     "role_id": "contradiction_analyst"
+    },
+    {
+     "agent_id": "infinity.evidence_auditor",
+     "concerns": [],
+     "position": "support",
+     "reasons": [
+      "evidence level stays 0 (untested idea); no debate or vote raises it"
+     ],
+     "role_id": "evidence_auditor"
+    },
+    {
+     "agent_id": "infinity.risk_governance_reviewer",
+     "concerns": [],
+     "position": "support",
+     "reasons": [
+      "research only; no trading, permission, secret or holdout intent"
+     ],
+     "role_id": "risk_governance_reviewer"
+    },
+    {
+     "agent_id": "infinity.final_research_synthesizer",
+     "concerns": [],
+     "position": "info",
+     "reasons": [
+      "not_testable_with_current_engines"
+     ],
+     "role_id": "final_research_synthesizer"
+    }
+   ],
+   "epistemic": "opinion",
+   "idea_id": "id_3dfa5c948e1840469f0c",
+   "kind": "agent_positions",
+   "record_id": "kr_e7f2a9af491e4b0cae6a5dbbe815e",
+   "round": 1,
+   "session_id": "cs_94cdb63542da435d7fbd",
+   "synthesis": {
+    "blocking": [],
+    "concerns": {
+     "adversarial_reviewer": [
+      "statistical_validity: no candidate to test",
+      "alternative_explanations: no alternative explanation listed by the user"
+     ],
+     "data_quality_auditor": [
+      "synthetic series are calibration material, not market evidence"
+     ],
+     "regime_researcher": [
+      "include the M10 regime question kind or report regime-conditional results"
+     ],
+     "replication_reviewer": [
+      "replication needs another stored dataset"
+     ]
+    },
+    "disagreement": true,
+    "evidence_level": {
+     "level": 0,
+     "name": "untested_idea"
+    },
+    "majority_is_not_proof": true,
+    "positions": {
+     "info": [
+      "research_director",
+      "mathematical_researcher",
+      "market_structure_analyst",
+      "liquidity_researcher",
+      "microstructure_analyst",
+      "cross_asset_researcher",
+      "null_hypothesis_specialist",
+      "literature_analyst",
+      "provider_orchestrator",
+      "contradiction_analyst",
+      "final_research_synthesizer"
+     ],
+     "support": [
+      "idea_analyst",
+      "hypothesis_architect",
+      "statistical_scientist",
+      "data_quality_auditor",
+      "feature_researcher",
+      "causal_inference_analyst",
+      "evidence_auditor",
+      "risk_governance_reviewer"
+     ],
+     "uncertain": [
+      "regime_researcher",
+      "adversarial_reviewer",
+      "replication_reviewer"
+     ]
+    },
+    "recommended_next_step": "not_testable_with_current_engines"
+   }
+  },
+  {
+   "agreement": {
+    "disagreement": false,
+    "executed": 1,
+    "note": "agreement between models is opinion, not evidence; only M9 verification can change an evidence level",
+    "parsed": 1,
+    "positions": {
+     "uncertain": [
+      "A"
+     ]
+    },
+    "unanimous": false
+   },
+   "entries": [
+    {
+     "label": "A",
+     "model": "claude-test",
+     "parsed": {
+      "position": "uncertain",
+      "reasons": [
+       "mock"
+      ],
+      "summary": "",
+      "tests_that_would_falsify": [],
+      "uncertainties": [],
+      "valid": true
+     },
+     "prompt_hash": "174b8308c604ca697b799bacdac128cd1972d54566178d33595c6b5c3f3372e2",
+     "provider": "anthropic",
+     "reason": null,
+     "status": "succeeded",
+     "usage": {
+      "input_tokens": 10,
+      "output_tokens": 3,
+      "total_tokens": 13
+     }
+    }
+   ],
+   "epistemic": "opinion",
+   "idea_id": "id_3dfa5c948e1840469f0c",
+   "kind": "provider_independent",
+   "record_id": "kr_bc880b0166124437a2aa4db297b80",
+   "round": 2,
+   "session_id": "cs_94cdb63542da435d7fbd"
+  }
+ ],
+ "execution": {
+  "status": "completed",
+  "workflow_run_id": "wfx_adc8079e07a54f8499650e48"
+ },
+ "idea_id": "id_3dfa5c948e1840469f0c",
+ "idea_version": 2,
+ "max_provider_calls": 12,
+ "participants": [
+  {
+   "configured": true,
+   "model": "claude-test",
+   "provider": "anthropic"
+  }
+ ],
+ "progress": {
+  "done": 22,
+  "next": null,
+  "total": 22
+ },
+ "record_id": "kr_0ed077d26174407ea65fea9da7735",
+ "roles": [
+  "research_director",
+  "idea_analyst",
+  "hypothesis_architect",
+  "mathematical_researcher",
+  "statistical_scientist",
+  "data_quality_auditor",
+  "feature_researcher",
+  "market_structure_analyst",
+  "liquidity_researcher",
+  "microstructure_analyst",
+  "regime_researcher",
+  "cross_asset_researcher",
+  "causal_inference_analyst",
+  "adversarial_reviewer",
+  "null_hypothesis_specialist",
+  "literature_analyst",
+  "provider_orchestrator",
+  "replication_reviewer",
+  "contradiction_analyst",
+  "evidence_auditor",
+  "risk_governance_reviewer",
+  "final_research_synthesizer"
+ ],
+ "session_id": "cs_94cdb63542da435d7fbd",
+ "synthesis": {
+  "blocking": [],
+  "concerns": {
+   "adversarial_reviewer": [
+    "statistical_validity: no candidate to test",
+    "alternative_explanations: no alternative explanation listed by the user"
+   ],
+   "data_quality_auditor": [
+    "synthetic series are calibration material, not market evidence"
+   ],
+   "regime_researcher": [
+    "include the M10 regime question kind or report regime-conditional results"
+   ],
+   "replication_reviewer": [
+    "replication needs another stored dataset"
+   ]
+  },
+  "disagreement": true,
+  "evidence_level": {
+   "level": 0,
+   "name": "untested_idea"
+  },
+  "majority_is_not_proof": true,
+  "positions": {
+   "info": [
+    "research_director",
+    "mathematical_researcher",
+    "market_structure_analyst",
+    "liquidity_researcher",
+    "microstructure_analyst",
+    "cross_asset_researcher",
+    "null_hypothesis_specialist",
+    "literature_analyst",
+    "provider_orchestrator",
+    "contradiction_analyst",
+    "final_research_synthesizer"
+   ],
+   "support": [
+    "idea_analyst",
+    "hypothesis_architect",
+    "statistical_scientist",
+    "data_quality_auditor",
+    "feature_researcher",
+    "causal_inference_analyst",
+    "evidence_auditor",
+    "risk_governance_reviewer"
+   ],
+   "uncertain": [
+    "regime_researcher",
+    "adversarial_reviewer",
+    "replication_reviewer"
+   ]
+  },
+  "recommended_next_step": "not_testable_with_current_engines"
+ },
+ "use_providers": true
+}

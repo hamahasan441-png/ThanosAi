@@ -663,6 +663,35 @@ def _infinity_resumable(caps: Capabilities, kind: str) -> Callable[..., Any]:
     return step
 
 
+def _infinity_ideas(caps: Capabilities, kind: str) -> Callable[..., Any]:
+    """M12: one call runs council roles (or benchmark items) within the stage
+    budget; each finished role or item is a record, so the next poll, a retry
+    or a recovered execution continues with the next one."""
+
+    def step(ctx: ExecutionContext, inputs: dict[str, Any], ref: Any = None) -> Any:
+        rt = caps.infinity
+        assert rt is not None
+        from research.amqi_x.knowledge import KnowledgeError
+
+        try:
+            if kind == "review":
+                out = rt.idea_review_step(str(inputs["session_id"]), str(inputs["idea_id"]))
+                key = {"session_id": inputs["session_id"]}
+            else:
+                out = rt.benchmark_step(str(inputs["run_id"]), list(inputs["models"]),
+                                        str(inputs.get("version") or "1"))
+                key = {"run_id": inputs["run_id"]}
+        except (KnowledgeError, ValueError) as exc:
+            raise TaskError("rejected", str(exc), code=f"infinity_{kind}") from exc
+        if not out["done"]:
+            return Pending({**key, "next": out.get("next") or out.get("remaining")}, 1.0)
+        event = ("infinity.idea_review.finished" if kind == "review"
+                 else "infinity.provider_benchmark.finished")
+        return Completed(key, ((event, key),))
+
+    return step
+
+
 # -------------------------------------------------------------- trading
 def _trading_paper(caps: Capabilities) -> Callable[..., Any]:
     def step(ctx: ExecutionContext, inputs: dict[str, Any], ref: Any = None) -> Any:
@@ -1115,6 +1144,48 @@ def build_registry(caps: Capabilities) -> TaskRegistry:
                 idempotent=True,
                 approval_required=False,
                 external_access=(),
+                run=fn,
+                poll=fn,
+            ),
+            caps.infinity is not None,
+        )
+    for kind, tid, name, desc, schema, perms in (
+        (
+            "review",
+            "infinity.idea_review.run",
+            "Review a THANOS Infinity idea (governed council)",
+            "Twenty-two governed roles review one idea version over metadata only (never "
+            "observations). Model roles call configured providers only when the session asks.",
+            {"session_id": _f("string", max_length=64), "idea_id": _f("string", max_length=40)},
+            ("research_compute", "model_call"),
+        ),
+        (
+            "benchmark",
+            "infinity.provider_benchmark.run",
+            "Run the THANOS provider benchmark",
+            "Fixed, versioned items against selected configured models, scored "
+            "deterministically. Provider behaviour only.",
+            {"run_id": _f("string", max_length=64), "models": _f("array"),
+             "version": _f("string", required=False, max_length=8)},
+            ("research_compute", "model_call"),
+        ),
+    ):
+        fn = _infinity_ideas(caps, kind)
+        add(
+            TaskSpec(
+                id=tid,
+                name=name,
+                description=desc,
+                version="1",
+                capability="infinity",
+                input_schema=schema,
+                output_schema={},
+                permissions=perms,
+                timeout_s=12 * 3600,
+                retryable=True,
+                idempotent=True,
+                approval_required=False,
+                external_access=("model_provider",),
                 run=fn,
                 poll=fn,
             ),

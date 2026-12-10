@@ -1,0 +1,175 @@
+{
+ "declaration_errors": [],
+ "modes": [
+  "single",
+  "independent",
+  "adversarial_debate",
+  "blind_comparison",
+  "consensus_synthesis",
+  "user_controlled"
+ ],
+ "notes": [
+  "capabilities are operator-declared or unknown; none is assumed",
+  "a price is shown only with its source and retrieval date",
+  "health is observed in this API process since it started"
+ ],
+ "providers": [
+  {
+   "adapter": null,
+   "blocker": "set THANOS_XAI_MODELS and its credential (or base URL)",
+   "circuit": null,
+   "configured": false,
+   "cooldown_remaining_s": null,
+   "health": "not_configured",
+   "id": "xai",
+   "last_live_test": null,
+   "models": [],
+   "status": "not_configured"
+  },
+  {
+   "adapter": null,
+   "blocker": "set THANOS_OPENROUTER_MODELS and its credential (or base URL)",
+   "circuit": null,
+   "configured": false,
+   "cooldown_remaining_s": null,
+   "health": "not_configured",
+   "id": "openrouter",
+   "last_live_test": null,
+   "models": [],
+   "status": "not_configured"
+  },
+  {
+   "adapter": null,
+   "blocker": "set THANOS_OPENAI_MODELS and its credential (or base URL)",
+   "circuit": null,
+   "configured": false,
+   "cooldown_remaining_s": null,
+   "health": "not_configured",
+   "id": "openai",
+   "last_live_test": null,
+   "models": [],
+   "status": "not_configured"
+  },
+  {
+   "adapter": null,
+   "blocker": "set THANOS_OLLAMA_MODELS and its credential (or base URL)",
+   "circuit": null,
+   "configured": false,
+   "cooldown_remaining_s": null,
+   "health": "not_configured",
+   "id": "ollama",
+   "last_live_test": null,
+   "models": [],
+   "status": "not_configured"
+  },
+  {
+   "adapter": null,
+   "blocker": "set THANOS_VLLM_MODELS and its credential (or base URL)",
+   "circuit": null,
+   "configured": false,
+   "cooldown_remaining_s": null,
+   "health": "not_configured",
+   "id": "vllm",
+   "last_live_test": null,
+   "models": [],
+   "status": "not_configured"
+  },
+  {
+   "adapter": "anthropic_native",
+   "blocker": null,
+   "circuit": "closed",
+   "configured": true,
+   "cooldown_remaining_s": null,
+   "health": "healthy",
+   "id": "anthropic",
+   "last_live_test": {
+    "at": 1796899767.6583927,
+    "error_kind": null,
+    "latency_ms": 0.46203800002331263,
+    "mocked": true,
+    "model": "claude-test",
+    "outcome": "passed",
+    "record_id": "kr_9813907675d940b69110596c06d81"
+   },
+   "models": [
+    {
+     "audio": false,
+     "capability_source": "unknown",
+     "context_window": null,
+     "max_output_tokens": null,
+     "model_id": "claude-test",
+     "observed": {
+      "calls": 5,
+      "consecutive_failures": 0,
+      "cooldown_remaining_s": null,
+      "failures": 0,
+      "input_tokens": 50,
+      "last_error_kind": null,
+      "last_failure_at": null,
+      "last_success_at": 1796899767.6576517,
+      "latency_ms": 0.5410370586612316,
+      "latency_samples": 5,
+      "model": "claude-test",
+      "output_tokens": 15,
+      "provider": "anthropic",
+      "state": "healthy",
+      "successes": 5
+     },
+     "price": {
+      "input_per_million_usd": 3.0,
+      "output_per_million_usd": 15.0,
+      "source": "vendor pricing page (retrieved 2026-12-01)"
+     },
+     "priority": null,
+     "streaming": false,
+     "tags": [],
+     "tools": false,
+     "vision": false
+    },
+    {
+     "audio": false,
+     "capability_source": "unknown",
+     "context_window": null,
+     "max_output_tokens": null,
+     "model_id": "claude-two",
+     "observed": null,
+     "price": null,
+     "priority": null,
+     "streaming": false,
+     "tags": [],
+     "tools": false,
+     "vision": false
+    }
+   ],
+   "status": "live_test_passed"
+  },
+  {
+   "adapter": null,
+   "blocker": "set THANOS_GEMINI_MODELS and its credential (or base URL)",
+   "circuit": null,
+   "configured": false,
+   "cooldown_remaining_s": null,
+   "health": "not_configured",
+   "id": "gemini",
+   "last_live_test": null,
+   "models": [],
+   "status": "not_configured"
+  }
+ ],
+ "strategies": [
+  "best_quality",
+  "lowest_cost",
+  "lowest_latency",
+  "balanced",
+  "reasoning",
+  "research",
+  "coding",
+  "user_selected",
+  "automatic",
+  "quality",
+  "cost",
+  "speed",
+  "user",
+  "multimodal"
+ ]
+}

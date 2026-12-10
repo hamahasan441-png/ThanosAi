@@ -1,0 +1,140 @@
+{
+ "candidates": [
+  {
+   "alternatives": [
+    "volatility clustering explains the association",
+    "a data artefact (gaps, stale bars, timestamp misalignment)"
+   ],
+   "candidate_key": "28943dc3a5a041e9",
+   "category": "magnitude",
+   "clarifications_needed": [],
+   "data_needed": {
+    "datasets": [
+     "btc_h1@10eeb6719dd43b12cade"
+    ],
+    "market": "BTCUSDT",
+    "other_instruments": [],
+    "timeframe": "H1"
+   },
+   "engine_kind": "information",
+   "evidence_level": {
+    "level": 0,
+    "name": "untested_idea"
+   },
+   "falsifies": "no information above the shift/permutation null, or a sign or effect that reverses out of sample",
+   "not_testable_reason": null,
+   "record_id": "kr_5e2ea0f7fe344419836d28430d5ba",
+   "source_variable": "logret",
+   "statement": "logret at bar t carries information about the size of the next bar's move (not its direction)",
+   "supports": "a permutation p-value below the BH threshold that replicates on another dataset and survives M9",
+   "target": "next_absret",
+   "testable_now": true,
+   "tests": "MI/TE scan against next_absret and next_range",
+   "user_wording": "higher volume at bar t, larger absolute return in the next bar",
+   "why_worth_testing": "follows the user's stated relationship as a magnitude question"
+  },
+  {
+   "alternatives": [
+    "volatility clustering explains the association",
+    "a data artefact (gaps, stale bars, timestamp misalignment)"
+   ],
+   "candidate_key": "05e87a5b66e415e3",
+   "category": "volatility",
+   "clarifications_needed": [],
+   "data_needed": {
+    "datasets": [
+     "btc_h1@10eeb6719dd43b12cade"
+    ],
+    "market": "BTCUSDT",
+    "other_instruments": [],
+    "timeframe": "H1"
+   },
+   "engine_kind": "dynamics",
+   "evidence_level": {
+    "level": 0,
+    "name": "untested_idea"
+   },
+   "falsifies": "no information above the shift/permutation null, or a sign or effect that reverses out of sample",
+   "not_testable_reason": null,
+   "record_id": "kr_6fc69ca6be7b4c9192ef9b3f4fa23",
+   "source_variable": "logret",
+   "statement": "the next bar's range depends on logret at bar t beyond its own persistence",
+   "supports": "a permutation p-value below the BH threshold that replicates on another dataset and survives M9",
+   "target": "next_range",
+   "testable_now": true,
+   "tests": "sparse regression on the range dynamics",
+   "user_wording": "higher volume at bar t, larger absolute return in the next bar",
+   "why_worth_testing": "follows the user's stated relationship as a volatility question"
+  },
+  {
+   "alternatives": [
+    "the regime label is itself a function of the target",
+    "volatility clustering explains the association",
+    "a data artefact (gaps, stale bars, timestamp misalignment)"
+   ],
+   "candidate_key": "21996214683757fd",
+   "category": "regime",
+   "clarifications_needed": [],
+   "data_needed": {
+    "datasets": [
+     "btc_h1@10eeb6719dd43b12cade"
+    ],
+    "market": "BTCUSDT",
+    "other_instruments": [],
+    "timeframe": "H1"
+   },
+   "engine_kind": "regime",
+   "evidence_level": {
+    "level": 0,
+    "name": "untested_idea"
+   },
+   "falsifies": "no information above the shift/permutation null, or a sign or effect that reverses out of sample",
+   "not_testable_reason": null,
+   "record_id": "kr_bbd8e20d53fb4d6b967340fe7f16b",
+   "source_variable": "logret",
+   "statement": "the relation of logret to the next bar differs between volatility regimes",
+   "supports": "a permutation p-value below the BH threshold that replicates on another dataset and survives M9",
+   "target": "next_absret",
+   "testable_now": true,
+   "tests": "M10 regime-conditional information test",
+   "user_wording": "higher volume at bar t, larger absolute return in the next bar",
+   "why_worth_testing": "follows the user's stated relationship as a regime question"
+  }
+ ],
+ "interpretation": {
+  "clarifications": [],
+  "datasets": [
+   "btc_h1@10eeb6719dd43b12cade"
+  ],
+  "direction": null,
+  "flags": {
+   "causal_language": [],
+   "liquidity_terms": [],
+   "magnitude_terms": [
+    "larger",
+    "large",
+    "absolute",
+    "moves"
+   ],
+   "nonlinear_terms": [],
+   "session_terms": [],
+   "structural_break_terms": [],
+   "vague_terms": []
+  },
+  "horizon": {
+   "bars": 1,
+   "phrase": "next bar"
+  },
+  "magnitude_only": true,
+  "market": "BTCUSDT",
+  "note": "a deterministic reading of the user's words; it adds no facts",
+  "other_instruments": [],
+  "source": "deterministic",
+  "timeframe": "H1",
+  "variables": [
+   "logret",
+   "volume"
+  ]
+ },
+ "requested_by": "127.0.0.1"
+}

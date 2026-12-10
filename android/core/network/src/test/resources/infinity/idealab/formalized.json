@@ -1,0 +1,93 @@
+{
+ "hypothesis": {
+  "alternative_hypothesis": "logret at bar t carries information about the size of the next bar's move (not its direction)",
+  "assumptions": [
+   "bars are UTC, aligned at bar open, with no forward-filled gaps"
+  ],
+  "classifications": [
+   "newly_generated"
+  ],
+  "data_requirements": {
+   "datasets": [
+    "btc_h1@10eeb6719dd43b12cade"
+   ],
+   "min_rows": 2000,
+   "timeframe": "H1"
+  },
+  "evidence_level": {
+   "level": 1,
+   "name": "formalized_hypothesis"
+  },
+  "expected_effect": "magnitude only; no direction is claimed",
+  "experiment_design": {
+   "engine_kind": "information",
+   "replication": "other stored datasets",
+   "split": "discovery before the registered holdout; M9 verification afterwards"
+  },
+  "features": {
+   "logret": "engine state variable or derived feature"
+  },
+  "id": "hy_5db439a9739b6a28909d",
+  "level": 1,
+  "multiple_testing": {
+   "family": "the whole discovery cycle",
+   "method": "BH"
+  },
+  "novelty": {},
+  "null_hypothesis": "logret at bar t carries no information about next_absret beyond the shift/permutation null",
+  "question": "logret at bar t carries information about the size of the next bar's move (not its direction)",
+  "rejection_conditions": [
+   "no information above the shift/permutation null, or a sign or effect that reverses out of sample"
+  ],
+  "reproducibility": {
+   "code": "infinity-m12-ideas-1",
+   "datasets": [
+    "btc_h1@10eeb6719dd43b12cade"
+   ],
+   "seed": 0
+  },
+  "specification": {
+   "candidate_key": "28943dc3a5a041e9",
+   "category": "magnitude",
+   "engine_kind": "information",
+   "idea_id": "id_3dfa5c948e1840469f0c",
+   "idea_version": 2,
+   "other_instruments": [],
+   "source": "logret",
+   "target": "next_absret",
+   "transformation_history": [
+    {
+     "by": "127.0.0.1",
+     "kind": "user_wording",
+     "step": 1,
+     "text": "higher volume at bar t, larger absolute return in the next bar"
+    },
+    {
+     "by": "agent:infinity.hypothesis_architect",
+     "category": "magnitude",
+     "kind": "candidate",
+     "step": 2,
+     "text": "logret at bar t carries information about the size of the next bar's move (not its direction)"
+    },
+    {
+     "answers": {},
+     "by": "127.0.0.1",
+     "kind": "clarifications",
+     "step": 3
+    }
+   ],
+   "user_wording": "higher volume at bar t, larger absolute return in the next bar"
+  },
+  "statistical_methods": [
+   "permutation / shift null",
+   "Benjamini-Hochberg across the cycle",
+   "M9 sign, sensitivity, purged CV and holdout stages"
+  ],
+  "targets": {
+   "next_absret": "absolute log return of bar t+1"
+  },
+  "timeframe": "H1",
+  "validation": {}
+ },
+ "record_id": "kr_9e51748097b642cea51fb1412624d"
+}

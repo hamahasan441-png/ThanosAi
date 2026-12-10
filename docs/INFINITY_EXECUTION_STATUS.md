@@ -1,5 +1,26 @@
 # THANOS Infinity: execution status
 
+## Checkpoint CP-024 (M12: Idea Lab, governed council, provider intelligence)
+
+- **Branch.** `claude/infinity-m12-1796887285`, cut from `origin/main` at `439bb1d` (M11, merged as PR #35).
+- **Scope.** The Idea & Hypothesis Lab (`INFINITY_IDEA_LAB.md`), the 22-role governed council, and provider intelligence (`INFINITY_PROVIDER_INTELLIGENCE.md`). Android screens are in `docs/android/INFINITY_ANDROID.md`. Milestones M1–M12 are done; M13–M16 are not started.
+- **Providers.**
+  - Configured: none.
+  - Called for real: none.
+  - Mocked: Anthropic (adapter tests and the HTTP API tests), Gemini and OpenAI-compatible (adapter tests).
+  - Live-test outcome: none run. The blocker is that no credential exists in the build environment. Status there is `not_configured`.
+- **Defects found and fixed during M12.**
+  - The interpreter read "higher volume …" as an upward return direction.
+  - A proposal's stored `status: awaiting_approval` overrode its effective status after approval.
+  - Related-record lookup read a `dataset` field that `graph.search` does not return. This also failed the review workflow.
+- **Guard kept.** The Phase 14 test forbidding `live` in route paths rejected `/ai/intelligence/live-tests`; the route is `/probes`.
+- **Tests executed.** See `CHECKPOINTS.md` CP-024.
+- **NOT RUN.**
+  - Any real provider call.
+  - The Android app on a device or emulator, or against a live backend.
+  - Android lint.
+  - Docker Compose (no Docker daemon).
+
 ## Checkpoint CP-023 (M11: Android command center)
 
 - **Branch.** `claude/infinity-m11-1796882839`, cut from `origin/main` at `2c7c548` (M10, merged as PR #34).

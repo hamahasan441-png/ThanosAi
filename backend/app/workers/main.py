@@ -27,7 +27,8 @@ log = logging.getLogger("thanos.workers")
 def main() -> int:
     settings = get_settings()
     configure_logging(settings.log_level)
-    runtime = build_workflows(settings, worker_capabilities(settings))
+    caps = worker_capabilities(settings)
+    runtime = build_workflows(settings, caps)
     if runtime is None:
         log.error("workflows are not configured: set THANOS_WORKFLOW_URL or THANOS_DATABASE_URL")
         return 2
@@ -38,6 +39,9 @@ def main() -> int:
     if security.agents is not None:
         security.agents.register_tasks(runtime.registry)
         runtime.engine.governor = security.agents
+        if caps.infinity is not None:
+            # Infinity M12 council roles are checked by the same registry.
+            caps.infinity.governor = security.agents
     elif settings.auth_mode == "enforced":
         log.error("no security database: the worker cannot check agent permissions; refusing")
         return 2

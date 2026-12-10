@@ -1,0 +1,117 @@
+{
+ "alternative_explanations": [
+  "volatility clustering explains the association",
+  "a data artefact (gaps, stale bars, timestamp misalignment)"
+ ],
+ "candidate_features": [
+  "logret"
+ ],
+ "computational_budget": {
+  "cycle_seconds": 45.0,
+  "max_questions": 4
+ },
+ "confounder_checks": [
+  "the market's own state (cross-asset beyond-own gate)",
+  "volatility clustering"
+ ],
+ "controls": {
+  "cancel": "/api/v1/workflow-runs/wfx_58de2a3ed9ef40a7a93e41a5/cancel",
+  "pause": "/api/v1/workflow-runs/wfx_58de2a3ed9ef40a7a93e41a5/pause",
+  "resume": "/api/v1/workflow-runs/wfx_58de2a3ed9ef40a7a93e41a5/resume"
+ },
+ "created_at": 1796899766.7019541,
+ "cycle_id": null,
+ "dataset_requirements": {
+  "datasets": [
+   "btc_h1@10eeb6719dd43b12cade"
+  ],
+  "min_rows": 2000,
+  "timeframe": "H1"
+ },
+ "decisions": [
+  {
+   "action": "approve_proposal",
+   "at": 1796899767.4054942,
+   "by": "127.0.0.1",
+   "from": null,
+   "idea_id": "id_3dfa5c948e1840469f0c",
+   "proposal_hash": "082005b8513cddb6",
+   "proposal_id": "kr_5f99f8d45ee44bf4b2afd41f17447",
+   "reason": "test",
+   "record_id": "kr_e43189c82ea64aff851173472b1f4",
+   "target": "proposal",
+   "to": null,
+   "workflow_run_id": "wfx_58de2a3ed9ef40a7a93e41a5"
+  }
+ ],
+ "execution": {
+  "output": null,
+  "status": "queued",
+  "workflow_run_id": "wfx_58de2a3ed9ef40a7a93e41a5"
+ },
+ "idea_id": "id_3dfa5c948e1840469f0c",
+ "idea_title": "Large volume bars precede larger next-bar moves",
+ "launch": {
+  "cross_sources": [],
+  "datasets": [
+   "btc_h1@10eeb6719dd43b12cade"
+  ],
+  "kinds": [
+   "information"
+  ],
+  "max_questions": 4,
+  "seed": 0,
+  "workflow": "infinity.cycle"
+ },
+ "limitations": [
+  "a cycle finds candidates; only M9 verification can change an evidence level",
+  "agent and provider opinions are not evidence"
+ ],
+ "mathematical_definition": {
+  "alternative": "logret at bar t carries information about the size of the next bar's move (not its direction)",
+  "null": "logret at bar t carries no information about next_absret beyond the shift/permutation null",
+  "source": "logret",
+  "target": "next_absret"
+ },
+ "negative_controls": [
+  "planted-null calibration scenarios (M9/M10)"
+ ],
+ "placebos": [
+  "shifted source series",
+  "shuffled regime labels (regime kind)"
+ ],
+ "proposal_hash": "082005b8513cddb6",
+ "proposed_status": "awaiting_approval",
+ "protocol": {
+  "holdout": [
+   {
+    "budget_left": null,
+    "dataset": "btc_h1@10eeb6719dd43b12cade",
+    "holdout_id": null,
+    "note": "no registered holdout: register one before M9 verification"
+   }
+  ],
+  "train": "rows before the registered holdout (discovery)",
+  "validation": "replication on other datasets + M9 purged CV"
+ },
+ "provider_cost": "unknown",
+ "provider_cost_usd": null,
+ "rationale": "tests the user's idea 'higher volume at bar t, larger absolute return in the next bar' as a magnitude question",
+ "record_id": "kr_5f99f8d45ee44bf4b2afd41f17447",
+ "requires_human_approval": true,
+ "research_question": "logret at bar t carries information about the size of the next bar's move (not its direction)",
+ "sample_size": {
+  "adequate": true,
+  "minimum": 2000,
+  "rows": {
+   "btc_h1@10eeb6719dd43b12cade": 3000
+  }
+ },
+ "statistical_tests": [
+  "permutation / shift null",
+  "Benjamini-Hochberg across the cycle",
+  "M9 sign, sensitivity, purged CV and holdout stages"
+ ],
+ "status": "approved",
+ "workflow_run_id": "wfx_58de2a3ed9ef40a7a93e41a5"
+}

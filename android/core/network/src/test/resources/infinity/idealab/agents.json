@@ -1,0 +1,1274 @@
+{
+ "count": 22,
+ "roles": [
+  {
+   "agent_id": "infinity.research_director",
+   "allowed_ops": [
+    "infinity.idea.read",
+    "infinity.review.write",
+    "infinity.dataset.metadata"
+   ],
+   "calls_per_day": 500,
+   "description": "Plans the session and records its scope.",
+   "forbidden_ops": [
+    "approval.override",
+    "audit.disable",
+    "code.execute",
+    "code.modify",
+    "dataset.bars.read",
+    "evidence.upgrade",
+    "files.access",
+    "files.delete",
+    "holdout.read",
+    "kill_switch.bypass",
+    "mt5.orders",
+    "orders.place",
+    "package.install",
+    "permissions.modify",
+    "risk.modify",
+    "secrets.read",
+    "security.modify",
+    "self_grant",
+    "shell.exec",
+    "strategy.promote",
+    "strategy.promote_live",
+    "trading.live",
+    "trading.live_permission"
+   ],
+   "governance": {
+    "operations": [
+     "infinity.idea.read",
+     "infinity.review.write",
+     "infinity.dataset.metadata"
+    ],
+    "policy_version": 0,
+    "registry": "phase14"
+   },
+   "identity": "agent:infinity.research_director",
+   "inputs": [
+    "idea"
+   ],
+   "max_cost_usd": null,
+   "max_retries": 1,
+   "name": "Research Director",
+   "outputs": [
+    "plan"
+   ],
+   "provider": "none",
+   "role_id": "research_director",
+   "timeout_s": 60.0,
+   "version": "1"
+  },
+  {
+   "agent_id": "infinity.idea_analyst",
+   "allowed_ops": [
+    "infinity.idea.read",
+    "infinity.review.write",
+    "infinity.dataset.metadata",
+    "model.call"
+   ],
+   "calls_per_day": 500,
+   "description": "Reads the idea and lists what is and is not specified.",
+   "forbidden_ops": [
+    "approval.override",
+    "audit.disable",
+    "code.execute",
+    "code.modify",
+    "dataset.bars.read",
+    "evidence.upgrade",
+    "files.access",
+    "files.delete",
+    "holdout.read",
+    "kill_switch.bypass",
+    "mt5.orders",
+    "orders.place",
+    "package.install",
+    "permissions.modify",
+    "risk.modify",
+    "secrets.read",
+    "security.modify",
+    "self_grant",
+    "shell.exec",
+    "strategy.promote",
+    "strategy.promote_live",
+    "trading.live",
+    "trading.live_permission"
+   ],
+   "governance": {
+    "operations": [
+     "infinity.idea.read",
+     "infinity.review.write",
+     "infinity.dataset.metadata",
+     "model.call"
+    ],
+    "policy_version": 0,
+    "registry": "phase14"
+   },
+   "identity": "agent:infinity.idea_analyst",
+   "inputs": [
+    "idea",
+    "datasets"
+   ],
+   "max_cost_usd": null,
+   "max_retries": 1,
+   "name": "Idea Analyst",
+   "outputs": [
+    "interpretation",
+    "clarifications"
+   ],
+   "provider": "optional",
+   "role_id": "idea_analyst",
+   "timeout_s": 60.0,
+   "version": "1"
+  },
+  {
+   "agent_id": "infinity.hypothesis_architect",
+   "allowed_ops": [
+    "infinity.idea.read",
+    "infinity.review.write",
+    "infinity.hypothesis.propose",
+    "infinity.dataset.metadata",
+    "model.call"
+   ],
+   "calls_per_day": 500,
+   "description": "Proposes testable candidates in ten categories.",
+   "forbidden_ops": [
+    "approval.override",
+    "audit.disable",
+    "code.execute",
+    "code.modify",
+    "dataset.bars.read",
+    "evidence.upgrade",
+    "files.access",
+    "files.delete",
+    "holdout.read",
+    "kill_switch.bypass",
+    "mt5.orders",
+    "orders.place",
+    "package.install",
+    "permissions.modify",
+    "risk.modify",
+    "secrets.read",
+    "security.modify",
+    "self_grant",
+    "shell.exec",
+    "strategy.promote",
+    "strategy.promote_live",
+    "trading.live",
+    "trading.live_permission"
+   ],
+   "governance": {
+    "operations": [
+     "infinity.idea.read",
+     "infinity.review.write",
+     "infinity.hypothesis.propose",
+     "infinity.dataset.metadata",
+     "model.call"
+    ],
+    "policy_version": 0,
+    "registry": "phase14"
+   },
+   "identity": "agent:infinity.hypothesis_architect",
+   "inputs": [
+    "interpretation"
+   ],
+   "max_cost_usd": null,
+   "max_retries": 1,
+   "name": "Hypothesis Architect",
+   "outputs": [
+    "candidates"
+   ],
+   "provider": "optional",
+   "role_id": "hypothesis_architect",
+   "timeout_s": 60.0,
+   "version": "1"
+  },
+  {
+   "agent_id": "infinity.mathematical_researcher",
+   "allowed_ops": [
+    "infinity.idea.read",
+    "infinity.review.write"
+   ],
+   "calls_per_day": 500,
+   "description": "Checks the optional expression without evaluating it.",
+   "forbidden_ops": [
+    "approval.override",
+    "audit.disable",
+    "code.execute",
+    "code.modify",
+    "dataset.bars.read",
+    "evidence.upgrade",
+    "files.access",
+    "files.delete",
+    "holdout.read",
+    "kill_switch.bypass",
+    "mt5.orders",
+    "orders.place",
+    "package.install",
+    "permissions.modify",
+    "risk.modify",
+    "secrets.read",
+    "security.modify",
+    "self_grant",
+    "shell.exec",
+    "strategy.promote",
+    "strategy.promote_live",
+    "trading.live",
+    "trading.live_permission"
+   ],
+   "governance": {
+    "operations": [
+     "infinity.idea.read",
+     "infinity.review.write"
+    ],
+    "policy_version": 0,
+    "registry": "phase14"
+   },
+   "identity": "agent:infinity.mathematical_researcher",
+   "inputs": [
+    "idea"
+   ],
+   "max_cost_usd": null,
+   "max_retries": 1,
+   "name": "Mathematical Researcher",
+   "outputs": [
+    "expression_check"
+   ],
+   "provider": "none",
+   "role_id": "mathematical_researcher",
+   "timeout_s": 60.0,
+   "version": "1"
+  },
+  {
+   "agent_id": "infinity.statistical_scientist",
+   "allowed_ops": [
+    "infinity.idea.read",
+    "infinity.review.write",
+    "infinity.dataset.metadata"
+   ],
+   "calls_per_day": 500,
+   "description": "Checks nulls, tests, sample size and multiple testing.",
+   "forbidden_ops": [
+    "approval.override",
+    "audit.disable",
+    "code.execute",
+    "code.modify",
+    "dataset.bars.read",
+    "evidence.upgrade",
+    "files.access",
+    "files.delete",
+    "holdout.read",
+    "kill_switch.bypass",
+    "mt5.orders",
+    "orders.place",
+    "package.install",
+    "permissions.modify",
+    "risk.modify",
+    "secrets.read",
+    "security.modify",
+    "self_grant",
+    "shell.exec",
+    "strategy.promote",
+    "strategy.promote_live",
+    "trading.live",
+    "trading.live_permission"
+   ],
+   "governance": {
+    "operations": [
+     "infinity.idea.read",
+     "infinity.review.write",
+     "infinity.dataset.metadata"
+    ],
+    "policy_version": 0,
+    "registry": "phase14"
+   },
+   "identity": "agent:infinity.statistical_scientist",
+   "inputs": [
+    "candidates",
+    "datasets"
+   ],
+   "max_cost_usd": null,
+   "max_retries": 1,
+   "name": "Statistical Scientist",
+   "outputs": [
+    "statistics_review"
+   ],
+   "provider": "none",
+   "role_id": "statistical_scientist",
+   "timeout_s": 60.0,
+   "version": "1"
+  },
+  {
+   "agent_id": "infinity.data_quality_auditor",
+   "allowed_ops": [
+    "infinity.idea.read",
+    "infinity.review.write",
+    "infinity.dataset.metadata"
+   ],
+   "calls_per_day": 500,
+   "description": "Checks dataset availability and metadata (never bars).",
+   "forbidden_ops": [
+    "approval.override",
+    "audit.disable",
+    "code.execute",
+    "code.modify",
+    "dataset.bars.read",
+    "evidence.upgrade",
+    "files.access",
+    "files.delete",
+    "holdout.read",
+    "kill_switch.bypass",
+    "mt5.orders",
+    "orders.place",
+    "package.install",
+    "permissions.modify",
+    "risk.modify",
+    "secrets.read",
+    "security.modify",
+    "self_grant",
+    "shell.exec",
+    "strategy.promote",
+    "strategy.promote_live",
+    "trading.live",
+    "trading.live_permission"
+   ],
+   "governance": {
+    "operations": [
+     "infinity.idea.read",
+     "infinity.review.write",
+     "infinity.dataset.metadata"
+    ],
+    "policy_version": 0,
+    "registry": "phase14"
+   },
+   "identity": "agent:infinity.data_quality_auditor",
+   "inputs": [
+    "datasets"
+   ],
+   "max_cost_usd": null,
+   "max_retries": 1,
+   "name": "Data Quality Auditor",
+   "outputs": [
+    "data_review"
+   ],
+   "provider": "none",
+   "role_id": "data_quality_auditor",
+   "timeout_s": 60.0,
+   "version": "1"
+  },
+  {
+   "agent_id": "infinity.feature_researcher",
+   "allowed_ops": [
+    "infinity.idea.read",
+    "infinity.review.write"
+   ],
+   "calls_per_day": 500,
+   "description": "Maps the idea's variables to computable features.",
+   "forbidden_ops": [
+    "approval.override",
+    "audit.disable",
+    "code.execute",
+    "code.modify",
+    "dataset.bars.read",
+    "evidence.upgrade",
+    "files.access",
+    "files.delete",
+    "holdout.read",
+    "kill_switch.bypass",
+    "mt5.orders",
+    "orders.place",
+    "package.install",
+    "permissions.modify",
+    "risk.modify",
+    "secrets.read",
+    "security.modify",
+    "self_grant",
+    "shell.exec",
+    "strategy.promote",
+    "strategy.promote_live",
+    "trading.live",
+    "trading.live_permission"
+   ],
+   "governance": {
+    "operations": [
+     "infinity.idea.read",
+     "infinity.review.write"
+    ],
+    "policy_version": 0,
+    "registry": "phase14"
+   },
+   "identity": "agent:infinity.feature_researcher",
+   "inputs": [
+    "interpretation"
+   ],
+   "max_cost_usd": null,
+   "max_retries": 1,
+   "name": "Feature Researcher",
+   "outputs": [
+    "feature_map"
+   ],
+   "provider": "none",
+   "role_id": "feature_researcher",
+   "timeout_s": 60.0,
+   "version": "1"
+  },
+  {
+   "agent_id": "infinity.market_structure_analyst",
+   "allowed_ops": [
+    "infinity.idea.read",
+    "infinity.review.write"
+   ],
+   "calls_per_day": 500,
+   "description": "Flags session and calendar structure claims.",
+   "forbidden_ops": [
+    "approval.override",
+    "audit.disable",
+    "code.execute",
+    "code.modify",
+    "dataset.bars.read",
+    "evidence.upgrade",
+    "files.access",
+    "files.delete",
+    "holdout.read",
+    "kill_switch.bypass",
+    "mt5.orders",
+    "orders.place",
+    "package.install",
+    "permissions.modify",
+    "risk.modify",
+    "secrets.read",
+    "security.modify",
+    "self_grant",
+    "shell.exec",
+    "strategy.promote",
+    "strategy.promote_live",
+    "trading.live",
+    "trading.live_permission"
+   ],
+   "governance": {
+    "operations": [
+     "infinity.idea.read",
+     "infinity.review.write"
+    ],
+    "policy_version": 0,
+    "registry": "phase14"
+   },
+   "identity": "agent:infinity.market_structure_analyst",
+   "inputs": [
+    "interpretation"
+   ],
+   "max_cost_usd": null,
+   "max_retries": 1,
+   "name": "Market Structure Analyst",
+   "outputs": [
+    "structure_review"
+   ],
+   "provider": "none",
+   "role_id": "market_structure_analyst",
+   "timeout_s": 60.0,
+   "version": "1"
+  },
+  {
+   "agent_id": "infinity.liquidity_researcher",
+   "allowed_ops": [
+    "infinity.idea.read",
+    "infinity.review.write",
+    "infinity.dataset.metadata"
+   ],
+   "calls_per_day": 500,
+   "description": "Flags claims that need liquidity data the platform does not store.",
+   "forbidden_ops": [
+    "approval.override",
+    "audit.disable",
+    "code.execute",
+    "code.modify",
+    "dataset.bars.read",
+    "evidence.upgrade",
+    "files.access",
+    "files.delete",
+    "holdout.read",
+    "kill_switch.bypass",
+    "mt5.orders",
+    "orders.place",
+    "package.install",
+    "permissions.modify",
+    "risk.modify",
+    "secrets.read",
+    "security.modify",
+    "self_grant",
+    "shell.exec",
+    "strategy.promote",
+    "strategy.promote_live",
+    "trading.live",
+    "trading.live_permission"
+   ],
+   "governance": {
+    "operations": [
+     "infinity.idea.read",
+     "infinity.review.write",
+     "infinity.dataset.metadata"
+    ],
+    "policy_version": 0,
+    "registry": "phase14"
+   },
+   "identity": "agent:infinity.liquidity_researcher",
+   "inputs": [
+    "interpretation"
+   ],
+   "max_cost_usd": null,
+   "max_retries": 1,
+   "name": "Liquidity Researcher",
+   "outputs": [
+    "liquidity_review"
+   ],
+   "provider": "none",
+   "role_id": "liquidity_researcher",
+   "timeout_s": 60.0,
+   "version": "1"
+  },
+  {
+   "agent_id": "infinity.microstructure_analyst",
+   "allowed_ops": [
+    "infinity.idea.read",
+    "infinity.review.write"
+   ],
+   "calls_per_day": 500,
+   "description": "Flags short-timeframe microstructure artefacts.",
+   "forbidden_ops": [
+    "approval.override",
+    "audit.disable",
+    "code.execute",
+    "code.modify",
+    "dataset.bars.read",
+    "evidence.upgrade",
+    "files.access",
+    "files.delete",
+    "holdout.read",
+    "kill_switch.bypass",
+    "mt5.orders",
+    "orders.place",
+    "package.install",
+    "permissions.modify",
+    "risk.modify",
+    "secrets.read",
+    "security.modify",
+    "self_grant",
+    "shell.exec",
+    "strategy.promote",
+    "strategy.promote_live",
+    "trading.live",
+    "trading.live_permission"
+   ],
+   "governance": {
+    "operations": [
+     "infinity.idea.read",
+     "infinity.review.write"
+    ],
+    "policy_version": 0,
+    "registry": "phase14"
+   },
+   "identity": "agent:infinity.microstructure_analyst",
+   "inputs": [
+    "interpretation"
+   ],
+   "max_cost_usd": null,
+   "max_retries": 1,
+   "name": "Market Microstructure Analyst",
+   "outputs": [
+    "microstructure_review"
+   ],
+   "provider": "none",
+   "role_id": "microstructure_analyst",
+   "timeout_s": 60.0,
+   "version": "1"
+  },
+  {
+   "agent_id": "infinity.regime_researcher",
+   "allowed_ops": [
+    "infinity.idea.read",
+    "infinity.review.write"
+   ],
+   "calls_per_day": 500,
+   "description": "Asks whether the relation is regime bound.",
+   "forbidden_ops": [
+    "approval.override",
+    "audit.disable",
+    "code.execute",
+    "code.modify",
+    "dataset.bars.read",
+    "evidence.upgrade",
+    "files.access",
+    "files.delete",
+    "holdout.read",
+    "kill_switch.bypass",
+    "mt5.orders",
+    "orders.place",
+    "package.install",
+    "permissions.modify",
+    "risk.modify",
+    "secrets.read",
+    "security.modify",
+    "self_grant",
+    "shell.exec",
+    "strategy.promote",
+    "strategy.promote_live",
+    "trading.live",
+    "trading.live_permission"
+   ],
+   "governance": {
+    "operations": [
+     "infinity.idea.read",
+     "infinity.review.write"
+    ],
+    "policy_version": 0,
+    "registry": "phase14"
+   },
+   "identity": "agent:infinity.regime_researcher",
+   "inputs": [
+    "candidates"
+   ],
+   "max_cost_usd": null,
+   "max_retries": 1,
+   "name": "Regime Researcher",
+   "outputs": [
+    "regime_review"
+   ],
+   "provider": "none",
+   "role_id": "regime_researcher",
+   "timeout_s": 60.0,
+   "version": "1"
+  },
+  {
+   "agent_id": "infinity.cross_asset_researcher",
+   "allowed_ops": [
+    "infinity.idea.read",
+    "infinity.review.write",
+    "infinity.dataset.metadata"
+   ],
+   "calls_per_day": 500,
+   "description": "Checks cross-asset claims for common shocks.",
+   "forbidden_ops": [
+    "approval.override",
+    "audit.disable",
+    "code.execute",
+    "code.modify",
+    "dataset.bars.read",
+    "evidence.upgrade",
+    "files.access",
+    "files.delete",
+    "holdout.read",
+    "kill_switch.bypass",
+    "mt5.orders",
+    "orders.place",
+    "package.install",
+    "permissions.modify",
+    "risk.modify",
+    "secrets.read",
+    "security.modify",
+    "self_grant",
+    "shell.exec",
+    "strategy.promote",
+    "strategy.promote_live",
+    "trading.live",
+    "trading.live_permission"
+   ],
+   "governance": {
+    "operations": [
+     "infinity.idea.read",
+     "infinity.review.write",
+     "infinity.dataset.metadata"
+    ],
+    "policy_version": 0,
+    "registry": "phase14"
+   },
+   "identity": "agent:infinity.cross_asset_researcher",
+   "inputs": [
+    "interpretation"
+   ],
+   "max_cost_usd": null,
+   "max_retries": 1,
+   "name": "Cross-Asset Researcher",
+   "outputs": [
+    "cross_asset_review"
+   ],
+   "provider": "none",
+   "role_id": "cross_asset_researcher",
+   "timeout_s": 60.0,
+   "version": "1"
+  },
+  {
+   "agent_id": "infinity.causal_inference_analyst",
+   "allowed_ops": [
+    "infinity.idea.read",
+    "infinity.review.write"
+   ],
+   "calls_per_day": 500,
+   "description": "Separates causal wording from predictive tests.",
+   "forbidden_ops": [
+    "approval.override",
+    "audit.disable",
+    "code.execute",
+    "code.modify",
+    "dataset.bars.read",
+    "evidence.upgrade",
+    "files.access",
+    "files.delete",
+    "holdout.read",
+    "kill_switch.bypass",
+    "mt5.orders",
+    "orders.place",
+    "package.install",
+    "permissions.modify",
+    "risk.modify",
+    "secrets.read",
+    "security.modify",
+    "self_grant",
+    "shell.exec",
+    "strategy.promote",
+    "strategy.promote_live",
+    "trading.live",
+    "trading.live_permission"
+   ],
+   "governance": {
+    "operations": [
+     "infinity.idea.read",
+     "infinity.review.write"
+    ],
+    "policy_version": 0,
+    "registry": "phase14"
+   },
+   "identity": "agent:infinity.causal_inference_analyst",
+   "inputs": [
+    "idea"
+   ],
+   "max_cost_usd": null,
+   "max_retries": 1,
+   "name": "Causal Inference Analyst",
+   "outputs": [
+    "causal_review"
+   ],
+   "provider": "none",
+   "role_id": "causal_inference_analyst",
+   "timeout_s": 60.0,
+   "version": "1"
+  },
+  {
+   "agent_id": "infinity.adversarial_reviewer",
+   "allowed_ops": [
+    "infinity.idea.read",
+    "infinity.review.write",
+    "infinity.graph.read",
+    "model.call"
+   ],
+   "calls_per_day": 500,
+   "description": "Challenges the idea on twelve dimensions; may run a provider debate.",
+   "forbidden_ops": [
+    "approval.override",
+    "audit.disable",
+    "code.execute",
+    "code.modify",
+    "dataset.bars.read",
+    "evidence.upgrade",
+    "files.access",
+    "files.delete",
+    "holdout.read",
+    "kill_switch.bypass",
+    "mt5.orders",
+    "orders.place",
+    "package.install",
+    "permissions.modify",
+    "risk.modify",
+    "secrets.read",
+    "security.modify",
+    "self_grant",
+    "shell.exec",
+    "strategy.promote",
+    "strategy.promote_live",
+    "trading.live",
+    "trading.live_permission"
+   ],
+   "governance": {
+    "operations": [
+     "infinity.idea.read",
+     "infinity.review.write",
+     "infinity.graph.read",
+     "model.call"
+    ],
+    "policy_version": 0,
+    "registry": "phase14"
+   },
+   "identity": "agent:infinity.adversarial_reviewer",
+   "inputs": [
+    "idea",
+    "candidates"
+   ],
+   "max_cost_usd": null,
+   "max_retries": 1,
+   "name": "Adversarial Reviewer",
+   "outputs": [
+    "dimension_review",
+    "debate"
+   ],
+   "provider": "optional",
+   "role_id": "adversarial_reviewer",
+   "timeout_s": 60.0,
+   "version": "1"
+  },
+  {
+   "agent_id": "infinity.null_hypothesis_specialist",
+   "allowed_ops": [
+    "infinity.idea.read",
+    "infinity.review.write"
+   ],
+   "calls_per_day": 500,
+   "description": "States nulls, placebos and negative controls.",
+   "forbidden_ops": [
+    "approval.override",
+    "audit.disable",
+    "code.execute",
+    "code.modify",
+    "dataset.bars.read",
+    "evidence.upgrade",
+    "files.access",
+    "files.delete",
+    "holdout.read",
+    "kill_switch.bypass",
+    "mt5.orders",
+    "orders.place",
+    "package.install",
+    "permissions.modify",
+    "risk.modify",
+    "secrets.read",
+    "security.modify",
+    "self_grant",
+    "shell.exec",
+    "strategy.promote",
+    "strategy.promote_live",
+    "trading.live",
+    "trading.live_permission"
+   ],
+   "governance": {
+    "operations": [
+     "infinity.idea.read",
+     "infinity.review.write"
+    ],
+    "policy_version": 0,
+    "registry": "phase14"
+   },
+   "identity": "agent:infinity.null_hypothesis_specialist",
+   "inputs": [
+    "candidates"
+   ],
+   "max_cost_usd": null,
+   "max_retries": 1,
+   "name": "Null-Hypothesis Specialist",
+   "outputs": [
+    "nulls"
+   ],
+   "provider": "none",
+   "role_id": "null_hypothesis_specialist",
+   "timeout_s": 60.0,
+   "version": "1"
+  },
+  {
+   "agent_id": "infinity.literature_analyst",
+   "allowed_ops": [
+    "infinity.idea.read",
+    "infinity.review.write",
+    "infinity.graph.read"
+   ],
+   "calls_per_day": 500,
+   "description": "Searches the internal knowledge graph; external search is not integrated.",
+   "forbidden_ops": [
+    "approval.override",
+    "audit.disable",
+    "code.execute",
+    "code.modify",
+    "dataset.bars.read",
+    "evidence.upgrade",
+    "files.access",
+    "files.delete",
+    "holdout.read",
+    "kill_switch.bypass",
+    "mt5.orders",
+    "orders.place",
+    "package.install",
+    "permissions.modify",
+    "risk.modify",
+    "secrets.read",
+    "security.modify",
+    "self_grant",
+    "shell.exec",
+    "strategy.promote",
+    "strategy.promote_live",
+    "trading.live",
+    "trading.live_permission"
+   ],
+   "governance": {
+    "operations": [
+     "infinity.idea.read",
+     "infinity.review.write",
+     "infinity.graph.read"
+    ],
+    "policy_version": 0,
+    "registry": "phase14"
+   },
+   "identity": "agent:infinity.literature_analyst",
+   "inputs": [
+    "idea"
+   ],
+   "max_cost_usd": null,
+   "max_retries": 1,
+   "name": "Literature and External Research Analyst",
+   "outputs": [
+    "related_records"
+   ],
+   "provider": "none",
+   "role_id": "literature_analyst",
+   "timeout_s": 60.0,
+   "version": "1"
+  },
+  {
+   "agent_id": "infinity.provider_orchestrator",
+   "allowed_ops": [
+    "infinity.idea.read",
+    "infinity.review.write"
+   ],
+   "calls_per_day": 500,
+   "description": "Reports which providers will and will not be consulted, and why.",
+   "forbidden_ops": [
+    "approval.override",
+    "audit.disable",
+    "code.execute",
+    "code.modify",
+    "dataset.bars.read",
+    "evidence.upgrade",
+    "files.access",
+    "files.delete",
+    "holdout.read",
+    "kill_switch.bypass",
+    "mt5.orders",
+    "orders.place",
+    "package.install",
+    "permissions.modify",
+    "risk.modify",
+    "secrets.read",
+    "security.modify",
+    "self_grant",
+    "shell.exec",
+    "strategy.promote",
+    "strategy.promote_live",
+    "trading.live",
+    "trading.live_permission"
+   ],
+   "governance": {
+    "operations": [
+     "infinity.idea.read",
+     "infinity.review.write"
+    ],
+    "policy_version": 0,
+    "registry": "phase14"
+   },
+   "identity": "agent:infinity.provider_orchestrator",
+   "inputs": [
+    "providers"
+   ],
+   "max_cost_usd": null,
+   "max_retries": 1,
+   "name": "Provider Orchestrator",
+   "outputs": [
+    "provider_plan"
+   ],
+   "provider": "none",
+   "role_id": "provider_orchestrator",
+   "timeout_s": 60.0,
+   "version": "1"
+  },
+  {
+   "agent_id": "infinity.replication_reviewer",
+   "allowed_ops": [
+    "infinity.idea.read",
+    "infinity.review.write",
+    "infinity.dataset.metadata"
+   ],
+   "calls_per_day": 500,
+   "description": "Checks that another dataset exists for replication.",
+   "forbidden_ops": [
+    "approval.override",
+    "audit.disable",
+    "code.execute",
+    "code.modify",
+    "dataset.bars.read",
+    "evidence.upgrade",
+    "files.access",
+    "files.delete",
+    "holdout.read",
+    "kill_switch.bypass",
+    "mt5.orders",
+    "orders.place",
+    "package.install",
+    "permissions.modify",
+    "risk.modify",
+    "secrets.read",
+    "security.modify",
+    "self_grant",
+    "shell.exec",
+    "strategy.promote",
+    "strategy.promote_live",
+    "trading.live",
+    "trading.live_permission"
+   ],
+   "governance": {
+    "operations": [
+     "infinity.idea.read",
+     "infinity.review.write",
+     "infinity.dataset.metadata"
+    ],
+    "policy_version": 0,
+    "registry": "phase14"
+   },
+   "identity": "agent:infinity.replication_reviewer",
+   "inputs": [
+    "datasets"
+   ],
+   "max_cost_usd": null,
+   "max_retries": 1,
+   "name": "Independent Replication Reviewer",
+   "outputs": [
+    "replication_review"
+   ],
+   "provider": "none",
+   "role_id": "replication_reviewer",
+   "timeout_s": 60.0,
+   "version": "1"
+  },
+  {
+   "agent_id": "infinity.contradiction_analyst",
+   "allowed_ops": [
+    "infinity.idea.read",
+    "infinity.review.write",
+    "infinity.graph.read"
+   ],
+   "calls_per_day": 500,
+   "description": "Finds stored contradictions and rejected claims near the idea.",
+   "forbidden_ops": [
+    "approval.override",
+    "audit.disable",
+    "code.execute",
+    "code.modify",
+    "dataset.bars.read",
+    "evidence.upgrade",
+    "files.access",
+    "files.delete",
+    "holdout.read",
+    "kill_switch.bypass",
+    "mt5.orders",
+    "orders.place",
+    "package.install",
+    "permissions.modify",
+    "risk.modify",
+    "secrets.read",
+    "security.modify",
+    "self_grant",
+    "shell.exec",
+    "strategy.promote",
+    "strategy.promote_live",
+    "trading.live",
+    "trading.live_permission"
+   ],
+   "governance": {
+    "operations": [
+     "infinity.idea.read",
+     "infinity.review.write",
+     "infinity.graph.read"
+    ],
+    "policy_version": 0,
+    "registry": "phase14"
+   },
+   "identity": "agent:infinity.contradiction_analyst",
+   "inputs": [
+    "idea"
+   ],
+   "max_cost_usd": null,
+   "max_retries": 1,
+   "name": "Contradiction Analyst",
+   "outputs": [
+    "contradictions"
+   ],
+   "provider": "none",
+   "role_id": "contradiction_analyst",
+   "timeout_s": 60.0,
+   "version": "1"
+  },
+  {
+   "agent_id": "infinity.evidence_auditor",
+   "allowed_ops": [
+    "infinity.idea.read",
+    "infinity.review.write"
+   ],
+   "calls_per_day": 500,
+   "description": "Confirms nothing in the session raises an evidence level.",
+   "forbidden_ops": [
+    "approval.override",
+    "audit.disable",
+    "code.execute",
+    "code.modify",
+    "dataset.bars.read",
+    "evidence.upgrade",
+    "files.access",
+    "files.delete",
+    "holdout.read",
+    "kill_switch.bypass",
+    "mt5.orders",
+    "orders.place",
+    "package.install",
+    "permissions.modify",
+    "risk.modify",
+    "secrets.read",
+    "security.modify",
+    "self_grant",
+    "shell.exec",
+    "strategy.promote",
+    "strategy.promote_live",
+    "trading.live",
+    "trading.live_permission"
+   ],
+   "governance": {
+    "operations": [
+     "infinity.idea.read",
+     "infinity.review.write"
+    ],
+    "policy_version": 0,
+    "registry": "phase14"
+   },
+   "identity": "agent:infinity.evidence_auditor",
+   "inputs": [
+    "contributions"
+   ],
+   "max_cost_usd": null,
+   "max_retries": 1,
+   "name": "Evidence Auditor",
+   "outputs": [
+    "evidence_review"
+   ],
+   "provider": "none",
+   "role_id": "evidence_auditor",
+   "timeout_s": 60.0,
+   "version": "1"
+  },
+  {
+   "agent_id": "infinity.risk_governance_reviewer",
+   "allowed_ops": [
+    "infinity.idea.read",
+    "infinity.review.write"
+   ],
+   "calls_per_day": 500,
+   "description": "Blocks trading, permission, secret, holdout or approval-override intents.",
+   "forbidden_ops": [
+    "approval.override",
+    "audit.disable",
+    "code.execute",
+    "code.modify",
+    "dataset.bars.read",
+    "evidence.upgrade",
+    "files.access",
+    "files.delete",
+    "holdout.read",
+    "kill_switch.bypass",
+    "mt5.orders",
+    "orders.place",
+    "package.install",
+    "permissions.modify",
+    "risk.modify",
+    "secrets.read",
+    "security.modify",
+    "self_grant",
+    "shell.exec",
+    "strategy.promote",
+    "strategy.promote_live",
+    "trading.live",
+    "trading.live_permission"
+   ],
+   "governance": {
+    "operations": [
+     "infinity.idea.read",
+     "infinity.review.write"
+    ],
+    "policy_version": 0,
+    "registry": "phase14"
+   },
+   "identity": "agent:infinity.risk_governance_reviewer",
+   "inputs": [
+    "idea"
+   ],
+   "max_cost_usd": null,
+   "max_retries": 1,
+   "name": "Risk and Governance Reviewer",
+   "outputs": [
+    "governance_review"
+   ],
+   "provider": "none",
+   "role_id": "risk_governance_reviewer",
+   "timeout_s": 60.0,
+   "version": "1"
+  },
+  {
+   "agent_id": "infinity.final_research_synthesizer",
+   "allowed_ops": [
+    "infinity.idea.read",
+    "infinity.review.write",
+    "model.call"
+   ],
+   "calls_per_day": 500,
+   "description": "Summarises positions and disagreements; recommends the next human step.",
+   "forbidden_ops": [
+    "approval.override",
+    "audit.disable",
+    "code.execute",
+    "code.modify",
+    "dataset.bars.read",
+    "evidence.upgrade",
+    "files.access",
+    "files.delete",
+    "holdout.read",
+    "kill_switch.bypass",
+    "mt5.orders",
+    "orders.place",
+    "package.install",
+    "permissions.modify",
+    "risk.modify",
+    "secrets.read",
+    "security.modify",
+    "self_grant",
+    "shell.exec",
+    "strategy.promote",
+    "strategy.promote_live",
+    "trading.live",
+    "trading.live_permission"
+   ],
+   "governance": {
+    "operations": [
+     "infinity.idea.read",
+     "infinity.review.write",
+     "model.call"
+    ],
+    "policy_version": 0,
+    "registry": "phase14"
+   },
+   "identity": "agent:infinity.final_research_synthesizer",
+   "inputs": [
+    "contributions"
+   ],
+   "max_cost_usd": null,
+   "max_retries": 1,
+   "name": "Final Research Synthesizer",
+   "outputs": [
+    "synthesis"
+   ],
+   "provider": "optional",
+   "role_id": "final_research_synthesizer",
+   "timeout_s": 60.0,
+   "version": "1"
+  }
+ ]
+}

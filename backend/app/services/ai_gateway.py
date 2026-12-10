@@ -3,15 +3,20 @@
 from __future__ import annotations
 
 import json
+import re
+import time
 from collections.abc import AsyncIterator
 
 from ai.core.budget import BudgetExceeded, enforce_request_budget, estimate_cost_usd
 from ai.core.context import estimate_messages
 from ai.core.contracts import AIRequest, ChatMessage, ModelCapabilities
 from ai.core.registry import InMemoryModelRegistry
+from ai.providers.anthropic import AnthropicProvider
+from ai.providers.gemini import GeminiProvider
 from ai.providers.openai_compatible import OpenAICompatibleProvider
 from ai.routing.engine import RoutingPreferences, StrategyRouter
 from ai.routing.fallback import ProviderCallError, complete_with_fallback
+from ai.routing.telemetry import Telemetry
 from app.config.settings import Settings
 from app.core.errors import AppError
 from app.security.provider_guard import BREAKERS, sanitize_outbound
@@ -33,6 +38,68 @@ def _tags(raw: str) -> dict[str, tuple[str, ...]]:
     return declared
 
 
+# Observed latency, failures and rate-limit cooldowns of this process.
+TELEMETRY = Telemetry()
+PROVIDERS = ("xai", "openrouter", "openai", "ollama", "vllm", "anthropic", "gemini")
+ADAPTERS = {"anthropic": "anthropic_native", "gemini": "gemini_native"}
+_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _entries(raw: str) -> list[tuple[str, list[str]]]:
+    out = []
+    for entry in raw.split(";"):
+        model_id, sep, rest = entry.partition("=")
+        if sep and model_id.strip():
+            out.append((model_id.strip(), [x.strip() for x in rest.split("|")]))
+    return out
+
+
+def declared_prices(raw: str) -> tuple[dict[str, dict[str, object]], list[str]]:
+    """Operator-declared prices. One without a source and a date is refused."""
+    prices: dict[str, dict[str, object]] = {}
+    errors: list[str] = []
+    for model_id, parts in _entries(raw):
+        try:
+            if len(parts) != 4 or not parts[2] or not _DATE.match(parts[3]):
+                raise ValueError
+            pin, pout = float(parts[0]), float(parts[1])
+            if pin < 0 or pout < 0:
+                raise ValueError
+        except ValueError:
+            errors.append(f"{model_id}: price needs in|out|source|YYYY-MM-DD")
+            continue
+        prices[model_id] = {"input": pin, "output": pout, "source": parts[2][:200],
+                            "retrieved_at": parts[3]}
+    return prices, errors
+
+
+def declared_limits(raw: str) -> tuple[dict[str, tuple[int | None, int | None]], list[str]]:
+    limits: dict[str, tuple[int | None, int | None]] = {}
+    errors: list[str] = []
+    for model_id, parts in _entries(raw):
+        try:
+            ctx = int(parts[0]) if parts and parts[0] else None
+            out = int(parts[1]) if len(parts) > 1 and parts[1] else None
+            if (ctx is not None and ctx <= 0) or (out is not None and out <= 0):
+                raise ValueError
+        except ValueError:
+            errors.append(f"{model_id}: limits need <context>|<max output> positive integers")
+            continue
+        limits[model_id] = (ctx, out)
+    return limits, errors
+
+
+def declared_priorities(raw: str) -> tuple[dict[str, int], list[str]]:
+    out: dict[str, int] = {}
+    errors: list[str] = []
+    for model_id, parts in _entries(raw):
+        try:
+            out[model_id] = int(parts[0])
+        except (ValueError, IndexError):
+            errors.append(f"{model_id}: priority must be an integer")
+    return out, errors
+
+
 def _secret(value: object) -> str | None:
     if value is None:
         return None
@@ -44,47 +111,55 @@ def _secret(value: object) -> str | None:
     return text or None
 
 
+def provider_specs(settings: Settings) -> list[tuple[str, str | None, str | None, str, bool]]:
+    """(name, base_url, key, model list, key required). Keys stay in memory only."""
+    return [
+        ("xai", settings.xai_base_url, _secret(settings.xai_api_key), settings.xai_models, True),
+        ("openrouter", settings.openrouter_base_url, _secret(settings.openrouter_api_key),
+         settings.openrouter_models, True),
+        ("openai", settings.openai_base_url, _secret(settings.openai_api_key),
+         settings.openai_models, True),
+        ("ollama", settings.ollama_base_url, None, settings.ollama_models, False),
+        ("vllm", settings.vllm_base_url, _secret(settings.vllm_api_key), settings.vllm_models,
+         False),
+        ("anthropic", settings.anthropic_base_url, _secret(settings.anthropic_api_key),
+         settings.anthropic_models, True),
+        ("gemini", settings.gemini_base_url, _secret(settings.gemini_api_key),
+         settings.gemini_models, True),
+    ]
+
+
+def make_provider(name: str, base_url: str, api_key: str | None) -> object:
+    if name == "anthropic":
+        return AnthropicProvider(name, base_url=base_url, api_key=api_key)
+    if name == "gemini":
+        return GeminiProvider(name, base_url=base_url, api_key=api_key)
+    return OpenAICompatibleProvider(name, base_url=base_url, api_key=api_key)
+
+
 def build_runtime(
     settings: Settings,
 ) -> tuple[InMemoryModelRegistry, dict[str, OpenAICompatibleProvider]]:
     streaming = set(_ids(settings.declared_streaming_models))
     tags = _tags(settings.declared_model_tags)
+    prices, _ = declared_prices(settings.declared_model_prices)
+    limits, _ = declared_limits(settings.declared_model_limits)
+    priorities, _ = declared_priorities(settings.declared_model_priorities)
     registry = InMemoryModelRegistry()
     providers: dict[str, OpenAICompatibleProvider] = {}
-    specs = (
-        ("xai", settings.xai_base_url, _secret(settings.xai_api_key), settings.xai_models, True),
-        (
-            "openrouter",
-            settings.openrouter_base_url,
-            _secret(settings.openrouter_api_key),
-            settings.openrouter_models,
-            True,
-        ),
-        (
-            "openai",
-            settings.openai_base_url,
-            _secret(settings.openai_api_key),
-            settings.openai_models,
-            True,
-        ),
-        ("ollama", settings.ollama_base_url, None, settings.ollama_models, False),
-        (
-            "vllm",
-            settings.vllm_base_url,
-            _secret(settings.vllm_api_key),
-            settings.vllm_models,
-            False,
-        ),
-    )
+    specs = provider_specs(settings)
     for name, base_url, api_key, models, key_required in specs:
         model_ids = _ids(models)
         if not base_url or not model_ids:
             continue
         if key_required and not api_key:
             continue
-        provider = OpenAICompatibleProvider(name, base_url=base_url, api_key=api_key)
-        providers[name] = provider
+        provider = make_provider(name, base_url, api_key)
+        providers[name] = provider  # type: ignore[assignment]
         for model_id in model_ids:
+            price = prices.get(model_id)
+            ctx, out = limits.get(model_id, (None, None))
+            declared = (model_id in streaming or model_id in tags or model_id in limits)
             registry.register(
                 ModelCapabilities(
                     model_id=model_id,
@@ -93,10 +168,16 @@ def build_runtime(
                     supports_tools=False,
                     supports_vision=False,
                     supports_audio=False,
-                    capability_source=(
-                        "declared" if model_id in streaming or model_id in tags else "unknown"
-                    ),
+                    context_window=ctx,
+                    max_output_tokens=out,
+                    capability_source="declared" if declared else "unknown",
+                    priority=priorities.get(model_id),
                     tags=tags.get(model_id, ()),
+                    price_per_million_input_usd=price["input"] if price else None,  # type: ignore[arg-type]
+                    price_per_million_output_usd=price["output"] if price else None,  # type: ignore[arg-type]
+                    price_source=(
+                        f"{price['source']} (retrieved {price['retrieved_at']})" if price else None
+                    ),
                 )
             )
     return registry, providers
@@ -106,13 +187,16 @@ def provider_status(settings: Settings) -> list[dict[str, object]]:
     registry, providers = build_runtime(settings)
     configured = {model.provider for model in registry.list_models()}
     rows: list[dict[str, object]] = []
-    for name in ("xai", "openrouter", "openai", "ollama", "vllm"):
+    for name in PROVIDERS:
         rows.append(
             {
                 "id": name,
                 "configured": name in configured,
-                "adapter": "openai_compatible" if name in providers else None,
+                "adapter": ADAPTERS.get(name, "openai_compatible") if name in providers else None,
+                # This list is static; live-test outcomes are records (GET
+                # /ai/intelligence/providers). It never claims a live test.
                 "live_tested": False,
+                "health": TELEMETRY.state(name) if name in configured else "not_configured",
             }
         )
     return rows
@@ -248,12 +332,18 @@ async def complete_chat(
     async def call(name: str, model_id: str, req: AIRequest) -> object:
         prov = providers.get(name, provider)
         breaker = BREAKERS.get(name)
+        started = time.perf_counter()
         try:
             out = await prov.complete(req)  # type: ignore[attr-defined]
-        except ProviderCallError:
+        except ProviderCallError as exc:
             breaker.failure()
+            TELEMETRY.record_failure(name, model_id, exc.kind, retry_after=exc.retry_after)
             raise
         breaker.success()
+        TELEMETRY.record_success(
+            name, model_id, (time.perf_counter() - started) * 1000,
+            input_tokens=out.usage.input_tokens, output_tokens=out.usage.output_tokens,
+        )
         return out
 
     result = await complete_with_fallback(outbound, chain, call, max_attempts=1)  # type: ignore[arg-type]

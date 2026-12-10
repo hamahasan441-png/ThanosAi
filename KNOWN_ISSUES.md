@@ -12,6 +12,15 @@
 10. `THANOS_LIVE_TRADING_ENABLED=true` still fails process startup. There is no MT5 order path.
 11. CI check names confirmed on `3779ed8` are `backend-tests`, `secret-scan`, `compose-config`, `android-jvm`, and `android-assemble`. Action majors were updated after that commit. Run https://github.com/hamahasan441-png/ThanosAi/actions/runs/48101282376 on `228710e` succeeded for the same five checks.
 
+## THANOS Infinity M12 Idea Lab and providers (CP-024)
+
+- **No provider was live-tested.** The build environment has no provider credential. Every provider test (Anthropic, Gemini, OpenAI-compatible) uses an httpx MockTransport and is labelled MOCKED. Status there is `not_configured`; with a key and no probe, it is `configured_not_live_tested`.
+- **Android:** NOT RUN on a device or emulator, or against a live backend. Android lint: NOT RUN.
+- **Three candidate categories are not testable yet:** `liquidity`, `session` and `structural_break`. They are stored with the reason.
+- **Per-process provider health.** Telemetry, cooldown and circuit state reset when the API restarts, and are not shared across replicas.
+- **An approved proposal starts one ordinary `infinity.cycle`** on its datasets. The cycle chooses its own questions, so the proposal's exact relation may or may not be among them. The proposal links to the cycle report.
+- **CI** had not finished on the M12 commit at the time of writing.
+
 ## THANOS Infinity M11 Android command center (CP-023)
 
 - **Not run on a device or emulator.** The screens passed 15 Compose UI tests under Robolectric. No instrumented test or manual walkthrough against a live backend was executed.

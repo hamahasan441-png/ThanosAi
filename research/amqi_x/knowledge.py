@@ -67,6 +67,18 @@ KINDS = (
     "holdout_access",
     "holdout_invalidation",
     "calibration_report",
+    # THANOS Infinity M12: Idea & Hypothesis Lab, governed agents, providers.
+    "idea",
+    "idea_version",
+    "idea_decision",
+    "idea_interpretation",
+    "hypothesis_candidate",
+    "research_proposal",
+    "agent_session",
+    "agent_contribution",
+    "debate_round",
+    "provider_execution",
+    "provider_evaluation",
 )
 # Evidence grades reuse the Phase 09 ladder; descriptive records are not graded.
 GRADES = (

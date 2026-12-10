@@ -14,6 +14,11 @@ THANOS_INFINITY_VERIFY_STAGE_SECONDS and writes every finished stage as an
 immutable record, so a retried, paused or recovered execution continues at
 the first stage without a record. Pause, resume and cancel are the Phase 10
 execution controls.
+
+M12 adds the Idea & Hypothesis Lab (``idea_runtime``): the governed council
+runs as the resumable workflow ``infinity.idea_review`` and the provider
+benchmark as ``infinity.provider_benchmark``. An approved research proposal
+starts ``infinity.cycle``.
 """
 
 from __future__ import annotations
@@ -104,7 +109,14 @@ CALIBRATE_WORKFLOW = _poll_workflow(
     "infinity.calibration.run",
     {"run_id": "string", "config": "object"},
 )
-WORKFLOWS = (CYCLE_WORKFLOW, VERIFY_WORKFLOW, CALIBRATE_WORKFLOW)
+from app.services.idea_runtime import (  # noqa: E402 - after the M9 specs it extends
+    BENCHMARK_WORKFLOW,
+    IDEA_REVIEW_WORKFLOW,
+    IdeaService,
+)
+
+WORKFLOWS = (CYCLE_WORKFLOW, VERIFY_WORKFLOW, CALIBRATE_WORKFLOW, IDEA_REVIEW_WORKFLOW,
+             BENCHMARK_WORKFLOW)
 
 
 @dataclass
@@ -114,6 +126,22 @@ class InfinityRuntime:
     cycle_seconds: float
     max_rows: int
     stage_seconds: float = 45.0
+    settings: Settings | None = None
+    # Phase 14 AgentRegistry, attached by the API and the worker after build.
+    governor: Any = None
+
+    def ideas(self) -> IdeaService:
+        if self.settings is None:
+            raise ValueError("the Idea Lab needs settings")
+        return IdeaService(self, self.settings, self.governor)
+
+    def idea_review_step(self, session_id: str, idea_id: str) -> dict[str, Any]:
+        return self.ideas().review_step(session_id, idea_id, self.stage_seconds)
+
+    def benchmark_step(self, run_id: str, models: list[dict[str, str]],
+                       version: str) -> dict[str, Any]:
+        return self.ideas().providers.benchmark_step(run_id, models, version,
+                                                     self.stage_seconds)
 
     def load(self, dataset_id: str, version: str) -> Bars:
         return self.datasets.load(dataset_id, version)
@@ -221,6 +249,7 @@ def build_infinity(settings: Settings, amqi: AmqiRuntime | None) -> InfinityRunt
         cycle_seconds=settings.infinity_cycle_seconds,
         max_rows=settings.infinity_max_rows,
         stage_seconds=settings.infinity_verify_stage_seconds,
+        settings=settings,
     )
 
 

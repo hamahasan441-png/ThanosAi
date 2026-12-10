@@ -1,14 +1,14 @@
 # Phase 14 API security matrix
 
-Updated for THANOS Infinity M9: the twenty `/infinity` routes are included (eleven from M1–M8, nine from M9: verifications, calibrations and holdouts).
+Updated for THANOS Infinity M12: the twenty `/infinity` routes of M1–M9 are included (M10 and M11 added none), plus the 25 M12 routes: 17 for the Idea Lab (`/infinity/ideas`, `/infinity/proposals`, `/infinity/suggestions`, `/infinity/agents`) and 8 for provider intelligence (`/ai/intelligence`).
 
 This file is generated from `backend/app/security/route_policy.py`, the table the server enforces. A test (`test_route_inventory_equals_the_policy_table` in `backend/tests/test_phase14_api.py`) fails when a served route has no entry, or when an entry names no served route. Regenerate this file whenever the table changes.
 
 ## Totals
 
-- **342 policy entries:** 341 served routes under `/api/v1` plus `/docs/oauth2-redirect`.
-  - By auth: 335 `authenticated`, 6 `public`, 1 `bridge`.
-  - By kind: 194 `read`, 22 `compute`, 79 `write`, 47 `admin`.
+- **367 policy entries:** 366 served routes under `/api/v1` plus `/docs/oauth2-redirect`.
+  - By auth: 360 `authenticated`, 6 `public`, 1 `bridge`.
+  - By kind: 204 `read`, 29 `compute`, 86 `write`, 48 `admin`.
 - **Public routes:**
   - `GET /health` and `GET /ready`;
   - `POST /identity/login`, which is rate-limited in the `auth` bucket;
@@ -320,6 +320,31 @@ This file is generated from `backend/app/security/route_policy.py`, the table th
 | POST | `/infinity/holdouts` | authenticated | research:write | write | default | yes | Res Adm Own, svc |
 | GET | `/infinity/holdouts` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | GET | `/infinity/holdouts/{holdout_id}` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| GET | `/infinity/ideas` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| POST | `/infinity/ideas` | authenticated | research:write | write | default | yes | Res Adm Own, svc |
+| GET | `/infinity/ideas/{idea_id}` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| GET | `/infinity/ideas/{idea_id}/history` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| POST | `/infinity/ideas/{idea_id}/versions` | authenticated | research:write | write | default | yes | Res Adm Own, svc |
+| POST | `/infinity/ideas/{idea_id}/decisions` | authenticated | research:write | write | default | yes | Res Adm Own, svc |
+| POST | `/infinity/ideas/{idea_id}/interpretations` | authenticated | research:write | compute | default | yes | Res Adm Own, svc |
+| POST | `/infinity/ideas/{idea_id}/hypotheses` | authenticated | research:write | compute | default | yes | Res Adm Own, svc |
+| POST | `/infinity/ideas/{idea_id}/hypotheses/{candidate_id}/formalize` | authenticated | research:write | write | default | yes | Res Adm Own, svc |
+| POST | `/infinity/ideas/{idea_id}/reviews` | authenticated | research:write | write | heavy | yes | Res Adm Own, svc |
+| GET | `/infinity/ideas/{idea_id}/reviews/{session_id}` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| POST | `/infinity/ideas/{idea_id}/proposals` | authenticated | research:write | write | default | yes | Res Adm Own, svc |
+| GET | `/infinity/proposals` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| GET | `/infinity/proposals/{proposal_id}` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| POST | `/infinity/proposals/{proposal_id}/decision` | authenticated | research:write | admin | heavy | yes | Res Adm Own, svc |
+| POST | `/infinity/suggestions` | authenticated | research:write | write | default | yes | Res Adm Own, svc |
+| GET | `/infinity/agents` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| GET | `/ai/intelligence/providers` | authenticated | system:read | read | default | denials | Obs Res Op Adm Own, svc |
+| POST | `/ai/intelligence/route` | authenticated | system:read | compute | default | yes | Obs Res Op Adm Own, svc |
+| POST | `/ai/intelligence/discovery` | authenticated | ai:invoke | compute | heavy | yes | Res Adm Own, svc |
+| POST | `/ai/intelligence/probes` | authenticated | ai:invoke | compute | heavy | yes | Res Adm Own, svc |
+| POST | `/ai/intelligence/compare` | authenticated | ai:invoke | compute | heavy | yes | Res Adm Own, svc |
+| GET | `/ai/intelligence/benchmark-dataset` | authenticated | system:read | read | default | denials | Obs Res Op Adm Own, svc |
+| POST | `/ai/intelligence/benchmarks` | authenticated | ai:invoke | compute | heavy | yes | Res Adm Own, svc |
+| GET | `/ai/intelligence/benchmarks/{run_id}` | authenticated | system:read | read | default | denials | Obs Res Op Adm Own, svc |
 | GET | `/trading/status` | authenticated | trading:read | read | default | denials | Obs Res Op Adm Own, svc |
 | GET | `/trading/mt5/status` | authenticated | trading:read | read | default | denials | Obs Res Op Adm Own, svc |
 | POST | `/trading/mt5/bridge` | bridge | - | write | bridge | denials | MT5 terminal key (v2) |

@@ -1,11 +1,12 @@
 # Next actions
 
-THANOS Infinity M1–M10 is merged (PRs #32, #33 and #34). M11, the Android command center (CP-023), is on `claude/infinity-m11-1796882839`. See `docs/INFINITY_NEXT_ACTIONS.md` and `docs/android/INFINITY_ANDROID.md`. Next for Infinity:
+THANOS Infinity M1–M11 is merged (PRs #32–#35). M12, the Idea & Hypothesis Lab, governed council and provider intelligence (CP-024), is on `claude/infinity-m12-1796887285`. See `docs/INFINITY_NEXT_ACTIONS.md`, `docs/INFINITY_IDEA_LAB.md` and `docs/INFINITY_PROVIDER_INTELLIGENCE.md`. Next for Infinity:
 
-- Confirm CI on the M11 commit. `android-jvm` now runs `:data:test`, and `android-assemble` runs the Robolectric UI tests.
-- Install the debug APK on an emulator, sign in, and walk every Infinity section against a running backend. Nothing has been run on a device.
+- Confirm CI on the M12 commit.
+- Live provider tests: configure one provider key on a backend (environment only), run `POST /api/v1/ai/intelligence/probes`, and record the result as live only if a real request succeeded. No provider has been called for real.
+- Install the debug APK on an emulator, sign in, and walk the Idea Lab from idea to an approved proposal against a running backend. Nothing has been run on a device.
 - Receive the rest of the directive after §12 "LEVEL 2 — INITIAL EXPERIMENT" before defining higher evidence levels.
-- M12 and later in `docs/INFINITY_MASTER_PLAN.md` start only when the user asks. Do not start M12 in the M11 session.
+- M13 and later in `docs/INFINITY_MASTER_PLAN.md` start only when the user asks. Do not start M13 in the M12 session.
 
 Phase 14 security and governance (0.14.0) is on this branch. Do not start Phase 15 until the user sends that prompt.
 

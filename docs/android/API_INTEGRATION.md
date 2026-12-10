@@ -10,5 +10,5 @@ Market data: see `research/market_data/DUKASCOPY_CONTRACT.md`. No bars are fetch
 
 ## Retrofit paths (fixed in CP-023)
 
-`API_BASE_URL` already ends in `/api/v1/`, so annotation paths are relative (`"infinity/status"`). Six interfaces (AMQI, discovery, intelligence, quant, trading, workflow) had `"api/v1/..."` paths, which resolved to `/api/v1/api/v1/...`. They were corrected, and `InfinityApiTest` checks every interface by reflection. The Infinity endpoints are listed in `INFINITY_ANDROID.md`.
+`API_BASE_URL` already ends in `/api/v1/`, so annotation paths are relative (`"infinity/status"`). Six interfaces (AMQI, discovery, intelligence, quant, trading, workflow) had `"api/v1/..."` paths, which resolved to `/api/v1/api/v1/...`. They were corrected, and `InfinityApiTest` checks every interface by reflection. The Infinity endpoints are listed in `INFINITY_ANDROID.md`. M12 added `IdeaLabApi` (21 relative paths under `infinity/` and `ai/intelligence/`), checked by `IdeaLabApiTest` against unedited backend responses in `core/network/src/test/resources/infinity/idealab/`. Every provider response in those fixtures is MOCKED (an httpx MockTransport); none came from a real provider.
 

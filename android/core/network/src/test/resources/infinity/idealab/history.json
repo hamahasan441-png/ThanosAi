@@ -1,0 +1,276 @@
+{
+ "history": [
+  {
+   "at": 1796899766.5775783,
+   "kind": "idea",
+   "record_hash": "a81298b5fc44f9fdb10e6714bd01626773137d33d66656a41a1df91e8c41a0bd",
+   "record_id": "kr_16d35a13182f4077b524d1512d006",
+   "title": "Large volume bars precede larger next-bar moves",
+   "verified": true
+  },
+  {
+   "at": 1796899766.6173902,
+   "kind": "idea_version",
+   "record_hash": "8823f00cf34bd883332bf2dabfc9157b0907b269027697ec47b214a20a27a177",
+   "record_id": "kr_0d2a24ecee204c83b8295c776c3c3",
+   "title": "Large volume bars precede larger next-bar moves",
+   "verified": true
+  },
+  {
+   "at": 1796899766.6375616,
+   "kind": "idea_interpretation",
+   "record_hash": "c64fc289fc3e79b94c679042e8ae39fbda343d2848509a0d4f7f82f1b0fdef70",
+   "record_id": "kr_ba162bcfff494fe98cb140956a80b",
+   "title": "interpretation of Large volume bars precede larger next-bar moves",
+   "verified": true
+  },
+  {
+   "at": 1796899766.6536462,
+   "kind": "hypothesis_candidate",
+   "record_hash": "12217e7e02840df39b8d46a68c0bea23250542f6ccd7f51254531e96edf4834e",
+   "record_id": "kr_5e2ea0f7fe344419836d28430d5ba",
+   "title": "magnitude: logret at bar t carries information about the size of the next bar's move (not its direction)",
+   "verified": true
+  },
+  {
+   "at": 1796899766.657067,
+   "kind": "hypothesis_candidate",
+   "record_hash": "a319224728983f262f478cd158111ac60346a662a3b95e970603e4b63b8305d2",
+   "record_id": "kr_6fc69ca6be7b4c9192ef9b3f4fa23",
+   "title": "volatility: the next bar's range depends on logret at bar t beyond its own persistence",
+   "verified": true
+  },
+  {
+   "at": 1796899766.6597645,
+   "kind": "hypothesis_candidate",
+   "record_hash": "91254e7113dea3898004378a2a332470719858552032649dcd10c38766895fd9",
+   "record_id": "kr_bbd8e20d53fb4d6b967340fe7f16b",
+   "title": "regime: the relation of logret to the next bar differs between volatility regimes",
+   "verified": true
+  },
+  {
+   "at": 1796899766.6794071,
+   "kind": "hypothesis",
+   "record_hash": "a9a954d8aa7b24583210c2cce1c71be02d90ec23280cf1867b15c1c843762e89",
+   "record_id": "kr_9e51748097b642cea51fb1412624d",
+   "title": "logret at bar t carries information about the size of the next bar's move (not its direction)",
+   "verified": true
+  },
+  {
+   "at": 1796899766.7019541,
+   "kind": "research_proposal",
+   "record_hash": "f482511ba79aedac30ad2191503d10e1ecf4de2b41761fd8ccbd93ad2fc025c2",
+   "record_id": "kr_5f99f8d45ee44bf4b2afd41f17447",
+   "title": "proposal: logret at bar t carries information about the size of the next bar's move (not its direction)",
+   "verified": true
+  },
+  {
+   "at": 1796899766.7289722,
+   "kind": "agent_session",
+   "record_hash": "981a81ff6bdb6b99fd8cefdd7c96e5f423feccd957fb132831d3d40e2be5b82e",
+   "record_id": "kr_0ed077d26174407ea65fea9da7735",
+   "title": "council session for Large volume bars precede larger next-bar moves",
+   "verified": true
+  },
+  {
+   "at": 1796899766.8897927,
+   "kind": "agent_contribution",
+   "record_hash": "4c946c1cc943e07f2581c65d1c8233b9ba8eb687e9c7c6e9180e0159b43def1b",
+   "record_id": "kr_15d11dd34c0a4282ac9317e006d26",
+   "title": "Research Director: info",
+   "verified": true
+  },
+  {
+   "at": 1796899766.907307,
+   "kind": "agent_contribution",
+   "record_hash": "98c6626fd3253b9f8aa5798b72c5c4c0ad5dd5114566b449e7a4fea2546ad4c4",
+   "record_id": "kr_736df809200747c88a7c3502dac87",
+   "title": "Idea Analyst: support",
+   "verified": true
+  },
+  {
+   "at": 1796899766.9238334,
+   "kind": "agent_contribution",
+   "record_hash": "3fdb244bf7b25fc20f65878f1549e6d6e92b41f53da660d82431226f8a070daa",
+   "record_id": "kr_977cb155eb4c480d8da4a8d3d25e8",
+   "title": "Hypothesis Architect: support",
+   "verified": true
+  },
+  {
+   "at": 1796899766.9358113,
+   "kind": "agent_contribution",
+   "record_hash": "dea9c9229f404309749f73b93033f39e633af418cced9f161db4204959652e57",
+   "record_id": "kr_a5e694c87ca949b887db62ace4ea5",
+   "title": "Mathematical Researcher: info",
+   "verified": true
+  },
+  {
+   "at": 1796899766.9515533,
+   "kind": "agent_contribution",
+   "record_hash": "c824c2e7e976ea8fc187f9b4d896402ecfbcd1eee0a20e9b4d374a555856e559",
+   "record_id": "kr_da1fd7a7673c48f0bec4c325c2641",
+   "title": "Statistical Scientist: support",
+   "verified": true
+  },
+  {
+   "at": 1796899766.9664786,
+   "kind": "agent_contribution",
+   "record_hash": "bb30cba0d3bdb981d4de509288973722a97048f999d8857dfc92e5fbdbe90a49",
+   "record_id": "kr_baa39dccbdf34656a45819cc57381",
+   "title": "Data Quality Auditor: support",
+   "verified": true
+  },
+  {
+   "at": 1796899766.9820406,
+   "kind": "agent_contribution",
+   "record_hash": "2e0e1ed1a79a80d1a08c258570538ff3716616f39703332878309037b999e4d7",
+   "record_id": "kr_d6773b73b5d2401a886b485dbeb1f",
+   "title": "Feature Researcher: support",
+   "verified": true
+  },
+  {
+   "at": 1796899766.9985816,
+   "kind": "agent_contribution",
+   "record_hash": "cd89856fa70a6b9c3ad3e9898f2eef3115cc876212759785df7b31cbb63b0fd6",
+   "record_id": "kr_5e817829e4fb4ebdaaa3409821819",
+   "title": "Market Structure Analyst: info",
+   "verified": true
+  },
+  {
+   "at": 1796899767.015054,
+   "kind": "agent_contribution",
+   "record_hash": "bc8391526fab0ef15980926b807785fbd58fed24c776ef7478f2705d6c89b015",
+   "record_id": "kr_dc5d6daf1ed64597ac35085f87d0c",
+   "title": "Liquidity Researcher: info",
+   "verified": true
+  },
+  {
+   "at": 1796899767.0300386,
+   "kind": "agent_contribution",
+   "record_hash": "42fdfc3c690262b59147684032d8b15f7385b78c94a24550a317575a6a62a574",
+   "record_id": "kr_4dfcc2ac389549e9b58e8105b550b",
+   "title": "Market Microstructure Analyst: info",
+   "verified": true
+  },
+  {
+   "at": 1796899767.0436592,
+   "kind": "agent_contribution",
+   "record_hash": "baa83cb14cdbffa97c0856852acc35979f1ca6d0b7b6473d82b59ae06b5aab4d",
+   "record_id": "kr_db7b9f8ffc904acd91a27b87458cc",
+   "title": "Regime Researcher: uncertain",
+   "verified": true
+  },
+  {
+   "at": 1796899767.0593698,
+   "kind": "agent_contribution",
+   "record_hash": "c68dad807eac23f87c59192eaa0c186fd56167e3fb811b93d1dedab89ba7c5a7",
+   "record_id": "kr_148683bb8ff44b5c938ad6337e65a",
+   "title": "Cross-Asset Researcher: info",
+   "verified": true
+  },
+  {
+   "at": 1796899767.0742834,
+   "kind": "agent_contribution",
+   "record_hash": "d68d38e0341c8f08374ef3ee0e88d85ebb5adea85aeaf77541e6413be4667e95",
+   "record_id": "kr_8abfd0b515564d7d9dd1993153b4c",
+   "title": "Causal Inference Analyst: support",
+   "verified": true
+  },
+  {
+   "at": 1796899767.0929646,
+   "kind": "agent_contribution",
+   "record_hash": "6baa0cb4538482b7d86b350f32fccd06a64e05cd2e353a8b8b9b9a34bb1dae19",
+   "record_id": "kr_f2517e84f87b4d779296abeeba350",
+   "title": "Adversarial Reviewer: uncertain",
+   "verified": true
+  },
+  {
+   "at": 1796899767.1103404,
+   "kind": "agent_contribution",
+   "record_hash": "fab355c4aa0280b18519637b6a64a5922841fb7cfcef0101ab116bdf848b7b64",
+   "record_id": "kr_c80b3e1799ce420cb38dcc9c9c92f",
+   "title": "Null-Hypothesis Specialist: info",
+   "verified": true
+  },
+  {
+   "at": 1796899767.124526,
+   "kind": "agent_contribution",
+   "record_hash": "cc891f8fe181075def18a5918c177bc8ac2d08d935b5eafa0b6d39f8613023d5",
+   "record_id": "kr_7ab1a7c17213407b9238d9e979679",
+   "title": "Literature and External Research Analyst: info",
+   "verified": true
+  },
+  {
+   "at": 1796899767.1397405,
+   "kind": "agent_contribution",
+   "record_hash": "59bdaa597351f48a72edf9946c84de451141c9114bb11ebf4e19473d04be3c2a",
+   "record_id": "kr_ff454f1886f74afa91af805fc97f8",
+   "title": "Provider Orchestrator: info",
+   "verified": true
+  },
+  {
+   "at": 1796899767.1542487,
+   "kind": "agent_contribution",
+   "record_hash": "ab2be8cfd764899de690054ebae11177812d8cb6bf69b0860d5ed3ff334272cd",
+   "record_id": "kr_75c327464ffa4963ab68581f1ae5a",
+   "title": "Independent Replication Reviewer: uncertain",
+   "verified": true
+  },
+  {
+   "at": 1796899767.1774395,
+   "kind": "agent_contribution",
+   "record_hash": "84d468f1209613805b5bc2d695e4af33aee54cb366c4d80c9dc46aa46dcf1d8f",
+   "record_id": "kr_137fc3e9086b422e9010372f21251",
+   "title": "Contradiction Analyst: info",
+   "verified": true
+  },
+  {
+   "at": 1796899767.1931012,
+   "kind": "agent_contribution",
+   "record_hash": "70de3d1c63766a23d29705b6b289191152a096b367979b690e7e51eccf544196",
+   "record_id": "kr_baab7714e42e46c7b8de73aa2bb09",
+   "title": "Evidence Auditor: support",
+   "verified": true
+  },
+  {
+   "at": 1796899767.2080593,
+   "kind": "agent_contribution",
+   "record_hash": "0763819bc7a24ad2eb787033897e2f872fb3670e7cbe8ac88daff9049d1c2765",
+   "record_id": "kr_4efbb17357414ccab3b4edb056e6f",
+   "title": "Risk and Governance Reviewer: support",
+   "verified": true
+  },
+  {
+   "at": 1796899767.2261848,
+   "kind": "agent_contribution",
+   "record_hash": "60ab5a2241feb9745a245ec2de7212ccbfa018d2aaca3b7fb3e87c6ada57d2bb",
+   "record_id": "kr_8bde7a566a5e4bf3bf1cdd4c5e011",
+   "title": "Final Research Synthesizer: info",
+   "verified": true
+  },
+  {
+   "at": 1796899767.2291942,
+   "kind": "debate_round",
+   "record_hash": "788ce83db7c707fec6c4876d4b8def293fbd8bcebcb2af8f51f751c434cf6234",
+   "record_id": "kr_e7f2a9af491e4b0cae6a5dbbe815e",
+   "title": "council positions",
+   "verified": true
+  },
+  {
+   "at": 1796899767.2318072,
+   "kind": "debate_round",
+   "record_hash": "3dc46a74f03f3f339d5c4e19d2705eb661f587f02a3edcfd9377b7c52fcd5bef",
+   "record_id": "kr_bc880b0166124437a2aa4db297b80",
+   "title": "provider debate round 1",
+   "verified": true
+  },
+  {
+   "at": 1796899767.4060626,
+   "kind": "idea_decision",
+   "record_hash": "78b65082e25888933f7db2bc35ef398723699626a4aeadf9b3c76ec90d1491a1",
+   "record_id": "kr_e43189c82ea64aff851173472b1f4",
+   "title": "approve_proposal: proposal kr_5f99f8d45ee44bf4b2afd41f17447",
+   "verified": true
+  }
+ ]
+}

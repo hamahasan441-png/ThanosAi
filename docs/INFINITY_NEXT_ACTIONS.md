@@ -1,6 +1,10 @@
 # THANOS Infinity: next actions
 
-In priority order. Repository-wide actions remain in `NEXT_ACTIONS.md`. M11 is done (CP-023); nothing below has been started.
+In priority order. Repository-wide actions remain in `NEXT_ACTIONS.md`. M12 is done (CP-024); nothing below has been started.
+
+0. **Live provider tests (M12).** Set `THANOS_ANTHROPIC_API_KEY` and `THANOS_ANTHROPIC_MODELS` (and Gemini, or an OpenAI-compatible provider) on a backend, then run `POST /api/v1/ai/intelligence/probes` once per model. Record the outcome as live in the docs only after a real request succeeds. Then run the benchmark at least three times per model before reading any ranking.
+0a. **Run the Idea Lab end to end on a device** against that backend: an idea, a council review with one real provider, an approved proposal and its cycle.
+0b. **Make the untestable categories testable:** a `session` question kind and a `structural_break` question kind on `regimes.cusum_volatility`. `liquidity` needs order-book or spread data first.
 
 1. **Get the rest of the original directive.** Its text ends inside section 12, after "LEVEL 2 — INITIAL EXPERIMENT". Evidence levels above 2 are still undefined.
 2. **Run the Android command center on a device or emulator against a live backend**, and add instrumented tests. M11 ran only JVM and Robolectric tests.
@@ -14,4 +18,4 @@ In priority order. Repository-wide actions remain in `NEXT_ACTIONS.md`. M11 is d
 6. **Market-wide factors.** M10 cross-asset findings use one partner instrument. A factor built from several instruments, and conditioning directional findings on it and on the session, is the next alternative explanation to test.
 7. **Structural-break questions.** `regimes.cusum_volatility` exists but is not an Infinity question kind yet.
 8. **Parallel verification.** Stages run serially in one worker; a large batch needs several workers or the compute universe (M13).
-9. **M12–M16** as in `INFINITY_MASTER_PLAN.md`, each inside the boundaries of `INFINITY_SECURITY_GOVERNANCE.md`.
+9. **M13–M16** as in `INFINITY_MASTER_PLAN.md`, each inside the boundaries of `INFINITY_SECURITY_GOVERNANCE.md`.

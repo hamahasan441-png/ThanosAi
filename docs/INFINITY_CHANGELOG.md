@@ -2,6 +2,16 @@
 
 The repository-wide changelog is `CHANGELOG.md`. This file lists Infinity changes only.
 
+## Infinity M12 — 2026-12-10 (CP-024)
+
+- **Idea & Hypothesis Lab** (`ideas.py`, `ideabuilder.py`): ideas, versions, decisions, interpretation with clarifications, 10 candidate categories, formal hypotheses and research proposals. Approval starts one `infinity.cycle`. See `INFINITY_IDEA_LAB.md`.
+- **Council** (`agents.py`): 22 governed roles, 12 review dimensions, debate records, workflow `infinity.idea_review`.
+- **Providers:** Anthropic and Gemini adapters, explained routing, governed executor, six modes and a benchmark. See `INFINITY_PROVIDER_INTELLIGENCE.md`.
+- **Knowledge store:** 11 record kinds; no migration.
+- **API:** 25 routes. **Android:** Idea Lab and Provider Intelligence sections.
+- **Tests:** `test_infinity_m12_lab.py` (14, one on PostgreSQL), `test_infinity_m12_providers.py` (11) and `test_infinity_m12_api.py` (6); 43 new Android tests.
+- **Live provider tests:** none (no credential); all mocked.
+
 ## Infinity M11 — 2026-12-10 (CP-023)
 
 - **Android Infinity command center:**

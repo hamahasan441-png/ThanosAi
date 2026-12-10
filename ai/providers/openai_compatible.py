@@ -109,7 +109,7 @@ class OpenAICompatibleProvider:
             ) as response:
                 if response.status_code >= 400:
                     raw = await response.aread()
-                    raise _http_error(response.status_code, raw)
+                    raise _http_error(response.status_code, raw, response.headers)
                 async for line in response.aiter_lines():
                     if not line.startswith("data:"):
                         continue
@@ -139,6 +139,20 @@ class OpenAICompatibleProvider:
             if owned:
                 await client.aclose()
 
+    async def list_models(self) -> list[dict[str, object]]:
+        """Authenticated GET /models. A listed model is *discovered*, not
+        available: routing still uses only the operator's model list."""
+        data = await _get_json(self._client, f"{self.base_url}/models", self._headers(),
+                               self._timeout)
+        rows = data.get("data") if isinstance(data.get("data"), list) else []
+        out: list[dict[str, object]] = []
+        for row in rows:  # type: ignore[union-attr]
+            if isinstance(row, dict) and isinstance(row.get("id"), str):
+                ctx = row.get("context_length")
+                out.append({"model_id": row["id"],
+                            "context_window": ctx if isinstance(ctx, int) and ctx > 0 else None})
+        return out
+
     async def _post(self, payload: dict[str, object]) -> dict[str, object]:
         client = self._client or httpx.AsyncClient(timeout=self._timeout)
         owned = self._client is None
@@ -158,7 +172,7 @@ class OpenAICompatibleProvider:
             if owned:
                 await client.aclose()
         if response.status_code >= 400:
-            raise _http_error(response.status_code, response.content)
+            raise _http_error(response.status_code, response.content, response.headers)
         try:
             parsed = response.json()
         except json.JSONDecodeError as exc:
@@ -176,7 +190,21 @@ class OpenAICompatibleProvider:
         return parsed
 
 
-def _http_error(status: int, body: bytes) -> ProviderCallError:
+def retry_after_seconds(headers: object) -> float | None:
+    """Parse a Retry-After header given in seconds; dates and junk are ignored."""
+    getter = getattr(headers, "get", None)
+    raw = getter("retry-after") if callable(getter) else None
+    if not raw:
+        return None
+    try:
+        value = float(str(raw).strip())
+    except ValueError:
+        return None
+    return value if 0 <= value <= 3600 else None
+
+
+def _http_error(status: int, body: bytes, headers: object = None) -> ProviderCallError:
+    # The body is never copied into the error: it can echo prompt content.
     if status in {401, 403}:
         return ProviderCallError(
             "provider rejected the credentials", retryable=False, kind="authentication"
@@ -187,13 +215,47 @@ def _http_error(status: int, body: bytes) -> ProviderCallError:
         )
     if status == 429:
         return ProviderCallError(
-            "provider rate limited the request", retryable=True, kind="rate_limit"
+            "provider rate limited the request",
+            retryable=True,
+            kind="rate_limit",
+            retry_after=retry_after_seconds(headers),
+        )
+    if status == 402:
+        return ProviderCallError(
+            "provider refused the request for billing reasons", retryable=False, kind="billing"
         )
     if status >= 500:
         return ProviderCallError(f"provider returned {status}", retryable=True, kind="unavailable")
     return ProviderCallError(
         f"provider returned {status}", retryable=False, kind="invalid_response"
     )
+
+
+async def _get_json(
+    client: httpx.AsyncClient | None, url: str, headers: dict[str, str], timeout: float
+) -> dict[str, object]:
+    owned = client is None
+    c = client or httpx.AsyncClient(timeout=timeout)
+    try:
+        response = await c.get(url, headers=headers)
+    except httpx.TimeoutException as exc:
+        raise ProviderCallError("provider timed out", retryable=True, kind="timeout") from exc
+    except httpx.TransportError as exc:
+        raise ProviderCallError("provider unreachable", retryable=True, kind="connection") from exc
+    finally:
+        if owned:
+            await c.aclose()
+    if response.status_code >= 400:
+        raise _http_error(response.status_code, response.content, response.headers)
+    try:
+        parsed = response.json()
+    except json.JSONDecodeError as exc:
+        raise ProviderCallError("malformed provider response", retryable=False,
+                                kind="invalid_response") from exc
+    if not isinstance(parsed, dict):
+        raise ProviderCallError("provider response was not an object", retryable=False,
+                                kind="invalid_response")
+    return parsed
 
 
 def _parse_completion(provider: str, requested_model: str, data: dict[str, object]) -> AIResponse:
