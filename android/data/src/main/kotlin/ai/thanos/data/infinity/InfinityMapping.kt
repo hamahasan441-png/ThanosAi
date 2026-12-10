@@ -168,7 +168,8 @@ fun hypothesisRow(h: InfinityHypothesisDto): HypothesisRow {
     return HypothesisRow(
         recordId = h.recordId,
         id = h.id,
-        kind = jsonString(h.specification, "kind") ?: if (rel != null) "information" else "equation",
+        kind = jsonString(h.specification, "kind")
+            ?: if (jsonString(h.specification, "template") != null) "template" else if (rel != null) "information" else "equation",
         question = h.question,
         nullHypothesis = h.nullHypothesis,
         alternative = h.alternativeHypothesis,

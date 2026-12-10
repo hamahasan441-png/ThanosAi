@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased — THANOS Infinity M14
+
+Cross-disciplinary adapter: physics, control and game-theory models as hypothesis templates (directive §9). The section text was not received, so the master plan's one-line definition was implemented. `APP_VERSION` stays 0.14.0. No migration, no new dependency, and nothing new imports `research.trading`. Live trading stays hard-disabled.
+
+- **`research/infinity/templates.py`:** nine model templates, each a pre-specified, falsifiable claim with its mapping, prediction, baseline, falsification, placebo, required data and limitations:
+  - OU volatility, anomalous diffusion, Omori aftershocks, power-law tails (physics);
+  - P and PI feedback (control);
+  - Schelling focal points, Glosten–Milgrom, Kyle lambda (game theory).
+  Kyle lambda needs signed order flow and Glosten–Milgrom needs quoted spreads, so neither runs on stored bars; both are refused with the reason.
+- **Cycle:** a new `template` question kind, off by default. Each template is one test in the cycle-wide BH family with its placebo as a negative control, and is replicated on the other datasets. The meta-research method is `template_test`.
+- **M9 bridge:** the templates whose claim is one linear equation (OU volatility, P feedback) are stored as `equation` records that M9 rebuilds and verifies. The rest are `model_test` records, which M9 refuses with a stated reason.
+- **API:**
+  - `GET /infinity/templates` (authenticated, `research:read`);
+  - `templates` on `POST /infinity/cycles` (at most 9, validated; 422 for an unknown id).
+  The policy table has 369 entries.
+- **Calibration:** ten `tpl_*` scenarios in `ALL_SCENARIOS`.
+- **Android:** the template kind and picker in Discovery, a Model templates research tab, and template facts on the finding page.
+- **Tests:** `test_infinity_m14.py` (23); 7 new Android tests.
+- **Real data:**
+  - BTCUSDT H1 with ETHUSDT replication: OU volatility, Omori and power-law tails reproduced; the rest rejected.
+  - EURUSD M1: the same three, plus P feedback (likely bid-ask bounce).
+  These are known stylised facts, acting as positive controls. See `docs/INFINITY_TEMPLATES.md`.
+
 ## Unreleased — THANOS Infinity M13
 
 Compute universe: parallel jobs, quotas and isolation (directive §8; the section text was not received, so the master plan's one-line definition was implemented). `APP_VERSION` stays 0.14.0. No migration and no new dependency. Live trading stays hard-disabled.

@@ -115,7 +115,7 @@ flowchart LR
 | M11 | Android Infinity command center: six sections, finding and verification pages, real API only | 1 + the M11 directive | **done** (CP-023; see "M11" below; nothing run on a device) |
 | M12 | Governed Infinity agents (22 roles) with debate records; extended by the M12 directive with the human Idea & Hypothesis Lab and multi-provider orchestration | 11 + the M12 directive | **done** (CP-024; see "M12" below; no provider live-tested) |
 | M13 | Compute universe: parallel jobs, quotas, isolation | 8 | **done** (CP-025; see "M13" below; process containment, not a kernel sandbox; no GPU) |
-| M14 | Cross-disciplinary adapter (physics, control and game-theory models as hypothesis templates) | 9 | planned |
+| M14 | Cross-disciplinary adapter (physics, control and game-theory models as hypothesis templates) | 9 | **done** (CP-026; see "M14" below; nine templates, two untestable on stored data; only linear-equation templates reach M9) |
 | M15 | Strategy invention with Strategy DNA, routed through the Phase 11–13 ladders | 10 | planned |
 | M16 | Controlled self-improvement of code: proposals, sandbox, regression gate, human approval | 6 | planned; must not touch security, trading safety or permissions |
 | M17 | The rest of section 12 and anything after it | 12+ | **blocked: text not received** |
@@ -127,6 +127,7 @@ flowchart LR
 - CP-023: M11 was specified by a separate directive ("THANOS INFINITY — M11: The Ultimate Android Scientific Research Command Center") and built on branch `claude/infinity-m11-1796882839` from `2c7c548` (M10, PR #34).
 - CP-024: M12 was specified by a separate directive ("THANOS INFINITY — M12: Human-Guided Idea & Hypothesis Lab + Governed Multi-Agent Intelligence + Real Multi-Provider Orchestration") and built on branch `claude/infinity-m12-1796887285` from `439bb1d` (M11, PR #35).
 - CP-025: M13 was started at the user's request ("start m13") after M12 merged (PR #36, `6d8c5f1`). The text of directive section 8 was not received, so M13 implements the one-line definition in this table. Built on branch `claude/infinity-m13-1796901849`.
+- CP-026: M14 was started at the user's request ("start m14") after M13 merged (PR #37, `74d3dc8`). The text of directive section 9 was not received, so M14 implements the one-line definition in this table. Built on branch `claude/infinity-m14-1796917361`.
 - CP-022: M10 was planned from this file at the user's request after M9 merged (PR #33, `3466995`), and built on branch `claude/infinity-m10-1796880103` (draft PR #34).
 
 ## M10 (CP-022)
@@ -202,4 +203,17 @@ It reuses the app's networking, auth, Hilt and navigation, and adds no runtime d
 | Android: execution choice and compute panel | IMPLEMENTED AND VERIFIED on the JVM; not run on a device | `docs/android/INFINITY_ANDROID.md` |
 | GPU jobs, kernel-level isolation (namespaces, cgroups, seccomp), a cross-worker scheduler | NOT BUILT | `INFINITY_COMPUTE.md` "Not built"; `INFINITY_KNOWN_LIMITATIONS.md` |
 | Isolated verification and calibration stages | NOT BUILT | they still run in the worker |
+
+## M14 (CP-026)
+
+| Item | Status | Where |
+| --- | --- | --- |
+| Template registry: nine templates from physics, control and game theory, each with mapping, prediction, baseline, falsification, placebo, required data and limitations | IMPLEMENTED AND VERIFIED | `research/infinity/templates.py`; `INFINITY_TEMPLATES.md` |
+| Template tests for the families linear, scaling, events, tail, levels and spread, each with a placebo | IMPLEMENTED AND VERIFIED (10-seed calibration, synthetic) | `templates.py`; `controls.py` `M14_SCENARIOS` |
+| The `template` question kind in the discovery cycle: cycle-wide BH, placebos as negative controls, replication, refusals with reasons | IMPLEMENTED AND VERIFIED | `research/infinity/engine.py`, `hypothesis.py`, `meta.py` (`template_test`) |
+| M9 bridge for templates whose claim is one linear equation (OU volatility, P feedback); `model_test` records for the rest, refused by M9 | IMPLEMENTED AND VERIFIED | `mathlab._design`, `finding.py`, `temporal.py` |
+| `GET /infinity/templates`; the `templates` field of `POST /infinity/cycles` | IMPLEMENTED AND VERIFIED | `backend/app/api/v1/infinity.py`; Phase 14 policy |
+| Android: the template kind and picker, a Model templates research tab, template facts on the finding page | IMPLEMENTED AND VERIFIED on the JVM; not run on a device | `docs/android/INFINITY_ANDROID.md` |
+| Kyle lambda; Glosten–Milgrom on real data | NOT TESTABLE | no stored dataset has signed order flow or quoted spreads |
+| M9 verification of non-linear templates | NOT BUILT | `INFINITY_KNOWN_LIMITATIONS.md` |
 

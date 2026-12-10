@@ -61,6 +61,11 @@ private class FakeRepo : InfinityRepository {
         computeCalls++
         return ComputeView(emptyList(), "not supported", true, emptyList(), emptyList(), emptyList(), 4, emptyList(), "")
     }
+    var templateCalls = 0
+    override suspend fun templates(): TemplateCatalogue {
+        templateCalls++
+        return TemplateCatalogue("infinity-templates-1", emptyList(), "")
+    }
     override suspend fun cycles() = emptyList<CycleSummary>()
     override suspend fun questions() = emptyList<QuestionRow>()
     override suspend fun hypotheses(classification: String?) = emptyList<HypothesisRow>()
@@ -155,6 +160,18 @@ class InfinityControllerTest {
         assertEquals("process", repo.lastCycle!!.isolation)
         assertEquals(1, repo.computeCalls) // usage reloaded after the backend accepted the cycle
         assertTrue(c.state.value.compute.data!!.isolationAvailable)
+    }
+
+    @Test
+    fun aTemplateCycleSendsTheChosenTemplatesAndTheCatalogueLoadsOnce() {
+        repo.runsScript += listOf(run("wfx_c", "queued"))
+        c.loadTemplates()
+        c.loadTemplates()
+        assertEquals(1, repo.templateCalls) // a loaded section is not requested again
+        c.editCycleForm { it.copy(datasets = listOf("a@1"), kinds = listOf("template"), templates = listOf("control.p_feedback")) }
+        c.startCycle()
+        assertEquals(listOf("template"), repo.lastCycle!!.kinds)
+        assertEquals(listOf("control.p_feedback"), repo.lastCycle!!.templates)
     }
 
     @Test

@@ -175,6 +175,35 @@ private fun stageRow(v: VerificationDetailDto?, latest: VerificationRow?): List<
  * its verification reports and the contradictions on its subject. A section
  * with nothing from the backend says so instead of being filled.
  */
+/** M14: the template a finding tested, its fitted parameters and test statistic. */
+private fun templateFacts(template: JsonObject?, model: JsonObject?): List<Fact> {
+    if (template == null) return emptyList()
+    return listOfNotNull(
+        jsonString(template, "template")?.let { Fact("Template", it) },
+        jsonString(model, "discipline")?.let { Fact("Discipline", it.replace('_', ' ')) },
+        jsonString(model, "model")?.let { Fact("Model", it) },
+        jsonString(model, "reference")?.let { Fact("Reference", it) },
+        jsonString(model, "prediction")?.let { Fact("Prediction", it) },
+        jsonString(model, "falsification")?.let { Fact("Falsified if", it) },
+        jsonString(template, "status")?.let { Fact("Template test", it) },
+        template["primary_p"]?.let { Fact("Primary p", jsonText(it)) },
+        template["placebo"]?.let { Fact("Placebo run", jsonText(it)) },
+    ) + (jsonObject(template, "parameters")?.entries?.map { Fact("fitted ${it.key}", jsonText(it.value)) } ?: emptyList()) +
+        (jsonObject(template, "statistic")?.entries?.map { Fact("statistic ${it.key}", jsonText(it.value)) } ?: emptyList())
+}
+
+private fun templateNotes(kind: String, template: JsonObject?, model: JsonObject?): List<String> {
+    if (template == null) return emptyList()
+    val notes = mutableListOf("The template fixes the model's form and predicted sign in advance; the data only refits " +
+        "its coefficients. The mapping of model quantities to market variables is an analogy, not a mechanism.")
+    if (kind == "model_test") {
+        notes += "M9 does not verify model_test records: this template's claim is not one linear equation, so its " +
+            "evidence stops at the cycle's test, placebo and replication."
+    }
+    (model?.get("limitations") as? JsonArray)?.forEach { notes += "Template limitation: ${jsonText(it)}" }
+    return notes
+}
+
 fun findingDetail(
     record: RecordDto,
     verified: Boolean,
@@ -248,12 +277,15 @@ fun findingDetail(
         ) else emptyList(),
     )
     // 4
+    val template = jsonObject(pl, "template")
+    val model = jsonObject(pl, "model")
     sections += DetailSection(
         title = "4. Relation and feature specification",
         facts = (relation ?: equation).facts(skip = setOf("heterogeneity", "reasons")) +
+            templateFacts(template, model) +
             (jsonObject(hypothesis, "features")?.let { f -> f.entries.map { Fact("feature ${it.key}", jsonText(it.value)) } } ?: emptyList()) +
             (jsonObject(hypothesis, "targets")?.let { f -> f.entries.map { Fact("target ${it.key}", jsonText(it.value)) } } ?: emptyList()),
-        paragraphs = listOf(V.NotCausal),
+        paragraphs = listOf(V.NotCausal) + templateNotes(record.kind, template, model),
     )
     // 5
     val effect = ev?.statistics?.reliability?.effect

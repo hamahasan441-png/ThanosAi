@@ -22,7 +22,7 @@ from contextlib import contextmanager
 from typing import Any, Literal
 
 from fastapi import APIRouter, Query, Request
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ai.workflows.engine import EngineError
 from app.api.v1.workflows import _trusted
@@ -30,6 +30,7 @@ from app.core.errors import AppError
 from app.services.infinity_runtime import AdmissionRefused, InfinityRuntime, ensure_workflows
 from research.amqi_x.knowledge import KnowledgeError
 from research.infinity import hypothesis as hy
+from research.infinity import templates as tp
 from research.infinity.calibration import CalibrationError
 from research.infinity.graph import EPISTEMIC, GraphError, KnowledgeGraph
 from research.infinity.holdout import HoldoutError
@@ -73,7 +74,8 @@ def _mine(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [r for r in records if r["source"].startswith(SOURCE)]
 
 
-QuestionKind = Literal["information", "dynamics", "equation", "cross_asset", "regime", "anomaly"]
+QuestionKind = Literal["information", "dynamics", "equation", "cross_asset", "regime", "anomaly",
+                       "template"]
 
 
 class CycleIn(BaseModel):
@@ -83,12 +85,25 @@ class CycleIn(BaseModel):
     seed: int = Field(default=0, ge=0, le=2**31 - 1)
     # M10: question kinds (default: the M1-M9 kinds) and, for cross_asset,
     # the other instruments' datasets whose state is asked about.
-    kinds: list[QuestionKind] | None = Field(default=None, min_length=1, max_length=6)
+    kinds: list[QuestionKind] | None = Field(default=None, min_length=1, max_length=7)
     cross_sources: list[str] = Field(default_factory=list, max_length=4)
+    # M14: which model templates the template kind offers (empty = every
+    # template the home dataset can test).
+    templates: list[str] = Field(default_factory=list, max_length=9)
     # M13: "process" runs each experiment in an isolated child process with
     # CPU, memory and wall limits; parallelism > 1 needs it.
     parallelism: int = Field(default=1, ge=1, le=32)
     isolation: Literal["none", "process"] = "none"
+
+    @field_validator("templates")
+    @classmethod
+    def _known_templates(cls, v: list[str]) -> list[str]:
+        unknown = [t for t in v if t not in tp.TEMPLATES]
+        if unknown:
+            raise ValueError(f"unknown templates {unknown}; see GET /infinity/templates")
+        if len(set(v)) != len(v):
+            raise ValueError("a template is listed twice")
+        return v
 
 
 class VerifyConfigIn(BaseModel):
@@ -175,6 +190,7 @@ def start_cycle(request: Request, body: CycleIn) -> dict[str, Any]:
     with _guard():
         rt.resolve(body.datasets)  # refuse unknown datasets before queueing
         rt.check_cross(body.datasets, body.kinds, body.cross_sources)
+        rt.check_templates(body.kinds, body.templates)
         if body.cross_sources:
             rt.resolve(body.cross_sources)
     wf = getattr(request.app.state, "workflows", None)
@@ -192,6 +208,8 @@ def start_cycle(request: Request, body: CycleIn) -> dict[str, Any]:
            f"{','.join(kinds or [])}:{','.join(body.cross_sources)}:{minute}")
     if body.parallelism != 1 or body.isolation != "none":
         key += f":{body.parallelism}:{body.isolation}"
+    if body.templates:
+        key += ":" + ",".join(body.templates)
     with _guard():
         ensure_workflows(wf.engine)
         admission = rt.admit_cycle(wf.engine, actor, f"{actor}|{key}",
@@ -200,7 +218,8 @@ def start_cycle(request: Request, body: CycleIn) -> dict[str, Any]:
         ex, created = wf.engine.start(
             "infinity.cycle",
             {"datasets": body.datasets, "max_questions": body.max_questions, "seed": body.seed,
-             "kinds": kinds, "cross_sources": body.cross_sources, **admission},
+             "kinds": kinds, "cross_sources": body.cross_sources,
+             "templates": body.templates, **admission},
             idempotency_key=key[:200],
             actor=f"infinity@{actor}",
         )
@@ -220,6 +239,17 @@ def compute(request: Request) -> dict[str, Any]:
            else (request.client.host if request.client else "unknown"))
     with _guard():
         return rt.compute_status(wf.engine if wf is not None else None, who)
+
+
+@router.get("/templates")
+def templates() -> dict[str, Any]:
+    """M14: the cross-disciplinary model templates, each with its mapping,
+    prediction, falsification, required data and whether stored OHLCV bars
+    can test it (with the reason when not). Static and read-only."""
+    return {"version": tp.VERSION, "templates": tp.catalogue(),
+            "note": "Each template is one pre-specified, falsifiable claim; the data only "
+                    "refits its coefficients. Templates verifiable_by_m9 are stored as "
+                    "equations; the others as model_test records, which M9 does not verify."}
 
 
 @router.get("/cycles")

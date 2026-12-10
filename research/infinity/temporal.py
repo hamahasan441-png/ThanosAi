@@ -63,6 +63,8 @@ def inputs_of(f: Finding) -> list[str]:
     if f.kind == "relation":
         return [f.source or ""]
     spec = f.spec or {}
+    if spec.get("kind") == "template":
+        return sorted(spec.get("inputs", []))
     if spec.get("kind") == "sparse":
         names: set[str] = set()
         for term in spec.get("terms", []):
@@ -85,6 +87,9 @@ def inputs_of(f: Finding) -> list[str]:
 def purge_width(f: Finding, st: dict[str, Any]) -> dict[str, int]:
     look = st.get("lookback", {})
     lb = max((int(look.get(v, 0)) for v in inputs_of(f)), default=0)
+    if f.kind == "equation" and (f.spec or {}).get("kind") == "template":
+        # A template column reads more bars than its inputs (SMA20, its sum).
+        lb = max(lb, int((f.spec or {}).get("lookback", 0)))
     if f.kind == "relation" and f.measure == "te":
         lb += int(f.lag)
     horizon = int(st.get("horizon", {}).get(f.target, 1))

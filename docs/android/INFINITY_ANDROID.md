@@ -207,3 +207,41 @@ Not run:
 - Android lint;
 - the app against a live backend.
 
+
+## M14: model templates (CP-026)
+
+No route, dependency or module was added. `InfinityApi` gained `GET infinity/templates`, and the cycle request gained an optional `templates` list. It is omitted when empty, so the backend then offers every template the data can test.
+
+- **Discovery launch form.** The question kinds include `template`. Choosing it loads the catalogue once (it is static) and shows a **Model templates** picker. Only templates testable on stored bars are offered as chips. The others are listed as "`id`: not offered (reason)". The form repeats the backend's rules:
+  - "Templates need the template question kind.";
+  - "Each template at most once (9 at most).";
+  - the backend still validates every id (422 for an unknown one).
+- **Research section, tab "Model templates".**
+  - Each catalogue entry (`template-<id>`) shows: model and discipline, reference, mapping, prediction, baseline, falsification, placebo, required data, whether M9 can verify it, and its limitations.
+  - A template the stored data cannot test is drawn at 60% opacity with an amber "Not testable on stored data: reason".
+  - Below the catalogue: the stored template hypotheses (kind `template`), sortable by cycle FDR q.
+- **Finding page.** Section 4 lists the template, discipline, model, reference, prediction, falsification, the cycle's template status, primary p, whether it was the placebo, and every fitted parameter and statistic. A note explains that the data only refit coefficients and that the mapping is an analogy.
+  - For a `model_test` record the page states that M9 does not verify it, and the Verify action is not offered (`canVerify` is true only for `equation` and `information_relation`).
+- **Hypothesis kind.** A hypothesis whose specification names a template maps to kind `template` (previously it would have read as `equation`).
+
+### Tests (executed for CP-026)
+
+`gradle --offline --rerun-tasks :domain:test :core:network:test :data:test :feature:infinity:testDebugUnitTest :app:assembleDebug` gave `BUILD SUCCESSFUL` and produced `app-debug.apk`.
+
+| Module | Tests (all) | New in M14 | Failures |
+| --- | --- | --- | --- |
+| `:domain` | 36 | `InfinityFormsTest.templatesNeedTheTemplateKindAndAreListedOnce`, `InfinityControllerTest.aTemplateCycleSendsTheChosenTemplatesAndTheCatalogueLoadsOnce` | 0 |
+| `:core:network` | 72 | `InfinityApiTest.decodesTheTemplateCatalogueFromTheBackend` | 0 |
+| `:data` | 15 | `InfinityMappingTest.templateCatalogueKeepsRefusalsAndTheM9Boundary`, `aModelTestFindingShowsItsTemplateAndCannotBeVerified` | 0 |
+| `:feature:infinity` | 30 | `InfinityScreensTest.templates_tab_greys_out_untestable_templates_and_the_form_sends_the_chosen_ones`, `the_template_kind_offers_only_testable_templates` | 0 |
+
+Fixtures in `core/network/src/test/resources/infinity/` are unedited responses from a local backend:
+- `templates.json`: `GET /infinity/templates`.
+- `record_model_test.json` and `hypotheses_template.json`: `GET /infinity/records/{id}` and `GET /infinity/hypotheses` after one template cycle on a synthetic self-exciting series. The Omori test in them came out `inconclusive`.
+
+They were read with an authenticated observer token.
+
+Not run:
+- instrumented tests or any run on a device or emulator, because none is available;
+- Android lint;
+- the app against a live backend.

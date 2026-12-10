@@ -119,6 +119,21 @@ class FakeRepo : InfinityRepository {
         ),
         ledgerNote = "the 500 most recent infinity.cycle executions",
     )
+    override suspend fun templates() = ai.thanos.domain.infinity.TemplateCatalogue(
+        "infinity-templates-1",
+        listOf(
+            ai.thanos.domain.infinity.TemplateView("game_theory.focal_points", "game theory", "Schelling focal points",
+                "Schelling (1960)", "highs and lows end at round levels more often than at offset levels",
+                "the same count on offset grids", "no excess over the offset grids", "prices rescaled",
+                listOf(Fact("focal point", "round price level")), listOf("high", "low", "close"), true, null, false,
+                listOf("the round-number scale is set from the median price")),
+            ai.thanos.domain.infinity.TemplateView("game_theory.kyle_lambda", "game theory", "Kyle (1985) price impact",
+                "Kyle (1985)", "price impact grows with signed order flow", "zero impact", "lambda <= 0", "flow shuffled",
+                listOf(Fact("order flow", "signed taker volume")), listOf("signed volume"), false,
+                "needs signed order flow (taker buy and sell volume)", false, emptyList()),
+        ),
+        "Templates verifiable_by_m9 are stored as equations.",
+    )
     override suspend fun cycles() = listOf(CycleSummary("rec-c", "cy-1", "btc@1", 1_700_000_000.0, listOf(Fact("Candidates", "3")),
         emptyList(), listOf("cross_asset"), listOf("xa.ETHUSDT.logret"), emptyList(),
         listOf(ai.thanos.domain.infinity.ClockView("eth@1", 19000, 0, false, true, "no lead", listOf(0 to 0.6, 1 to 0.01))),

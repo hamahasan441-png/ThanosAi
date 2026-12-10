@@ -245,6 +245,35 @@ class InfinityScreensTest {
     }
 
     @Test
+    fun templates_tab_greys_out_untestable_templates_and_the_form_sends_the_chosen_ones() {
+        show { ResearchScreen(it, c, nav) }
+        rule.onNodeWithTag("tab-Model templates").performClick()
+        rule.waitForIdle()
+        scrollToTag("template-game_theory.kyle_lambda")
+        scrollTo("Not testable on stored data: needs signed order flow")
+        scrollTo("no: stored as a model_test record, which M9 does not verify")
+        rule.onAllNodes(hasText("online", substring = true, ignoreCase = true)).assertCountEquals(0)
+    }
+
+    @Test
+    fun the_template_kind_offers_only_testable_templates() {
+        show { DiscoveryScreen(it, c, nav) }
+        rule.onNodeWithText("BTCUSDT H1 · 20000 rows").performClick()
+        scrollTo("template")
+        rule.onAllNodesWithText("template")[0].performClick()
+        rule.waitForIdle()
+        scrollTo("game_theory.focal_points")
+        rule.onNodeWithText("game_theory.focal_points").performClick()
+        scrollTo("game_theory.kyle_lambda: not offered")
+        rule.onAllNodes(hasText("game_theory.kyle_lambda") and hasClickAction()).assertCountEquals(0)
+        scrollToTag("start-cycle")
+        rule.onNodeWithTag("start-cycle").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("template"), repo.lastCycle!!.kinds)
+        assertEquals(listOf("game_theory.focal_points"), repo.lastCycle!!.templates)
+    }
+
+    @Test
     @Config(qualifiers = "w900dp-h700dp")
     fun wide_layout_keeps_all_sections_reachable() {
         show { OverviewScreen(it, c, nav) }

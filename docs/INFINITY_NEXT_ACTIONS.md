@@ -1,6 +1,6 @@
 # THANOS Infinity: next actions
 
-In priority order. Repository-wide actions remain in `NEXT_ACTIONS.md`. M13 is done (CP-025); nothing below has been started.
+In priority order. Repository-wide actions remain in `NEXT_ACTIONS.md`. M14 is done (CP-026); nothing below has been started.
 
 0. **Live provider tests (M12).** Set `THANOS_ANTHROPIC_API_KEY` and `THANOS_ANTHROPIC_MODELS` (and Gemini, or an OpenAI-compatible provider) on a backend, then run `POST /api/v1/ai/intelligence/probes` once per model. Record the outcome as live in the docs only after a real request succeeds. Then run the benchmark at least three times per model before reading any ranking.
 0a. **Run the Idea Lab end to end on a device** against that backend: an idea, a council review with one real provider, an approved proposal and its cycle.
@@ -23,4 +23,9 @@ In priority order. Repository-wide actions remain in `NEXT_ACTIONS.md`. M13 is d
     - schedule jobs across workers by their free capacity;
     - refund a charge from the measured CPU of a job that finished;
     - add GPU detection and GPU jobs only when a GPU host exists.
-9. **M14–M16** as in `INFINITY_MASTER_PLAN.md`, each inside the boundaries of `INFINITY_SECURITY_GOVERNANCE.md`.
+8b. **Template follow-ups (M14):**
+    - a template-specific verifier for `model_test` records (scaling, events, tails, levels, nested PI), with its own holdout stage;
+    - run M9 on the real-data OU volatility and EURUSD P-feedback equations once a fresh holdout exists (the P-feedback result needs quotes to rule out bid-ask bounce);
+    - acquire spread and signed-flow data, so Glosten–Milgrom and Kyle lambda can run on real bars;
+    - get the text of directive section 9 and check the catalogue against it.
+9. **M15–M16** as in `INFINITY_MASTER_PLAN.md`, each inside the boundaries of `INFINITY_SECURITY_GOVERNANCE.md`.

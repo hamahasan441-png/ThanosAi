@@ -263,7 +263,8 @@ Infinity M9 (CHECKPOINTS CP-021) adds a verification suite for those candidates:
 - calibration uses 10 seeds per scenario, so its error rates have wide intervals;
 - the Android client (M11, M12) has not run on a device;
 - no provider was live-tested;
-- strategy invention and code self-improvement are not built; the compute universe (M13, CP-025) isolates and parallelises discovery experiments only, with process limits and no kernel sandbox or GPU.
+- strategy invention and code self-improvement are not built; the compute universe (M13, CP-025) isolates and parallelises discovery experiments only, with process limits and no kernel sandbox or GPU;
+- the cross-disciplinary templates (M14, CP-026; `research/infinity/templates.py`, `docs/INFINITY_TEMPLATES.md`) are nine pre-specified model tests. Two cannot run on stored data, and only the two linear-equation templates reach M9.
 
 Infinity M12 (CP-024) adds the Idea & Hypothesis Lab and a governed council (`research/infinity/ideas.py`, `ideabuilder.py`, `agents.py`; `docs/INFINITY_IDEA_LAB.md`):
 - human, AI-suggested and imported ideas with versions and decisions;

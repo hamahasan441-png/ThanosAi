@@ -44,6 +44,19 @@ class InfinityFormsTest {
     }
 
     @Test
+    fun templatesNeedTheTemplateKindAndAreListedOnce() {
+        // M14: CycleIn.templates (max 9, no repeats) and InfinityRuntime.check_templates.
+        val base = CycleForm(datasets = listOf("a@1"))
+        assertTrue(errors(base.copy(templates = listOf("control.p_feedback"))).any { "template question kind" in it })
+        assertTrue(errors(base.copy(kinds = listOf("template"), templates = listOf("x", "x"))).any { "at most once" in it })
+        val all = validateCycle(base.copy(kinds = listOf("template"))).first!!
+        assertNull(all.templates) // the backend offers every template the data can test
+        val one = validateCycle(base.copy(kinds = listOf("template"), templates = listOf("game_theory.focal_points"))).first!!
+        assertEquals(listOf("game_theory.focal_points"), one.templates)
+        assertTrue("template" in InfinityVocabulary.questionKinds)
+    }
+
+    @Test
     fun verifyRulesMatchVerifyConfigIn() {
         assertNotNull(validateVerify("kr_1", VerifyForm()).first)
         assertTrue(validateVerify("kr_1", VerifyForm(alpha = "0.2")).second.any { "Alpha" in it })

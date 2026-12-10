@@ -1,14 +1,15 @@
 # Next actions
 
-THANOS Infinity M1–M12 is merged (PRs #32–#36). M13, the compute universe (CP-025), is on `claude/infinity-m13-1796901849`. See `docs/INFINITY_NEXT_ACTIONS.md` and `docs/INFINITY_COMPUTE.md`. Next for Infinity:
+THANOS Infinity M1–M13 is merged (PRs #32–#37). M14, the cross-disciplinary model templates (CP-026), is on `claude/infinity-m14-1796917361`. See `docs/INFINITY_NEXT_ACTIONS.md` and `docs/INFINITY_TEMPLATES.md`. Next for Infinity:
 
-- Confirm CI on the M13 commit.
+- Confirm CI on the M14 commit.
+- Template follow-ups: a verifier for `model_test` records; M9 on the real-data OU volatility and EURUSD P-feedback equations once a fresh holdout exists; spread and signed-flow data for Glosten–Milgrom and Kyle lambda. See `docs/INFINITY_NEXT_ACTIONS.md` item 8b.
 - Run an isolated parallel cycle on the Compose worker (`docker compose up`) and compare the reported host with the API's. Neither the worker container nor Docker was run for M13 (no Docker daemon).
 - Compute hardening: a separate user and a cgroup or container per job, kernel-measured usage, and cross-worker scheduling. See `docs/INFINITY_NEXT_ACTIONS.md` item 8a.
 - Live provider tests (M12): configure one provider key on a backend (environment only), run `POST /api/v1/ai/intelligence/probes`, and record the result as live only if a real request succeeded. No provider has been called for real.
 - Install the debug APK on an emulator and walk the Idea Lab and the compute panel against a running backend. Nothing has been run on a device.
 - Receive the rest of the directive after §12 "LEVEL 2 — INITIAL EXPERIMENT" before defining higher evidence levels.
-- M14 and later in `docs/INFINITY_MASTER_PLAN.md` start only when the user asks. Do not start M14 in the M13 session.
+- M15 and later in `docs/INFINITY_MASTER_PLAN.md` start only when the user asks. M14 was started in the M13 session only because the user asked for it explicitly.
 
 Phase 14 security and governance (0.14.0) is on this branch. Do not start Phase 15 until the user sends that prompt.
 

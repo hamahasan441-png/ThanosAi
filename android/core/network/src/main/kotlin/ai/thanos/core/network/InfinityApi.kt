@@ -91,6 +91,8 @@ data class CycleRequestBody(
     /** M13: experiments as isolated child processes; parallelism > 1 needs "process". */
     val parallelism: Int = 1,
     val isolation: String = "none",
+    /** M14: model templates the template kind offers; null (omitted) = every template the data can test. */
+    val templates: List<String>? = null,
 )
 
 @Serializable
@@ -782,6 +784,35 @@ data class ComputeDto(
     @SerialName("recent_cycles") val recentCycles: List<ComputeRecentDto> = emptyList(),
 )
 
+// ---------------------------------------------------- model templates (M14)
+@Serializable
+data class TemplateDto(
+    val id: String = "",
+    val discipline: String = "",
+    val model: String = "",
+    val reference: String = "",
+    val mapping: Map<String, String> = emptyMap(),
+    val prediction: String = "",
+    val baseline: String = "",
+    val falsification: String = "",
+    val placebo: String = "",
+    @SerialName("required_data") val requiredData: List<String> = emptyList(),
+    val family: String = "",
+    @SerialName("verifiable_by_m9") val verifiableByM9: Boolean = false,
+    @SerialName("testable_on_stored_ohlcv") val testableOnStoredOhlcv: Boolean = false,
+    @SerialName("not_testable_reason") val notTestableReason: String? = null,
+    val limitations: List<String> = emptyList(),
+    val version: String = "",
+)
+
+/** GET /infinity/templates: the static catalogue of cross-disciplinary model templates. */
+@Serializable
+data class TemplateCatalogueDto(
+    val version: String = "",
+    val templates: List<TemplateDto> = emptyList(),
+    val note: String = "",
+)
+
 // ------------------------------------------------------------------ API
 interface InfinityApi {
     @GET("infinity/status")
@@ -792,6 +823,9 @@ interface InfinityApi {
 
     @GET("infinity/compute")
     suspend fun compute(): ComputeDto
+
+    @GET("infinity/templates")
+    suspend fun templates(): TemplateCatalogueDto
 
     @GET("infinity/cycles")
     suspend fun cycles(@Query("limit") limit: Int = 20): CycleListDto

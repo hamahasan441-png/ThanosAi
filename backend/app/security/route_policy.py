@@ -528,6 +528,8 @@ POLICY: dict[tuple[str, str], R] = {
     ("GET", "/infinity/cycles"): R("authenticated", "research:read", "read", "default", False),
     # Infinity M13: compute capacity, limits and the caller's own quota usage.
     ("GET", "/infinity/compute"): R("authenticated", "research:read", "read", "default", False),
+    # Infinity M14: the static catalogue of model templates.
+    ("GET", "/infinity/templates"): R("authenticated", "research:read", "read", "default", False),
     ("GET", "/infinity/questions"): R("authenticated", "research:read", "read", "default", False),
     ("GET", "/infinity/hypotheses"): R("authenticated", "research:read", "read", "default", False),
     ("GET", "/infinity/records/{record_id}"): R(

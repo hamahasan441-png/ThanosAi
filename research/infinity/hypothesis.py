@@ -235,6 +235,10 @@ TEMPLATES = {
     "anomaly": (
         "Do anomalous bars carry information about {target} on {instrument} {timeframe}?"
     ),
+    "template": (
+        "Does the {model} model from {discipline} ({reference}) describe {instrument} "
+        "{timeframe}? Prediction: {prediction}."
+    ),
     "transfer": (
         "Does a relation found on {source_instrument} reappear, with the same sign, "
         "on {instrument} {timeframe} without refitting its structure?"
@@ -326,6 +330,21 @@ def generate_questions(
                         "question": TEMPLATES[kind].format(target=target, **fmt),
                     }
                 )
+        # M14: one confirmatory question per runnable model template.
+        for tpl in ds.get("templates", []):
+            out.append(
+                {
+                    "key": f"template|{key}|{tpl['id']}",
+                    "kind": "template",
+                    "dataset": key,
+                    "target": tpl.get("target"),
+                    "template": tpl["id"],
+                    "question": TEMPLATES["template"].format(
+                        model=tpl["model"], discipline=tpl["discipline"].replace("_", " "),
+                        reference=tpl["reference"], prediction=tpl["prediction"], **fmt
+                    ),
+                }
+            )
     for q in out:
         q["already_explored"] = q["key"] in explored
     return out[:max_questions]

@@ -37,6 +37,7 @@ from app.services.amqi_runtime import AmqiRuntime
 from research.amqi_x.knowledge import KnowledgeStore
 from research.discovery.bars import Bars
 from research.discovery.datasets import DatasetStore
+from research.infinity import templates as tp
 from research.infinity.calibration import Calibration, CalibrationConfig
 from research.infinity.engine import KINDS, CycleCompute, CycleConfig, Dataset, run_cycle
 from research.infinity.holdout import HoldoutRegistry
@@ -58,6 +59,8 @@ CYCLE_WORKFLOW: dict[str, Any] = {
         "cross_sources": {"type": "array", "required": False,
                           "description": "dataset_id@version of other instruments for "
                           "cross_asset questions"},
+        # M14: model templates the template kind offers (absent = all testable).
+        "templates": {"type": "array", "required": False},
         # M13: how experiments run, and the admission ledger (who started the
         # cycle, the CPU seconds it was charged, the admission key).
         "parallelism": {"type": "integer", "required": False},
@@ -77,6 +80,7 @@ CYCLE_WORKFLOW: dict[str, Any] = {
                 "seed": "$input.seed",
                 "kinds": "$input.kinds",
                 "cross_sources": "$input.cross_sources",
+                "templates": "$input.templates",
                 "parallelism": "$input.parallelism",
                 "isolation": "$input.isolation",
             },
@@ -242,6 +246,21 @@ class InfinityRuntime:
         if same or len(set(cross_sources)) != len(cross_sources):
             raise ValueError("a cross source must be another dataset, listed once")
 
+    @staticmethod
+    def check_templates(kinds: list[str] | None, templates: list[str] | None) -> None:
+        """M14: a template list needs the template kind, names known templates
+        once each, and at most all of them."""
+        templates = list(templates or [])
+        if not templates:
+            return
+        if "template" not in (kinds or []):
+            raise ValueError("templates need the template question kind")
+        unknown = [t for t in templates if t not in tp.TEMPLATES]
+        if unknown:
+            raise ValueError(f"unknown templates {unknown}")
+        if len(templates) > len(tp.TEMPLATES) or len(set(templates)) != len(templates):
+            raise ValueError("each template at most once")
+
     # ---------------------------------------------------------------- M13
     def _setting(self, name: str, default: Any) -> Any:
         return getattr(self.settings, name, default) if self.settings is not None else default
@@ -359,13 +378,15 @@ class InfinityRuntime:
     def cycle(self, datasets: list[str], *, max_questions: int, seed: int,
               kinds: list[str] | None = None,
               cross_sources: list[str] | None = None,
-              parallelism: int = 1, isolation: str = "none") -> dict[str, Any]:
+              parallelism: int = 1, isolation: str = "none",
+              templates: list[str] | None = None) -> dict[str, Any]:
         if not 1 <= len(datasets) <= 6:
             raise ValueError("a cycle takes 1 to 6 datasets")
         if not 1 <= max_questions <= 12:
             raise ValueError("max_questions must be 1..12")
         cross_sources = list(cross_sources or [])
         self.check_cross(datasets, kinds, cross_sources)
+        self.check_templates(kinds, templates)
         cfg = CycleConfig(
             max_seconds=self.cycle_seconds,
             max_questions=max_questions,
@@ -375,6 +396,8 @@ class InfinityRuntime:
         )
         if kinds:
             cfg.kinds = tuple(dict.fromkeys(kinds))
+        if templates:
+            cfg.templates = tuple(templates)
         cross = self.resolve(cross_sources) if cross_sources else None
         self.check_compute(parallelism, isolation)
         compute = None

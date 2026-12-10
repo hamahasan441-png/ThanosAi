@@ -100,6 +100,11 @@ def from_record(rec: dict[str, Any]) -> Finding:
             record_id=rec["record_id"],
             dataset=rec["dataset"],
         )
+    if rec["kind"] == "model_test":
+        raise FindingError(
+            "a model_test record (an M14 template whose claim is not one linear equation) "
+            "is not verifiable by M9 yet; only templates stored as equations are"
+        )
     raise FindingError(f"a {rec['kind']} record is not a testable finding")
 
 

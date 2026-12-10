@@ -144,6 +144,37 @@ class InfinityMappingTest {
     }
 
     @Test
+    fun templateCatalogueKeepsRefusalsAndTheM9Boundary() {
+        // templates.json: an unedited M14 GET /infinity/templates response.
+        val cat = templateCatalogue(fixture<ai.thanos.core.network.TemplateCatalogueDto>("templates.json"))
+        assertEquals(9, cat.templates.size)
+        val untestable = cat.templates.filterNot { it.testable }
+        assertEquals(setOf("game_theory.glosten_milgrom", "game_theory.kyle_lambda"), untestable.map { it.id }.toSet())
+        assertTrue(untestable.all { !it.notTestableReason.isNullOrBlank() })
+        assertEquals(setOf("physics.ou_volatility", "control.p_feedback"), cat.templates.filter { it.verifiableByM9 }.map { it.id }.toSet())
+        assertEquals("game theory", cat.templates.last().discipline)
+        assertTrue(cat.templates.all { it.falsification.isNotBlank() && it.mapping.isNotEmpty() })
+    }
+
+    @Test
+    fun aModelTestFindingShowsItsTemplateAndCannotBeVerified() {
+        // record_model_test.json and hypotheses_template.json: unedited responses after one M14 cycle on a
+        // synthetic self-exciting series (local test backend). The Omori test came out inconclusive.
+        val h = fixture<InfinityHypothesisListDto>("hypotheses_template.json").hypotheses.map(::hypothesisRow).single()
+        assertEquals("template", h.kind)
+        val record = fixture<RecordDetailDto>("record_model_test.json")
+        assertEquals("model_test", record.record.kind)
+        val detail = findingDetail(record.record, record.verified, null, null, emptyList(), null, emptyList())
+        assertFalse(detail.canVerify)
+        val spec = detail.sections.first { it.title.startsWith("4.") }
+        assertEquals("physics.omori_aftershocks", spec.facts.first { it.label == "Template" }.value)
+        assertEquals("inconclusive", spec.facts.first { it.label == "Template test" }.value)
+        assertTrue(spec.facts.any { it.label == "fitted omori_p_train" })
+        assertTrue(spec.paragraphs.any { "M9 does not verify model_test records" in it })
+        assertTrue(spec.paragraphs.any { "analogy, not a mechanism" in it })
+    }
+
+    @Test
     fun failuresBecomePlainProblems() {
         assertEquals(ProblemKind.SignedOut, problemOf(ApiFailure(401, "unauthenticated", "a valid bearer token is required")).kind)
         assertEquals(ProblemKind.Forbidden, problemOf(ApiFailure(403, "forbidden", "research:write")).kind)

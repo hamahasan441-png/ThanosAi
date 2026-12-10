@@ -2,6 +2,17 @@
 
 The repository-wide changelog is `CHANGELOG.md`. This file lists Infinity changes only.
 
+## Infinity M14 — 2026-12-10 (CP-026)
+
+- **Templates** (`templates.py`): nine models from physics, control and game theory as pre-specified, falsifiable claims. Seven can run on stored OHLCV bars; Kyle lambda and Glosten–Milgrom are refused with reasons. See `INFINITY_TEMPLATES.md`.
+- **Cycles:** the `template` question kind (off by default). Placebos join the cycle-wide BH family as negative controls; templates are replicated on the other datasets; refusals are reported in the cycle's `templates` summary. The meta-research method is `template_test`.
+- **M9:** linear-equation templates (OU volatility, P feedback) become `equation` records with a `template` structure spec, which M9 rebuilds, purging by the template's lookback. PI feedback and the non-linear templates become `model_test` records, which M9 refuses.
+- **API:** `GET /infinity/templates`; the `templates` field on `POST /infinity/cycles`. No migration and no dependency.
+- **Calibration:** ten `tpl_*` scenarios: 0 false positives on random walks and Gaussian tails; power from 8 to 10 out of 10.
+- **Android:** template kind and picker, Model templates tab, template facts on the finding page.
+- **Tests:** `test_infinity_m14.py` (23); 7 new Android tests.
+- **Real data:** BTCUSDT and ETHUSDT H1 before 2024-07-01; EURUSD M1 before its last 20%.
+
 ## Infinity M13 — 2026-12-10 (CP-025)
 
 - **Compute layer** (`ai/compute`):

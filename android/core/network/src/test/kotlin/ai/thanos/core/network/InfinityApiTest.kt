@@ -2,7 +2,9 @@ package ai.thanos.core.network
 
 import java.io.IOException
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
@@ -193,6 +195,28 @@ class InfinityApiTest {
         assertEquals(run.jobs, run.succeeded)
         assertTrue(run.failed.isEmpty())
         assertFalse(run.incomplete)
+    }
+
+    @Test
+    fun decodesTheTemplateCatalogueFromTheBackend() {
+        // templates.json: an unedited M14 GET /infinity/templates response (local test backend).
+        val c = infinityJson.decodeFromString<TemplateCatalogueDto>(body("templates.json"))
+        assertEquals("infinity-templates-1", c.version)
+        assertEquals(9, c.templates.size)
+        assertEquals(setOf("physics", "control", "game_theory"), c.templates.map { it.discipline }.toSet())
+        val kyle = c.templates.single { it.id == "game_theory.kyle_lambda" }
+        assertFalse(kyle.testableOnStoredOhlcv)
+        assertTrue("signed order flow" in kyle.notTestableReason!!)
+        val ou = c.templates.single { it.id == "physics.ou_volatility" }
+        assertTrue(ou.verifiableByM9 && ou.testableOnStoredOhlcv)
+        assertNull(ou.notTestableReason)
+        assertEquals(listOf("high", "low", "close"), ou.requiredData)
+        assertEquals(setOf("physics.ou_volatility", "control.p_feedback"), c.templates.filter { it.verifiableByM9 }.map { it.id }.toSet())
+        val chosen = infinityJson.encodeToString(
+            CycleRequestBody(listOf("a@1"), 4, 0, listOf("template"), emptyList(), templates = listOf("control.p_feedback")),
+        )
+        assertEquals(listOf("control.p_feedback"),
+            infinityJson.parseToJsonElement(chosen).jsonObject.getValue("templates").jsonArray.map { it.jsonPrimitive.content })
     }
 
     @Test

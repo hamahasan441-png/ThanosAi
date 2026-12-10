@@ -66,6 +66,8 @@ Records are immutable: SQLAlchemy listeners refuse UPDATE and DELETE. Each recor
 - Only the most recent `THANOS_INFINITY_MAX_ROWS` bars of each dataset are used.
 - Everything runs on the CPU with NumPy. Nothing assumes a GPU.
 
+Since M14 (`docs/INFINITY_TEMPLATES.md`), a cycle can also ask `template` questions: models from physics, control and game theory, fixed in advance with their predicted sign, tested with a placebo in the same BH family.
+
 Since M13 (`docs/INFINITY_COMPUTE.md`), a cycle can run its experiments as isolated child processes, in parallel. Each child has memory, CPU, wall-clock and output limits and a stripped environment. A worker's pool caps the processes and the memory requested. Admission quotas per principal limit active cycles and the CPU seconds charged in 24 hours. The Phase 10 queue still distributes whole cycles across workers. Not built: GPU jobs, kernel-level isolation (namespaces, cgroups, seccomp), and a scheduler that places jobs by a worker's free capacity.
 
 ## What it does not touch

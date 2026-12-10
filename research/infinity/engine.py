@@ -38,6 +38,7 @@ from research.discovery.features import atr, efficiency_ratio, log_returns, roll
 from research.discovery.stats import benjamini_hochberg
 from research.infinity import features as fx
 from research.infinity import hypothesis as hy
+from research.infinity import templates as tp
 from research.infinity.graph import KnowledgeGraph, claim, jaccard, tokens
 from research.infinity.information import (
     discretize,
@@ -100,6 +101,10 @@ class CycleConfig:
     regime_features: tuple[str, ...] = ("vol", "hmm")
     regime_base_features: tuple[str, ...] = ("logret", "absret", "rv20", "range_rel")
     anomaly_features: tuple[str, ...] = ("abs_ret_z", "range_z", "iforest")
+    # M14 "template" kind: which model templates to offer (empty: every one
+    # that can run on the home bars).
+    templates: tuple[str, ...] = ()
+    template_null_runs: int = 99
     extra: dict[str, Any] = field(default_factory=dict)
 
 
@@ -287,7 +292,8 @@ def _archive(store: KnowledgeStore, env: dict[str, np.ndarray]) -> NoveltyArchiv
     arc = NoveltyArchive()
     for r in store.records(kind="equation", limit=500):
         spec = r["payload"].get("structure_spec")
-        if not spec:
+        if not spec or spec.get("kind") == "template":
+            # A template's structure is fixed by its theory, not searched.
             continue
         tree = (
             parse_sparse(" + ".join(spec["terms"]))
@@ -299,7 +305,13 @@ def _archive(store: KnowledgeStore, env: dict[str, np.ndarray]) -> NoveltyArchiv
 
 
 DERIVED_KINDS = ("cross_asset", "regime", "anomaly")
-KINDS = ("information", "dynamics", "equation", *DERIVED_KINDS)
+KINDS = ("information", "dynamics", "equation", *DERIVED_KINDS, "template")
+
+
+def rows_of(bars: Bars, st: dict[str, Any]) -> Bars:
+    """The bars ``state()`` used: its last ``st["rows"]`` rows."""
+    n = int(st["rows"])
+    return bars if len(bars) == n else bars.slice(len(bars) - n, len(bars))
 
 
 def _derived_state(
@@ -442,6 +454,13 @@ def experiment(
 ) -> dict[str, Any]:
     """The computation of one (question, method): no store, no records.
     Runs in this process or in an isolated child (M13)."""
+    if q["kind"] == "template":
+        bars = derived["home_bars"]
+        common = {"alpha": cfg.alpha, "null_runs": cfg.template_null_runs, "seed": cfg.seed}
+        return {"kind": "template", "results": [
+            tp.run(q["template"], st, bars, **common),
+            tp.run(q["template"], st, bars, placebo=True, **common),
+        ]}
     target = st["targets"][q["target"]]
     if q["kind"] in DERIVED_KINDS:
         return {"kind": "derived", "scans": _derived_scan(q, st, target, cfg, p, derived)}
@@ -497,6 +516,23 @@ def _candidates(
             for res, extra in out["scans"]
             for rel in res["relations"]
         ]
+    if out["kind"] == "template":
+        made = []
+        for res in out["results"]:
+            runnable = res["status"] != "not_testable"
+            made.append({
+                "type": "template" if runnable else "no_model",
+                "method": method,
+                "question": q,
+                "question_record": qrec["record_id"],
+                "result": res,
+                "primary_p": res["primary_p"] if runnable else 1.0,
+                "own_status": res["status"] if runnable else "rejected",
+                "negative_control": bool(res["placebo"]),
+                "subject": f"template:{res['template']}" + (":placebo" if res["placebo"] else ""),
+                "limitations": res.get("limitations") or res.get("reasons"),
+            })
+        return made
     res = out["result"]
     if out["kind"] == "scan":
         return [
@@ -669,6 +705,13 @@ def run_cycle(
         "data_end": st["data_end"],
     }
 
+    # M14: the templates that can run on the home bars, and those refused.
+    home_bars = rows_of(home.bars, st)
+    tpl_run: list[str] = []
+    tpl_refused: list[dict[str, str]] = []
+    if "template" in cfg.kinds:
+        tpl_run, tpl_refused = tp.offered(home_bars, cfg.templates or None)
+
     # 1. questions, priorities, budgeted selection
     explored, past_texts = _explored(store)
     catalogue = {
@@ -685,6 +728,12 @@ def run_cycle(
             ],
             "regime": any(k.startswith("regime.") for k in derived["built"]),
             "anomaly": any(k.startswith("anomaly.") for k in derived["built"]),
+            "templates": [
+                {"id": i, "model": tp.get(i).model, "discipline": tp.get(i).discipline,
+                 "reference": tp.get(i).reference, "prediction": tp.get(i).prediction,
+                 "target": tp.get(i).target}
+                for i in tpl_run
+            ],
         }
     }
     questions = [q for q in hy.generate_questions(catalogue, explored) if q["kind"] in cfg.kinds]
@@ -696,6 +745,7 @@ def run_cycle(
         "cross_asset": 25.0,
         "regime": 40.0,
         "anomaly": 20.0,
+        "template": 15.0,
     }
     # The M10 kinds are information scans over derived features, so they
     # report to the same method in meta-research.
@@ -706,6 +756,7 @@ def run_cycle(
         "cross_asset": ["information_scan"],
         "regime": ["information_scan"],
         "anomaly": ["information_scan"],
+        "template": ["template_test"],
     }
     for q in questions:
         sim = max((jaccard(tokens(q["question"]), tokens(t)) for t in past_texts), default=0.0)
@@ -714,7 +765,7 @@ def run_cycle(
         gain = 0.0 if pm in (0, 1) else float(-(pm * np.log2(pm) + (1 - pm) * np.log2(1 - pm)))
         q["priority"] = hy.priority(
             {
-                "scientific_value": 0.9 if q["target"] in ("next_ret", "next_up") else 0.6,
+                "scientific_value": 0.9 if q.get("target") in ("next_ret", "next_up") else 0.6,
                 "novelty": 1.0 - sim,
                 "information_gain": gain,
                 "data_availability": min(1.0, st["rows"] / 5000),
@@ -747,7 +798,9 @@ def run_cycle(
     runs: list[dict[str, Any]] = []
     skipped_time: list[str] = []
     env = {v.name: v.values for v in st["variables"]}
-    slim = {"clock": derived["clock"]}
+    slim: dict[str, Any] = {"clock": derived["clock"]}
+    if "template" in cfg.kinds:
+        slim["home_bars"] = home_bars
 
     def question_record(q: dict[str, Any]) -> dict[str, Any]:
         return graph.add(
@@ -840,6 +893,14 @@ def run_cycle(
         reps = []
         if c["status"] == "statistically_interesting" and c.get("derived"):
             reps = _replicate_derived(c, others, cfg, params, st)
+        elif c["status"] == "statistically_interesting" and c["type"] == "template":
+            for d, ost in others:
+                r = tp.replicate(c["result"], ost, rows_of(d.bars, ost), alpha=cfg.alpha,
+                                 null_runs=cfg.replication_null_runs, seed=cfg.seed)
+                r.update({"dataset": d.label, "instrument": ost["instrument"],
+                          "timeframe": ost["timeframe"], "source": ost["source"],
+                          "same_source": ost["source"] == st["source"]})
+                reps.append(r)
         elif c["status"] == "statistically_interesting":
             for d, ost in others:
                 if c["type"] == "equation":
@@ -951,6 +1012,8 @@ def run_cycle(
             "cross_sources": list(derived["sources"]),
         },
         "method_parameters": params,
+        "templates": {"offered": tpl_run, "refused": tpl_refused,
+                      "version": tp.VERSION} if "template" in cfg.kinds else None,
         "compute": compute_report,
         "limitations": [
             "dependence and fitted equations are descriptions of these samples, not laws",
@@ -1199,7 +1262,10 @@ def _write_candidate(
     posterior = hy.posterior_upper_bound(cfg.prior, [p for p in p_values if p is not None])
 
     reasons = list(res.get("reasons", [])) + c.get("extra_reasons", [])
-    if c["type"] == "equation":
+    if c["type"] == "template":
+        h, kind, payload, statistic = _template_record(c, res, q, st, rec_base, cfg, family,
+                                                       trials_before)
+    elif c["type"] == "equation":
         eq = res["equation"]
         h = hy.Hypothesis(
             question=q["question"],
@@ -1454,3 +1520,71 @@ def _write_candidate(
         "status_before_replication": status,
         "contradictions": contradictions,
     }
+
+def _template_stat(res: dict[str, Any]) -> float:
+    """One number for the trial registry: the template's own test statistic."""
+    st_ = res.get("statistic") or {}
+    for v in (st_.get("test_r2"), (res.get("parameters") or {}).get("H_train"),
+              (st_.get("train") or {}).get("excess") if isinstance(st_.get("train"), dict)
+              else None,
+              (st_.get("train") or {}).get("z_vs_gaussian") if isinstance(st_.get("train"), dict)
+              else None,
+              (res.get("parameters") or {}).get("round_ratio_train")):
+        if v is not None and np.isfinite(v):
+            return float(v)
+    return float("nan")
+
+
+def _template_record(c, res, q, st, rec_base, cfg, family, trials_before):  # noqa: ANN001, PLR0913
+    """M14: hypothesis, record kind and payload of one template result. A
+    template whose claim is its whole linear equation becomes an ``equation``
+    record whose ``structure_spec`` M9 can rebuild; any other template (the
+    nested PI test included) becomes a ``model_test`` record."""
+    t = tp.get(res["template"])
+    h = hy.Hypothesis(
+        question=q["question"],
+        null_hypothesis=f"{t.baseline} explains the data as well as the {t.model} model.",
+        alternative_hypothesis=f"{t.model} ({t.discipline.replace('_', ' ')}): "
+                               f"{t.prediction}.",
+        specification={"template": t.id, "discipline": t.discipline, "model": t.model,
+                       "reference": t.reference, "mapping": t.mapping,
+                       "prediction": t.prediction,
+                       **({"structure": res["structure_spec"]} if t.linear else {})},
+        assumptions=["the mapping of model quantities to market variables is an analogy, "
+                     "not a claim about the market's mechanism",
+                     "stationarity within each split"],
+        data_requirements={"dataset": rec_base["dataset"], "rows": st["rows"],
+                           "fields": list(t.required_data)},
+        features=dict(t.mapping),
+        targets={t.target: st["targets"][t.target].definition} if t.target
+        else {"bars": "the series itself (" + ", ".join(t.required_data) + ")"},
+        expected_effect=t.prediction,
+        timeframe=st["timeframe"],
+        experiment_design=res.get("fitting") or {"train": "first 60%", "test": "last 40%"},
+        statistical_methods=[t.baseline, "pre-specified prediction and sign",
+                             "placebo: " + t.placebo, "cycle-wide BH"],
+        multiple_testing={"cycle_family_size": family, "cycle_bh_q": c["cycle_q"],
+                          "distinct_trials_on_dataset_before_cycle": trials_before},
+        rejection_conditions=[t.falsification, "a negative control passes",
+                              "cycle-wide BH q > alpha"],
+        reproducibility={"code_version": CODE_VERSION, "templates_version": tp.VERSION,
+                         "seed": cfg.seed, "dataset": rec_base["dataset"],
+                         "null_runs": cfg.template_null_runs},
+    )
+    common = {"template": res, "model": t.describe()}
+    if t.verifiable_by_m9:
+        payload = {
+            **common,
+            "equation": {
+                "target": t.target,
+                "formula": f"{t.target} = a + " + " + ".join(
+                    f"{res['parameters']['coef_' + n]:.4g}*{n}" for n in t.terms),
+                "method": "template_test",
+                "template": t.id,
+                "errors": {"test_r2": res["statistic"]["test_r2"]},
+                "failure_conditions": [t.falsification],
+            },
+            "structure_spec": res["structure_spec"],
+        }
+        return h, "equation", payload, float(res["statistic"]["test_r2"])
+    return h, "model_test", common, _template_stat(res)
