@@ -4,19 +4,22 @@ Infinity runs under the Phase 14 security model. `docs/SECURITY_POLICY.md` and `
 
 ## Routes
 
-The 11 `/api/v1/infinity` routes are in `backend/app/security/route_policy.py`. A route without an entry is refused, and the inventory test fails.
+The core `/api/v1/infinity` routes are listed below (the M12 Idea Lab routes are in `PHASE14_API_SECURITY_MATRIX.md`). All are in `backend/app/security/route_policy.py`. A route without an entry is refused, and the inventory test fails.
 
 | Route | Auth | Permission | Kind | Audit |
 | --- | --- | --- | --- | --- |
 | `GET /infinity/status`, `/cycles`, `/questions`, `/hypotheses`, `/records/{id}`, `/search`, `/contradictions`, `/as-of`, `/meta/performance`, `/compute` (M13), `/templates` (M14) | authenticated | `research:read` | read | denials |
 | `POST /infinity/cycles` | authenticated | `research:write` | write, heavy rate class | yes |
 | `POST /infinity/meta/allocation` | authenticated | `research:write` | compute | yes |
+| `POST /infinity/strategies` (M15) | authenticated | `research:write` | compute, heavy rate class | yes |
+| `GET /infinity/strategies`, `/strategies/{dna_id}`, `/strategies/{dna_id}/package` (M15) | authenticated | `research:read` | read | denials |
 
 The actor that starts a cycle is the authenticated principal. In disabled-auth development mode only, the actor is the loopback or trusted-network caller (`_trusted`).
 
 ## Boundaries enforced in code
 
-- **No trading path.** `research/infinity` imports nothing from `research/trading`, the MT5 bridge or any broker. A strategy cannot be promoted from Infinity.
+- **No trading path.** `research/infinity` imports nothing from `research/trading`, the MT5 bridge or any broker (a test reads every file). Since M15, `strategy_dna.package` receives the Phase 13 contract module from the backend runtime, only to validate and fingerprint a package it returns; it registers, evaluates and trades nothing. A strategy cannot be promoted from Infinity.
+- **Strategy invention (M15).** The M9 gate is code: invention needs an `equation` record with target `next_ret` whose latest M9 report says `robust_under_stress`, and every refusal is recorded. Candidates go through the existing Phase 08 ladder and stop at `adversarial_survived`; `paper_candidate` is a human action on `/discovery`, and live promotion is refused by `ResearchStore`. The package route is read-only. Registering it, the Phase 13 evaluation (the only reader of its holdout) and paper trading stay human actions under trading control. Live trading stays disabled. See `INFINITY_STRATEGY_DNA.md`.
 - **No policy path.** Infinity cannot write to the route policy, RBAC, agent grants, the audit chain or security settings. Meta-research changes only search parameters that are registered as tunable. Validation parameters are protected (`MetaError`).
 - **No provider.** No model is called. A future LLM assistant may propose questions, but calculations, validation and grading stay deterministic code.
 - **Budgets.** A cycle has a wall-clock budget, a question-count budget and a row cap. The worker step timeout is 120 s. A retry repeats no work.

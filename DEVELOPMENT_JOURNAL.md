@@ -1,5 +1,21 @@
 # Development journal
 
+## 2026-12-10 — THANOS Infinity M15: strategy invention with Strategy DNA
+
+- **Section 10 text was not received.** M15 implements the master plan's line "Strategy invention with Strategy DNA, routed through the Phase 11–13 ladders", and the docs say so. The user asked for it in the M14 session after being told about the `AGENTS.md` rule.
+- **Reuse, not a new engine.** The Strategy DNA is the Phase 08 JSON spec. A verified equation enters it as one new condition kind, so the backtester, the adversarial suite, negative knowledge, `ResearchStore` and the Phase 13 contract, paper engine and causality check all run on it unchanged.
+- **The gate is the point.** Only an `equation` with a `next_ret` target and a latest M9 verdict of `robust_under_stress` can seed invention. Magnitude laws (range, |ret|) are the robust real findings so far, but they carry no direction, so they are refused with that reason rather than turned into a volatility-timing rule.
+- **No intercept, frozen coefficients.** The intercept is the mean drift, and a rule built on it would be buy-and-hold. Refitting inside a backtest would leak, so the signal is the stored function, centred once on the training median.
+- **The search is counted.** 36 trials are declared before any backtest. All of them enter the ledger, BH and the effective trial count, and failures go to negative knowledge.
+- **Splits are not independence.** The Phase 08 splits sit inside the data the finding came from, so a survivor means "survives costs, exits and attacks", not "real". The package's provenance names the full dataset, so Phase 13 can only evaluate it on bars newer than everything M9 read.
+- **Two bugs were found in testing.**
+  - A refusal stored before verification blocked invention afterwards. Idempotency now includes the M9 report and the gate's reasons.
+  - A refusal on synthetic data was labelled `historical`. The gate now carries the record's series.
+- **Calibration and real data agree with the design.**
+  - The planted edge survives at 5 bp and dies at 50 bp.
+  - The random walk and the OU volatility law are refused.
+  - On BTC, ETH and EURUSD no directional finding passed M9, so nothing was invented. That is the expected, honest outcome.
+
 ## 2026-12-10 — THANOS Infinity M14: cross-disciplinary model templates
 
 - **Section 9 text was not received.** M14 implements the master plan's line "physics, control and game-theory models as hypothesis templates", and the docs say so. The user asked to start it in the M13 session after being told about the `AGENTS.md` rule.

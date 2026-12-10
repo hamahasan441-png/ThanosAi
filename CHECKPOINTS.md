@@ -1015,3 +1015,94 @@ Phase 01 stops here.
   - the app on a device or emulator, or against a live backend;
   - Android lint.
 - **Recovery:** revert the M14 commits. There is no migration. Any `model_test` records already written stay in the knowledge store; the reverted code's `KINDS` check would refuse only new writes of that kind.
+
+## CP-027 — THANOS Infinity M15: strategy invention with Strategy DNA (unreleased)
+
+- **Date:** 2026-12-10. **Parent:** `e563804` (M14 merge, PR #38). **Branch:** `claude/infinity-m15-1796920689`.
+- **Directive.** The user sent "M15" in the M14 session, after being told that `AGENTS.md` says a later phase should not start in the session of the one before, and approved the plan ("bale"). The text of directive §10 was not received, so M15 implements the master plan's definition: "Strategy invention with Strategy DNA, routed through the Phase 11–13 ladders".
+- **Scope.**
+  - `research/infinity/signal.py` and `research/discovery/strategy.py`: a `finding` condition in the Phase 08 spec, which is a `next_ret` equation evaluated causally with frozen coefficients, centred and without its intercept. It is imported lazily. Existing fingerprints are unchanged: the Phase 13 test rule still fingerprints to `f14d46b7655cf1676c5251ec`, computed on the pre-M15 code.
+  - `research/infinity/strategy_dna.py`:
+    - the M9 gate (`equation`, `next_ret`, latest verdict `robust_under_stress`), with refusals saved and their reasons;
+    - a pre-declared grid of at most 36 trials on the research region only;
+    - the trial ledger and the negative-knowledge check;
+    - Phase 08 `backtested → validated | rejected → adversarial_survived | adversarial_broken`, with BH over the trials and the effective trial count;
+    - the `strategy_dna` knowledge kind (no migration);
+    - `package()` builds a Phase 13 package for a survivor and returns it. The backend runtime passes in the contract module, because `research/infinity` must not import `research/trading` (an existing test enforces this).
+  - Calibration: four `dna_*` scenarios in `controls.M15_SCENARIOS`, run by `run_m15_scenario`.
+  - API and workflow:
+    - `POST /infinity/strategies` (research:write, compute, heavy, audited; 404, or 400 `invention_refused` with reasons and the stored refusal);
+    - `GET /infinity/strategies`, `GET /infinity/strategies/{dna_id}` and `GET /infinity/strategies/{dna_id}/package` (research:read);
+    - workflow `infinity.strategy`, task `infinity.strategy.invent` and event `infinity.strategy.finished`;
+    - `build_infinity` receives the discovery runtime's `ResearchStore`.
+
+    `docs/PHASE14_API_SECURITY_MATRIX.md` totals 373 entries (372 served; 366 authenticated, 6 public, 1 bridge; 209 read, 30 compute, 86 write, 48 admin), checked against the policy table.
+  - Android: an Invent panel on equation findings and a Strategy DNA research tab.
+- **No migration. No new dependency.** Live trading stays hard-disabled. Nothing is promoted, registered for Phase 13, evaluated or traded automatically.
+- **Corrections made during development:**
+  - a refusal stored before M9 blocked invention afterwards, so idempotency now includes the report and the gate's reasons;
+  - a synthetic refusal was labelled `historical`;
+  - the first `package()` imported `research.trading.contracts` inside `research/infinity`, which the existing boundary test `test_research_infinity_never_imports_trading` caught in the full suite. The module is now injected; the test was not changed.
+- **Calibration** (10 seeds, `seed = 11 + 1000·s`, 8,000 synthetic bars, holdout at 80%, M9 with 49 permutations):
+
+  | Scenario | Required | Result |
+  | --- | --- | --- |
+  | `dna_planted_edge` (5 bp) | survivor | 10/10; M9 `robust_under_stress` 10/10 |
+  | `dna_costly_edge` (50 bp) | no_survivor | 10/10; M9 robust 10/10 |
+  | `dna_random_walk` | refused | 10/10; M9 `rejected` 10/10 |
+  | `dna_magnitude` (OU volatility) | refused | 10/10; M9 robust 8, `supported_not_robust` 2 |
+
+- **Ruff:** `ruff check backend ai scripts research` gave `All checks passed!`
+- **Repository checks:**
+  - `module registry ok: 15 modules`;
+  - `secret scan clean`;
+  - `android structure present (12 paths)`;
+  - the CI bandit command (`bandit -q -r backend/app ai research -ll -b .bandit-baseline.json`) exited 0.
+- **Backend tests** (local, Python 3.13, PostgreSQL 16):
+
+  | Command | Result |
+  | --- | --- |
+  | `THANOS_TEST_POSTGRES_URL=postgresql+psycopg://thanos@127.0.0.1:55432/wftest pytest -q` (in `backend/`) | `599 passed, 1 skipped, 1 warning in 316.54s (0:05:16)` |
+
+  - The skip is the Docker sandbox test (`tests/test_phase07.py`: no daemon). The warning is Starlette's deprecation notice for its test client.
+  - An earlier full run had 4 failures. One was the import boundary above, fixed. Three were PostgreSQL tests that failed because the local server had stopped (`Connection refused`). They passed after a restart, and the run above includes them.
+  - The new file is `test_infinity_m15.py` (10 tests). It covers:
+    - the frozen, causal condition (unchanged under truncation) and the Phase 13 rule structure shared by its variants;
+    - existing specs unchanged;
+    - signal refusals;
+    - the gate for every refused kind;
+    - the four controls;
+    - the Phase 08 ladder stopping at `adversarial_survived`, live promotion refused, lineage, the trial ledger, no holdout read and idempotency;
+    - survivor causality in the paper engine;
+    - the package returned and Phase 13 `data_rejected` on synthetic data;
+    - route authentication and the 373-entry policy;
+    - the API refusal (400 with the stored refusal) and a worker-run invention.
+- **Android** (local; Gradle 8.14.3; SDK platform 35). `gradle --offline --rerun-tasks :domain:test :core:network:test :data:test :feature:infinity:testDebugUnitTest :app:assembleDebug` gave `BUILD SUCCESSFUL in 1m 22s` and produced `app-debug.apk`:
+
+  | Module | Tests | Failures |
+  | --- | --- | --- |
+  | `:domain` | 38 | 0 |
+  | `:core:network` | 73 | 0 |
+  | `:data` | 16 | 0 |
+  | `:feature:infinity` | 33 (Compose UI, Robolectric) | 0 |
+
+  Three new fixtures are unedited responses from a local backend: `strategy_refused.json` (400), `strategy_started.json` (202) and `strategies.json` (GET, observer token).
+- **Real data.** Each dataset had a fresh run-local SQLite store with its holdout registered first. The cycle was kinds `equation` and `template`, `max_questions` 12, seed 1:
+  - BTCUSDT H1 `6c553938382664886415` (cut 1719792000);
+  - ETHUSDT H1 `d7ed9c6d23c83405187d` (same cut);
+  - EURUSD M1 `e2a59b6d24136254879b` (last 20%).
+
+  The results:
+  - 24 equation records in all: 15 with a magnitude target and 9 with `next_ret`.
+  - M9 (defaults, 99 permutations) on the 9 `next_ret` findings gave 8 `rejected` (the base test fails on the research region) and 1 `supported_not_robust` (EURUSD P feedback: reliability not passed).
+  - The gate refused all 24. **No strategy was invented, no package was built, and nothing was paper-traded.**
+  - M9's holdout stage read each registered holdout once per `next_ret` finding (9 accesses). These holdouts were already used in earlier milestones, so they are not untouched.
+- **NOT RUN:**
+  - invention, the adversarial suite or a Phase 13 evaluation on real data (the gate refused everything);
+  - M9 on the real magnitude findings;
+  - the Compose worker (no Docker daemon);
+  - the app on a device or emulator, or against a live backend;
+  - Android lint.
+- **Recovery:** revert the M15 commits. There is no migration.
+  - `strategy_dna` records already written stay in the knowledge store; the reverted code's `KINDS` check would refuse only new writes.
+  - Phase 08 strategy versions registered by an invention stay in `ResearchStore`. Any version whose spec has a `finding` condition would fail validation after the revert.

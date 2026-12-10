@@ -140,6 +140,23 @@ private fun FindingActions(
             }
         }
     }
+    if (f.kind == "equation") InventPanel(f, state, c, mayWrite)
+}
+
+/** M15: strategy invention from this finding. The M9 gate is the backend's; a refusal comes back with its reasons. */
+@Composable
+private fun InventPanel(f: FindingDetail, state: InfinityState, c: InfinityController, mayWrite: Boolean) {
+    val inventing = "${InfinityController.ActionInvent}:${f.recordId}" in state.busy
+    TerminalPanel(title = "Strategy DNA (M15)") {
+        Muted("Invention needs an M9 verdict of robust_under_stress on a next_ret equation. The backend checks this and " +
+            "refuses with its reasons otherwise; the refusal is recorded.")
+        Muted("Candidates climb the Phase 08 ladder and stop at adversarial_survived. Nothing is promoted, registered " +
+            "for Phase 13, evaluated on a holdout or traded from here.")
+        Button(onClick = { c.invent(f.recordId) }, enabled = mayWrite && !inventing,
+            modifier = Modifier.fillMaxWidth().testTag("start-invent")) {
+            Text(if (inventing) "Submitting… waiting for the backend" else "Invent strategies")
+        }
+    }
 }
 
 @Composable

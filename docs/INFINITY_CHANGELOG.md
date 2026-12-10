@@ -2,6 +2,22 @@
 
 The repository-wide changelog is `CHANGELOG.md`. This file lists Infinity changes only.
 
+## Infinity M15 — 2026-12-10 (CP-027)
+
+- **Signal** (`signal.py`): a verified `next_ret` equation as a causal signal with frozen coefficients, centred on the training median, no intercept. It is a new `finding` condition in the Phase 08 spec (`research/discovery/strategy.py`), imported lazily; existing fingerprints are unchanged.
+- **Invention** (`strategy_dna.py`):
+  - the M9 gate (`equation`, `next_ret`, latest verdict `robust_under_stress`), with refusals recorded;
+  - a pre-declared grid of at most 36 trials, counted in the trial ledger and checked against negative knowledge;
+  - the Phase 08 ladder (backtest, validation with BH, adversarial suite), stopping at `adversarial_survived`;
+  - the `strategy_dna` knowledge kind with lineage;
+  - a Phase 13 package returned for a human, not submitted.
+  See `INFINITY_STRATEGY_DNA.md`.
+- **API:** `POST/GET /infinity/strategies`, `GET /infinity/strategies/{dna_id}`, `GET /infinity/strategies/{dna_id}/package`; workflow `infinity.strategy` with the event `infinity.strategy.finished`. The route policy has 373 entries. No migration and no dependency.
+- **Calibration:** four `dna_*` scenarios, 10/10 each.
+- **Android:** an Invent panel on equation findings and a Strategy DNA research tab.
+- **Tests:** `test_infinity_m15.py` (10); 7 new Android tests.
+- **Real data:** 24 equations on BTCUSDT H1, ETHUSDT H1 and EURUSD M1; all refused by the gate; nothing invented.
+
 ## Infinity M14 — 2026-12-10 (CP-026)
 
 - **Templates** (`templates.py`): nine models from physics, control and game theory as pre-specified, falsifiable claims. Seven can run on stored OHLCV bars; Kyle lambda and Glosten–Milgrom are refused with reasons. See `INFINITY_TEMPLATES.md`.

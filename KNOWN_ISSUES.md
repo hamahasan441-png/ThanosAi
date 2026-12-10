@@ -267,3 +267,11 @@ The archive rate-limits. A 429 is returned to the client as `market_data_unavail
   - M9 was not run on the real-data template findings.
   - The M14 Android changes ran on the JVM and Robolectric only (NOT RUN on a device).
   See `docs/INFINITY_TEMPLATES.md`.
+- M15 strategy invention (§10) is built from the one-line definition only, because the section text was not received.
+  - No strategy has been invented from real data. Every real `next_ret` equation failed the M9 gate, so invention, the adversarial suite and a Phase 13 evaluation on real data are NOT RUN.
+  - The Phase 08 splits are not independent of the data the finding came from.
+  - Costs are an assumed 5 bp per side.
+  - Signals cannot use M10 derived or cross-asset features.
+  - The package is returned, not registered (by design).
+  - The M15 Android changes ran on the JVM and Robolectric only (NOT RUN on a device).
+  See `docs/INFINITY_STRATEGY_DNA.md`.

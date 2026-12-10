@@ -145,6 +145,18 @@ class FakeRepo : InfinityRepository {
     override suspend fun verification(runId: String) = VerificationDetail(runId, stages, false, null, null, emptyList(), null, "rec-1",
         ExecutionView("wr-1", "running", HealthState.Running, canPause = true, canResume = false, canCancel = true), emptyList())
     override suspend fun startVerification(request: VerifyRequest): Started { verifyCalls++; return Started(true, "run-2", "wr-2", "queued") }
+    var inventCalls = 0
+    override suspend fun strategies(recordId: String?) = ai.thanos.domain.infinity.StrategyBook(
+        listOf(
+            ai.thanos.domain.infinity.StrategyDnaRow("kr_dna1", "rec-1", "kr_rep", "robust_under_stress", "syn_a@1",
+                "SYN H1", true, "survivor", emptyList(), 36, 30, listOf("5399977b52aba7ca5805524c"), 5.0, "experimental"),
+            ai.thanos.domain.infinity.StrategyDnaRow("kr_dna2", "rec-2", null, null, "btc@1", "BTCUSDT H1", false,
+                "refused", listOf("no M9 verification report: verify the finding first"), 0, 0, emptyList(), 5.0, "not_graded"),
+        ),
+        null, listOf("draft", "backtested", "validated", "adversarial_survived", "(human) paper_candidate"),
+        listOf("live trading", "broker orders"), true,
+    )
+    override suspend fun startInvention(recordId: String): Started { inventCalls++; return Started(true, "sd_1", "wr-s", "queued") }
     override suspend fun reproduce(reportId: String) = Reproduction("reproduced", "rec-1", "aaa", "aaa")
     override suspend fun holdouts() = listOf(holdout)
     override suspend fun contradictions() = listOf(ContradictionRow("rec-x", "regime.vol → absret", "sign differs", "open", true,
@@ -156,7 +168,8 @@ class FakeRepo : InfinityRepository {
             GraphNode("rec-h", "hypothesis", "linked hypothesis", "", "", 1)),
         listOf(GraphEdge("rec-h", recordId, "tests")), truncated = false)
     override suspend fun search(query: String) = listOf(SearchRow("rec-1", "information_relation", "root relation", "statistically_supported", 0.8))
-    override suspend fun finding(recordId: String) = FindingDetail(recordId, "regime.vol → absret_next", "information_relation", false,
+    override suspend fun finding(recordId: String) = FindingDetail(recordId, "regime.vol → absret_next",
+        if (recordId == "rec-eq") "equation" else "information_relation", false,
         Badge("statistically_supported", Tone.Info), sixteen, verificationRow, canVerify = true)
     override suspend fun runs() = listOf(run)
     override suspend fun steps(runId: String) = listOf("verify.integrity completed")

@@ -21,6 +21,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -253,6 +254,38 @@ class InfinityScreensTest {
         scrollTo("Not testable on stored data: needs signed order flow")
         scrollTo("no: stored as a model_test record, which M9 does not verify")
         rule.onAllNodes(hasText("online", substring = true, ignoreCase = true)).assertCountEquals(0)
+    }
+
+    @Test
+    fun strategy_dna_tab_shows_reasons_synthetic_data_and_no_paper_or_live_control() {
+        show { ResearchScreen(it, c, nav) }
+        rule.onNodeWithTag("tab-Strategy DNA").performClick()
+        rule.waitForIdle()
+        scrollToTag("dna-kr_dna1")
+        scrollTo("Synthetic data: calibration only")
+        scrollTo("Survivor (Phase 08 version): 5399977b52aba7ca5805524c")
+        scrollToTag("dna-kr_dna2")
+        scrollTo("no M9 verification report: verify the finding first")
+        scrollTo("Never done here: live trading, broker orders.")
+        rule.onAllNodes(hasText("Promote", substring = true, ignoreCase = true)).assertCountEquals(0)
+        rule.onAllNodes(hasText("Go live", substring = true, ignoreCase = true)).assertCountEquals(0)
+    }
+
+    @Test
+    fun invent_is_not_offered_on_an_information_relation() {
+        show { FindingScreen("rec-1", it, c, nav) }
+        rule.waitForIdle()
+        rule.onAllNodesWithTag("start-invent").assertCountEquals(0) // an information relation has no direction
+    }
+
+    @Test
+    fun invent_on_an_equation_reports_the_backend_run() {
+        show { FindingScreen("rec-eq", it, c, nav) }
+        scrollToTag("start-invent")
+        rule.onNodeWithTag("start-invent").performClick()
+        rule.waitForIdle()
+        assertEquals(1, repo.inventCalls)
+        rule.onNodeWithText("Strategy invention sd_1", substring = true).assertExists()
     }
 
     @Test

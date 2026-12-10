@@ -805,3 +805,68 @@ def candidate_checks(
         }
     )
     return {"base": base, "checks": checks, "passed": all(c["passed"] for c in checks)}
+
+
+# --------------------------------------------------------------- M15
+# Strategy invention controls. Each runs the whole path the real data takes:
+# an Infinity cycle on the research region, M9 on the candidate equation,
+# then ``strategy_dna.invent``. Required outcomes, fixed before running:
+M15_SCENARIOS: dict[str, dict[str, Any]] = {
+    "dna_planted_edge": {"data": "tpl_feedback", "template": "control.p_feedback",
+                         "cost_bps": 5.0, "require": "survivor",
+                         "truth": "proportional feedback, edge larger than costs"},
+    "dna_costly_edge": {"data": "tpl_feedback", "template": "control.p_feedback",
+                        "cost_bps": 50.0, "require": "no_survivor",
+                        "truth": "the same edge, smaller than 50 bp per side"},
+    "dna_random_walk": {"data": "tpl_random_walk", "template": "control.p_feedback",
+                        "cost_bps": 5.0, "require": "refused",
+                        "truth": "no edge: M9 must not pass, so invention refuses"},
+    "dna_magnitude": {"data": "tpl_ou_volatility", "template": "physics.ou_volatility",
+                      "cost_bps": 5.0, "require": "refused",
+                      "truth": "a volatility law: no direction to trade"},
+}
+
+
+def run_m15_scenario(name: str, *, seed: int = 3, n: int = 8000) -> dict[str, Any]:
+    """One M15 control on synthetic data (graded experimental at most; a
+    synthetic package is never paper-eligible in Phase 13)."""
+    from research.amqi_x.knowledge import KnowledgeStore
+    from research.discovery.store import ResearchStore
+    from research.infinity import strategy_dna as sd
+    from research.infinity.engine import CycleConfig, Dataset, run_cycle
+    from research.infinity.holdout import HoldoutRegistry
+    from research.infinity.verification import Verifier, VerifyConfig
+
+    sc = M15_SCENARIOS[name]
+    a = generate_m14(sc["data"], n, seed)
+    b = generate_m14(sc["data"], n, seed + 1)
+    store = KnowledgeStore("sqlite://")
+    reg = HoldoutRegistry(store)
+    cut = int(0.8 * n)
+    for ds, bars in (("syn_a", a), ("syn_b", b)):
+        reg.register(dataset_id=ds, version="v1", bars=bars, holdout_start=int(bars.t[cut]))
+    run_cycle(store, [Dataset("syn_a", "v1", a.slice(0, cut)),
+                      Dataset("syn_b", "v1", b.slice(0, cut))],
+              CycleConfig(max_questions=12, kinds=("template",), seed=1,
+                          templates=(sc["template"],), template_null_runs=49,
+                          replication_null_runs=49))
+    data = {"syn_a@v1": a, "syn_b@v1": b}
+
+    def load(d: str, v: str) -> Bars:
+        return data[f"{d}@{v}"]
+
+    recs = [r for r in store.records(kind="equation", limit=50)
+            if r["dataset"] == "syn_a@v1"
+            and (r["payload"].get("template") or {}).get("template") == sc["template"]]
+    if not recs:
+        return {"scenario": name, "outcome": "no_equation", "required": sc["require"],
+                "passed": sc["require"] == "refused", "verdict": None}
+    rec = recs[0]
+    rep = Verifier(store, load).run(
+        rec["record_id"], VerifyConfig(permutations=49, cv_permutations=49, max_rows=None))
+    out = sd.invent(store, ResearchStore("sqlite://"), load, rec["record_id"],
+                    sd.InventConfig(cost_bps=sc["cost_bps"], seed=seed))
+    p = out["payload"]
+    return {"scenario": name, "outcome": p["outcome"], "required": sc["require"],
+            "passed": p["outcome"] == sc["require"], "verdict": rep["payload"]["verdict"],
+            "reasons": p["reasons"], "survivors": p.get("survivors", [])}

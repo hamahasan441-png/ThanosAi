@@ -61,6 +61,8 @@ KINDS = (
     "meta_experiment",
     # THANOS Infinity M14: a non-linear cross-disciplinary template test.
     "model_test",
+    # THANOS Infinity M15: Strategy DNA invented from an M9-verified finding.
+    "strategy_dna",
     # THANOS Infinity M9: verification, holdout protocol and calibration.
     "verification_stage",
     "verification_report",

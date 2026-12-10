@@ -1,14 +1,14 @@
 # Phase 14 API security matrix
 
-Updated for THANOS Infinity M14: the twenty `/infinity` routes of M1–M9 are included (M10 and M11 added none), plus the 25 M12 routes: 17 for the Idea Lab (`/infinity/ideas`, `/infinity/proposals`, `/infinity/suggestions`, `/infinity/agents`) and 8 for provider intelligence (`/ai/intelligence`), the M13 route `GET /infinity/compute`, and the M14 route `GET /infinity/templates`.
+Updated for THANOS Infinity M15: the twenty `/infinity` routes of M1–M9 are included (M10 and M11 added none), plus the 25 M12 routes: 17 for the Idea Lab (`/infinity/ideas`, `/infinity/proposals`, `/infinity/suggestions`, `/infinity/agents`) and 8 for provider intelligence (`/ai/intelligence`), the M13 route `GET /infinity/compute`, the M14 route `GET /infinity/templates`, and the four M15 Strategy DNA routes (`POST` and `GET /infinity/strategies`, `GET /infinity/strategies/{dna_id}`, `GET /infinity/strategies/{dna_id}/package`).
 
 This file is generated from `backend/app/security/route_policy.py`, the table the server enforces. A test (`test_route_inventory_equals_the_policy_table` in `backend/tests/test_phase14_api.py`) fails when a served route has no entry, or when an entry names no served route. Regenerate this file whenever the table changes.
 
 ## Totals
 
-- **369 policy entries:** 368 served routes under `/api/v1` plus `/docs/oauth2-redirect`.
-  - By auth: 362 `authenticated`, 6 `public`, 1 `bridge`.
-  - By kind: 206 `read`, 29 `compute`, 86 `write`, 48 `admin`.
+- **373 policy entries:** 372 served routes under `/api/v1` plus `/docs/oauth2-redirect`.
+  - By auth: 366 `authenticated`, 6 `public`, 1 `bridge`.
+  - By kind: 209 `read`, 30 `compute`, 86 `write`, 48 `admin`.
 - **Public routes:**
   - `GET /health` and `GET /ready`;
   - `POST /identity/login`, which is rate-limited in the `auth` bucket;
@@ -322,6 +322,10 @@ This file is generated from `backend/app/security/route_policy.py`, the table th
 | POST | `/infinity/holdouts` | authenticated | research:write | write | default | yes | Res Adm Own, svc |
 | GET | `/infinity/holdouts` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | GET | `/infinity/holdouts/{holdout_id}` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| POST | `/infinity/strategies` | authenticated | research:write | compute | heavy | yes | Res Adm Own, svc |
+| GET | `/infinity/strategies` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| GET | `/infinity/strategies/{dna_id}` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| GET | `/infinity/strategies/{dna_id}/package` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | GET | `/infinity/ideas` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | POST | `/infinity/ideas` | authenticated | research:write | write | default | yes | Res Adm Own, svc |
 | GET | `/infinity/ideas/{idea_id}` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |

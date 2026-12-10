@@ -1,5 +1,27 @@
 # THANOS Infinity: execution status
 
+## Checkpoint CP-027 (M15: strategy invention with Strategy DNA)
+
+- **Branch.** `claude/infinity-m15-1796920689`, cut from `origin/main` at `e563804` (M14, merged as PR #38).
+- **Scope.**
+  - The `finding` condition in the Phase 08 spec (`signal.py`, `strategy.py`).
+  - The M9 gate, a pre-declared grid of at most 36 trials through the Phase 08 ladder, and the `strategy_dna` record (`strategy_dna.py`).
+  - A Phase 13 package returned for a human, not submitted.
+  - Four synthetic controls; four routes; the workflow `infinity.strategy`.
+  - The Android Invent panel and Strategy DNA tab.
+
+  See `INFINITY_STRATEGY_DNA.md`. Milestones M1–M15 are done; M16 is not started.
+- **Directive.** The text of section 10 was not received. M15 implements the master plan's one-line definition.
+- **Started in the M14 session.** `AGENTS.md` says a later phase should not start in the session of the one before. The user was told this and asked for M15 anyway ("M15").
+- **Calibration.** 10 seeds each: planted edge 10/10 survivor; the same edge at 50 bp 10/10 no_survivor; random walk 10/10 refused (M9 rejected); OU volatility 10/10 refused for direction.
+- **Real data.** Fresh equation and template cycles on BTCUSDT H1, ETHUSDT H1 and EURUSD M1: 24 equation records, 15 with a magnitude target (refused for direction) and 9 with `next_ret`. M9 gave 8 `rejected` and 1 `supported_not_robust` (EURUSD P feedback). All 24 were refused; **no strategy was invented from real data and no package was built.** M9's holdout stage read the (already used) holdouts once per `next_ret` finding, giving 9 accesses in run-local stores.
+- **Tests executed.** See `CHECKPOINTS.md` CP-027.
+- **NOT RUN.**
+  - Invention, the adversarial suite or a Phase 13 evaluation on real data: the gate refused every real finding.
+  - M9 on the real magnitude findings of this run (they are refused for direction whatever M9 says).
+  - The Android app on a device or emulator; Android lint.
+  - The Compose worker (no Docker daemon).
+
 ## Checkpoint CP-026 (M14: cross-disciplinary model templates)
 
 - **Branch.** `claude/infinity-m14-1796917361`, cut from `origin/main` at `74d3dc8` (M13, merged as PR #37).
@@ -11,7 +33,7 @@
   - Ten calibration scenarios.
   - The Android template picker, tab and finding facts.
 
-  See `INFINITY_TEMPLATES.md`. Milestones M1–M14 are done; M15 and M16 are not started.
+  See `INFINITY_TEMPLATES.md`. Milestones M1–M14 were done at this checkpoint; M15 and M16 were not started.
 - **Directive.** The text of section 9 was not received. M14 implements the master plan's one-line definition.
 - **Started in the M13 session.** `AGENTS.md` says a later phase should not start in the session of the one before. The user was told this and asked for M14 anyway ("start m14").
 - **Real data.**

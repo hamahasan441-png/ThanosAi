@@ -66,6 +66,8 @@ Records are immutable: SQLAlchemy listeners refuse UPDATE and DELETE. Each recor
 - Only the most recent `THANOS_INFINITY_MAX_ROWS` bars of each dataset are used.
 - Everything runs on the CPU with NumPy. Nothing assumes a GPU.
 
+Since M15 (`docs/INFINITY_STRATEGY_DNA.md`), a finding that M9 judged `robust_under_stress` with a `next_ret` target can seed strategy invention: a pre-declared grid of at most 36 Phase 08 rules built on the frozen equation (a `finding` condition), through the Phase 08 backtest, validation and adversarial ladder, recorded as a `strategy_dna` record. It runs as the workflow `infinity.strategy` and stops at `adversarial_survived`.
+
 Since M14 (`docs/INFINITY_TEMPLATES.md`), a cycle can also ask `template` questions: models from physics, control and game theory, fixed in advance with their predicted sign, tested with a placebo in the same BH family.
 
 Since M13 (`docs/INFINITY_COMPUTE.md`), a cycle can run its experiments as isolated child processes, in parallel. Each child has memory, CPU, wall-clock and output limits and a stripped environment. A worker's pool caps the processes and the memory requested. Admission quotas per principal limit active cycles and the CPU seconds charged in 24 hours. The Phase 10 queue still distributes whole cycles across workers. Not built: GPU jobs, kernel-level isolation (namespaces, cgroups, seccomp), and a scheduler that places jobs by a worker's free capacity.
@@ -74,7 +76,7 @@ Since M13 (`docs/INFINITY_COMPUTE.md`), a cycle can run its experiments as isola
 
 Infinity has no code path to:
 
-- orders, broker accounts or the MT5 bridge;
+- orders, broker accounts, the MT5 bridge, paper trading or Phase 13 registration and evaluation (M15 builds a package and returns it; a human submits it);
 - security policy, RBAC, agent grants or the route policy;
 - model providers.
 

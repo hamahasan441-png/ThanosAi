@@ -29,6 +29,10 @@ interface InfinityRepository {
     suspend fun verifications(verdict: String?): Pair<List<VerificationRow>, EvidenceOverview>
     suspend fun verification(runId: String): VerificationDetail
     suspend fun startVerification(request: VerifyRequest): Started
+    /** M15: Strategy DNA records; with [recordId], that finding's M9 gate as well. */
+    suspend fun strategies(recordId: String?): StrategyBook
+    /** M15: invent strategies from one finding; the backend refuses (with reasons) unless M9 passed it. */
+    suspend fun startInvention(recordId: String): Started
     suspend fun reproduce(reportId: String): Reproduction
     suspend fun holdouts(): List<HoldoutView>
     suspend fun contradictions(): List<ContradictionRow>
@@ -52,6 +56,8 @@ data class InfinityState(
     val cycleErrors: List<String> = emptyList(),
     val compute: Section<ComputeView> = Section(),
     val templates: Section<TemplateCatalogue> = Section(),
+    /** M15: Strategy DNA records (all findings). */
+    val strategies: Section<StrategyBook> = Section(),
     val cycles: Section<List<CycleSummary>> = Section(),
     val questions: Section<List<QuestionRow>> = Section(),
     val hypotheses: Section<List<HypothesisRow>> = Section(),
@@ -163,6 +169,7 @@ class InfinityController(
         if (_state.value.templates.data != null) return
         load({ it.templates }, { s, v -> s.copy(templates = v) }) { repo.templates() }
     }
+    fun loadStrategies() = load({ it.strategies }, { s, v -> s.copy(strategies = v) }) { repo.strategies(null) }
     fun loadQuestions() = load({ it.questions }, { s, v -> s.copy(questions = v) }) { repo.questions() }
 
     fun loadHypotheses(classification: String? = _state.value.hypothesisFilter) {
@@ -345,6 +352,15 @@ class InfinityController(
         }
     }
 
+    /** M15: the backend checks the M9 gate; a refusal comes back as a failure message with its reasons. */
+    fun invent(recordId: String) = act("$ActionInvent:$recordId", {
+        val s = repo.startInvention(recordId)
+        startedText("Strategy invention ${s.runId.orEmpty()}", s) to Tone.Info
+    }) {
+        loadRuns()
+        loadStrategies()
+    }
+
     fun reproduce(reportId: String) = act("$ActionReproduce:$reportId", {
         val r = repo.reproduce(reportId)
         val tone = if (r.verdict == "reproduced") Tone.Verified else Tone.Uncertain
@@ -383,6 +399,7 @@ class InfinityController(
         const val ActionCycle = "cycle"
         const val ActionVerify = "verify"
         const val ActionReproduce = "reproduce"
+        const val ActionInvent = "invent"
         const val ActionControl = "control"
         val RunActions = setOf("pause", "resume", "cancel")
         private val StopPolling = setOf(ProblemKind.SignedOut, ProblemKind.Forbidden, ProblemKind.NotFound, ProblemKind.NotConfigured)

@@ -11,6 +11,12 @@ the adversarial calibration battery (workflow ``infinity.calibrate``) and
 registered holdouts. Starting either workflow, reproducing a report and
 registering a holdout need ``research:write``. Pause, resume and cancel are
 the ``/workflow-runs/{id}/{action}`` controls. No route returns holdout bars.
+
+M15 adds Strategy DNA: ``POST /strategies`` invents strategies from one
+M9-verified finding (workflow ``infinity.strategy``); the reads list the
+records, show one, and build a Phase 13 package for a survivor without
+submitting it. Registration, eligibility and paper trading stay with the
+``/trading`` routes and their controls.
 """
 
 from __future__ import annotations
@@ -30,6 +36,7 @@ from app.core.errors import AppError
 from app.services.infinity_runtime import AdmissionRefused, InfinityRuntime, ensure_workflows
 from research.amqi_x.knowledge import KnowledgeError
 from research.infinity import hypothesis as hy
+from research.infinity import strategy_dna as sd
 from research.infinity import templates as tp
 from research.infinity.calibration import CalibrationError
 from research.infinity.graph import EPISTEMIC, GraphError, KnowledgeGraph
@@ -551,3 +558,152 @@ def holdout(request: Request, holdout_id: str) -> dict[str, Any]:
     with _guard():
         h = rt.holdouts().get(holdout_id)
     return h
+
+
+# ------------------------------------------------------------------ M15
+class InventConfigIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    cost_bps: float = Field(default=5.0, ge=0, le=100,
+                            description="assumed cost per side, basis points of notional")
+    seed: int = Field(default=0, ge=0, le=2**31 - 1)
+    adversarial_top: int = Field(default=2, ge=1, le=5)
+    max_trials: int = Field(default=sd.MAX_TRIALS, ge=1, le=sd.MAX_TRIALS)
+    monte_carlo_runs: int = Field(default=500, ge=100, le=2000)
+
+
+class InventIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    record_id: str = Field(min_length=3, max_length=40)
+    config: InventConfigIn = Field(default_factory=InventConfigIn)
+
+
+def _dna_row(r: dict[str, Any]) -> dict[str, Any]:
+    p = r["payload"]
+    g = p.get("gate") or {}
+    return {
+        "dna_id": r["record_id"],
+        "record_id": g.get("record_id"),
+        "report_id": g.get("report_id"),
+        "verdict": g.get("verdict"),
+        "dataset": r["dataset"],
+        "instrument": r["instrument"],
+        "timeframe": r["timeframe"],
+        "series": r["series"],
+        "outcome": p.get("outcome"),
+        "reasons": p.get("reasons", []),
+        "trials": p.get("trial_count", 0),
+        "validated": len(p.get("validated") or []),
+        "survivors": p.get("survivors") or [],
+        "cost_bps": (p.get("config") or {}).get("cost_bps"),
+        "evidence_grade": r["evidence_grade"],
+        "created_at": r["created_at"],
+    }
+
+
+@router.post("/strategies", status_code=202)
+def start_invention(request: Request, body: InventIn) -> dict[str, Any]:
+    """M15: invent strategies from one finding. The finding must have passed
+    M9 as robust_under_stress with a next_ret target; a refusal is recorded
+    and returned as 400 with every reason. Nothing is promoted, registered
+    in Phase 13 or traded."""
+    actor = _trusted(request, CONTROL)
+    rt = _rt(request)
+    raw = body.config.model_dump()
+    with _guard():
+        rt.require_research()
+        cfg = rt.invent_config(raw)
+        try:
+            g = sd.gate(rt.store, body.record_id)
+        except sd.InventionError as exc:
+            raise AppError("unknown_record", str(exc), 404) from exc
+        if not g["eligible"]:
+            out = rt.invent(body.record_id, raw, actor=f"infinity@{actor}"[:64])
+            raise AppError("invention_refused", "; ".join(g["reasons"]), 400,
+                           {"reasons": g["reasons"], "dna_id": out["record_id"]})
+    run_id = _run_id("sd", {"record": body.record_id, "report": g["report_id"],
+                            **cfg.as_dict()})
+    wf = _wf(request)
+    with _guard():
+        ensure_workflows(wf.engine)
+        ex, created = wf.engine.start(
+            "infinity.strategy",
+            {"run_id": run_id, "record_id": body.record_id, "config": cfg.as_dict()},
+            idempotency_key=f"infinity-strategy:{run_id}:{int(time.time() // 60)}",
+            actor=f"infinity@{actor}",
+        )
+    wf.kick()
+    return {"created": created, "run_id": run_id, "workflow_run_id": ex["id"],
+            "status": ex["status"], "gate": g, "controls": _controls(ex["id"])}
+
+
+@router.get("/strategies")
+def strategies(
+    request: Request,
+    record_id: str | None = Query(default=None, min_length=3, max_length=40),
+    outcome: Literal["refused", "no_survivor", "survivor"] | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=200),
+) -> dict[str, Any]:
+    """Strategy DNA records, newest first. With ``record_id`` the response
+    also carries the M9 gate for that finding (whether it may seed
+    invention, and why not)."""
+    rt = _rt(request)
+    rows = []
+    for r in rt.store.records(kind=sd.KIND, limit=500):
+        p = r["payload"]
+        if record_id and (p.get("gate") or {}).get("record_id") != record_id:
+            continue
+        if outcome and p.get("outcome") != outcome:
+            continue
+        rows.append(_dna_row(r))
+        if len(rows) >= limit:
+            break
+    gate = None
+    if record_id:
+        with _guard():
+            try:
+                gate = sd.gate(rt.store, record_id)
+            except sd.InventionError as exc:
+                raise AppError("unknown_record", str(exc), 404) from exc
+    return {"strategies": rows, "gate": gate, "ladder": list(sd.LADDER),
+            "required_verdict": sd.REQUIRED_VERDICT, "never": list(sd.NEVER),
+            "research_store": rt.research is not None}
+
+
+@router.get("/strategies/{dna_id}")
+def strategy_dna(request: Request, dna_id: str) -> dict[str, Any]:
+    rt = _rt(request)
+    if len(dna_id) > 40:
+        raise AppError("invalid_request", "dna_id is too long", 400)
+    r = rt.store.get(dna_id)
+    if r is None or r["kind"] != sd.KIND:
+        raise AppError("unknown_strategy_dna", f"no Strategy DNA record {dna_id}", 404)
+    live: dict[str, str | None] = {}
+    if rt.research is not None:
+        for t in r["payload"].get("trials") or []:
+            fp = t.get("fingerprint")
+            if fp:
+                try:
+                    live[fp] = rt.research.status(fp)
+                except Exception:  # noqa: BLE001 - a missing version is reported, not raised
+                    live[fp] = None
+    return {"dna": r, "summary": _dna_row(r), "verified": rt.store.verify(dna_id),
+            "phase08_status": live, "ladder": list(sd.LADDER)}
+
+
+@router.get("/strategies/{dna_id}/package")
+def strategy_package(
+    request: Request, dna_id: str,
+    version: str = Query(min_length=8, max_length=64, pattern=r"^[0-9a-f]+$"),
+) -> dict[str, Any]:
+    """A Phase 13 package for a survivor, for a human to review and submit
+    through ``POST /api/v1/trading/strategies``. Read-only: nothing is
+    registered, evaluated or traded here."""
+    rt = _rt(request)
+    if len(dna_id) > 40:
+        raise AppError("invalid_request", "dna_id is too long", 400)
+    with _guard():
+        try:
+            return rt.strategy_package(dna_id, version)
+        except sd.InventionError as exc:
+            status = 404 if exc.code == "dna_not_found" else 409
+            raise AppError(exc.code, str(exc), status) from exc

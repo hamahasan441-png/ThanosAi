@@ -180,7 +180,8 @@ A strategy is a JSON spec with these parts:
   - a regime;
   - a logistic model;
   - a symbolic expression;
-  - a tabular RL policy.
+  - a tabular RL policy;
+  - a verified Infinity finding (`finding`, since Infinity M15): a frozen `next_ret` equation from the Infinity knowledge store, evaluated causally at each bar's close and compared with `>` or `<` a threshold. See `INFINITY_STRATEGY_DNA.md`. Its complexity adds its coefficient count; specs without it keep their fingerprints.
 - `exit`: `stop_atr`, `target_atr` and `max_bars`.
 - An optional `filters.htf_trend`.
 

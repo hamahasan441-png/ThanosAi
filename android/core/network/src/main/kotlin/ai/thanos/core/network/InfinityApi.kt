@@ -813,6 +813,67 @@ data class TemplateCatalogueDto(
     val note: String = "",
 )
 
+// ------------------------------------------------------- Strategy DNA (M15)
+/** One Strategy DNA record: an invention from one finding (refused, no survivor, or survivor). */
+@Serializable
+data class StrategyDnaDto(
+    @SerialName("dna_id") val dnaId: String = "",
+    @SerialName("record_id") val recordId: String? = null,
+    @SerialName("report_id") val reportId: String? = null,
+    val verdict: String? = null,
+    val dataset: String = "",
+    val instrument: String = "",
+    val timeframe: String = "",
+    val series: String = "",
+    val outcome: String = "",
+    val reasons: List<String> = emptyList(),
+    val trials: Int = 0,
+    val validated: Int = 0,
+    val survivors: List<String> = emptyList(),
+    @SerialName("cost_bps") val costBps: Double? = null,
+    @SerialName("evidence_grade") val evidenceGrade: String = "",
+    @SerialName("created_at") val createdAt: Double = 0.0,
+)
+
+/** The M9 gate for one finding: whether it may seed invention, and why not. */
+@Serializable
+data class StrategyGateDto(
+    @SerialName("record_id") val recordId: String = "",
+    val kind: String = "",
+    val target: String? = null,
+    @SerialName("report_id") val reportId: String? = null,
+    val verdict: String? = null,
+    @SerialName("holdout_passed") val holdoutPassed: Boolean? = null,
+    val eligible: Boolean = false,
+    val reasons: List<String> = emptyList(),
+    @SerialName("required_verdict") val requiredVerdict: String = "",
+)
+
+/** GET /infinity/strategies (with record_id: plus that finding's gate). */
+@Serializable
+data class StrategyListDto(
+    val strategies: List<StrategyDnaDto> = emptyList(),
+    val gate: StrategyGateDto? = null,
+    val ladder: List<String> = emptyList(),
+    @SerialName("required_verdict") val requiredVerdict: String = "",
+    val never: List<String> = emptyList(),
+    @SerialName("research_store") val researchStore: Boolean = false,
+)
+
+@Serializable
+data class InventConfigBody(
+    @SerialName("cost_bps") val costBps: Double = 5.0,
+    val seed: Int = 0,
+    @SerialName("adversarial_top") val adversarialTop: Int = 2,
+    @SerialName("max_trials") val maxTrials: Int = 36,
+)
+
+@Serializable
+data class InventRequestBody(
+    @SerialName("record_id") val recordId: String,
+    val config: InventConfigBody = InventConfigBody(),
+)
+
 // ------------------------------------------------------------------ API
 interface InfinityApi {
     @GET("infinity/status")
@@ -870,6 +931,17 @@ interface InfinityApi {
 
     @POST("infinity/verifications/{reportId}/reproduce")
     suspend fun reproduce(@Path("reportId") reportId: String): ReproductionDto
+
+    /** M15: Strategy DNA records; with recordId also the M9 gate for that finding. */
+    @GET("infinity/strategies")
+    suspend fun strategies(
+        @Query("record_id") recordId: String? = null,
+        @Query("limit") limit: Int = 50,
+    ): StrategyListDto
+
+    /** M15: invent strategies from one finding (400 with reasons when the gate refuses). */
+    @POST("infinity/strategies")
+    suspend fun startInvention(@Body body: InventRequestBody): StartedDto
 
     @GET("infinity/calibrations")
     suspend fun calibrations(@Query("limit") limit: Int = 20): CalibrationListDto

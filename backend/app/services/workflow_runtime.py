@@ -112,7 +112,7 @@ def worker_capabilities(settings: Settings) -> Capabilities:
         quant=build_quant(settings, discovery),
         amqi=amqi,
         trading=build_trading(settings, discovery),
-        infinity=build_infinity(settings, amqi),
+        infinity=build_infinity(settings, amqi, discovery),
     )
 
 

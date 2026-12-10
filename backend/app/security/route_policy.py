@@ -569,6 +569,18 @@ POLICY: dict[tuple[str, str], R] = {
     ("GET", "/infinity/holdouts/{holdout_id}"): R(
         "authenticated", "research:read", "read", "default", False
     ),
+    # Infinity M15: Strategy DNA. Invention runs in the worker; the package
+    # route only builds a body (Phase 13 registration stays on /trading).
+    ("POST", "/infinity/strategies"): R(
+        "authenticated", "research:write", "compute", "heavy", True
+    ),
+    ("GET", "/infinity/strategies"): R("authenticated", "research:read", "read", "default", False),
+    ("GET", "/infinity/strategies/{dna_id}"): R(
+        "authenticated", "research:read", "read", "default", False
+    ),
+    ("GET", "/infinity/strategies/{dna_id}/package"): R(
+        "authenticated", "research:read", "read", "default", False
+    ),
     # Infinity M12: Idea & Hypothesis Lab. Provider calls also need ai:invoke
     # (checked in the handler when a review asks for providers).
     ("GET", "/infinity/ideas"): R("authenticated", "research:read", "read", "default", False),

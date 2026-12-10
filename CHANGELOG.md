@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased — THANOS Infinity M15
+
+Strategy invention with Strategy DNA, routed through the existing ladders (directive §10). The section text was not received, so the master plan's one-line definition was implemented. `APP_VERSION` stays 0.14.0. No migration and no new dependency. Live trading stays hard-disabled; nothing is promoted, registered or traded automatically.
+
+- **`research/infinity/signal.py`** and **`research/discovery/strategy.py`:** a `finding` condition in the Phase 08 spec, which is a verified `next_ret` equation as a causal signal with frozen coefficients. It is imported lazily. Existing fingerprints and complexities are unchanged; a regression test pins one.
+- **`research/infinity/strategy_dna.py`:**
+  - the M9 gate (`equation`, `next_ret`, latest verdict `robust_under_stress`), with every refusal recorded;
+  - a pre-declared grid of at most 36 trials, in the trial ledger and checked against negative knowledge;
+  - the Phase 08 backtest, validation (BH over the trials) and adversarial suite, stopping at `adversarial_survived`;
+  - a `strategy_dna` knowledge record with lineage;
+  - a Phase 13 package built for a survivor and returned, not submitted. The backend runtime passes in the Phase 13 contract module for validation; `research/infinity` still imports nothing from `research/trading`.
+- **API:**
+  - `POST /infinity/strategies` (research:write, compute, heavy; 400 `invention_refused` with reasons);
+  - `GET /infinity/strategies`, `GET /infinity/strategies/{dna_id}` and `GET /infinity/strategies/{dna_id}/package` (research:read);
+  - workflow `infinity.strategy` with the event `infinity.strategy.finished`.
+  The policy table has 373 entries.
+- **Calibration:** four `dna_*` scenarios, each 10/10.
+- **Android:** an Invent panel on equation findings and a Strategy DNA research tab.
+- **Tests:** `test_infinity_m15.py` (10); 7 new Android tests.
+- **Real data:** 24 equations on BTCUSDT H1, ETHUSDT H1 and EURUSD M1. Every one was refused by the gate: 15 have no direction, 8 were rejected by M9 and 1 was `supported_not_robust`. Nothing was invented. See `docs/INFINITY_STRATEGY_DNA.md`.
+
 ## Unreleased — THANOS Infinity M14
 
 Cross-disciplinary adapter: physics, control and game-theory models as hypothesis templates (directive §9). The section text was not received, so the master plan's one-line definition was implemented. `APP_VERSION` stays 0.14.0. No migration, no new dependency, and nothing new imports `research.trading`. Live trading stays hard-disabled.

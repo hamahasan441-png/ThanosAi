@@ -245,3 +245,38 @@ Not run:
 - instrumented tests or any run on a device or emulator, because none is available;
 - Android lint;
 - the app against a live backend.
+
+## M15: Strategy DNA (CP-027)
+
+No route, dependency or module was added. `InfinityApi` gained `GET infinity/strategies` (optional `record_id`, `limit`) and `POST infinity/strategies` (`record_id`, optional `config`).
+
+- **Finding page.** An `equation` finding shows a **Strategy DNA (M15)** panel with an "Invent strategies" button (`start-invent`). It needs `research:write`, and a second tap is ignored while the request is in flight. The panel states the M9 gate and that nothing is promoted, registered for Phase 13, evaluated on a holdout or traded from the app. The client does not check the gate itself. A refusal (400 `invention_refused`) is shown with the backend's reasons; the backend records it.
+- **Research section, tab "Strategy DNA".** One panel per record, newest first, with:
+  - outcome and scope;
+  - a warning on synthetic data;
+  - the DNA and finding ids, M9 verdict, dataset, trials, validated and survivor counts, assumed cost and grade;
+  - each survivor's Phase 08 version and every reason;
+  - "Open finding".
+
+  The backend's "never" list is shown, and a missing Phase 08 store is stated. There is no promote, paper, register or live control.
+
+### Tests (executed for CP-027)
+
+`gradle --offline --rerun-tasks :domain:test :core:network:test :data:test :feature:infinity:testDebugUnitTest :app:assembleDebug` gave `BUILD SUCCESSFUL in 1m 22s` and produced `app-debug.apk`.
+
+| Module | Tests (all) | New in M15 | Failures |
+| --- | --- | --- | --- |
+| `:domain` | 38 | `InfinityControllerTest.inventionStartsOnceThenReloadsRunsAndTheStrategyBook`, `aRefusedInventionShowsTheBackendReasonAndStartsNothing` | 0 |
+| `:core:network` | 73 | `InfinityApiTest.decodesStrategyDnaRecordsTheGateAndTheRefusal` | 0 |
+| `:data` | 16 | `InfinityMappingTest.theStrategyBookKeepsTheGateTheRefusalReasonAndTheSyntheticSeries` | 0 |
+| `:feature:infinity` | 33 | `InfinityScreensTest.strategy_dna_tab_shows_reasons_synthetic_data_and_no_paper_or_live_control`, `invent_is_not_offered_on_an_information_relation`, `invent_on_an_equation_reports_the_backend_run` | 0 |
+
+Fixtures in `core/network/src/test/resources/infinity/` are unedited responses from a local backend, captured after one synthetic planted-edge control (the two POSTs with a researcher token, the GET with an observer token):
+- `strategy_refused.json`: the 400 refusal before M9.
+- `strategy_started.json`: the 202 start.
+- `strategies.json`: `GET /infinity/strategies?record_id=…`, with the survivor (36 trials, two survivors) and the earlier refusal.
+
+Not run:
+- instrumented tests or any run on a device or emulator, because none is available;
+- Android lint;
+- the app against a live backend.

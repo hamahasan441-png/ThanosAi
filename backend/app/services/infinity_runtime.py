@@ -37,6 +37,7 @@ from app.services.amqi_runtime import AmqiRuntime
 from research.amqi_x.knowledge import KnowledgeStore
 from research.discovery.bars import Bars
 from research.discovery.datasets import DatasetStore
+from research.infinity import strategy_dna as sd
 from research.infinity import templates as tp
 from research.infinity.calibration import Calibration, CalibrationConfig
 from research.infinity.engine import KINDS, CycleCompute, CycleConfig, Dataset, run_cycle
@@ -128,6 +129,30 @@ CALIBRATE_WORKFLOW = _poll_workflow(
     "infinity.calibration.run",
     {"run_id": "string", "config": "object"},
 )
+# M15: strategy invention from one M9-verified finding. One bounded call: a
+# pre-declared grid of at most 36 trials through the Phase 08 ladder.
+INVENT_WORKFLOW: dict[str, Any] = {
+    "id": "infinity.strategy",
+    "name": "THANOS Infinity strategy invention",
+    "description": "Built in (Infinity M15). Strategy DNA from one finding that passed M9 "
+    "as robust_under_stress, through the Phase 08 backtest, validation and adversarial "
+    "ladder. Never registers, evaluates or trades a Phase 13 package.",
+    "input_schema": {"run_id": {"type": "string"}, "record_id": {"type": "string"},
+                     "config": {"type": "object"}},
+    "steps": [
+        {
+            "id": "invent",
+            "type": "task",
+            "task": "infinity.strategy.invent",
+            "inputs": {"run_id": "$input.run_id", "record_id": "$input.record_id",
+                       "config": "$input.config"},
+            "timeout_s": STEP_TIMEOUT_S,
+            "retry": {"max_attempts": 2, "retry_on": ["timeout", "database", "worker_lost"]},
+        }
+    ],
+    "outputs": {"result": "$steps.invent.output"},
+    "timeout_s": STEP_TIMEOUT_S * 2,
+}
 from app.services.idea_runtime import (  # noqa: E402 - after the M9 specs it extends
     BENCHMARK_WORKFLOW,
     IDEA_REVIEW_WORKFLOW,
@@ -144,7 +169,7 @@ class AdmissionRefused(Exception):
 
 
 WORKFLOWS = (CYCLE_WORKFLOW, VERIFY_WORKFLOW, CALIBRATE_WORKFLOW, IDEA_REVIEW_WORKFLOW,
-             BENCHMARK_WORKFLOW)
+             BENCHMARK_WORKFLOW, INVENT_WORKFLOW)
 
 
 @dataclass
@@ -157,6 +182,9 @@ class InfinityRuntime:
     settings: Settings | None = None
     # Phase 14 AgentRegistry, attached by the API and the worker after build.
     governor: Any = None
+    # M15: the Phase 08 ResearchStore (strategy DNA ladder, negative knowledge);
+    # None when the discovery runtime is not configured.
+    research: Any = None
 
     def ideas(self) -> IdeaService:
         if self.settings is None:
@@ -213,6 +241,28 @@ class InfinityRuntime:
                          actor: str = "system:infinity") -> dict[str, Any]:
         return self.calibration().step(run_id, self.calibration_config(raw),
                                        budget_seconds=self.stage_seconds, actor=actor)
+
+    # ------------------------------------------------------------- M15
+    @staticmethod
+    def invent_config(raw: dict[str, Any] | None) -> sd.InventConfig:
+        return sd.InventConfig(**dict(raw or {})).check()
+
+    def require_research(self) -> Any:
+        if self.research is None:
+            raise ValueError("strategy invention needs the Phase 08 research store "
+                             "(THANOS_RESEARCH_DATA_PATH)")
+        return self.research
+
+    def invent(self, record_id: str, raw: dict[str, Any] | None,
+               actor: str = "system:infinity") -> dict[str, Any]:
+        return sd.invent(self.store, self.require_research(), self.load, record_id,
+                         self.invent_config(raw), actor=actor)
+
+    def strategy_package(self, dna_id: str, version: str) -> dict[str, Any]:
+        from research.trading import contracts
+
+        return sd.package(self.store, self.require_research(), self.load, dna_id, version,
+                          contracts)
 
     def resolve(self, wanted: list[str]) -> list[Dataset]:
         rows = {
@@ -406,7 +456,8 @@ class InfinityRuntime:
         return run_cycle(self.store, self.resolve(datasets), cfg, cross=cross, compute=compute)
 
 
-def build_infinity(settings: Settings, amqi: AmqiRuntime | None) -> InfinityRuntime | None:
+def build_infinity(settings: Settings, amqi: AmqiRuntime | None,
+                   discovery: Any = None) -> InfinityRuntime | None:
     if amqi is None:
         return None
     return InfinityRuntime(
@@ -416,6 +467,7 @@ def build_infinity(settings: Settings, amqi: AmqiRuntime | None) -> InfinityRunt
         max_rows=settings.infinity_max_rows,
         stage_seconds=settings.infinity_verify_stage_seconds,
         settings=settings,
+        research=getattr(discovery, "store", None),
     )
 
 
