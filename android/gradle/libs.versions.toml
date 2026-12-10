@@ -39,6 +39,9 @@ junit = { module = "junit:junit", version.ref = "junit" }
 androidx-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
 androidx-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+# The Android runtimes Robolectric 4.14.1 runs: SDK 34 (@Config(sdk = [34])) and 35 (the default, compileSdk).
+robolectric-android-all-sdk34 = { module = "org.robolectric:android-all-instrumented", version = "14-robolectric-10818077-i7" }
+robolectric-android-all-sdk35 = { module = "org.robolectric:android-all-instrumented", version = "15-robolectric-12650502-i7" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

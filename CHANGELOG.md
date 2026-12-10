@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — CI fixes
+
+- **`backend/tests/test_phase09.py`:** the raw-file tamper test picked the first `.bi5` that `rglob` returned, but re-acquires only 2024-01-05. When the filesystem listed 2024-01-08 first, the test failed with `{'cached': 1} == {'corrupt_raw': 1}` (CI runs #64 and #79). It now names the 2024-01-05 file. No assertion was weakened.
+- **Android `:feature:infinity` tests:** Robolectric downloaded its Android runtime jars itself while the tests ran, outside Gradle, with no retry or cache. A network error failed every Compose test (CI run #76). Gradle now resolves the SDK 34 and 35 runtimes (`robolectricSdk34`, `robolectricSdk35`), and the tests run with `robolectric.offline=true` against them.
+
 ## Unreleased — THANOS Infinity M15
 
 Strategy invention with Strategy DNA, routed through the existing ladders (directive §10). The section text was not received, so the master plan's one-line definition was implemented. `APP_VERSION` stays 0.14.0. No migration and no new dependency. Live trading stays hard-disabled; nothing is promoted, registered or traded automatically.
