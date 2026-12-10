@@ -727,7 +727,7 @@ Phase 01 stops here.
 
   | Command | Result |
   | --- | --- |
-  | `THANOS_TEST_POSTGRES_URL=postgresql+psycopg://thanos@127.0.0.1:55432/wftest pytest -q` (in `backend/`) | pending: the full run was in progress at this commit |
+  | `THANOS_TEST_POSTGRES_URL=postgresql+psycopg://thanos@127.0.0.1:55432/wftest pytest -q` (in `backend/`) | `518 passed, 1 skipped, 1 warning in 346.43s (0:05:46)` |
 
   The skip is the Phase 07 Docker sandbox test. An earlier full run in this session failed one test (`test_api_cycle_runs_in_the_worker_and_is_readable`: the new workflow inputs were required); fixed before this run.
 - **Real data** (Binance BTCUSDT and ETHUSDT H1, the CP-021 versions; discovery cut at the 2024-07-01 holdouts, 13,127 research rows each):

@@ -20,6 +20,17 @@
 
 Test file: `backend/tests/test_infinity_m10.py` (15 tests, one on PostgreSQL).
 
+### Tests executed
+
+| Command | Result |
+| --- | --- |
+| `ruff check backend ai scripts research` | `All checks passed!` |
+| `THANOS_TEST_POSTGRES_URL=postgresql+psycopg://thanos@127.0.0.1:55432/wftest pytest -q` (in `backend/`) | `518 passed, 1 skipped, 1 warning in 346.43s (0:05:46)` |
+| `python scripts/check_module_registry.py` | `module registry ok: 15 modules` |
+| `python scripts/check_secrets.py` | `secret scan clean` |
+| Android Gradle | NOT RUN: no Android file changed |
+| Docker Compose | NOT RUN: no Docker daemon |
+
 ### Deviations from the approved plan
 
 - **Fit regions.** The plan fitted the HMM and the isolation forest on `[0, fit_end)` and refitted per fold. They use a causal refit schedule instead, and declare the whole fit window as lookback, so purged CV purges it. One rule serves the cycle, every verifier stage and the truncation audit.

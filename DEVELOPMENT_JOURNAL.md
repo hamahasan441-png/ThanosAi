@@ -12,7 +12,7 @@ Defects found and fixed in the same change: the sensitivity grid's builder shado
 
 Real data: BTC and ETH H1 carry no information about each other's next bar beyond their own state, despite r = 0.84 within the hour. Volatility clustering inside the high-volatility regime passed the holdout and the regime-specific gate on both and is held at `supported_not_robust` by sample adequacy. Nothing here is tradable.
 
-Verified here: see CP-022 for the exact pytest line. NOT RUN: Android Gradle (no Android change), Compose, a real-data cycle on PostgreSQL. CI pending at the time of writing.
+Verified here: ruff clean; `518 passed, 1 skipped, 1 warning in 346.43s (0:05:46)` with PostgreSQL 16; module registry ok; secret scan clean. NOT RUN: Android Gradle (no Android change), Compose, a real-data cycle on PostgreSQL. CI pending at the time of writing.
 
 ## 2026-12-09 — THANOS Infinity M9: scientific validation
 
