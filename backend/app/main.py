@@ -48,7 +48,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.quant = build_quant(resolved, application.state.discovery)
     application.state.amqi = build_amqi(resolved, application.state.discovery)
     application.state.trading = build_trading(resolved, application.state.discovery)
-    application.state.infinity = build_infinity(resolved, application.state.amqi)
+    application.state.infinity = build_infinity(
+        resolved, application.state.amqi, application.state.discovery
+    )
     # The API stores and starts workflows; task steps run in the worker.
     application.state.workflows = build_workflows(
         resolved, api_capabilities(resolved, application.state)

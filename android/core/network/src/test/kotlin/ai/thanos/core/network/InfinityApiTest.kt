@@ -198,6 +198,40 @@ class InfinityApiTest {
     }
 
     @Test
+    fun decodesStrategyDnaRecordsTheGateAndTheRefusal() {
+        // strategies.json, strategy_started.json, strategy_refused.json: unedited M15 responses from the
+        // local test backend (synthetic P-feedback data; enforced app, researcher and observer tokens).
+        val list = infinityJson.decodeFromString<StrategyListDto>(body("strategies.json"))
+        assertEquals("robust_under_stress", list.requiredVerdict)
+        assertTrue(list.researchStore)
+        assertTrue("live trading" in list.never)
+        assertEquals("(human) paper_candidate", list.ladder.last())
+        val gate = list.gate!!
+        assertTrue(gate.eligible)
+        assertEquals("next_ret", gate.target)
+        assertEquals(true, gate.holdoutPassed)
+        val (survivor, refused) = list.strategies
+        assertEquals("survivor", survivor.outcome)
+        assertEquals(36, survivor.trials)
+        assertEquals(2, survivor.survivors.size)
+        assertEquals("experimental", survivor.evidenceGrade)
+        assertEquals("synthetic", survivor.series)
+        assertEquals("refused", refused.outcome)
+        assertNull(refused.reportId)
+        assertEquals(listOf("no M9 verification report: verify the finding first"), refused.reasons)
+        val started = infinityJson.decodeFromString<StartedDto>(body("strategy_started.json"))
+        assertEquals("queued", started.status)
+        assertTrue(started.runId!!.startsWith("sd_"))
+        val failure = apiFailure(HttpException(Response.error<Any>(400,
+            body("strategy_refused.json").toResponseBody("application/json".toMediaType()))))
+        assertEquals("invention_refused", failure.code)
+        assertTrue("verify the finding first" in failure.message)
+        val req = infinityJson.parseToJsonElement(infinityJson.encodeToString(InventRequestBody("kr_1"))).jsonObject
+        assertEquals("kr_1", req.getValue("record_id").jsonPrimitive.content)
+        assertEquals("5.0", req.getValue("config").jsonObject.getValue("cost_bps").jsonPrimitive.content)
+    }
+
+    @Test
     fun decodesTheTemplateCatalogueFromTheBackend() {
         // templates.json: an unedited M14 GET /infinity/templates response (local test backend).
         val c = infinityJson.decodeFromString<TemplateCatalogueDto>(body("templates.json"))

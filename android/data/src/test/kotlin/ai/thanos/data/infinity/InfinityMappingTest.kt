@@ -184,4 +184,21 @@ class InfinityMappingTest {
         assertEquals(ProblemKind.Invalid, problemOf(ApiFailure(422, "http_422", "")).kind)
         assertTrue(problemOf(ApiFailure(403, "forbidden", "research:write")).detail.contains("research:write"))
     }
+    @Test
+    fun theStrategyBookKeepsTheGateTheRefusalReasonAndTheSyntheticSeries() {
+        val b = strategyBook(fixture<ai.thanos.core.network.StrategyListDto>("strategies.json"))
+        assertEquals(2, b.rows.size)
+        val survivor = b.rows[0]
+        assertEquals("survivor", survivor.outcome)
+        assertTrue(survivor.synthetic) // a synthetic control is never shown as market evidence
+        assertEquals(36, survivor.trials)
+        assertEquals(2, survivor.survivors.size)
+        assertTrue(survivor.reasons.isEmpty())
+        val refused = b.rows[1]
+        assertEquals("refused", refused.outcome)
+        assertTrue(refused.reasons.single().contains("no M9 verification report"))
+        assertTrue(b.gate!!.eligible)
+        assertEquals("robust_under_stress", b.gate!!.requiredVerdict)
+        assertTrue(b.never.any { it.contains("live") })
+    }
 }

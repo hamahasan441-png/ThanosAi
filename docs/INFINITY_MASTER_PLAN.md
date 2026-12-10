@@ -116,7 +116,7 @@ flowchart LR
 | M12 | Governed Infinity agents (22 roles) with debate records; extended by the M12 directive with the human Idea & Hypothesis Lab and multi-provider orchestration | 11 + the M12 directive | **done** (CP-024; see "M12" below; no provider live-tested) |
 | M13 | Compute universe: parallel jobs, quotas, isolation | 8 | **done** (CP-025; see "M13" below; process containment, not a kernel sandbox; no GPU) |
 | M14 | Cross-disciplinary adapter (physics, control and game-theory models as hypothesis templates) | 9 | **done** (CP-026; see "M14" below; nine templates, two untestable on stored data; only linear-equation templates reach M9) |
-| M15 | Strategy invention with Strategy DNA, routed through the Phase 11–13 ladders | 10 | planned |
+| M15 | Strategy invention with Strategy DNA, routed through the Phase 11–13 ladders | 10 | **done** (CP-027; see "M15" below; gated on M9 `robust_under_stress` + `next_ret`; nothing invented from real data, because no directional finding passed M9) |
 | M16 | Controlled self-improvement of code: proposals, sandbox, regression gate, human approval | 6 | planned; must not touch security, trading safety or permissions |
 | M17 | The rest of section 12 and anything after it | 12+ | **blocked: text not received** |
 
@@ -128,6 +128,7 @@ flowchart LR
 - CP-024: M12 was specified by a separate directive ("THANOS INFINITY — M12: Human-Guided Idea & Hypothesis Lab + Governed Multi-Agent Intelligence + Real Multi-Provider Orchestration") and built on branch `claude/infinity-m12-1796887285` from `439bb1d` (M11, PR #35).
 - CP-025: M13 was started at the user's request ("start m13") after M12 merged (PR #36, `6d8c5f1`). The text of directive section 8 was not received, so M13 implements the one-line definition in this table. Built on branch `claude/infinity-m13-1796901849`.
 - CP-026: M14 was started at the user's request ("start m14") after M13 merged (PR #37, `74d3dc8`). The text of directive section 9 was not received, so M14 implements the one-line definition in this table. Built on branch `claude/infinity-m14-1796917361`.
+- CP-027: M15 was started at the user's request ("M15") in the M14 session, after M14 merged (PR #38, `e563804`); the user was told that `AGENTS.md` advises a new session. The text of directive section 10 was not received, so M15 implements the one-line definition in this table. Built on branch `claude/infinity-m15-1796920689`.
 - CP-022: M10 was planned from this file at the user's request after M9 merged (PR #33, `3466995`), and built on branch `claude/infinity-m10-1796880103` (draft PR #34).
 
 ## M10 (CP-022)
@@ -217,3 +218,16 @@ It reuses the app's networking, auth, Hilt and navigation, and adds no runtime d
 | Kyle lambda; Glosten–Milgrom on real data | NOT TESTABLE | no stored dataset has signed order flow or quoted spreads |
 | M9 verification of non-linear templates | NOT BUILT | `INFINITY_KNOWN_LIMITATIONS.md` |
 
+## M15 (CP-027)
+
+| Item | Status | Where |
+| --- | --- | --- |
+| `finding` condition in the Phase 08 spec: a verified equation as a causal signal with frozen coefficients; existing fingerprints unchanged | IMPLEMENTED AND VERIFIED | `research/infinity/signal.py`, `research/discovery/strategy.py` |
+| M9 gate: `equation`, target `next_ret`, latest verdict `robust_under_stress`; every refusal recorded with reasons | IMPLEMENTED AND VERIFIED | `research/infinity/strategy_dna.py` (`gate`) |
+| Pre-declared grid of at most 36 trials through the Phase 08 ladder (backtest, validation with BH, adversarial suite), stopping at `adversarial_survived`; negative knowledge and the trial ledger | IMPLEMENTED AND VERIFIED (10-seed calibration, synthetic) | `strategy_dna.invent`; `controls.py` `M15_SCENARIOS` |
+| Strategy DNA record (kind `strategy_dna`, no migration) with lineage | IMPLEMENTED AND VERIFIED | `research/amqi_x/knowledge.py`, `strategy_dna._save` |
+| Phase 13 package built for a survivor and returned for a human; not registered or evaluated | IMPLEMENTED AND VERIFIED (a synthetic package is `data_rejected`) | `strategy_dna.package` |
+| `POST/GET /infinity/strategies`, `GET /infinity/strategies/{dna_id}`, `GET …/package`; workflow `infinity.strategy` | IMPLEMENTED AND VERIFIED | `backend/app/api/v1/infinity.py`; Phase 14 policy (373 entries) |
+| Android: Invent panel on equation findings, Strategy DNA research tab | IMPLEMENTED AND VERIFIED on the JVM; not run on a device | `docs/android/INFINITY_ANDROID.md` |
+| A strategy invented from real data | NOT PRODUCED | no real `next_ret` finding reached `robust_under_stress` (CP-027) |
+| Derived or cross-asset features in a signal; automatic Phase 13 registration; any promotion, paper or live action | NOT BUILT (the last two by design) | `INFINITY_STRATEGY_DNA.md` |

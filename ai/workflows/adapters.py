@@ -679,6 +679,33 @@ def _infinity_resumable(caps: Capabilities, kind: str) -> Callable[..., Any]:
     return step
 
 
+def _infinity_invent(caps: Capabilities) -> Callable[..., Completed]:
+    """M15: one bounded invention from one M9-verified finding."""
+
+    def step(ctx: ExecutionContext, inputs: dict[str, Any]) -> Completed:
+        rt = caps.infinity
+        assert rt is not None
+        from research.amqi_x.knowledge import KnowledgeError
+
+        try:
+            out = rt.invent(str(inputs["record_id"]), dict(inputs.get("config") or {}),
+                            actor=f"workflow:{ctx.execution_id}"[:64])
+        except (KnowledgeError, ValueError) as exc:
+            raise TaskError("rejected", str(exc), code="infinity_strategy") from exc
+        p = out["payload"]
+        summary = {
+            "run_id": str(inputs.get("run_id") or ""),
+            "dna_id": out["record_id"],
+            "record_id": p["gate"]["record_id"],
+            "outcome": p["outcome"],
+            "survivors": list(p.get("survivors") or []),
+            "trials": int(p.get("trial_count") or 0),
+        }
+        return Completed(summary, (("infinity.strategy.finished", summary),))
+
+    return step
+
+
 def _infinity_ideas(caps: Capabilities, kind: str) -> Callable[..., Any]:
     """M12: one call runs council roles (or benchmark items) within the stage
     budget; each finished role or item is a record, so the next poll, a retry
@@ -1168,6 +1195,30 @@ def build_registry(caps: Capabilities) -> TaskRegistry:
             ),
             caps.infinity is not None,
         )
+    add(
+        TaskSpec(
+            id="infinity.strategy.invent",
+            name="Invent strategies from a verified THANOS Infinity finding",
+            description="M15 Strategy DNA: a pre-declared grid of at most 36 rules from one "
+            "finding that M9 judged robust_under_stress, through the Phase 08 backtest, "
+            "validation and adversarial ladder. Offline; never promotes, registers a Phase 13 "
+            "package, evaluates a holdout or trades.",
+            version="1",
+            capability="infinity",
+            input_schema={"run_id": _f("string", max_length=64),
+                          "record_id": _f("string", max_length=40),
+                          "config": _f("object", required=False)},
+            output_schema={"dna_id": _f("string"), "outcome": _f("string")},
+            permissions=("research_compute",),
+            timeout_s=120,
+            retryable=True,
+            idempotent=True,
+            approval_required=False,
+            external_access=(),
+            run=_infinity_invent(caps),
+        ),
+        caps.infinity is not None,
+    )
     for kind, tid, name, desc, schema, perms in (
         (
             "review",

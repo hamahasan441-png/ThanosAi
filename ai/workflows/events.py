@@ -41,6 +41,8 @@ EVENT_TYPES: dict[str, tuple[str, ...]] = {
     "infinity.cycle.finished": ("cycle_id", "questions_run", "candidates"),
     "infinity.verification.finished": ("run_id", "report_id", "verdict"),
     "infinity.calibration.finished": ("run_id", "report_id", "outcome"),
+    # Infinity M15: one strategy invention (Strategy DNA record and outcome).
+    "infinity.strategy.finished": ("run_id", "dna_id", "outcome"),
     "trading.paper.finished": ("account_id", "status"),
     "provider.unavailable": ("component", "reason"),
     "system.health.degraded": ("component", "reason"),

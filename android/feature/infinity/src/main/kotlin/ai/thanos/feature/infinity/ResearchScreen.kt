@@ -8,6 +8,8 @@ import ai.thanos.domain.infinity.InfinityState
 import ai.thanos.domain.infinity.InfinityVocabulary
 import ai.thanos.domain.infinity.Fact
 import ai.thanos.domain.infinity.TemplateView
+import ai.thanos.domain.infinity.StrategyDnaRow
+import ai.thanos.domain.infinity.Target
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
@@ -24,7 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 
-private val researchTabs = listOf("Cross-asset", "Regime", "Anomaly", "Model templates")
+private val researchTabs = listOf("Cross-asset", "Regime", "Anomaly", "Model templates", "Strategy DNA")
 
 fun isCrossAsset(h: HypothesisRow) = h.kind == "cross_asset" || h.relation?.source?.startsWith("xa.") == true
 fun isRegime(h: HypothesisRow) = h.relation?.let { it.source.startsWith("regime.") || it.conditionFeature != null } == true
@@ -44,7 +46,10 @@ fun ResearchScreen(state: InfinityState, c: InfinityController, nav: InfinityNav
         c.loadHypotheses(null)
         c.loadCycles()
     }
-    LaunchedEffect(tab) { if (tab == 3) c.loadTemplates() }
+    LaunchedEffect(tab) {
+        if (tab == 3) c.loadTemplates()
+        if (tab == 4) c.loadStrategies()
+    }
     InfinityShell(InfinitySection.Research, "Research modules", state, nav, c::dismissMessage) {
         item("tabs") { SubTabs(researchTabs, tab) { tab = it } }
         if (state.hypothesisFilter != null) item("filter-note") {
@@ -57,7 +62,8 @@ fun ResearchScreen(state: InfinityState, c: InfinityController, nav: InfinityNav
             0 -> crossAsset(state, c, nav, sortByQ) { sortByQ = it }
             1 -> regime(state, c, nav, sortByQ) { sortByQ = it }
             2 -> anomaly(state, c, nav, sortByQ) { sortByQ = it }
-            else -> templates(state, c, nav, sortByQ) { sortByQ = it }
+            3 -> templates(state, c, nav, sortByQ) { sortByQ = it }
+            else -> strategyDna(state, c, nav)
         }
     }
 }
@@ -188,5 +194,53 @@ private fun TemplatePanel(t: TemplateView) {
                 "no: stored as a model_test record, which M9 does not verify"),
         ))
         t.limitations.forEach { Muted("Limitation: $it") }
+    }
+}
+
+private fun LazyListScope.strategyDna(state: InfinityState, c: InfinityController, nav: InfinityNav) {
+    item("sd-intro") {
+        TerminalPanel(title = "Strategy DNA (M15)") {
+            Body("Candidate strategies invented from one finding that M9 judged robust_under_stress with a direction " +
+                "(next_ret), as a pre-declared grid of at most 36 rules through the Phase 08 backtest, validation and " +
+                "adversarial ladder.")
+            Muted("The Phase 08 splits lie inside the data the finding was found on: they test whether it survives costs, " +
+                "exits and attacks, not whether it is real. Costs are an assumption (basis points per side).")
+            Muted("A survivor stops at adversarial_survived. Paper trading, Phase 13 registration and its holdout are " +
+                "human decisions on the Trading routes; live trading is disabled. Start an invention from a finding's page.")
+        }
+    }
+    sectionItems("sd", state.strategies, "Requesting Strategy DNA records…", "No Strategy DNA",
+        "No invention is stored. Open a verified next_ret equation and start one.", { it.rows.isEmpty() }, c::loadStrategies) { book ->
+        if (!book.researchStore) item("sd-store") {
+            TerminalPanel(accent = Infinity.colors.amber) { Body("The Phase 08 research store is not configured; invention is refused.", Infinity.colors.amber) }
+        }
+        book.rows.forEach { r -> item("sd-${r.dnaId}") { StrategyPanel(r, nav) } }
+        if (book.never.isNotEmpty()) item("sd-never") { TerminalPanel { Muted("Never done here: ${book.never.joinToString()}.") } }
+    }
+}
+
+@Composable
+private fun StrategyPanel(r: StrategyDnaRow, nav: InfinityNav) {
+    val tone = when (r.outcome) {
+        "survivor" -> Infinity.colors.text
+        "refused" -> Infinity.colors.amber
+        else -> Infinity.colors.textMuted
+    }
+    TerminalPanel(title = "${r.outcome.replace('_', ' ')} · ${r.scope}", modifier = Modifier.testTag("dna-${r.dnaId}")) {
+        if (r.synthetic) Muted("Synthetic data: calibration only, never market evidence or paper-eligible.")
+        Facts(listOfNotNull(
+            Fact("DNA record", r.dnaId),
+            r.recordId?.let { Fact("Finding", it) },
+            Fact("M9 verdict", r.verdict ?: "none"),
+            Fact("Dataset", r.dataset),
+            Fact("Trials", r.trials.toString()),
+            Fact("Validated out of sample", r.validated.toString()),
+            Fact("Survived adversarial suite", r.survivors.size.toString()),
+            r.costBps?.let { Fact("Assumed cost", "$it bp per side") },
+            Fact("Evidence grade", r.grade),
+        ))
+        r.survivors.forEach { Muted("Survivor (Phase 08 version): $it") }
+        r.reasons.forEach { Body("• $it", tone) }
+        r.recordId?.let { id -> OutlinedButton(onClick = { nav.onOpen(Target.Finding(id)) }) { Text("Open finding") } }
     }
 }

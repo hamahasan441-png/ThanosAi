@@ -75,6 +75,18 @@ private class FakeRepo : InfinityRepository {
         else -> next as VerificationDetail
     }
     override suspend fun startVerification(request: VerifyRequest) = Started(true, "vr_1", "wfx_v", "queued")
+    var inventFailure: InfinityException? = null
+    val invented = mutableListOf<String>()
+    var strategyCalls = 0
+    override suspend fun strategies(recordId: String?): StrategyBook {
+        strategyCalls++
+        return StrategyBook(emptyList(), null, listOf("draft"), listOf("live trading"), true)
+    }
+    override suspend fun startInvention(recordId: String): Started {
+        inventFailure?.let { throw it }
+        invented += recordId
+        return Started(true, "sd_1", "wfx_s", "queued")
+    }
     override suspend fun reproduce(reportId: String) = Reproduction("reproduced", "kr_r", "aaa", "aaa")
     override suspend fun holdouts() = emptyList<HoldoutView>()
     override suspend fun contradictions() = emptyList<ContradictionRow>()
@@ -239,6 +251,28 @@ class InfinityControllerTest {
         second.complete(finding("kr_b"))
         first.complete(finding("kr_a"))
         assertEquals("kr_b", c.state.value.finding.data!!.recordId)
+    }
+
+    @Test
+    fun inventionStartsOnceThenReloadsRunsAndTheStrategyBook() {
+        repo.runsScript += listOf(run("wfx_s", "queued"))
+        c.loadStrategies()
+        assertEquals(1, repo.strategyCalls)
+        c.invent("kr_eq")
+        assertEquals(listOf("kr_eq"), repo.invented)
+        assertTrue(c.state.value.message!!.text.contains("Strategy invention sd_1"))
+        assertEquals(2, repo.strategyCalls) // the book is reloaded after the backend accepted the run
+        assertTrue(c.state.value.strategies.data!!.researchStore)
+    }
+
+    @Test
+    fun aRefusedInventionShowsTheBackendReasonAndStartsNothing() {
+        repo.inventFailure = InfinityException(Problem(ProblemKind.Invalid, "invention_refused", "no M9 report"))
+        c.invent("kr_eq")
+        assertTrue(repo.invented.isEmpty())
+        assertTrue(c.state.value.message!!.text.contains("no M9 report"))
+        assertEquals(Tone.Failure, c.state.value.message!!.tone)
+        assertFalse("${InfinityController.ActionInvent}:kr_eq" in c.state.value.busy)
     }
 
     private fun finding(id: String) = FindingDetail(id, id, "information_relation", true, Badge("x", Tone.Neutral), emptyList(), null, true)

@@ -33,7 +33,7 @@ Repository-wide issues are kept in `KNOWN_ISSUES.md`. This file lists only what 
 14. **The allocation recommendation is never applied automatically.** *(design: human decision)*
 15. ~~No Android screen for Infinity.~~ Resolved in M11 (CP-023) and extended in M12 (CP-024); see the Android sections below.
 16. **PostgreSQL.** Infinity adds no tables. Since M9 a test writes verification, stage, holdout and reproduction records to real PostgreSQL 16 (`test_verification_and_holdout_records_on_postgresql`). Discovery cycles themselves still ran on SQLite only. *(partly run)*
-17. **Sections 6 and 10 of the directive are not built as Infinity components.** These are controlled self-improvement and strategy invention. The 22 agents (section 11) were built in M12, the compute universe (section 8) in M13 and the cross-disciplinary adapter (section 9) in M14, the last two from their one-line definitions (the section texts were not received). See `INFINITY_MASTER_PLAN.md`. *(unfinished)*
+17. **Section 6 of the directive is not built as an Infinity component.** This is controlled self-improvement (M16). The 22 agents (section 11) were built in M12, the compute universe (section 8) in M13, the cross-disciplinary adapter (section 9) in M14 and strategy invention (section 10) in M15, the last three from their one-line definitions (the section texts were not received). See `INFINITY_MASTER_PLAN.md`. *(unfinished)*
 18. **The directive itself is incomplete.** Its text ends inside section 12. *(blocked on the user's text)*
 
 ## Android (M11)
@@ -86,3 +86,12 @@ Repository-wide issues are kept in `KNOWN_ISSUES.md`. This file lists only what 
 - **Focal points depend on one step size.** The round-level step is set from the median price (10^(floor(log10 median) − 2)); other scales of roundness are not tested. *(design)*
 - **The templates are the nine in `templates.py`.** Directive section 9 was not received, so any further models it may name are not built. *(blocked on the user's text)*
 
+## Strategy DNA (M15)
+
+- **No strategy has been invented from real data.** Every real `next_ret` equation was `rejected` or `supported_not_robust` by M9, so the gate refused all of them (CP-027). The machinery is verified only on synthetic controls. *(data limit)*
+- **The Phase 08 splits are not independent evidence.** They lie inside the research region where the finding was discovered and verified; they show whether the finding survives costs, exits and attacks, not that it is real. Only a Phase 13 holdout newer than every bar M9 read is independent, and the current real data has none. *(design)*
+- **Costs are an assumption.** The default is 5 bp per side as a commission rate; the Phase 13 package turns it into a fixed spread at the research region's median close. Neither is measured from data. *(unfinished)*
+- **Signals use the single-instrument state only.** M10 derived features (regime, anomaly) and cross-asset inputs are refused in a `finding` condition. *(unfinished)*
+- **The grid is fixed.** Four entry quantiles, three exit menus and three side modes; other rule shapes (sizing by signal, time filters, multi-finding rules) are not searched. *(design)*
+- **The package is not registered.** Registering it, the Phase 13 evaluation and paper trading are human actions on the `/trading` routes; promotion is a human action on `/discovery`. Live trading is disabled. *(design: human decision)*
+- **Directive section 10 was not received.** M15 implements the one-line definition only. *(blocked on the user's text)*
