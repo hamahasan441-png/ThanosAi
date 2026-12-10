@@ -836,3 +836,69 @@ Phase 01 stops here.
   - Docker Compose (no Docker daemon);
   - CI, which had not finished on this commit at the time of writing.
 - **Recovery:** revert the M12 commits. There is no migration. Idea Lab, council and provider records written after M12 stay in the knowledge store as rows of kinds the reverted code does not read; they do not affect earlier record kinds.
+
+## CP-025 — THANOS Infinity M13: compute universe (unreleased)
+
+- **Date:** 2026-12-10. **Parent:** `6d8c5f1` (M12 merge, PR #36). **Branch:** `claude/infinity-m13-1796901849` (draft PR #37).
+- **Directive.** The user asked to "start m13". The text of directive §8 was not received, so M13 implements the master plan's definition: "parallel jobs, quotas, isolation".
+- **Scope.**
+  - `ai/compute`:
+    - `isolation.py` and `child.py`: registered `research.*` functions run in `python -I` child processes with `RLIMIT_AS`, `RLIMIT_CPU`, no core files, file-size and open-file caps, a wall limit, a stripped environment, their own session (killed as a group), refused Python sockets, an output cap and an allowlisted result loader;
+    - `pool.py`: a parallel pool with a slot and memory budget and deadlines;
+    - `quota.py`: per-principal admission for active cycles and CPU seconds in 24 h;
+    - `resources.py`: resource requests (GPU refused) and measured host capacity.
+  - Infinity: `CycleCompute` and the pure `experiment` step in `research/infinity/engine.py`, and job `infinity.experiment` in `compute_jobs.py`. Isolated cycles merge in question order and write the same findings as serial ones. Failed jobs are listed, the cycle is marked incomplete, and their questions stay open.
+  - API:
+    - `parallelism` and `isolation` on `POST /infinity/cycles`; 429 `compute_quota_active` or `compute_quota_cpu`; 503 `isolation_unavailable`;
+    - Idea Lab approval is admitted by the same quotas;
+    - `GET /infinity/compute` (authenticated, `research:read`). `docs/PHASE14_API_SECURITY_MATRIX.md` totals 368 entries (367 served; 361 authenticated, 6 public, 1 bridge), checked against the policy table.
+  - Settings: six `THANOS_INFINITY_*` compute variables, commented in `.env.example`.
+  - Android: an execution choice and a compute panel in Discovery.
+- **No migration.** The quota ledger is the cycle executions' inputs (`principal`, `charge_cpu_s`, `admission`). **No new dependency.** Nothing new imports `research.trading`.
+- **Ruff:** `ruff check backend ai scripts research` gave `All checks passed!`
+- **Repository checks:**
+  - `module registry ok: 15 modules`;
+  - `secret scan clean`;
+  - `present (12 paths)` for the Android structure;
+  - the CI bandit command (`bandit -q -r backend/app ai research -ll -b .bandit-baseline.json`) exited 0. It first flagged `pickle.loads` in `ai/compute/child.py` (B301), where the child loads the job its parent wrote over its own stdin. That line is annotated `# nosec B301` with the reason; it was not added to the baseline. The parent loads child results only through the allowlist.
+- **Backend tests** (local, Python 3.13, PostgreSQL 16):
+
+  | Command | Result |
+  | --- | --- |
+  | `THANOS_TEST_POSTGRES_URL=postgresql+psycopg://thanos@127.0.0.1:55432/wftest pytest -q` (in `backend/`) | `566 passed, 1 skipped, 1 warning in 291.70s (0:04:51)` |
+
+  - The skip is `tests/test_phase07.py:483: docker daemon or sandbox image unavailable`. The warning is Starlette's deprecation notice for its test client.
+  - The new file is `test_infinity_m13.py` (17 tests).
+  - An earlier full run had 3 failures, all PostgreSQL tests: the local PostgreSQL server had stopped when the session's worker restarted. After a restart the run above passed.
+- **Android** (local; Gradle 8.14.3; SDK platform 35). `gradle --offline --rerun-tasks :domain:test :core:network:test :data:test :feature:infinity:testDebugUnitTest :app:assembleDebug` gave `BUILD SUCCESSFUL in 46s` and produced `app-debug.apk`:
+
+  | Module | Tests | Failures |
+  | --- | --- | --- |
+  | `:domain` | 34 | 0 |
+  | `:core:network` | 71 | 0 |
+  | `:data` | 13 | 0 |
+  | `:feature:infinity` | 28 (Compose UI, Robolectric) | 0 |
+
+  The fixture `core/network/src/test/resources/infinity/compute.json` is an unedited `GET /infinity/compute` response captured from a local backend (auth disabled) after one isolated cycle. It was checked for paths and keys.
+- **Isolation probes** (in the tests). Each of these was stopped or refused:
+  - memory over the limit, CPU over the limit, wall time over the limit;
+  - reading `THANOS_*` from the environment, opening a socket;
+  - leaving a grandchild running;
+  - a hostile pickle (`os.system`), output over the cap, a crash.
+- **Real data.**
+  - BTCUSDT H1 `6c553938382664886415` home with ETHUSDT H1 `d7ed9c6d23c83405187d` replication (CP-021 versions).
+  - Each run used a fresh SQLite store in which the M9 holdout (start 1719792000, 2024-07-01) was registered first, and both datasets were cut there.
+  - Kinds information, dynamics and equation; `max_questions` 4; seed 13. The cycle selected three information questions and one dynamics question.
+  - Serial: 25.93 s. Isolated, 4 parallel jobs: 16.01 s (experiment phase 13.58 s, bounded by the sparse-regression job).
+  - Results were identical: 73 candidates; 41 statistically interesting, 35 reproduced on ETHUSDT, 25 rejected, 7 inconclusive.
+  - Usage: 19.4 CPU s reported, peak RSS 90.6 MB, no failed job.
+  - These are descriptive relations; nothing is tradable.
+  - A first attempt ran on empty stores created in the working directory, without the holdout; it was discarded and its files deleted.
+- **NOT RUN:**
+  - kernel-level isolation (namespaces, cgroups, seccomp), which is not built;
+  - GPU jobs, which are not supported;
+  - the Compose worker (no Docker daemon);
+  - the app on a device or emulator, or against a live backend;
+  - Android lint.
+  - CI on `6772a12`: at the time of writing, `security-scan`, `secret-scan`, `compose-config`, `android-jvm` and `android-assemble` had succeeded, and `backend-tests` was still running.
+- **Recovery:** revert the M13 commits. There is no migration. Cycle executions written with the new input fields keep them, and the reverted code ignores them.

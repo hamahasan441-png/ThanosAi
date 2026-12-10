@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased — THANOS Infinity M13
+
+Compute universe: parallel jobs, quotas and isolation (directive §8; the section text was not received, so the master plan's one-line definition was implemented). `APP_VERSION` stays 0.14.0. No migration and no new dependency. Live trading stays hard-disabled.
+
+- **`ai/compute`:**
+  - `isolation.py` and `child.py` run a registered `research.*` function in a `python -I` child process with:
+    - limits: `RLIMIT_AS`, `RLIMIT_CPU`, no core files, a file-size cap and an open-file cap;
+    - a stripped environment, with no `THANOS_*` variable, key or token;
+    - its own session, killed as a group on timeout;
+    - Python socket connections refused;
+    - an output cap and an allowlisted unpickler, so a child cannot make the parent run code.
+  - `pool.py`: a parallel pool with a slot and memory budget and deadlines.
+  - `quota.py`: per-principal admission for active cycles and CPU seconds in 24 hours.
+  - `resources.py`: resource requests (GPU refused) and measured host capacity.
+- **Infinity cycles:** `isolation=process` runs experiments as isolated parallel jobs and gives the same findings as a serial cycle. Failed jobs are listed, the cycle is marked incomplete, and their questions stay open. Every cycle report carries `compute`.
+- **API:**
+  - `POST /infinity/cycles` takes `parallelism` (1–32, capped by settings) and `isolation` (`none` or `process`);
+  - 429 `compute_quota_active` or `compute_quota_cpu`; 503 `isolation_unavailable`;
+  - Idea Lab proposal approval is admitted by the same quotas;
+  - new `GET /infinity/compute` (authenticated, `research:read`); the security matrix has 368 entries.
+- **Settings:** `THANOS_INFINITY_COMPUTE_MAX_PARALLEL`, `_COMPUTE_MEMORY_BUDGET_MB`, `_JOB_MEMORY_MB`, `_JOB_CPU_SECONDS`, `_MAX_ACTIVE_CYCLES`, `_CPU_SECONDS_PER_DAY` (documented in `.env.example`).
+- **Android:** Discovery adds an execution choice (in the worker, or isolated processes with parallel jobs) and a compute panel (measured host, no GPU claim, limits, quota, recent cycles and failed jobs).
+- **Not built:** GPU jobs, kernel-level isolation (namespaces, cgroups, seccomp), a cross-worker scheduler, isolated verification.
+
 ## Unreleased — THANOS Infinity M12
 
 Human-guided Idea & Hypothesis Lab, governed multi-agent council and multi-provider orchestration. `APP_VERSION` stays 0.14.0. No migration and no new dependency. Live trading stays hard-disabled.

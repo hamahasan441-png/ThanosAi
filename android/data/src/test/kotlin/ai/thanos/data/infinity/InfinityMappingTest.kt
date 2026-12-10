@@ -27,6 +27,34 @@ class InfinityMappingTest {
         infinityJson.decodeFromString(requireNotNull(javaClass.classLoader.getResource("infinity/$name")).readText())
 
     @Test
+    fun computeStatusShowsMeasuredValuesAndNoGpuClaim() {
+        val v = computeView(fixture<ai.thanos.core.network.ComputeDto>("compute.json"))
+        assertTrue(v.gpu.startsWith("Not supported"))
+        assertTrue(v.isolationAvailable)
+        assertEquals("4", v.host.first { it.label == "CPUs" }.value)
+        assertTrue(v.isolation.first { it.label == "Boundary" }.value.contains("not a sandbox"))
+        assertEquals("0 of 4", v.quota.first { it.label == "Active cycles" }.value)
+        val run = v.recent.single()
+        assertEquals(ai.thanos.domain.infinity.Tone.Info, run.tone)
+        assertTrue(run.summary.startsWith("Isolated processes: 2 of 2 jobs succeeded"))
+        assertTrue(run.failures.isEmpty())
+        // a failed job is shown, never folded into a success count
+        val failed = computeRun(
+            ai.thanos.core.network.ComputeRecentDto(
+                "wfx_1", "completed", 1.0, 70.0,
+                ai.thanos.core.network.CycleComputeDto(
+                    mode = "isolated_processes", parallelism = 2, jobs = 2, succeeded = 1, incomplete = true,
+                    failed = listOf(ai.thanos.core.network.ComputeFailureDto("q1", "sparse_regression", "memory_limit", "MemoryError")),
+                ),
+            ),
+        )
+        assertEquals(ai.thanos.domain.infinity.Tone.Failure, failed.tone)
+        assertTrue(failed.summary.startsWith("Incomplete: 1 of 2"))
+        assertEquals("q1 · sparse_regression: memory_limit (MemoryError)", failed.failures.single())
+        assertTrue(computeRun(ai.thanos.core.network.ComputeRecentDto("wfx_2", "running")).summary.startsWith("Not reported"))
+    }
+
+    @Test
     fun cycleSummaryKeepsTheClockCheckAndKinds() {
         val c = cycleSummary(fixture<CycleListDto>("cycles.json").cycles[0])
         assertEquals(listOf("cross_asset"), c.kinds)

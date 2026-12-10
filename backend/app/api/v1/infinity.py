@@ -27,7 +27,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from ai.workflows.engine import EngineError
 from app.api.v1.workflows import _trusted
 from app.core.errors import AppError
-from app.services.infinity_runtime import InfinityRuntime, ensure_workflows
+from app.services.infinity_runtime import AdmissionRefused, InfinityRuntime, ensure_workflows
 from research.amqi_x.knowledge import KnowledgeError
 from research.infinity import hypothesis as hy
 from research.infinity.calibration import CalibrationError
@@ -54,6 +54,8 @@ def _guard() -> Iterator[None]:
         raise AppError("invalid_request", str(exc), 400) from exc
     except EngineError as exc:
         raise AppError(exc.code, exc.message, exc.status_code, exc.details or None) from exc
+    except AdmissionRefused as exc:
+        raise AppError(exc.code, exc.message, exc.status, exc.details or None) from exc
 
 
 def _rt(request: Request) -> InfinityRuntime:
@@ -83,6 +85,10 @@ class CycleIn(BaseModel):
     # the other instruments' datasets whose state is asked about.
     kinds: list[QuestionKind] | None = Field(default=None, min_length=1, max_length=6)
     cross_sources: list[str] = Field(default_factory=list, max_length=4)
+    # M13: "process" runs each experiment in an isolated child process with
+    # CPU, memory and wall limits; parallelism > 1 needs it.
+    parallelism: int = Field(default=1, ge=1, le=32)
+    isolation: Literal["none", "process"] = "none"
 
 
 class VerifyConfigIn(BaseModel):
@@ -184,17 +190,36 @@ def start_cycle(request: Request, body: CycleIn) -> dict[str, Any]:
     kinds = list(dict.fromkeys(body.kinds)) if body.kinds else None
     key = (f"infinity:{','.join(body.datasets)}:{body.max_questions}:{body.seed}:"
            f"{','.join(kinds or [])}:{','.join(body.cross_sources)}:{minute}")
+    if body.parallelism != 1 or body.isolation != "none":
+        key += f":{body.parallelism}:{body.isolation}"
     with _guard():
         ensure_workflows(wf.engine)
+        admission = rt.admit_cycle(wf.engine, actor, f"{actor}|{key}",
+                                   max_questions=body.max_questions,
+                                   parallelism=body.parallelism, isolation=body.isolation)
         ex, created = wf.engine.start(
             "infinity.cycle",
             {"datasets": body.datasets, "max_questions": body.max_questions, "seed": body.seed,
-             "kinds": kinds, "cross_sources": body.cross_sources},
+             "kinds": kinds, "cross_sources": body.cross_sources, **admission},
             idempotency_key=key[:200],
             actor=f"infinity@{actor}",
         )
     wf.kick()
     return {"created": created, "workflow_run_id": ex["id"], "status": ex["status"]}
+
+
+@router.get("/compute")
+def compute(request: Request) -> dict[str, Any]:
+    """M13: measured host capacity, isolation, pool and job limits, the
+    caller's quota and usage, and how their recent cycles ran. Read-only."""
+    rt = _rt(request)
+    wf = getattr(request.app.state, "workflows", None)
+    principal = getattr(request.state, "principal", None)
+    who = (principal.id if principal is not None
+           and principal.kind not in ("insecure_dev", "anonymous", "bridge")
+           else (request.client.host if request.client else "unknown"))
+    with _guard():
+        return rt.compute_status(wf.engine if wf is not None else None, who)
 
 
 @router.get("/cycles")

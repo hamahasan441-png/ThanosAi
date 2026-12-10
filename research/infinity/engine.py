@@ -420,12 +420,208 @@ def _derived_scan(
     return out
 
 
+@dataclass
+class CycleCompute:
+    """M13: run each (question, method) experiment as an isolated child
+    process from ``pool``, at most ``parallelism`` at once, each under
+    ``request``. Results are merged in question order, so the cycle-wide
+    multiple-testing family and every record match a serial run."""
+
+    pool: Any
+    parallelism: int
+    request: Any
+
+
+def experiment(
+    q: dict[str, Any],
+    method: str,
+    st: dict[str, Any],
+    cfg: CycleConfig,
+    p: dict[str, Any],
+    derived: dict[str, Any],
+) -> dict[str, Any]:
+    """The computation of one (question, method): no store, no records.
+    Runs in this process or in an isolated child (M13)."""
+    target = st["targets"][q["target"]]
+    if q["kind"] in DERIVED_KINDS:
+        return {"kind": "derived", "scans": _derived_scan(q, st, target, cfg, p, derived)}
+    if method == "information_scan":
+        feats = dict(st["info_features"])
+        # Negative control: a real feature, circularly shifted by a third of
+        # the sample. It must not survive.
+        feats["placebo_logret"] = np.roll(feats["logret"], len(target.values) // 3)
+        res = scan(
+            feats,
+            {q["target"]: target.values},
+            split=int(st["rows"] * 0.6),
+            lags=tuple(p.get("lags", [1, 2])),
+            bins=int(p.get("bins", 6)),
+            permutations=cfg.permutations,
+            alpha=cfg.alpha,
+            seed=cfg.seed,
+        )
+        return {"kind": "scan", "result": res}
+    gpc = None
+    if method == "genetic_programming":
+        gpc = GPConfig(
+            population=int(p["population"]),
+            generations=int(p["generations"]),
+            max_depth=int(p["max_depth"]),
+            parsimony=float(p["parsimony"]),
+            seed=cfg.seed,
+            max_seconds=cfg.gp_seconds,
+        )
+    res = discover(
+        st["variables"],
+        target,
+        method="sparse" if method == "sparse_regression" else "gp",
+        null_runs=cfg.sparse_null_runs if method == "sparse_regression" else cfg.gp_null_runs,
+        alpha=cfg.alpha,
+        gp=gpc,
+        seed=cfg.seed,
+    )
+    return {"kind": "discover", "result": res}
+
+
+def _candidates(
+    q: dict[str, Any],
+    qrec: dict[str, Any],
+    method: str,
+    out: dict[str, Any],
+    st: dict[str, Any],
+    cfg: CycleConfig,
+) -> list[dict[str, Any]]:
+    if out["kind"] == "derived":
+        return [
+            _derived_candidate(q, qrec, res, rel, extra, st, cfg)
+            for res, extra in out["scans"]
+            for rel in res["relations"]
+        ]
+    res = out["result"]
+    if out["kind"] == "scan":
+        return [
+            {
+                "type": "relation",
+                "method": method,
+                "question": q,
+                "question_record": qrec["record_id"],
+                "result": rel,
+                "primary_p": rel["train_p"],
+                "own_status": rel["status"],
+                "negative_control": rel["source"].startswith("placebo_"),
+                "subject": f"info:{rel['measure']}:{rel['source']}->{rel['target']}"
+                f":lag{rel['lag']}",
+                "method_detail": res["method"],
+                "limitations": res["limitations"],
+            }
+            for rel in res["relations"]
+        ]
+    if res.get("equation") is not None:
+        eq = res["equation"]
+        return [
+            {
+                "type": "equation",
+                "method": method,
+                "question": q,
+                "question_record": qrec["record_id"],
+                "result": res,
+                "primary_p": eq["null_control"]["p"],
+                "own_status": res["status"],
+                "negative_control": False,
+                "subject": f"equation:{q['target']}:{eq['structure']}",
+            }
+        ]
+    return [
+        {
+            "type": "no_model",
+            "method": method,
+            "question": q,
+            "question_record": qrec["record_id"],
+            "result": res,
+            "primary_p": 1.0,
+            "own_status": "rejected",
+            "negative_control": False,
+            "subject": f"equation:{q['target']}:none",
+        }
+    ]
+
+
+def _run_isolated(
+    compute: CycleCompute,
+    chosen: list[dict[str, Any]],
+    method_of: dict[str, list[str]],
+    st: dict[str, Any],
+    cfg: CycleConfig,
+    params: dict[str, dict[str, Any]],
+    slim: dict[str, Any],
+    deadline_wall: float,
+    question_record: Any,
+    keep: Any,
+    skipped_time: list[str],
+) -> dict[str, Any]:
+    """Every experiment as an isolated job. A question gets its record only
+    if at least one of its methods returned, so a failed question stays
+    unexplored and a later cycle asks it again. Failed jobs are reported;
+    they are never counted as tested."""
+    from ai.compute.pool import Job
+    from research.infinity.compute_jobs import JOB_ID, register
+
+    register()
+    plan = [(q, m) for q in chosen for m in method_of[q["kind"]]]
+    jobs = [
+        Job(JOB_ID, (q, m, st, cfg, params[m], slim), request=compute.request,
+            label=f"{q['key']}:{m}")
+        for q, m in plan
+    ]
+    t0 = time.monotonic()
+    deadline = time.monotonic() + max(0.0, deadline_wall - time.monotonic())
+    results = compute.pool.run(jobs, parallelism=compute.parallelism, deadline=deadline)
+    wall = time.monotonic() - t0
+    failed = []
+    by_q: dict[str, list[tuple[str, Any]]] = {}
+    for (q, m), r in zip(plan, results, strict=True):
+        if r.status == "ok":
+            by_q.setdefault(q["key"], []).append((m, r))
+        elif r.status == "skipped":
+            skipped_time.append(f"{q['key']}:{m}")
+        else:
+            failed.append({"question": q["key"], "method": m, "status": r.status,
+                           "error": r.error})
+    for q in chosen:
+        done = by_q.get(q["key"])
+        if not done:
+            continue
+        qrec = question_record(q)
+        for m, r in done:
+            keep(q, qrec, m, r.value, r.wall_s)
+    reports = [r.report() for r in results]
+    cpu = [r.cpu_s for r in results if r.cpu_s is not None]
+    rss = [r.max_rss_mb for r in results if r.max_rss_mb is not None]
+    return {
+        "mode": "isolated_processes",
+        "parallelism": compute.parallelism,
+        "request": compute.request.as_dict(),
+        "jobs": len(jobs),
+        "succeeded": sum(r.status == "ok" for r in results),
+        "failed": failed,
+        "skipped": sum(r.status == "skipped" for r in results),
+        "cpu_s_reported": round(sum(cpu), 3),
+        "cpu_s_unreported_jobs": len(results) - len(cpu),
+        "max_rss_mb": max(rss) if rss else None,
+        "wall_s": round(wall, 3),
+        "job_wall_s_sum": round(sum(r.wall_s for r in results), 3),
+        "job_reports": reports,
+        "incomplete": bool(failed),
+    }
+
+
 def run_cycle(
     store: KnowledgeStore,
     datasets: list[Dataset],
     config: CycleConfig | None = None,
     *,
     cross: list[Dataset] | None = None,
+    compute: CycleCompute | None = None,
 ) -> dict[str, Any]:
     """``datasets[0]`` is where questions are asked; every other dataset is
     used only to replicate what survives there. ``cross`` lists other
@@ -546,16 +742,15 @@ def run_cycle(
         },
     )
 
-    # 2. experiments
+    # 2. experiments: in this process, or (M13) as isolated parallel jobs
     candidates: list[dict[str, Any]] = []
     runs: list[dict[str, Any]] = []
     skipped_time: list[str] = []
     env = {v.name: v.values for v in st["variables"]}
-    for q in selection["chosen"]:
-        if time.monotonic() - started > cfg.max_seconds:
-            skipped_time.append(q["key"])
-            continue
-        qrec = graph.add(
+    slim = {"clock": derived["clock"]}
+
+    def question_record(q: dict[str, Any]) -> dict[str, Any]:
+        return graph.add(
             kind="research_question",
             epistemic="unknown",
             title=q["question"],
@@ -574,118 +769,40 @@ def run_cycle(
             limitations=["a question is not a claim"],
             **rec_base,
         )
-        target = st["targets"][q["target"]]
-        for method in method_of[q["kind"]]:
+
+    def keep(q: dict[str, Any], qrec: dict[str, Any], method: str, out: dict[str, Any],
+             seconds: float) -> None:
+        made = _candidates(q, qrec, method, out, st, cfg)
+        candidates.extend(made)
+        runs.append(
+            {
+                "method": method,
+                "question": q["key"],
+                "question_record": qrec["record_id"],
+                "seconds": seconds,
+                "candidates": len(made) if out.get("kind") != "discover" else 1,
+            }
+        )
+
+    compute_report: dict[str, Any] = {"mode": "in_process", "parallelism": 1}
+    if compute is None:
+        for q in selection["chosen"]:
             if time.monotonic() - started > cfg.max_seconds:
-                skipped_time.append(f"{q['key']}:{method}")
+                skipped_time.append(q["key"])
                 continue
-            t0 = time.monotonic()
-            if q["kind"] in DERIVED_KINDS:
-                p = params[method]
-                n_cand = 0
-                for res, extra in _derived_scan(q, st, target, cfg, p, derived):
-                    for rel in res["relations"]:
-                        c = _derived_candidate(q, qrec, res, rel, extra, st, cfg)
-                        candidates.append(c)
-                        n_cand += 1
-            elif method == "information_scan":
-                p = params[method]
-                feats = dict(st["info_features"])
-                # Negative control: a real feature, circularly shifted by a
-                # third of the sample. It must not survive.
-                feats["placebo_logret"] = np.roll(feats["logret"], len(target.values) // 3)
-                res = scan(
-                    feats,
-                    {q["target"]: target.values},
-                    split=int(st["rows"] * 0.6),
-                    lags=tuple(p.get("lags", [1, 2])),
-                    bins=int(p.get("bins", 6)),
-                    permutations=cfg.permutations,
-                    alpha=cfg.alpha,
-                    seed=cfg.seed,
-                )
-                for rel in res["relations"]:
-                    candidates.append(
-                        {
-                            "type": "relation",
-                            "method": method,
-                            "question": q,
-                            "question_record": qrec["record_id"],
-                            "result": rel,
-                            "primary_p": rel["train_p"],
-                            "own_status": rel["status"],
-                            "negative_control": rel["source"].startswith("placebo_"),
-                            "subject": (
-                                f"info:{rel['measure']}:{rel['source']}->{rel['target']}"
-                                f":lag{rel['lag']}"
-                            ),
-                            "method_detail": res["method"],
-                            "limitations": res["limitations"],
-                        }
-                    )
-                n_cand = len(res["relations"])
-            else:
-                gpc = None
-                if method == "genetic_programming":
-                    p = params[method]
-                    gpc = GPConfig(
-                        population=int(p["population"]),
-                        generations=int(p["generations"]),
-                        max_depth=int(p["max_depth"]),
-                        parsimony=float(p["parsimony"]),
-                        seed=cfg.seed,
-                        max_seconds=cfg.gp_seconds,
-                    )
-                res = discover(
-                    st["variables"],
-                    target,
-                    method="sparse" if method == "sparse_regression" else "gp",
-                    null_runs=cfg.sparse_null_runs
-                    if method == "sparse_regression"
-                    else cfg.gp_null_runs,
-                    alpha=cfg.alpha,
-                    gp=gpc,
-                    seed=cfg.seed,
-                )
-                n_cand = 1
-                if res.get("equation") is not None:
-                    eq = res["equation"]
-                    candidates.append(
-                        {
-                            "type": "equation",
-                            "method": method,
-                            "question": q,
-                            "question_record": qrec["record_id"],
-                            "result": res,
-                            "primary_p": eq["null_control"]["p"],
-                            "own_status": res["status"],
-                            "negative_control": False,
-                            "subject": f"equation:{q['target']}:{eq['structure']}",
-                        }
-                    )
-                else:
-                    candidates.append(
-                        {
-                            "type": "no_model",
-                            "method": method,
-                            "question": q,
-                            "question_record": qrec["record_id"],
-                            "result": res,
-                            "primary_p": 1.0,
-                            "own_status": "rejected",
-                            "negative_control": False,
-                            "subject": f"equation:{q['target']}:none",
-                        }
-                    )
-            runs.append(
-                {
-                    "method": method,
-                    "question": q["key"],
-                    "question_record": qrec["record_id"],
-                    "seconds": time.monotonic() - t0,
-                    "candidates": n_cand,
-                }
-            )
+            qrec = question_record(q)
+            for method in method_of[q["kind"]]:
+                if time.monotonic() - started > cfg.max_seconds:
+                    skipped_time.append(f"{q['key']}:{method}")
+                    continue
+                t0 = time.monotonic()
+                out = experiment(q, method, st, cfg, params[method], slim)
+                keep(q, qrec, method, out, time.monotonic() - t0)
+    else:
+        compute_report = _run_isolated(
+            compute, selection["chosen"], method_of, st, cfg, params, slim,
+            started + cfg.max_seconds, question_record, keep, skipped_time,
+        )
 
     # 3. cycle-wide multiple-testing control over every primary test
     ps = [
@@ -834,6 +951,7 @@ def run_cycle(
             "cross_sources": list(derived["sources"]),
         },
         "method_parameters": params,
+        "compute": compute_report,
         "limitations": [
             "dependence and fitted equations are descriptions of these samples, not laws",
             "no transaction-cost model or stress suite was applied: nothing is "

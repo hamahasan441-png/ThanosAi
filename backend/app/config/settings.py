@@ -83,6 +83,18 @@ class Settings(BaseSettings):
     # M9 verification and calibration: seconds of stages per worker call
     # (at least one stage always runs; the step timeout is 120 s).
     infinity_verify_stage_seconds: float = Field(default=45.0, ge=5, le=70)
+    # M13 compute universe. A cycle may run its experiments as isolated child
+    # processes (POSIX rlimits, stripped environment, hard kill). The pool is
+    # per worker process: at most this many children and this much requested
+    # memory at once, across every cycle on that worker.
+    infinity_compute_max_parallel: int = Field(default=4, ge=1, le=32)
+    infinity_compute_memory_budget_mb: int = Field(default=4096, ge=256, le=262_144)
+    infinity_job_memory_mb: int = Field(default=1024, ge=256, le=65_536)
+    infinity_job_cpu_seconds: float = Field(default=60.0, ge=5, le=3600)
+    # Admission quotas per principal, from the cycle executions' own inputs.
+    # A cycle is charged its CPU upper bound when admitted; nothing is refunded.
+    infinity_max_active_cycles: int = Field(default=4, ge=1, le=100)
+    infinity_cpu_seconds_per_day: float = Field(default=36_000.0, ge=60, le=10_000_000)
     # Trading (Phase 13): paper trading, risk and the read-only MT5 bridge.
     # Without a bridge secret the bridge is not_configured and refuses every
     # message. The secret is shared with the MQL5 EA and never returned.

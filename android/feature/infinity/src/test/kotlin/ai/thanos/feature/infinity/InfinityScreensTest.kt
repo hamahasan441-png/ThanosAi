@@ -26,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CompletableDeferred
@@ -115,6 +116,28 @@ class InfinityScreensTest {
         rule.onNodeWithText("cross_asset").performClick()
         rule.onNodeWithText("Cross-asset sources", substring = true).assertExists()
         rule.onNodeWithText("ETHUSDT H1").assertExists()
+    }
+
+    @Test
+    fun isolated_parallel_cycles_send_their_choice_and_compute_shows_failures_and_no_gpu_claim() {
+        show { DiscoveryScreen(it, c, nav) }
+        rule.onNodeWithText("BTCUSDT H1 · 20000 rows").performClick()
+        rule.onAllNodes(hasTestTag("parallelism")).assertCountEquals(0)
+        scrollTo("Isolated processes")
+        rule.onNodeWithText("Isolated processes").performClick()
+        scrollToTag("parallelism")
+        rule.onNodeWithText("Parallel jobs (1–4)").assertExists()
+        rule.onNodeWithTag("parallelism").performTextClearance()
+        rule.onNodeWithTag("parallelism").performTextInput("3")
+        scrollToTag("start-cycle")
+        rule.onNodeWithTag("start-cycle").performClick()
+        rule.waitForIdle()
+        assertEquals(3, repo.lastCycle!!.parallelism)
+        assertEquals("process", repo.lastCycle!!.isolation)
+        scrollToTag("compute-panel")
+        scrollTo("Not supported")
+        scrollTo("q1 · sparse_regression: memory_limit (MemoryError)")
+        rule.onAllNodes(hasText("online", substring = true, ignoreCase = true)).assertCountEquals(0)
     }
 
     @Test

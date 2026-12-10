@@ -1,5 +1,15 @@
 # Development journal
 
+## 2026-12-10 — THANOS Infinity M13: compute universe
+
+- **Section 8 text was not received.** M13 implements the master plan's line "parallel jobs, quotas, isolation", and the docs say so.
+- **Processes, not threads.** A thread can be neither limited nor killed. A child process gets rlimits, a stripped environment and its own session, so a timeout kills everything the job started. Python's `multiprocessing` was avoided: the bootstrap and the result format stay under our control.
+- **The trust direction matters for pickle.** The parent writes the job; the child's result is loaded through an allowlist. A probe that returns an `os.system` payload is refused, and no file appears.
+- **Parallel must equal serial.** The experiment step was split out as a pure function. The cycle merges results in question order and then runs the unchanged BH family, controls and replication, so isolation changes the speed, not the findings. Equality was checked in tests and on real data.
+- **Quotas need no table.** The ledger is the cycle executions' own inputs (principal, charge, admission key). Charging the upper bound at admission is the only honest choice when a killed child reports nothing. The cost is that early finishers are over-charged, and this is documented.
+- **A mistake caught before the write-up.** The first real-data comparison ran on empty stores created in the working directory, so no holdout was in force. It was discarded. The run was repeated on fresh stores with the M9 holdout registered first, and the checkpoint reports only that run.
+- **Bandit** flagged the child's load of the parent's job. It is annotated `nosec B301` with the reason, not added to the baseline.
+
 ## 2026-12-10 — THANOS Infinity M12: Idea Lab, governed council, provider intelligence
 
 - **Reuse over rebuild.** Ideas, proposals, council sessions and provider runs are records in the existing knowledge store (11 new kinds, no migration).

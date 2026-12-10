@@ -177,3 +177,33 @@ Not run:
 - instrumented tests or any run on a device or emulator, because none is available;
 - Android lint;
 - the app against a live backend or a real provider.
+
+## M13: compute choice and compute panel (CP-025)
+
+The Discovery section's launch tab gained an **Execution** choice and a **compute panel**. No route, dependency or module was added.
+
+- **Execution.** "In the worker" (default) or "Isolated processes". Only when isolated does a "Parallel jobs (1–N)" field appear, where N is the backend's `max_parallel`. The form refuses parallelism above 1 without isolation ("More than one parallel job needs isolated processes.") and anything outside 1–32. The request sends `parallelism` and `isolation` to `POST /infinity/cycles`. When the backend reports that isolation is unavailable, an amber warning says so; the backend answers 503 if it is chosen anyway.
+- **Compute panel** (`compute-panel`), from `GET /infinity/compute`, reloaded with the launch tab and after a cycle is accepted. It shows:
+  - the measured host (CPUs, memory, container limits when present). Its "Measured by" line is the backend's own statement: "this API process (the worker host may differ)";
+  - GPU: "Not supported", followed by the backend's note that GPUs are neither detected nor used. There is no GPU claim and no online indicator;
+  - the isolation boundary text from the backend;
+  - per-job limits, the pool, the caller's quota and usage;
+  - the caller's recent cycles: the charge, the mode, and for isolated runs the jobs that succeeded, parallelism, CPU reported (with unreported jobs), peak memory, wall time and jobs skipped for time. An incomplete run is red, and each failure reads "question · method: status (error)".
+- **Quota refusals** (429 `compute_quota_active` or `compute_quota_cpu`) are shown as "Rate limited" with the backend's detail, like other refused actions; the cycle is not retried. No test covers the 429 message on Android.
+
+### Tests (executed for CP-025)
+
+`gradle --offline --rerun-tasks :domain:test :core:network:test :data:test :feature:infinity:testDebugUnitTest :app:assembleDebug` gave `BUILD SUCCESSFUL in 46s` and produced `app-debug.apk`.
+
+| Module | Tests (all) | New in M13 | Failures |
+| --- | --- | --- | --- |
+| `:domain` | 34 | `InfinityFormsTest.parallelJobsNeedIsolatedProcesses`, `InfinityControllerTest.anIsolatedParallelCycleSendsItsComputeChoiceAndRefreshesTheQuota` | 0 |
+| `:core:network` | 71 | `InfinityApiTest.decodesComputeStatusFromTheBackend` (an unedited `GET /infinity/compute` response captured from a local backend after one isolated cycle) | 0 |
+| `:data` | 13 | `InfinityMappingTest.computeStatusShowsMeasuredValuesAndNoGpuClaim` | 0 |
+| `:feature:infinity` | 28 | `InfinityScreensTest.isolated_parallel_cycles_send_their_choice_and_compute_shows_failures_and_no_gpu_claim` | 0 |
+
+Not run:
+- instrumented tests or any run on a device or emulator, because none is available;
+- Android lint;
+- the app against a live backend.
+

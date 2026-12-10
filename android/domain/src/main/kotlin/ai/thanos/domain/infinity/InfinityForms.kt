@@ -11,6 +11,9 @@ data class CycleForm(
     val crossSources: List<String> = emptyList(),
     val maxQuestions: String = "4",
     val seed: String = "0",
+    /** M13: run each experiment as an isolated child process. */
+    val isolated: Boolean = false,
+    val parallelism: String = "1",
 )
 
 data class CycleRequest(
@@ -20,6 +23,8 @@ data class CycleRequest(
     /** Null leaves the choice to the backend (its default kinds). */
     val kinds: List<String>?,
     val crossSources: List<String>,
+    val parallelism: Int = 1,
+    val isolation: String = "none",
 )
 
 fun validateCycle(form: CycleForm): Pair<CycleRequest?, List<String>> {
@@ -40,6 +45,9 @@ fun validateCycle(form: CycleForm): Pair<CycleRequest?, List<String>> {
     if (form.crossSources.any { it in form.datasets } || form.crossSources.toSet().size != form.crossSources.size) {
         errors += "A cross source must be another dataset, listed once."
     }
+    val parallel = form.parallelism.trim().toIntOrNull()
+    if (parallel == null || parallel !in 1..32) errors += "Parallel jobs must be a whole number from 1 to 32."
+    if (parallel != null && parallel > 1 && !form.isolated) errors += "More than one parallel job needs isolated processes."
     if (errors.isNotEmpty()) return null to errors
     return CycleRequest(
         datasets = form.datasets,
@@ -47,6 +55,8 @@ fun validateCycle(form: CycleForm): Pair<CycleRequest?, List<String>> {
         seed = seed!!.toInt(),
         kinds = form.kinds.distinct().ifEmpty { null },
         crossSources = form.crossSources,
+        parallelism = parallel!!,
+        isolation = if (form.isolated) "process" else "none",
     ) to emptyList()
 }
 

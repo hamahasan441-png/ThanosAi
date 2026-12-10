@@ -610,15 +610,28 @@ def _infinity_cycle(caps: Capabilities) -> Callable[..., Completed]:
                 seed=int(inputs.get("seed") or 0),
                 kinds=[str(k) for k in inputs["kinds"]] if inputs.get("kinds") else None,
                 cross_sources=[str(c) for c in inputs.get("cross_sources") or []],
+                parallelism=int(inputs.get("parallelism") or 1),
+                isolation=str(inputs.get("isolation") or "none"),
             )
         except (KnowledgeError, ValueError) as exc:
             raise TaskError("rejected", str(exc), code="infinity_cycle") from exc
+        except Exception as exc:  # M13: compute errors (isolation unavailable, budget)
+            if type(exc).__name__ in ("ComputeError", "AdmissionRefused"):
+                raise TaskError("rejected", str(exc), code=getattr(exc, "code", "compute")
+                                ) from exc
+            raise
+        comp = out.get("compute") or {}
         summary = {
             "cycle_id": out["cycle_id"],
             "questions_run": out["questions_run"],
             "candidates": out["candidates"],
             "by_classification": out["by_classification"],
             "seconds": out["seconds"],
+            # M13: how the experiments ran; failed jobs are never hidden.
+            "compute": {k: comp.get(k) for k in (
+                "mode", "parallelism", "jobs", "succeeded", "failed", "skipped",
+                "cpu_s_reported", "cpu_s_unreported_jobs", "max_rss_mb", "wall_s",
+                "incomplete") if k in comp},
         }
         return Completed(summary, (("infinity.cycle.finished", summary),))
 
@@ -1096,6 +1109,8 @@ def build_registry(caps: Capabilities) -> TaskRegistry:
                 "seed": _f("integer", required=False),
                 "kinds": _f("array", required=False),
                 "cross_sources": _f("array", required=False),
+                "parallelism": _f("integer", required=False),
+                "isolation": _f("string", required=False),
             },
             output_schema={"cycle_id": _f("string"), "questions_run": _f("integer")},
             permissions=("research_compute",),

@@ -23,16 +23,22 @@ starts ``infinity.cycle``.
 
 from __future__ import annotations
 
+import hashlib
+import time
 from dataclasses import dataclass
 from typing import Any
 
+from ai.compute import isolation as iso
+from ai.compute.pool import shared_pool
+from ai.compute.quota import QuotaPolicy, admit, usage_of
+from ai.compute.resources import ResourceRequest, host_capacity
 from app.config.settings import Settings
 from app.services.amqi_runtime import AmqiRuntime
 from research.amqi_x.knowledge import KnowledgeStore
 from research.discovery.bars import Bars
 from research.discovery.datasets import DatasetStore
 from research.infinity.calibration import Calibration, CalibrationConfig
-from research.infinity.engine import KINDS, CycleConfig, Dataset, run_cycle
+from research.infinity.engine import KINDS, CycleCompute, CycleConfig, Dataset, run_cycle
 from research.infinity.holdout import HoldoutRegistry
 from research.infinity.verification import Verifier, VerifyConfig
 
@@ -52,6 +58,13 @@ CYCLE_WORKFLOW: dict[str, Any] = {
         "cross_sources": {"type": "array", "required": False,
                           "description": "dataset_id@version of other instruments for "
                           "cross_asset questions"},
+        # M13: how experiments run, and the admission ledger (who started the
+        # cycle, the CPU seconds it was charged, the admission key).
+        "parallelism": {"type": "integer", "required": False},
+        "isolation": {"type": "string", "required": False, "enum": ["none", "process"]},
+        "principal": {"type": "string", "required": False, "max_length": 200},
+        "charge_cpu_s": {"type": "number", "required": False},
+        "admission": {"type": "string", "required": False, "max_length": 64},
     },
     "steps": [
         {
@@ -64,6 +77,8 @@ CYCLE_WORKFLOW: dict[str, Any] = {
                 "seed": "$input.seed",
                 "kinds": "$input.kinds",
                 "cross_sources": "$input.cross_sources",
+                "parallelism": "$input.parallelism",
+                "isolation": "$input.isolation",
             },
             "timeout_s": STEP_TIMEOUT_S,
             "retry": {"max_attempts": 2, "retry_on": ["timeout", "database", "worker_lost"]},
@@ -114,6 +129,15 @@ from app.services.idea_runtime import (  # noqa: E402 - after the M9 specs it ex
     IDEA_REVIEW_WORKFLOW,
     IdeaService,
 )
+
+LEDGER_ROWS = 500
+
+
+class AdmissionRefused(Exception):
+    def __init__(self, code: str, message: str, status: int, details: dict[str, Any]) -> None:
+        super().__init__(message)
+        self.code, self.message, self.status, self.details = code, message, status, details
+
 
 WORKFLOWS = (CYCLE_WORKFLOW, VERIFY_WORKFLOW, CALIBRATE_WORKFLOW, IDEA_REVIEW_WORKFLOW,
              BENCHMARK_WORKFLOW)
@@ -218,9 +242,124 @@ class InfinityRuntime:
         if same or len(set(cross_sources)) != len(cross_sources):
             raise ValueError("a cross source must be another dataset, listed once")
 
+    # ---------------------------------------------------------------- M13
+    def _setting(self, name: str, default: Any) -> Any:
+        return getattr(self.settings, name, default) if self.settings is not None else default
+
+    def job_request(self) -> ResourceRequest:
+        cpu = float(self._setting("infinity_job_cpu_seconds", 60.0))
+        return ResourceRequest(
+            cpu_seconds=cpu,
+            memory_mb=int(self._setting("infinity_job_memory_mb", 1024)),
+            wall_seconds=max(cpu, self.cycle_seconds) + 5,
+        ).validate()
+
+    def pool(self) -> Any:
+        return shared_pool(int(self._setting("infinity_compute_max_parallel", 4)),
+                           int(self._setting("infinity_compute_memory_budget_mb", 4096)))
+
+    def quota(self) -> QuotaPolicy:
+        return QuotaPolicy(int(self._setting("infinity_max_active_cycles", 4)),
+                           float(self._setting("infinity_cpu_seconds_per_day", 36_000.0)))
+
+    def check_compute(self, parallelism: int, isolation: str) -> None:
+        if isolation not in ("none", "process"):
+            raise ValueError("isolation must be none or process")
+        top = int(self._setting("infinity_compute_max_parallel", 4))
+        if not 1 <= parallelism <= top:
+            raise ValueError(f"parallelism must be 1..{top} on this deployment")
+        if parallelism > 1 and isolation != "process":
+            raise ValueError("parallel experiments run only as isolated processes; "
+                             "send isolation=process")
+        if isolation == "process":
+            ok, why = iso.available()
+            if not ok:
+                raise AdmissionRefused("isolation_unavailable", why, 503, {})
+
+    def charge(self, max_questions: int, parallelism: int, isolation: str) -> float:
+        """The CPU seconds a cycle may use at most: in this process, one
+        thread for the cycle budget; isolated, every job at its CPU limit,
+        and never more than the parallel width over the budget."""
+        if isolation != "process":
+            return float(self.cycle_seconds)
+        jobs = max_questions * 2  # at most two methods per question
+        per_job = float(self._setting("infinity_job_cpu_seconds", 60.0))
+        return float(min(jobs * per_job, parallelism * (self.cycle_seconds + 5)))
+
+    @staticmethod
+    def ledger(engine: Any) -> list[dict[str, Any]]:
+        rows = engine.list_executions(workflow_id="infinity.cycle", limit=LEDGER_ROWS)
+        out = []
+        for ex in rows:
+            inp = ex.get("inputs") or {}
+            out.append({"principal": inp.get("principal"), "status": ex["status"],
+                        "created_at": ex["created_at"], "charge_cpu_s": inp.get("charge_cpu_s"),
+                        "admission": inp.get("admission"), "id": ex["id"],
+                        "outputs": ex.get("outputs")})
+        return out
+
+    def admit_cycle(self, engine: Any, principal: str, key: str, *, max_questions: int,
+                    parallelism: int = 1, isolation: str = "none") -> dict[str, Any]:
+        """Quota admission for one cycle. Returns the inputs that record it;
+        a repeat of an admitted request (same key) is not charged again."""
+        self.check_compute(parallelism, isolation)
+        charge = self.charge(max_questions, parallelism, isolation)
+        admission = hashlib.sha256(key.encode()).hexdigest()[:32]
+        record = {"parallelism": parallelism, "isolation": isolation,
+                  "principal": principal[:200], "charge_cpu_s": charge, "admission": admission}
+        entries = self.ledger(engine)
+        if any(e["admission"] == admission for e in entries):
+            return record
+        policy = self.quota()
+        decision = admit(policy, usage_of(entries, principal[:200], time.time()), charge)
+        if not decision.admitted:
+            raise AdmissionRefused(decision.code, decision.reason, 429,
+                                   {"usage": decision.usage.as_dict(),
+                                    "quota": policy.as_dict(), "charge_cpu_s": charge})
+        return record
+
+    def compute_status(self, engine: Any | None, principal: str) -> dict[str, Any]:
+        ok, why = iso.available()
+        out: dict[str, Any] = {
+            "host": host_capacity(),
+            "isolation": {"available": ok, "detail": why,
+                          "boundary": "resource containment for THANOS research code; not a "
+                          "sandbox for untrusted code (no network namespace, cgroup or "
+                          "seccomp)"},
+            "pool": {"max_parallel": int(self._setting("infinity_compute_max_parallel", 4)),
+                     "memory_budget_mb": int(self._setting("infinity_compute_memory_budget_mb",
+                                                           4096)),
+                     "scope": "per worker process"},
+            "job_limits": self.job_request().as_dict(),
+            "cycle_seconds": self.cycle_seconds,
+            "quota": self.quota().as_dict(),
+            "registered_jobs": sorted(iso.registered()),
+        }
+        if engine is None:
+            out["usage"] = None
+            out["recent_cycles"] = []
+            out["ledger"] = "not_configured"
+            return out
+        entries = self.ledger(engine)
+        out["usage"] = usage_of(entries, principal[:200], time.time()).as_dict()
+        out["ledger"] = f"the {LEDGER_ROWS} most recent infinity.cycle executions"
+        recent = []
+        for e in entries:
+            if e["principal"] != principal[:200]:
+                continue
+            cyc = ((e.get("outputs") or {}).get("cycle") or {})
+            recent.append({"workflow_run_id": e["id"], "status": e["status"],
+                           "created_at": e["created_at"], "charge_cpu_s": e["charge_cpu_s"],
+                           "compute": cyc.get("compute")})
+            if len(recent) >= 20:
+                break
+        out["recent_cycles"] = recent
+        return out
+
     def cycle(self, datasets: list[str], *, max_questions: int, seed: int,
               kinds: list[str] | None = None,
-              cross_sources: list[str] | None = None) -> dict[str, Any]:
+              cross_sources: list[str] | None = None,
+              parallelism: int = 1, isolation: str = "none") -> dict[str, Any]:
         if not 1 <= len(datasets) <= 6:
             raise ValueError("a cycle takes 1 to 6 datasets")
         if not 1 <= max_questions <= 12:
@@ -237,7 +376,11 @@ class InfinityRuntime:
         if kinds:
             cfg.kinds = tuple(dict.fromkeys(kinds))
         cross = self.resolve(cross_sources) if cross_sources else None
-        return run_cycle(self.store, self.resolve(datasets), cfg, cross=cross)
+        self.check_compute(parallelism, isolation)
+        compute = None
+        if isolation == "process":
+            compute = CycleCompute(self.pool(), parallelism, self.job_request())
+        return run_cycle(self.store, self.resolve(datasets), cfg, cross=cross, compute=compute)
 
 
 def build_infinity(settings: Settings, amqi: AmqiRuntime | None) -> InfinityRuntime | None:
