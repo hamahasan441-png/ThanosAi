@@ -35,3 +35,12 @@ Repository-wide issues are kept in `KNOWN_ISSUES.md`. This file lists only what 
 16. **PostgreSQL.** Infinity adds no tables. Since M9 a test writes verification, stage, holdout and reproduction records to real PostgreSQL 16 (`test_verification_and_holdout_records_on_postgresql`). Discovery cycles themselves still ran on SQLite only. *(partly run)*
 17. **Sections 6, 8, 9, 10 and 11 of the directive are not built as Infinity components.** These are controlled self-improvement, the compute universe, the cross-disciplinary adapter, strategy invention and the 22 agents. See `INFINITY_MASTER_PLAN.md`. *(unfinished)*
 18. **The directive itself is incomplete.** Its text ends inside section 12. *(blocked on the user's text)*
+
+## Android (M11)
+
+- **Not run on a device or emulator.** Only JVM unit tests and Compose UI tests under Robolectric were executed.
+- **No regime timeline, anomaly event list or aligned price chart.** The backend exposes none of them, so the screens say so rather than drawing.
+- **State is not persisted across process death;** the app reloads from the backend.
+- **Not exposed on Android:** holdout registration, calibration start and meta-research allocation.
+- **Stale hypothesis links.** Hypothesis records written before CP-023 can link a regime-conditional finding to the hypothesis of the other level. The finding page warns, but the stored records are not rewritten.
+

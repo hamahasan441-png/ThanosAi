@@ -1,0 +1,66 @@
+{
+ "questions": [
+  {
+   "record_id": "kr_d8cb804378ff4ca6a4e4d339141a4",
+   "cycle_id": "ic_3e7e3ccf35a946b18fe7",
+   "epistemic": "unknown",
+   "key": "cross_asset|binance_ethusdt_h1@d7ed9c6d23c83405187d|next_range|binance_btcusdt_h1@6c553938382664886415",
+   "kind": "cross_asset",
+   "priority": {
+    "factors": {
+     "computational_cost": 0.125,
+     "data_availability": 1.0,
+     "information_gain": 0.8958105975123798,
+     "novelty": 0.0,
+     "scientific_value": 0.6,
+     "similarity_to_past": 0.99,
+     "testability": 1.0,
+     "uncertainty": 1.0
+    },
+    "score": 2.385811,
+    "weights": {
+     "computational_cost": -1.0,
+     "data_availability": 1.0,
+     "information_gain": 1.0,
+     "novelty": 1.0,
+     "scientific_value": 1.0,
+     "similarity_to_past": -1.5,
+     "testability": 1.0,
+     "uncertainty": 0.5
+    }
+   },
+   "question": "Does the state of BTCUSDT at the close of bar t carry information about next_range on ETHUSDT H1 beyond what ETHUSDT's own state carries?"
+  },
+  {
+   "record_id": "kr_4860dda6c39d45638b8e4168f7398",
+   "cycle_id": "ic_3e7e3ccf35a946b18fe7",
+   "epistemic": "unknown",
+   "key": "cross_asset|binance_ethusdt_h1@d7ed9c6d23c83405187d|next_absret|binance_btcusdt_h1@6c553938382664886415",
+   "kind": "cross_asset",
+   "priority": {
+    "factors": {
+     "computational_cost": 0.125,
+     "data_availability": 1.0,
+     "information_gain": 0.8958105975123798,
+     "novelty": 0.0,
+     "scientific_value": 0.6,
+     "similarity_to_past": 0.99,
+     "testability": 1.0,
+     "uncertainty": 1.0
+    },
+    "score": 2.385811,
+    "weights": {
+     "computational_cost": -1.0,
+     "data_availability": 1.0,
+     "information_gain": 1.0,
+     "novelty": 1.0,
+     "scientific_value": 1.0,
+     "similarity_to_past": -1.5,
+     "testability": 1.0,
+     "uncertainty": 0.5
+    }
+   },
+   "question": "Does the state of BTCUSDT at the close of bar t carry information about next_absret on ETHUSDT H1 beyond what ETHUSDT's own state carries?"
+  }
+ ]
+}

@@ -1,11 +1,11 @@
 # Next actions
 
-THANOS Infinity M1–M9 is merged (PRs #32 and #33). M10 (cross-asset, regime and anomaly question kinds, CP-022) is on `claude/infinity-m10-1796880103`, draft PR #34. See `docs/INFINITY_NEXT_ACTIONS.md`. Next for Infinity:
+THANOS Infinity M1–M10 is merged (PRs #32, #33 and #34). M11, the Android command center (CP-023), is on `claude/infinity-m11-1796882839`. See `docs/INFINITY_NEXT_ACTIONS.md` and `docs/android/INFINITY_ANDROID.md`. Next for Infinity:
 
-- Confirm CI on the M10 commit.
+- Confirm CI on the M11 commit. `android-jvm` now runs `:data:test`, and `android-assemble` runs the Robolectric UI tests.
+- Install the debug APK on an emulator, sign in, and walk every Infinity section against a running backend. Nothing has been run on a device.
 - Receive the rest of the directive after §12 "LEVEL 2 — INITIAL EXPERIMENT" before defining higher evidence levels.
-- Run a full real-data discovery cycle against PostgreSQL and record it.
-- M11 and later in `docs/INFINITY_MASTER_PLAN.md` start only when the user asks. Do not start M11 in the M10 session.
+- M12 and later in `docs/INFINITY_MASTER_PLAN.md` start only when the user asks. Do not start M12 in the M11 session.
 
 Phase 14 security and governance (0.14.0) is on this branch. Do not start Phase 15 until the user sends that prompt.
 

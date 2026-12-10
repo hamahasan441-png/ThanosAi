@@ -33,7 +33,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 
-private val primaryRoutes = listOf("home", "chat", "agents", "research", "quant", "security")
+// "chat" stays registered as a route; its slot in the bar now opens the Infinity command center.
+private val primaryRoutes = listOf("home", InfinityGraphRoute, "agents", "research", "quant", "security")
+
+private fun isSelected(current: String, route: String) =
+    current == route || (route == InfinityGraphRoute && current.startsWith("$InfinityGraphRoute/"))
 
 @Composable
 fun ResearchCenterRoute(viewModel: ResearchCenterViewModel = hiltViewModel()) {
@@ -204,7 +208,7 @@ fun ThanosApp() {
                 NavigationBar {
                     primaryRoutes.forEach { route ->
                         NavigationBarItem(
-                            selected = current == route,
+                            selected = isSelected(current, route),
                             onClick = {
                                 navController.navigate(route) {
                                     popUpTo(navController.graph.findStartDestination().id) {
@@ -228,6 +232,7 @@ fun ThanosApp() {
             ) {
                 composable("home") { DashboardRoute() }
                 composable("chat") { PendingScreen("chat") }
+                infinityGraph(navController)
                 composable("agents") { AgentCenterRoute() }
                 composable("research") { ResearchCenterRoute() }
                 composable("quant") {

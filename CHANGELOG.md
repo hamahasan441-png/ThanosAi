@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — THANOS Infinity M11
+
+- **Android: THANOS Infinity command center.**
+  - Contents: Overview, Discovery, Research (cross-asset, regime, anomaly), Evidence (verifications, holdouts, contradictions, calibration, methods), Knowledge Graph and Activity, plus finding (16 sections) and verification pages.
+  - New code: module `:feature:infinity`, with Infinity code added to `:core:network`, `:domain`, `:data` and `:core:design`.
+  - Real API only, through the existing secure client, Hilt and Navigation.
+  - Test-only dependencies: Robolectric and Compose UI test.
+- **Fixed, backend:** the verification `controls` links now point to `/api/v1/workflow-runs/{id}/{action}`.
+- **Fixed, backend:** regime-conditional hypotheses of different levels no longer share an id.
+- **Fixed, Android (pre-existing):** 67 Retrofit paths had a doubled `api/v1/` prefix.
+- **CI:** `android-jvm` runs `:data:test`; `android-assemble` runs `:feature:infinity:testDebugUnitTest`.
+
 ## Unreleased — THANOS Infinity M10
 
 Cross-asset, regime and anomaly question kinds for the Infinity discovery cycle (master plan M10). `APP_VERSION` stays 0.14.0. No migration, no new route, no new dependency. Live trading stays hard-disabled, and nothing in `research/infinity` imports `research.trading`.

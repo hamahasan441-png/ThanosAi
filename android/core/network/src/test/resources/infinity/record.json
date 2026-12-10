@@ -1,0 +1,180 @@
+{
+ "record": {
+  "record_id": "kr_477e1fb7a9854427b7e7833e4dda9",
+  "kind": "information_relation",
+  "created_at": 1796881660.3558064,
+  "source": "infinity.engine",
+  "dataset": "binance_btcusdt_h1@6c553938382664886415",
+  "instrument": "BTCUSDT",
+  "timeframe": "H1",
+  "series": "historical",
+  "data_end": 1719788400,
+  "code_version": "infinity-engine-1",
+  "config_hash": "b31909b2064f9c5d436639d4606f746d31222760b9cb70024da10a7ef40eecda",
+  "evidence_grade": "out_of_sample_validated",
+  "confidence": {
+   "cycle_q": 1.909090909090909e-06,
+   "posterior_upper_bound": 0.9999999873069688,
+   "primary_p": 1e-06
+  },
+  "limitations": [
+   "dependence, not causation and not a tradable effect",
+   "quantile binning loses information inside bins",
+   "TE conditions on one past target value only"
+  ],
+  "title": "info:mi:absret->next_absret|regime.vol=high:lag0 on BTCUSDT H1",
+  "payload": {
+   "claim": {
+    "conclusion": "supported",
+    "scope": "BTCUSDT H1",
+    "sign": null,
+    "subject": "info:mi:absret->next_absret|regime.vol=high:lag0"
+   },
+   "classifications": [
+    "newly_generated",
+    "syntactically_novel",
+    "statistically_interesting",
+    "reproduced"
+   ],
+   "cycle_id": "ic_5cdcfe20419a44a8b4bb",
+   "epistemic": "observation",
+   "method": {
+    "bin_edges_fitted_on": "training split only",
+    "bins": 6,
+    "confirmation": "one re-test on the later split, alpha unchanged",
+    "estimator": "plug-in entropy, Miller-Madow correction, nats",
+    "kind": "regime",
+    "multiple_testing": "Benjamini-Hochberg over every test in the scan",
+    "null": "circular shift of the source, minimum shift n/10",
+    "p_value": "permutation; Gaussian tail of the null when no shift reaches the observed value",
+    "permutations": 199
+   },
+   "novelty": {
+    "classifications": [
+     "syntactically_novel"
+    ],
+    "previous_records": [],
+    "scope": "relative to this knowledge store only; not a literature search",
+    "structurally_novel": true,
+    "syntactically_novel": true
+   },
+   "posterior_upper_bound": 0.9999999873069688,
+   "reasons": [],
+   "relation": {
+    "condition": {
+     "feature": "regime.vol",
+     "level": "high",
+     "spec": {
+      "family": "regime",
+      "name": "vol"
+     }
+    },
+    "heterogeneity": {
+     "difference_nats": 0.009739970429359923,
+     "null_mean_nats": 0.00015684614171597452,
+     "p": 0.025,
+     "rows_inside": 1634,
+     "rows_outside": 3617
+    },
+    "lag": 0,
+    "measure": "mi",
+    "reasons": [],
+    "source": "absret",
+    "status": "statistically_interesting",
+    "target": "next_absret",
+    "test_p": 1e-06,
+    "test_value_nats": 0.019865294029224767,
+    "train_excess_over_null_nats": 0.03610133875058208,
+    "train_p": 1e-06,
+    "train_q_bh": 1.2499999999999999e-06,
+    "train_value_nats": 0.03677935240360464
+   },
+   "replications": [
+    {
+     "dataset": "binance_ethusdt_h1@d7ed9c6d23c83405187d",
+     "instrument": "ETHUSDT",
+     "null_mean_nats": 0.0010017013417502128,
+     "p": 1e-06,
+     "reasons": [],
+     "rows_tested": 5251,
+     "same_source": true,
+     "source": "binance",
+     "status": "reproduced",
+     "timeframe": "H1",
+     "value_nats": 0.014562224342259622
+    }
+   ],
+   "status": "statistically_interesting",
+   "subject": "info:mi:absret->next_absret|regime.vol=high:lag0"
+  },
+  "record_hash": "cce8577a3dd4bcbce1049d62534594e04e1b8625030d5acfdb7607ed50a5a67d"
+ },
+ "verified": true,
+ "neighbourhood": {
+  "root": "kr_477e1fb7a9854427b7e7833e4dda9",
+  "nodes": [
+   {
+    "record_id": "kr_477e1fb7a9854427b7e7833e4dda9",
+    "distance": 0,
+    "kind": "information_relation",
+    "title": "info:mi:absret->next_absret|regime.vol=high:lag0 on BTCUSDT H1",
+    "evidence_grade": "out_of_sample_validated",
+    "epistemic": "observation"
+   },
+   {
+    "record_id": "kr_b1ba8da1b76040c294bd4f4bae969",
+    "distance": 1,
+    "kind": "validation_evidence",
+    "title": "replication of info:mi:absret->next_absret|regime.vol=high:lag0 on ETHUSDT H1",
+    "evidence_grade": "out_of_sample_validated",
+    "epistemic": "observation"
+   },
+   {
+    "record_id": "kr_c44cd6b1c7db4d8cbefcc6034c952",
+    "distance": 1,
+    "kind": "verification_stage",
+    "title": "integrity for info:mi:absret->next_absret|regime.vol=high:lag0",
+    "evidence_grade": "not_graded",
+    "epistemic": "observation"
+   },
+   {
+    "record_id": "kr_7bb9f49e2165430bbce2d97af82c7",
+    "distance": 1,
+    "kind": "verification_stage",
+    "title": "leakage for info:mi:absret->next_absret|regime.vol=high:lag0",
+    "evidence_grade": "not_graded",
+    "epistemic": "observation"
+   },
+   {
+    "record_id": "kr_a80afd5f14c14d119c2403493f17b",
+    "distance": 1,
+    "kind": "verification_stage",
+    "title": "sign for info:mi:absret->next_absret|regime.vol=high:lag0",
+    "evidence_grade": "not_graded",
+    "epistemic": "observation"
+   }
+  ],
+  "edges": [
+   {
+    "parent": "kr_477e1fb7a9854427b7e7833e4dda9",
+    "child": "kr_b1ba8da1b76040c294bd4f4bae969",
+    "relation": "replicates"
+   },
+   {
+    "parent": "kr_477e1fb7a9854427b7e7833e4dda9",
+    "child": "kr_c44cd6b1c7db4d8cbefcc6034c952",
+    "relation": "tests"
+   },
+   {
+    "parent": "kr_477e1fb7a9854427b7e7833e4dda9",
+    "child": "kr_7bb9f49e2165430bbce2d97af82c7",
+    "relation": "tests"
+   },
+   {
+    "parent": "kr_477e1fb7a9854427b7e7833e4dda9",
+    "child": "kr_a80afd5f14c14d119c2403493f17b",
+    "relation": "tests"
+   }
+  ]
+ }
+}

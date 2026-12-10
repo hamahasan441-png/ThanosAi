@@ -1,0 +1,128 @@
+# THANOS Infinity on Android (M11, CP-023)
+
+The Infinity command center is a nested navigation graph (`infinity`) inside the existing app. It uses:
+- the existing Retrofit and OkHttp stack (`secureClientBuilder`: bearer token from the Keystore, an Idempotency-Key on every mutating call, no cookies);
+- Hilt;
+- Navigation Compose;
+- Material 3.
+
+It is research only. It has no trading, order, strategy-promotion or risk-setting control.
+
+## Modules
+
+| Module | Infinity code | Tests |
+| --- | --- | --- |
+| `:core:network` | `InfinityApi.kt`: Retrofit interface, DTOs, `ApiFailure` error parsing, number formatting | `InfinityApiTest` (10), decoding 11 trimmed real responses in `src/test/resources/infinity/` |
+| `:domain` | `infinity/`: display models, vocabulary, form validation, `InfinityController` (state, loading, polling, actions), `InfinityRepository` interface | `InfinityControllerTest` (10), `InfinityFormsTest` (4) |
+| `:data` | `infinity/`: DTO to display mapping, the 16-section finding builder, `InfinityRemoteRepository` | `InfinityMappingTest` (6), on the real fixtures |
+| `:core:design` | `infinity/`: tokens (colour, type, spacing, shape, chart, motion), components, Canvas charts | through the UI tests |
+| `:feature:infinity` (new) | Shell, six section screens, finding and verification pages | `InfinityScreensTest` (15, Compose UI on Robolectric) |
+| `:app` | `InfinityViewModel` (hosts the controller), `InfinityNavigation.kt` (nested graph, lifecycle-aware polling), Hilt binding | `:app:assembleDebug` |
+
+New dependencies are **test-only**: Robolectric 4.14.1 and Compose `ui-test-junit4`, plus `ui-test-manifest` as `debugImplementation`. No runtime library was added. Charts are drawn on Compose Canvas.
+
+## Screens and routes
+
+| Screen | Route | Backend data |
+| --- | --- | --- |
+| Overview | `infinity/overview` | `GET /infinity/status`, `/infinity/verifications?limit=200`, `/infinity/holdouts`, `/infinity/contradictions`, `/infinity/cycles?limit=20`, `/workflow-system`, `/workflow-runs?workflow_id=infinity.*`, `/identity/me` |
+| Discovery: Launch, Cycles, Questions, Hypotheses | `infinity/discovery` | `GET /discovery/datasets` (accepted only), `POST /infinity/cycles`, `GET /infinity/cycles`, `/infinity/questions`, `/infinity/hypotheses?classification=` |
+| Research: Cross-asset, Regime, Anomaly | `infinity/research` | hypotheses and cycle reports (`derived_features.clock`, `refused`) |
+| Evidence: Verifications, Holdouts, Contradictions, Calibration, Methods | `infinity/evidence` | `GET /infinity/verifications?verdict=`, `/infinity/holdouts`, `/infinity/contradictions`, `/infinity/calibrations`, `/infinity/meta/performance` |
+| Knowledge Graph | `infinity/graph` | `GET /infinity/search?q=`, `/infinity/records/{id}?depth=0..4` |
+| Activity | `infinity/activity` | `GET /workflow-runs`, `/workflow-runs/{id}/steps`, `POST /workflow-runs/{id}/{pause,resume,cancel}` |
+| Finding detail | `infinity/finding/{recordId}` | `GET /infinity/records/{id}?depth=2`, `/infinity/verifications?record_id=`, `/infinity/verifications/{run_id}`, `/infinity/contradictions`; `POST /infinity/verifications`, `POST /infinity/verifications/{report_id}/reproduce` |
+| Verification run | `infinity/verification/{runId}` | `GET /infinity/verifications/{run_id}` (polled), run controls |
+
+The bottom bar's second slot, formerly the pending "chat" placeholder, now opens Infinity. The `chat` route stays registered. Phones get a scrollable tab row; widths of 600 dp and more get a navigation rail and a content column capped at 1040 dp. `MainActivity` now calls `enableEdgeToEdge()`, and `FLAG_SECURE` is unchanged.
+
+## State and reliability
+
+- One `InfinityController` per nested graph, hosted by a Hilt ViewModel scoped to the `infinity` back-stack entry. State is an immutable `StateFlow<InfinityState>`.
+- Each section loads independently, as a `Section(data, loading, problem, loadedAt)`:
+  - a failed refresh keeps the last good data and shows a banner marked stale;
+  - a response that arrives after the user moved to another record, filter or depth is discarded.
+- Errors map to a typed problem: offline, signed out (401), forbidden (403), not found, invalid, conflict, rate limited, not configured (503), server, or client.
+  - A 401 clears the stored token through the existing interceptor, and marks the identity signed out on every screen.
+- **Actions** (start cycle, start verification, reproduce, pause, resume, cancel):
+  - each is keyed in a `busy` set, so a second tap is ignored and the button is disabled;
+  - no success text appears until the backend's response arrives;
+  - a backend "same request this minute" answer says that nothing new started.
+- **Polling:**
+  - the verification page polls `GET /infinity/verifications/{run_id}`, and Activity polls the run list, both every 3 s, backing off to 30 s after errors;
+  - polling stops at a terminal state or on 401, 403, 404 or 503;
+  - it runs inside `repeatOnLifecycle(STARTED)`, so backgrounding the app or leaving the page cancels it;
+  - no percentage is estimated: the backend reports step counts and stage statuses only.
+- **Not persisted.** State is not saved across process death; the app reloads from the backend. Form fields and the selected sub-tab survive configuration changes through `rememberSaveable` and the ViewModel.
+
+## Missing backend capabilities (shown as unavailable, not drawn)
+
+- **Regime timeline.** No endpoint returns timestamped regime states, transition matrices or persistence. The Regime tab shows the condition each relation was tested under, and says the timeline is unavailable.
+- **Anomaly events.** No endpoint lists individual anomalous bars. Only relations tested on anomaly features are shown.
+- **Alignment detail.** Per-alignment overlap and missing-bar counts, and aligned price series, are not exposed. Shown instead: the cycle's clock check (aligned rows, correlation by lag, strongest lag, flagged) and the refused alignments.
+- **Not exposed on Android by choice:**
+  - holdout registration;
+  - calibration start;
+  - meta-research allocation;
+  - holdout detail by id (the list already carries the same metadata).
+- **Methods.** Method-performance rows show the reproduction-rate interval that the backend returns; nothing is inferred.
+
+## Security review
+
+- **Authentication.** Same token store (Android Keystore), same interceptor, same base-URL validation, same `FLAG_SECURE`. No new credential path. Tokens are not logged. Nothing about authentication is weakened.
+- **Authorization.**
+  - The UI reads `GET /identity/me` and disables start and control buttons when the role lacks `research:write` or `workflow:write`.
+  - The backend still decides: unknown identity leaves the buttons enabled, and a 403 is shown as a problem.
+  - There are no hidden administrative controls.
+- **Holdouts.**
+  - The DTOs have no field for bars or observations.
+  - A test injects `bars` and `close` into a holdout response and checks that they are dropped.
+  - The UI shows registration metadata, hashes, the budget and the access log.
+  - Spending a configuration (a verification with a holdout id) needs a confirmation dialog.
+  - Nothing on the page reads, registers, exports or bypasses a holdout; a UI test checks this.
+- **Contradictions** are shown open. There is no resolve control, and a UI test checks this.
+- **Run cancellation** needs confirmation. Pause and resume go through the Phase 10 run controls (route policy `workflow:write`) with the signed-in identity as the actor.
+- **Trading.** No trading endpoint is referenced by any Infinity file, and no order, promotion or risk control exists.
+
+## Accessibility and design
+
+- **Tokens** live in `core/design/.../infinity/InfinityDesign.kt`. The palette is void and graphite backgrounds, with:
+  - cyan and blue for information;
+  - violet for advanced modules;
+  - emerald only for evidence that passed verification (`Tone.Verified`);
+  - amber for uncertainty;
+  - red for failure.
+- **Health is separate from validity.** Backend and workflow health chips use the health tone; a verdict never appears as a health state.
+- **Charts.**
+  - Every chart (interval, bars, share, budget, counts) has a content description listing its values.
+  - The bar chart downsamples to 48 bars, and the description says so.
+  - The graph canvas has a summary description, and the same nodes appear in a list below it.
+- **Screen readers.**
+  - Headings carry heading semantics.
+  - Status chips are read as their text.
+  - Form errors and the action message line are live regions.
+- **Touch targets.** A UI test checks that every clickable element on Activity is at least 48 dp tall.
+- **Type and motion.** Type uses Material scale, so system font scaling applies. Running-state pulses stop when the system animator scale is 0 (reduced motion).
+
+## Performance
+
+- Every list is a `LazyColumn` with stable keys.
+- Charts are Canvas-drawn, with no bitmaps and at most 48 bars.
+- The graph is capped by the backend at 200 nodes, and labels are dropped above 40 nodes.
+- Overview fetches its seven sources in parallel, and an optional source that fails is reported in the notes.
+- Not measured: no frame-timing or memory profiling was run, and nothing ran on a device or emulator.
+
+## Tests (executed for CP-023)
+
+`gradle :domain:test :core:network:test :data:test :feature:infinity:testDebugUnitTest :app:assembleDebug` gave BUILD SUCCESSFUL:
+
+| Module | Tests | Failures |
+| --- | --- | --- |
+| `:domain` | 16 | 0 |
+| `:core:network` | 61 | 0 |
+| `:data` | 6 | 0 |
+| `:feature:infinity` | 15 | 0 |
+
+Not run:
+- instrumented tests on a device or emulator, because none is available here;
+- Android lint, which is not part of CI and was not run.

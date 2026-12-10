@@ -1158,6 +1158,10 @@ def _write_candidate(
                 "source": rel["source"],
                 "target": rel["target"],
                 **c["method_detail"],
+                # The regime level is part of what is claimed: without it the
+                # "high" and "low" relations share one hypothesis id, and the
+                # store links both findings to whichever was written first.
+                **({"condition": cond} if cond else {}),
             },
             assumptions=[
                 "stationarity within each split",

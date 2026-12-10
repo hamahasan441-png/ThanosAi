@@ -1,0 +1,497 @@
+{
+ "progress": {
+  "run_id": "vr_75d5e2db517d4599aa26",
+  "stages": [
+   {
+    "stage": "integrity",
+    "done": true,
+    "passed": true,
+    "record_id": "kr_04a74019e6414efd8e3e211e00b7a"
+   },
+   {
+    "stage": "leakage",
+    "done": true,
+    "passed": true,
+    "record_id": "kr_8deed4d47e014006814a805ce5833"
+   },
+   {
+    "stage": "sign",
+    "done": true,
+    "passed": null,
+    "record_id": "kr_de489b2aa5b74a7a94a8e6b77c038"
+   },
+   {
+    "stage": "sensitivity",
+    "done": true,
+    "passed": true,
+    "record_id": "kr_d73aaaaa357c4d6b87163af375dfc"
+   },
+   {
+    "stage": "purged_cv",
+    "done": true,
+    "passed": true,
+    "record_id": "kr_d27db3bf05cd4f77bfbf0d901f782"
+   },
+   {
+    "stage": "reliability",
+    "done": true,
+    "passed": false,
+    "record_id": "kr_314cb2f388cb4fca952041dba4343"
+   },
+   {
+    "stage": "adversarial",
+    "done": true,
+    "passed": true,
+    "record_id": "kr_34ee925ae43b4ce78f204239847b4"
+   },
+   {
+    "stage": "holdout",
+    "done": true,
+    "passed": true,
+    "record_id": "kr_e654526adc7d48188e0af23092947"
+   }
+  ],
+  "done": true,
+  "report_id": "kr_20cf894ac93246a5be534ebea605d",
+  "verdict": "supported_not_robust"
+ },
+ "report": {
+  "record_id": "kr_20cf894ac93246a5be534ebea605d",
+  "kind": "verification_report",
+  "created_at": 1796881791.901954,
+  "source": "infinity.verify",
+  "dataset": "binance_btcusdt_h1@6c553938382664886415",
+  "instrument": "BTCUSDT",
+  "timeframe": "H1",
+  "series": "historical",
+  "data_end": 1719788400,
+  "code_version": "infinity-verify-1",
+  "config_hash": "54a36540e7cd27ae8966e94ecca6e597ddefcc57b2fb6e8406fbfc9917679e84",
+  "evidence_grade": "out_of_sample_validated",
+  "confidence": {
+   "result_hash": "d50b37ec460d8547ed6a4f36a25b37211ff259abeef328f6d99306d67ef31951",
+   "verdict": "supported_not_robust"
+  },
+  "limitations": [
+   "observational dependence, not causation: the finding carries information about the target; it does not cause it",
+   "no transaction-cost model: nothing here is economically relevant or tradable",
+   "verification uses the research region only; bars inside an active holdout are read solely by the holdout stage through the registry",
+   "synthetic series are calibration material and are graded experimental at most"
+  ],
+  "title": "verification of info:mi:absret->next_absret|regime.vol=high:lag0: supported_not_robust",
+  "payload": {
+   "actor": "m10-real-run",
+   "classifications": [],
+   "epistemic": "observation",
+   "evidence": {
+    "adversarial": {
+     "checks": [
+      {
+       "level": 0.016666666666666666,
+       "name": "placebo_circular_shift",
+       "p": 0.03,
+       "passed": true,
+       "status": "supported"
+      },
+      {
+       "level": 0.016666666666666666,
+       "name": "shuffled_target",
+       "p": 0.1,
+       "passed": true,
+       "status": "not_supported"
+      },
+      {
+       "aligned": 0.01869736174488972,
+       "level": 0.016666666666666666,
+       "name": "time_shift_50",
+       "p": 1.0,
+       "passed": true,
+       "rule": "the misaligned relation must fail or keep less than half of the aligned effect (persistent processes keep some dependence at long lags)",
+       "shifted": -0.00126205624405592,
+       "status": "not_supported"
+      }
+     ],
+     "passed": true,
+     "regime_specific": {
+      "difference_nats": 0.009739970429359923,
+      "null_mean_nats": 0.00048169615816703507,
+      "p": 0.01,
+      "passed": true,
+      "rows_inside": 1634,
+      "rows_outside": 3617
+     }
+    },
+    "code": {
+     "commit": "35a0f6c350778d1730b4bcbd1cf38706aad55f93",
+     "verification": "infinity-verify-1"
+    },
+    "configuration": {
+     "alpha": 0.05,
+     "cv_folds": 5,
+     "cv_permutations": 49,
+     "dataset": "binance_btcusdt_h1@6c553938382664886415",
+     "holdout_id": "kr_49c3a8e1ff6c46c088f8baa131821",
+     "max_rows": null,
+     "permutations": 99,
+     "seed": 0,
+     "window": 20
+    },
+    "configuration_hash": "525c69c03a7a4a2c463caeae0edad91b2183e13ce4abdb13d0bd8b0752f8730d",
+    "dataset_lineage": {
+     "candidate_hash_verified": true,
+     "candidate_record": "kr_477e1fb7a9854427b7e7833e4dda9",
+     "candidate_record_hash": "cce8577a3dd4bcbce1049d62534594e04e1b8625030d5acfdb7607ed50a5a67d",
+     "condition": {
+      "feature": "regime.vol",
+      "level": "high",
+      "spec": {
+       "family": "regime",
+       "name": "vol"
+      }
+     },
+     "content_hash_full_version": "6c553938382664886415171a49d37ff45e8f22115f0befb27d6edef5aa7d7bba",
+     "content_hash_research_region": "bbdb18eada6097d552b49c306b899a879c9f7894cfec30edb483ea669aae9efb",
+     "cross_asset_partner": null,
+     "dataset": "binance_btcusdt_h1@6c553938382664886415",
+     "derived_feature": null,
+     "first_bar": 1672531200,
+     "last_bar": 1719788400,
+     "rows_research_region": 13127,
+     "series": "historical",
+     "source": "binance"
+    },
+    "feature_availability": {
+     "absret": {
+      "available_at": "close of t",
+      "lookback_bars": 1
+     }
+    },
+    "feature_definitions": {
+     "absret": "state feature known at the close of bar t",
+     "next_absret": "absolute log return of bar t+1, only on bars where regime.vol is high"
+    },
+    "finding": {
+     "bins": 6,
+     "condition": {
+      "feature": "regime.vol",
+      "level": "high",
+      "spec": {
+       "family": "regime",
+       "name": "vol"
+      }
+     },
+     "dataset": "binance_btcusdt_h1@6c553938382664886415",
+     "feature_spec": null,
+     "kind": "relation",
+     "lag": 0,
+     "measure": "mi",
+     "method": "information_scan",
+     "record_id": "kr_477e1fb7a9854427b7e7833e4dda9",
+     "source": "absret",
+     "spec": null,
+     "subject": "info:mi:absret->next_absret|regime.vol=high:lag0",
+     "target": "next_absret"
+    },
+    "holdout": {
+     "holdout": "kr_49c3a8e1ff6c46c088f8baa131821",
+     "partner_holdout": null,
+     "passed": true,
+     "result": {
+      "excess_nats": 0.022868405062474926,
+      "fit_rows": 13125,
+      "holdout_rows": 4416,
+      "null_mean_nats": 0.0009176135979421493,
+      "null_sd_nats": 0.0013899607217863871,
+      "p": 1e-06,
+      "reasons": [],
+      "rows": 1579,
+      "status": "supported",
+      "value_nats": 0.023786018660417074
+     },
+     "status": "repeat_served_from_record"
+    },
+    "hypothesis": {
+     "alternative_hypothesis": "absret carries information about next_absret on bars where regime.vol is low (mi, lag 0).",
+     "assumptions": [
+      "stationarity within each split",
+      "quantile bins fitted on the training split"
+     ],
+     "classifications": [
+      "newly_generated",
+      "syntactically_novel",
+      "inconclusive"
+     ],
+     "data_requirements": {
+      "dataset": "binance_btcusdt_h1@6c553938382664886415",
+      "rows": 13127
+     },
+     "evidence_level": {
+      "level": 2,
+      "name": "initial_experiment"
+     },
+     "expected_effect": "information above the shift null on train, confirmed on the later split",
+     "experiment_design": {
+      "test": "last 40%, read once for survivors",
+      "train": "first 60%"
+     },
+     "features": {
+      "absret": "state feature known at bar t (dimensionless)"
+     },
+     "id": "hy_3703077efce76648eed0",
+     "level": 2,
+     "multiple_testing": {
+      "cycle_bh_q": 1.909090909090909e-06,
+      "cycle_family_size": 252,
+      "distinct_trials_on_dataset_before_cycle": 0,
+      "scan_bh_q": 1.2499999999999999e-06
+     },
+     "novelty": {
+      "classifications": [
+       "syntactically_novel"
+      ],
+      "previous_records": [],
+      "scope": "relative to this knowledge store only; not a literature search",
+      "structurally_novel": true,
+      "syntactically_novel": true
+     },
+     "null_hypothesis": "absret carries no information about next_absret on bars where regime.vol is low (mi, lag 0) beyond circular shifts.",
+     "question": "Does the market regime, or a relation that holds only inside one regime, carry information about next_absret on BTCUSDT H1?",
+     "rejection_conditions": [
+      "BH q > alpha",
+      "test-split p > alpha",
+      "a negative control passes"
+     ],
+     "reproducibility": {
+      "code_version": "infinity-engine-1",
+      "dataset": "binance_btcusdt_h1@6c553938382664886415",
+      "permutations": 199,
+      "seed": 0
+     },
+     "specification": {
+      "bin_edges_fitted_on": "training split only",
+      "bins": 6,
+      "confirmation": "one re-test on the later split, alpha unchanged",
+      "estimator": "plug-in entropy, Miller-Madow correction, nats",
+      "kind": "regime",
+      "lag": 0,
+      "measure": "mi",
+      "multiple_testing": "Benjamini-Hochberg over every test in the scan",
+      "null": "circular shift of the source, minimum shift n/10",
+      "p_value": "permutation; Gaussian tail of the null when no shift reaches the observed value",
+      "permutations": 199,
+      "source": "absret",
+      "target": "next_absret"
+     },
+     "statistical_methods": [
+      "plug-in entropy with Miller-Madow correction",
+      "circular-shift null",
+      "BH"
+     ],
+     "targets": {
+      "next_absret": "absolute log return of bar t+1"
+     },
+     "timeframe": "H1",
+     "validation": {
+      "cycle_bh_q": 1.909090909090909e-06,
+      "not_assessed": [
+       "robust_under_stress",
+       "economically_relevant"
+      ],
+      "posterior_upper_bound": 0.9996621241369784,
+      "primary_p": 1e-06,
+      "prior": 0.1,
+      "reasons": [
+       "not specific to the regime: the relation is not stronger inside regime.vol=low than outside it (p=0.975)"
+      ],
+      "replications": [],
+      "status": "inconclusive"
+     }
+    },
+    "intervals": {
+     "cv": "purged K-fold and walk-forward; see the purged_cv stage",
+     "fit": [
+      1672531200,
+      1700884800
+     ],
+     "holdout": "kr_49c3a8e1ff6c46c088f8baa131821",
+     "test": [
+      1700888400,
+      1719788400
+     ]
+    },
+    "replication": [
+     {
+      "dataset": "binance_ethusdt_h1@d7ed9c6d23c83405187d",
+      "instrument": "ETHUSDT",
+      "null_mean_nats": 0.0010017013417502128,
+      "p": 1e-06,
+      "reasons": [],
+      "rows_tested": 5251,
+      "same_source": true,
+      "source": "binance",
+      "status": "reproduced",
+      "timeframe": "H1",
+      "value_nats": 0.014562224342259622
+     }
+    ],
+    "sensitivity": {
+     "classification": "stable",
+     "computed_share": 1.0,
+     "failing_dimensions": [
+      "lag",
+      "sampling",
+      "transform"
+     ],
+     "supported_share": 0.8333
+    },
+    "sign": {
+     "consistency": {
+      "agreement_share": null,
+      "by_scope": [
+       {
+        "direction": "not_applicable",
+        "scope": "BTCUSDT H1"
+       },
+       {
+        "direction": "not_applicable",
+        "scope": "ETHUSDT H1"
+       }
+      ],
+      "determined": 0,
+      "status": "insufficient",
+      "tested": 2
+     },
+     "magnitude_only": true,
+     "passed": null,
+     "replications": [
+      {
+       "dataset": "binance_ethusdt_h1@d7ed9c6d23c83405187d",
+       "verdict": "no_home_direction"
+      }
+     ]
+    },
+    "stage_records": {
+     "adversarial": "kr_34ee925ae43b4ce78f204239847b4",
+     "holdout": "kr_e654526adc7d48188e0af23092947",
+     "integrity": "kr_04a74019e6414efd8e3e211e00b7a",
+     "leakage": "kr_8deed4d47e014006814a805ce5833",
+     "purged_cv": "kr_d27db3bf05cd4f77bfbf0d901f782",
+     "reliability": "kr_314cb2f388cb4fca952041dba4343",
+     "sensitivity": "kr_d73aaaaa357c4d6b87163af375dfc",
+     "sign": "kr_de489b2aa5b74a7a94a8e6b77c038"
+    },
+    "statistics": {
+     "purged_cv_passed": true,
+     "reliability": {
+      "effect": {
+       "estimate": 0.019865294029224767,
+       "hi": 0.04103667357788436,
+       "lo": 0.014026710344420323,
+       "mean_block": 17.0,
+       "measure": "mutual information (nats)",
+       "method": "stationary bootstrap (Politis-Romano), percentile interval",
+       "n_boot": 300,
+       "null_level": 0.0011679322843350477,
+       "se": 0.007173517551281537
+      },
+      "effect_ci_above_null": true,
+      "fdr": {
+       "discoveries": 17,
+       "expected_false_discoveries_at_most": 0.85,
+       "method": "Benjamini-Hochberg over the verification family",
+       "q_values": [
+        1e-06,
+        0.0,
+        1e-06
+       ],
+       "tests": 20
+      },
+      "fold_stability": {
+       "blocks": 5,
+       "cv": 0.39405154185224067,
+       "same_sign_share": 1.0,
+       "stable": true,
+       "values": [
+        0.032375,
+        0.036814,
+        0.035797,
+        0.00638,
+        0.032224
+       ]
+      },
+      "passed": false,
+      "power": {
+       "mde": 0.004352312867163584,
+       "method": "normal approximation of the permutation null's upper tail",
+       "null_sd": 0.0017503948808256608,
+       "observed_excess": 0.01869736174488972,
+       "power_at_observed": 1.0,
+       "target_power": 0.8
+      },
+      "replication_uncertainty": [
+       {
+        "ci": [
+         -0.02267584379218538,
+         0.01206970441825509
+        ],
+        "consistent": true,
+        "dataset": "binance_ethusdt_h1@d7ed9c6d23c83405187d",
+        "difference": -0.005303069686965145,
+        "estimate": 0.014562224342259622,
+        "se": 0.008863660257765426
+       }
+      ],
+      "sample": {
+       "adequate": false,
+       "effective_rows": 923.0,
+       "required_rows": 1223,
+       "rows": 5251
+      }
+     }
+    }
+   },
+   "never_assigned": [
+    "economically_relevant"
+   ],
+   "reasons": [
+    "reliability not passed"
+   ],
+   "record_id": "kr_477e1fb7a9854427b7e7833e4dda9",
+   "result_hash": "d50b37ec460d8547ed6a4f36a25b37211ff259abeef328f6d99306d67ef31951",
+   "run_id": "vr_75d5e2db517d4599aa26",
+   "stages": {
+    "adversarial": {
+     "passed": true
+    },
+    "holdout": {
+     "passed": true
+    },
+    "integrity": {
+     "passed": true
+    },
+    "leakage": {
+     "passed": true
+    },
+    "purged_cv": {
+     "passed": true
+    },
+    "reliability": {
+     "passed": false
+    },
+    "sensitivity": {
+     "passed": true
+    },
+    "sign": {
+     "passed": null
+    }
+   },
+   "subject": "info:mi:absret->next_absret|regime.vol=high:lag0",
+   "trading": "research only; Phase 13 eligibility applies independently",
+   "verdict": "supported_not_robust"
+  },
+  "record_hash": "22e589eb1f328f051c19ac84eb3d3b886f54dc47ac5611233dc8cba50bc98513"
+ },
+ "verified": true,
+ "execution": null,
+ "controls": null
+}

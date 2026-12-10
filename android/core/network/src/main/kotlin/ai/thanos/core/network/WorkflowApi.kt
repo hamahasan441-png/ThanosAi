@@ -78,6 +78,8 @@ data class WorkflowRunDto(
     val error: WorkflowErrorDto? = null,
     val trigger: String = "",
     @SerialName("created_at") val createdAt: Double = 0.0,
+    @SerialName("started_at") val startedAt: Double? = null,
+    @SerialName("updated_at") val updatedAt: Double? = null,
     @SerialName("finished_at") val finishedAt: Double? = null,
     @SerialName("step_counts") val stepCounts: Map<String, Int> = emptyMap(),
     val outputs: JsonElement = JsonNull,
@@ -158,39 +160,45 @@ data class DecisionDto(
 )
 
 interface WorkflowApi {
-    @GET("api/v1/workflow-system")
+    @GET("workflow-system")
     suspend fun system(): WorkflowSystemDto
 
-    @GET("api/v1/workflows")
+    @GET("workflows")
     suspend fun workflows(): WorkflowListDto
 
-    @POST("api/v1/workflows/{id}/execute")
+    @POST("workflows/{id}/execute")
     suspend fun execute(@Path("id") workflowId: String, @Body body: ExecuteRequestDto): ExecuteResultDto
 
-    @GET("api/v1/workflow-runs")
-    suspend fun runs(@Query("limit") limit: Int = 30): WorkflowRunListDto
+    @GET("workflow-runs")
+    suspend fun runs(
+        @Query("limit") limit: Int = 30,
+        @Query("workflow_id") workflowId: String? = null,
+    ): WorkflowRunListDto
 
-    @GET("api/v1/workflow-runs/{id}/steps")
+    @GET("workflow-runs/{id}")
+    suspend fun run(@Path("id") runId: String): WorkflowRunDto
+
+    @GET("workflow-runs/{id}/steps")
     suspend fun steps(@Path("id") runId: String): WorkflowStepListDto
 
-    @POST("api/v1/workflow-runs/{id}/{action}")
+    @POST("workflow-runs/{id}/{action}")
     suspend fun control(
         @Path("id") runId: String,
         @Path("action") action: String,
         @Body body: RunControlDto,
     ): WorkflowRunDto
 
-    @GET("api/v1/workflow-approvals")
+    @GET("workflow-approvals")
     suspend fun approvals(@Query("status") status: String = "pending"): WorkflowApprovalListDto
 
-    @POST("api/v1/workflow-approvals/{id}/{decision}")
+    @POST("workflow-approvals/{id}/{decision}")
     suspend fun decide(
         @Path("id") approvalId: String,
         @Path("decision") decision: String,
         @Body body: DecisionDto,
     ): WorkflowApprovalDto
 
-    @GET("api/v1/workflow-schedules")
+    @GET("workflow-schedules")
     suspend fun schedules(): WorkflowScheduleListDto
 }
 

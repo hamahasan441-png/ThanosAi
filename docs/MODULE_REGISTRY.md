@@ -10,7 +10,7 @@ Phase means the development phase that is expected to implement the module body.
 
 ## MODULE 01 — Android Application
 
-Phase 02 added `:feature:command`, bottom navigation, and pending screens. Still not a finished client. No prices and no streams. Agent and Memory screens are wired. Assemble of those screens failed on `5bf797c` and is not green yet.
+CP-023 (Infinity M11) added `:feature:infinity`, the THANOS Infinity command center over the real API (`docs/android/INFINITY_ANDROID.md`). It passed JVM and Robolectric UI tests and a local `:app:assembleDebug`, and has not been run on a device. Phase 02 added `:feature:command`, bottom navigation, and pending screens. Still not a finished client. No prices and no streams. Agent and Memory screens are wired. Assemble of those screens failed on `5bf797c` and is not green yet.
 
 
 Status: SCAFFOLDED

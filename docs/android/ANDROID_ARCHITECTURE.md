@@ -11,6 +11,7 @@ Phase 02 keeps the Phase 01 modules and adds a command feature module.
 - `:core:design` — Material 3 theme with graphite/brass tokens and a light variant.
 - `:feature:dashboard` — home content.
 - `:feature:command` — pending screens for chat, agents, research, quant, and the other destinations.
+- `:feature:infinity` — the THANOS Infinity command center (M11). It depends on `:domain` and `:core:design` only; `:app` hosts its controller in `InfinityViewModel` and registers the nested `infinity` graph. See `INFINITY_ANDROID.md`.
 
 ## Data flow
 

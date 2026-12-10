@@ -2,6 +2,15 @@
 
 The repository-wide changelog is `CHANGELOG.md`. This file lists Infinity changes only.
 
+## Infinity M11 — 2026-12-10 (CP-023)
+
+- **Android Infinity command center:**
+  - Overview, Discovery, Research, Evidence, Knowledge Graph and Activity, plus finding and verification pages;
+  - real API only, with typed DTOs, a controller with polling and duplicate guards, Canvas charts and 15 Compose UI tests.
+- **Fixed:** verification `controls` links now point to `/api/v1/workflow-runs/{id}/{action}`.
+- **Fixed:** regime-conditional hypotheses of different levels no longer share an id.
+- **Fixed (Android, pre-existing):** a doubled `api/v1/` prefix in 67 Retrofit paths.
+
 ## Infinity M10 — 2026-12-10 (CP-022)
 
 Cross-asset predictors and the regime and anomaly engines as Infinity question kinds. No migration, no new route, no new dependency.

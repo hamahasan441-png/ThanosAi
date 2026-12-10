@@ -1,0 +1,126 @@
+{
+ "methods": {
+  "information_scan": {
+   "runs": 32,
+   "candidates": 696,
+   "survivors": 205,
+   "reproduced": 202,
+   "seconds": 79.473,
+   "reproduction_rate_posterior_mean": 0.2908,
+   "reproduction_rate_90": [
+    0.2631,
+    0.3194
+   ],
+   "seconds_per_reproduced": 0.393
+  },
+  "sparse_regression": {
+   "runs": 8,
+   "candidates": 8,
+   "survivors": 4,
+   "reproduced": 4,
+   "seconds": 178.363,
+   "reproduction_rate_posterior_mean": 0.5,
+   "reproduction_rate_90": [
+    0.2519,
+    0.7481
+   ],
+   "seconds_per_reproduced": 44.591
+  },
+  "genetic_programming": {
+   "runs": 6,
+   "candidates": 6,
+   "survivors": 4,
+   "reproduced": 4,
+   "seconds": 18.589,
+   "reproduction_rate_posterior_mean": 0.625,
+   "reproduction_rate_90": [
+    0.3382,
+    0.8705
+   ],
+   "seconds_per_reproduced": 4.647
+  }
+ },
+ "runs_considered": 46,
+ "definition": "reproduction rate = reproduced / candidates; Beta(1,1) prior",
+ "verification": {
+  "methods": {
+   "information_scan": {
+    "verified": 15,
+    "by_verdict": {
+     "inconclusive": 2,
+     "rejected": 2,
+     "robust_under_stress": 4,
+     "supported_not_robust": 7
+    },
+    "robust": 4,
+    "robust_rate_posterior_mean": 0.2941,
+    "robust_rate_90": [
+     0.132,
+     0.4841
+    ]
+   },
+   "sparse_regression": {
+    "verified": 3,
+    "by_verdict": {
+     "robust_under_stress": 2,
+     "supported_not_robust": 1
+    },
+    "robust": 2,
+    "robust_rate_posterior_mean": 0.6,
+    "robust_rate_90": [
+     0.2471,
+     0.9023
+    ]
+   },
+   "genetic_programming": {
+    "verified": 2,
+    "by_verdict": {
+     "robust_under_stress": 2
+    },
+    "robust": 2,
+    "robust_rate_posterior_mean": 0.75,
+    "robust_rate_90": [
+     0.3693,
+     0.9833
+    ]
+   }
+  },
+  "verifications_considered": 20
+ },
+ "active_parameters": {
+  "information_scan": {
+   "version": 1,
+   "parameters": {
+    "bins": 6,
+    "lags": [
+     1,
+     2
+    ],
+    "alpha": 0.05,
+    "permutations": 199
+   },
+   "record_id": null
+  },
+  "sparse_regression": {
+   "version": 1,
+   "parameters": {
+    "thresholds": 12,
+    "alpha": 0.05,
+    "null_runs": 19
+   },
+   "record_id": null
+  },
+  "genetic_programming": {
+   "version": 1,
+   "parameters": {
+    "population": 120,
+    "generations": 20,
+    "max_depth": 4,
+    "parsimony": 0.002,
+    "alpha": 0.05,
+    "null_runs": 19
+   },
+   "record_id": null
+  }
+ }
+}

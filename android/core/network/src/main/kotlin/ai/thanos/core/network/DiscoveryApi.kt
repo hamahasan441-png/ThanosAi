@@ -158,25 +158,25 @@ data class PromoteResponseDto(
 )
 
 interface DiscoveryApi {
-    @GET("api/v1/discovery/status")
+    @GET("discovery/status")
     suspend fun status(): DiscoveryStatusDto
 
-    @GET("api/v1/discovery/datasets")
+    @GET("discovery/datasets")
     suspend fun datasets(): DatasetListDto
 
-    @POST("api/v1/discovery/datasets/synthetic")
+    @POST("discovery/datasets/synthetic")
     suspend fun synthetic(@Body body: SyntheticDatasetRequestDto): DatasetCreatedDto
 
-    @POST("api/v1/discovery/backtests")
+    @POST("discovery/backtests")
     suspend fun backtest(@Body body: BacktestRequestDto): BacktestResponseDto
 
-    @POST("api/v1/discovery/cycles")
+    @POST("discovery/cycles")
     suspend fun startCycle(@Body body: CycleRequestDto): CycleStartedDto
 
-    @GET("api/v1/discovery/cycles/{cycleId}")
+    @GET("discovery/cycles/{cycleId}")
     suspend fun cycle(@Path("cycleId") cycleId: String): CycleDto
 
-    @POST("api/v1/discovery/strategies/{versionId}/promote")
+    @POST("discovery/strategies/{versionId}/promote")
     suspend fun promote(
         @Path("versionId") versionId: String,
         @Body body: PromoteRequestDto,

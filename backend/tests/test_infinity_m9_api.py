@@ -89,7 +89,9 @@ def test_verification_runs_in_the_worker_with_pause_resume_and_a_second_worker(t
     assert res.status_code == 202, res.text
     out = res.json()
     run_id, ex_id = out["run_id"], out["workflow_run_id"]
-    assert out["controls"]["pause"].endswith(f"{ex_id}/pause")
+    # The controls are the Phase 10 run routes, which the Android client calls.
+    assert out["controls"] == {a: f"/api/v1/workflow-runs/{ex_id}/{a}"
+                               for a in ("pause", "resume", "cancel")}
     dup = client.post(f"{V}/verifications", json=body).json()
     assert dup["run_id"] == run_id and dup["workflow_run_id"] == ex_id  # double submit
     engine = app.state.workflows.engine
@@ -101,14 +103,16 @@ def test_verification_runs_in_the_worker_with_pause_resume_and_a_second_worker(t
     w1 = _worker(app, "m9-w1")
     _drive(app, w1, ex_id, ("completed", "failed"), check=lambda: stages_done() >= 1)
     assert stages_done() >= 1
-    engine.pause(ex_id, "test")
+    paused = client.post(out["controls"]["pause"], json={"actor": "test"})
+    assert paused.status_code == 200, paused.text
     assert engine.execution(ex_id)["status"] == "paused"
     before = stages_done()
     for _ in range(30):
         w1.tick(block_ms=0)
         w1.drain(10)
     assert stages_done() == before  # nothing runs while paused
-    engine.resume(ex_id, "test")
+    resumed = client.post(out["controls"]["resume"], json={"actor": "test"})
+    assert resumed.status_code == 200, resumed.text
     del w1  # the first worker is gone; a second one continues from the stage records
     w2 = _worker(app, "m9-w2")
     status = _drive(app, w2, ex_id, ("completed", "failed", "timed_out"))

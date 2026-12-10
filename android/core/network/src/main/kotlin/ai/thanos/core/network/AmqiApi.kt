@@ -178,31 +178,31 @@ data class AmqiCalibrationDto(
 data class AmqiCalibrationListDto(val calibrations: List<AmqiCalibrationDto> = emptyList())
 
 interface AmqiApi {
-    @GET("api/v1/amqi/status")
+    @GET("amqi/status")
     suspend fun status(): AmqiStatusDto
 
-    @GET("api/v1/amqi/opportunities")
+    @GET("amqi/opportunities")
     suspend fun opportunities(@Query("limit") limit: Int = 20): AmqiOpportunityListDto
 
-    @GET("api/v1/amqi/programs")
+    @GET("amqi/programs")
     suspend fun programs(@Query("limit") limit: Int = 20): AmqiProgramListDto
 
-    @POST("api/v1/amqi/programs")
+    @POST("amqi/programs")
     suspend fun createProgram(@Body body: AmqiProgramRequestDto): AmqiProgramCreatedDto
 
-    @POST("api/v1/amqi/programs/{id}/{action}")
+    @POST("amqi/programs/{id}/{action}")
     suspend fun programControl(@Path("id") programId: String, @Path("action") action: String): AmqiProgramDto
 
-    @GET("api/v1/amqi/knowledge")
+    @GET("amqi/knowledge")
     suspend fun knowledge(
         @Query("kind") kind: String? = null,
         @Query("limit") limit: Int = 30,
     ): AmqiKnowledgeDto
 
-    @GET("api/v1/amqi/knowledge/{id}")
+    @GET("amqi/knowledge/{id}")
     suspend fun record(@Path("id") recordId: String): AmqiRecordDto
 
-    @GET("api/v1/amqi/calibration")
+    @GET("amqi/calibration")
     suspend fun calibration(@Query("limit") limit: Int = 5): AmqiCalibrationListDto
 }
 

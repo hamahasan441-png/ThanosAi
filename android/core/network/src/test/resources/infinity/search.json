@@ -1,0 +1,28 @@
+{
+ "results": [
+  {
+   "record_id": "kr_134d261cf3a64757abea0dfa4aed6",
+   "kind": "method_run",
+   "title": "information_scan on regime|binance_btcusdt_h1@6c553938382664886415|next_range",
+   "evidence_grade": "not_graded",
+   "epistemic": "observation",
+   "similarity": 0.1667
+  },
+  {
+   "record_id": "kr_41d8e1e97edf4ac783a898384e7c6",
+   "kind": "method_run",
+   "title": "information_scan on regime|binance_ethusdt_h1@d7ed9c6d23c83405187d|next_up",
+   "evidence_grade": "not_graded",
+   "epistemic": "observation",
+   "similarity": 0.1667
+  },
+  {
+   "record_id": "kr_5ccd2fa000224d2ea40cf4e541452",
+   "kind": "method_run",
+   "title": "information_scan on regime|binance_ethusdt_h1@d7ed9c6d23c83405187d|next_range",
+   "evidence_grade": "not_graded",
+   "epistemic": "observation",
+   "similarity": 0.1667
+  }
+ ]
+}

@@ -1,5 +1,21 @@
 # THANOS Infinity: execution status
 
+## Checkpoint CP-023 (M11: Android command center)
+
+- **Branch.** `claude/infinity-m11-1796882839`, cut from `origin/main` at `2c7c548` (M10, merged as PR #34).
+- **Scope.** The Android Infinity command center over the real API; see `docs/android/INFINITY_ANDROID.md`. Milestones M1–M11 are done. M12–M16 are not started.
+- **Backend defects fixed.**
+  - `_controls` now returns `/api/v1/workflow-runs/{id}/{action}`. M9 returned `/api/v1/workflows/executions/...`, which no router serves.
+  - Regime-conditional hypotheses now include `condition` in their specification, so the levels of one relation get distinct ids. Stored records written before the fix keep their shared id; the Android finding page warns when a linked hypothesis names a different level.
+- **Android defect fixed.** 67 Retrofit paths in six existing APIs carried a second `api/v1/` prefix on top of the base URL, so they resolved to `/api/v1/api/v1/...`. A reflection test now checks every interface.
+- **Tests executed.** See `CHECKPOINTS.md` CP-023.
+- **NOT RUN.**
+  - Instrumented tests on a device or emulator: none is available.
+  - Android lint.
+  - Docker Compose: no Docker daemon.
+  - Nothing was exercised against a live backend from the app. The DTO fixtures are real responses captured from the M10 store with the FastAPI test client.
+
+
 ## Checkpoint CP-022 (M10: cross-asset, regime and anomaly question kinds)
 
 - **Branch.** `claude/infinity-m10-1796880103`, cut from `origin/main` at `3466995` (M9, merged as PR #33). Draft PR #34.

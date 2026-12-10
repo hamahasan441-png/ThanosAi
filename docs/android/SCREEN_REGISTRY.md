@@ -3,7 +3,8 @@
 | Screen | Route | Status | Data source | Required API | Tests |
 | --- | --- | --- | --- | --- | --- |
 | Home | home | Scaffolded | Unprobed repository | GET /api/v1/health later | Existing domain test |
-| Chat | chat | Pending | None | Stream endpoint not defined | None |
+| Chat | chat | Pending (route kept; its bottom-bar slot now opens Infinity) | None | Stream endpoint not defined | None |
+| Infinity (6 sections + finding + verification) | infinity/* | Compiled in a local debug APK (CP-023). Not run on a device | Real Infinity, workflow, discovery and identity APIs | See `INFINITY_ANDROID.md` | `InfinityScreensTest` (15, Robolectric) and JVM tests |
 | Agents | agents | Compiled in the f9e5ad0 debug APK. Not run on a device | GET /api/v1/agents, runs, approvals, health | Those four reads plus POST /api/v1/agents/runs | Actions run 48117730565 |
 | Research | research | Compiled in the 0e30bb4 debug APK. Not run on a device | GET /api/v1/web/health | That read | Actions run 48121352018 |
 | Quant Lab | quant | Pending | None | Dukascopy/MT5 contract only | None |

@@ -10,7 +10,7 @@ M9 adds verification of a stored finding (workflow ``infinity.verify``),
 the adversarial calibration battery (workflow ``infinity.calibrate``) and
 registered holdouts. Starting either workflow, reproducing a report and
 registering a holdout need ``research:write``. Pause, resume and cancel are
-the ``/workflows/executions/{id}`` controls. No route returns holdout bars.
+the ``/workflow-runs/{id}/{action}`` controls. No route returns holdout bars.
 """
 
 from __future__ import annotations
@@ -335,7 +335,9 @@ def _execution(wf: Any, workflow_id: str, run_id: str) -> dict[str, Any] | None:
 
 
 def _controls(ex_id: str) -> dict[str, str]:
-    base = f"/api/v1/workflows/executions/{ex_id}"
+    # The Phase 10 run controls (route policy: workflow:write). M9 pointed at a
+    # path no router serves; M11 found it while wiring the Android controls.
+    base = f"/api/v1/workflow-runs/{ex_id}"
     return {"pause": f"{base}/pause", "resume": f"{base}/resume", "cancel": f"{base}/cancel"}
 
 

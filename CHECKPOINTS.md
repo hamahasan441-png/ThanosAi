@@ -743,3 +743,52 @@ Phase 01 stops here.
   - a full real-data cycle on PostgreSQL (a synthetic cross-asset cycle and verification ran on PostgreSQL 16 in the test);
   - CI, which had not finished on this commit at the time of writing.
 - **Recovery:** revert the M10 commits. There is no migration. Records written by M10 cycles stay as append-only `information_relation` records with `relation.feature_spec`; after the revert the verifier ignores those fields and would re-test such a record without its derived feature, and the reverted verifier cannot rebuild their derived features (it reports them as not computable).
+
+## CP-023 — THANOS Infinity M11: Android scientific research command center (unreleased)
+
+- Date: 2026-12-10
+- Parent: `2c7c548` (Infinity M10, merged as PR #34). Branch `claude/infinity-m11-1796882839`.
+- **Scope.** The Android Infinity command center over the real API: six sections, plus finding (16 sections) and verification pages. Details in `docs/android/INFINITY_ANDROID.md`.
+  - `:core:network`: `InfinityApi` and its DTOs; error parsing; `WorkflowApi.run`, `runs(workflow_id)`, `startedAt` and `updatedAt`.
+  - `:domain`: models, vocabulary, forms and `InfinityController`.
+  - `:data`: mapping, finding sections and `InfinityRemoteRepository`.
+  - `:core:design`: Infinity tokens, components and Canvas charts.
+  - New `:feature:infinity`: the screens.
+  - `:app`: `InfinityViewModel`, the nested `infinity` graph with lifecycle-aware polling, and a Hilt binding. The bottom-bar "chat" slot now opens Infinity, and the chat route is kept. `enableEdgeToEdge()`.
+- **Backend fixes.**
+  - Verification `controls` now point to `/api/v1/workflow-runs/{id}/{action}`. The M9 path was served by no router. The test now drives pause and resume through those links.
+  - Regime-conditional hypotheses include `condition` in their specification, so the levels no longer share an id. A regression test fails without the fix (`KeyError: 'condition'`).
+- **Android fix (pre-existing).** 67 Retrofit paths in six APIs had a doubled `api/v1/` prefix. A reflection test now guards every interface.
+- **Dependencies.** No runtime dependency. Test-only: Robolectric 4.14.1 and Compose `ui-test-junit4`, plus `ui-test-manifest` as `debugImplementation`.
+- **CI.** `android-jvm` adds `:data:test`. `android-assemble` adds `:feature:infinity:testDebugUnitTest`.
+- **No migration.** No route or route policy was added or changed.
+- **Ruff:** `ruff check backend ai scripts research` gave `All checks passed!`
+- **Repository checks:** `module registry ok: 15 modules`; `secret scan clean`. No Infinity or Android file imports or calls trading code.
+- **Backend tests** (local, Python 3.13, PostgreSQL 16):
+
+  | Command | Result |
+  | --- | --- |
+  | `THANOS_TEST_POSTGRES_URL=postgresql+psycopg://thanos@127.0.0.1:55432/wftest pytest -q` (in `backend/`) | `518 passed, 1 skipped, 1 warning in 358.97s (0:05:58)` |
+
+- **Android** (local; Gradle 8.14.3; SDK platform 35, build-tools 35.0.0). The command `gradle :domain:test :core:network:test :data:test :feature:infinity:testDebugUnitTest :app:assembleDebug` gave `BUILD SUCCESSFUL in 1m 28s`, and produced `app-debug.apk`:
+
+  | Module | Tests | Failures |
+  | --- | --- | --- |
+  | `:domain` | 16 | 0 |
+  | `:core:network` | 61 | 0 |
+  | `:data` | 6 | 0 |
+  | `:feature:infinity` | 15 (Compose UI, Robolectric) | 0 |
+
+  In this sandbox Maven Central returned HTTP 429 for Robolectric artifacts, so dependencies were resolved through Google's Maven Central mirror by an uncommitted init script. The first UI run had 3 failures, fixed before the run above:
+  1. two taps landed outside Robolectric's small default viewport;
+  2. one text check matched the word "Registered".
+- **Fixtures.** Captured from a scratch copy of the M10 store with the FastAPI test client (auth disabled in that script only). No backend code changed for the capture.
+- **NOT RUN:**
+  - instrumented tests or a walkthrough on a device or emulator;
+  - the app against a live backend;
+  - Android lint;
+  - Docker Compose (no Docker daemon);
+  - CI, which had not finished on this commit at the time of writing.
+- **Recovery:** revert the M11 commit. There is no migration.
+  - The reverted `_controls` returns the old, unserved path again.
+  - Hypothesis records written after M11 for regime-conditional relations carry `specification.condition`. The reverted engine ignores it, and the reverted engine computes those ids differently, so a rerun would write new hypothesis records rather than reuse them.
