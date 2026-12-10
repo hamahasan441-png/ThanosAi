@@ -1062,7 +1062,7 @@ Phase 01 stops here.
 
   | Command | Result |
   | --- | --- |
-  | `THANOS_TEST_POSTGRES_URL=postgresql+psycopg://thanos@127.0.0.1:55432/wftest pytest -q` (in `backend/`) | NOT YET RECORDED: the full run was still in progress at this commit; the next commit records the exact line |
+  | `THANOS_TEST_POSTGRES_URL=postgresql+psycopg://thanos@127.0.0.1:55432/wftest pytest -q` (in `backend/`) | `599 passed, 1 skipped, 1 warning in 316.54s (0:05:16)` |
 
   - The skip is the Docker sandbox test (`tests/test_phase07.py`: no daemon). The warning is Starlette's deprecation notice for its test client.
   - An earlier full run had 4 failures. One was the import boundary above, fixed. Three were PostgreSQL tests that failed because the local server had stopped (`Connection refused`). They passed after a restart, and the run above includes them.
