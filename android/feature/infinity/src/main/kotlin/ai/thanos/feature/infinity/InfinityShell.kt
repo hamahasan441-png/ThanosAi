@@ -47,6 +47,7 @@ enum class InfinitySection(val route: String, val label: String, val glyph: Stri
     Evidence("infinity/evidence", "Evidence", "▣"),
     Graph("infinity/graph", "Knowledge Graph", "⬡"),
     Activity("infinity/activity", "Activity", "≋"),
+    Live("infinity/live", "Live", "◉"),
     Providers("infinity/providers", "Providers", "⇄"),
 }
 

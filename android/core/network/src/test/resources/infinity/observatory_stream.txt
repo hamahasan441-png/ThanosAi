@@ -1,0 +1,63 @@
+retry: 3000
+
+event: hello
+data: {"server_time":1796937555.1002686,"cursor":"eyJlIjpbMTc5NjkzNzU1Mi41NjEwNDMsImV2dF93ZnhfMTQyMjFhZTYzYmI5NGVhN2ExYjBlMWY5OmZhaWxlZCJdLCJ0IjpbMTc5NjkzNzU1Mi41NjA5ODE4LDddLCJyIjpbMTc5NjkzNzU1Mi41NzYyMDM2LCJrcl9hNWYzMjMxZjlkZDc0MWRlYjg3YmIxZWE0NTM3ZiJdfQ","sources":{"workflows":"ok","knowledge":"ok"},"settle_s":2.0,"lanes":["work","agents","experiments","evidence","decisions"],"max_seconds":2}
+
+id: eyJlIjpbMTc5NjkzNzU1Mi40OTU0NDI0LCJldnRfd2Z4XzE0MjIxYWU2M2JiOTRlYTdhMWIwZTFmOTpjcmVhdGVkIl0sInQiOlswLjAsMF0sInIiOlswLjAsIiJdfQ
+event: observation
+data: {"id":"event:evt_wfx_14221ae63bb94ea7a1b0e1f9:created","source":"event","lane":"work","at":1796937552.4954424,"title":"workflow.created","status":null,"ref":{"event_id":"evt_wfx_14221ae63bb94ea7a1b0e1f9:created","execution_id":"wfx_14221ae63bb94ea7a1b0e1f9","correlation_id":"3231aa49c7a949d0"},"detail":{"execution_id":"wfx_14221ae63bb94ea7a1b0e1f9","trigger":"manual","version":1,"workflow_id":"demo"},"detail_withheld":false,"cursor":"eyJlIjpbMTc5NjkzNzU1Mi40OTU0NDI0LCJldnRfd2Z4XzE0MjIxYWU2M2JiOTRlYTdhMWIwZTFmOTpjcmVhdGVkIl0sInQiOlswLjAsMF0sInIiOlswLjAsIiJdfQ"}
+
+id: eyJlIjpbMTc5NjkzNzU1Mi40OTU0NDI0LCJldnRfd2Z4XzE0MjIxYWU2M2JiOTRlYTdhMWIwZTFmOTpjcmVhdGVkIl0sInQiOlsxNzk2OTM3NTUyLjQ5NTQ0MjQsMV0sInIiOlswLjAsIiJdfQ
+event: observation
+data: {"id":"transition:1","source":"transition","lane":"work","at":1796937552.4954424,"title":"demo \u00b7 run: none \u2192 created","status":"created","ref":{"execution_id":"wfx_14221ae63bb94ea7a1b0e1f9","step_id":null,"workflow_id":"demo"},"detail":{"kind":"workflow","previous":"none","attempt":0,"worker_id":"api","reason":"manual by api"},"detail_withheld":false,"cursor":"eyJlIjpbMTc5NjkzNzU1Mi40OTU0NDI0LCJldnRfd2Z4XzE0MjIxYWU2M2JiOTRlYTdhMWIwZTFmOTpjcmVhdGVkIl0sInQiOlsxNzk2OTM3NTUyLjQ5NTQ0MjQsMV0sInIiOlswLjAsIiJdfQ"}
+
+id: eyJlIjpbMTc5NjkzNzU1Mi40OTU0NDI0LCJldnRfd2Z4XzE0MjIxYWU2M2JiOTRlYTdhMWIwZTFmOTpjcmVhdGVkIl0sInQiOlsxNzk2OTM3NTUyLjQ5NzcyNDgsMl0sInIiOlswLjAsIiJdfQ
+event: observation
+data: {"id":"transition:2","source":"transition","lane":"work","at":1796937552.4977248,"title":"demo \u00b7 run: created \u2192 queued","status":"queued","ref":{"execution_id":"wfx_14221ae63bb94ea7a1b0e1f9","step_id":null,"workflow_id":"demo"},"detail":{"kind":"workflow","previous":"created","attempt":0,"worker_id":"api","reason":"accepted"},"detail_withheld":false,"cursor":"eyJlIjpbMTc5NjkzNzU1Mi40OTU0NDI0LCJldnRfd2Z4XzE0MjIxYWU2M2JiOTRlYTdhMWIwZTFmOTpjcmVhdGVkIl0sInQiOlsxNzk2OTM3NTUyLjQ5NzcyNDgsMl0sInIiOlswLjAsIiJdfQ"}
+
+id: eyJlIjpbMTc5NjkzNzU1Mi41MzUwMzc4LCJldnRfd2Z4XzE0MjIxYWU2M2JiOTRlYTdhMWIwZTFmOTpzdGFydGVkIl0sInQiOlsxNzk2OTM3NTUyLjQ5NzcyNDgsMl0sInIiOlswLjAsIiJdfQ
+event: observation
+data: {"id":"event:evt_wfx_14221ae63bb94ea7a1b0e1f9:started","source":"event","lane":"work","at":1796937552.5350378,"title":"workflow.started","status":null,"ref":{"event_id":"evt_wfx_14221ae63bb94ea7a1b0e1f9:started","execution_id":"wfx_14221ae63bb94ea7a1b0e1f9","correlation_id":"3231aa49c7a949d0"},"detail":{"execution_id":"wfx_14221ae63bb94ea7a1b0e1f9","workflow_id":"demo"},"detail_withheld":false,"cursor":"eyJlIjpbMTc5NjkzNzU1Mi41MzUwMzc4LCJldnRfd2Z4XzE0MjIxYWU2M2JiOTRlYTdhMWIwZTFmOTpzdGFydGVkIl0sInQiOlsxNzk2OTM3NTUyLjQ5NzcyNDgsMl0sInIiOlswLjAsIiJdfQ"}
+
+id: eyJlIjpbMTc5NjkzNzU1Mi41MzUwMzc4LCJldnRfd2Z4XzE0MjIxYWU2M2JiOTRlYTdhMWIwZTFmOTpzdGFydGVkIl0sInQiOlsxNzk2OTM3NTUyLjUzNTA2NTQsM10sInIiOlswLjAsIiJdfQ
+event: observation
+data: {"id":"transition:3","source":"transition","lane":"work","at":1796937552.5350654,"title":"demo \u00b7 run: queued \u2192 running","status":"running","ref":{"execution_id":"wfx_14221ae63bb94ea7a1b0e1f9","step_id":null,"workflow_id":"demo"},"detail":{"kind":"workflow","previous":"queued","attempt":0,"worker_id":"w-test","reason":"started"},"detail_withheld":false,"cursor":"eyJlIjpbMTc5NjkzNzU1Mi41MzUwMzc4LCJldnRfd2Z4XzE0MjIxYWU2M2JiOTRlYTdhMWIwZTFmOTpzdGFydGVkIl0sInQiOlsxNzk2OTM3NTUyLjUzNTA2NTQsM10sInIiOlswLjAsIiJdfQ"}
+
+id: eyJlIjpbMTc5NjkzNzU1Mi41MzUwMzc4LCJldnRfd2Z4XzE0MjIxYWU2M2JiOTRlYTdhMWIwZTFmOTpzdGFydGVkIl0sInQiOlsxNzk2OTM3NTUyLjUzNjk4MjgsNF0sInIiOlswLjAsIiJdfQ
+event: observation
+data: {"id":"transition:4","source":"transition","lane":"work","at":1796937552.5369828,"title":"demo \u00b7 a: pending \u2192 ready","status":"ready","ref":{"execution_id":"wfx_14221ae63bb94ea7a1b0e1f9","step_id":"a","workflow_id":"demo"},"detail":{"kind":"step","previous":"pending","attempt":0,"worker_id":"w-test","reason":"dependencies finished"},"detail_withheld":false,"cursor":"eyJlIjpbMTc5NjkzNzU1Mi41MzUwMzc4LCJldnRfd2Z4XzE0MjIxYWU2M2JiOTRlYTdhMWIwZTFmOTpzdGFydGVkIl0sInQiOlsxNzk2OTM3NTUyLjUzNjk4MjgsNF0sInIiOlswLjAsIiJdfQ"}
+
+id: eyJlIjpbMTc5NjkzNzU1Mi41MzUwMzc4LCJldnRfd2Z4XzE0MjIxYWU2M2JiOTRlYTdhMWIwZTFmOTpzdGFydGVkIl0sInQiOlsxNzk2OTM3NTUyLjUzNzA1MjIsNV0sInIiOlswLjAsIiJdfQ
+event: observation
+data: {"id":"transition:5","source":"transition","lane":"work","at":1796937552.5370522,"title":"demo \u00b7 a: ready \u2192 queued","status":"queued","ref":{"execution_id":"wfx_14221ae63bb94ea7a1b0e1f9","step_id":"a","workflow_id":"demo"},"detail":{"kind":"step","previous":"ready","attempt":0,"worker_id":"w-test","reason":"dispatched"},"detail_withheld":false,"cursor":"eyJlIjpbMTc5NjkzNzU1Mi41MzUwMzc4LCJldnRfd2Z4XzE0MjIxYWU2M2JiOTRlYTdhMWIwZTFmOTpzdGFydGVkIl0sInQiOlsxNzk2OTM3NTUyLjUzNzA1MjIsNV0sInIiOlswLjAsIiJdfQ"}
+
+id: eyJlIjpbMTc5NjkzNzU1Mi41MzUwMzc4LCJldnRfd2Z4XzE0MjIxYWU2M2JiOTRlYTdhMWIwZTFmOTpzdGFydGVkIl0sInQiOlsxNzk2OTM3NTUyLjU1NTkwMjUsNl0sInIiOlswLjAsIiJdfQ
+event: observation
+data: {"id":"transition:6","source":"transition","lane":"work","at":1796937552.5559025,"title":"demo \u00b7 a: queued \u2192 failed","status":"failed","ref":{"execution_id":"wfx_14221ae63bb94ea7a1b0e1f9","step_id":"a","workflow_id":"demo"},"detail":{"kind":"step","previous":"queued","attempt":0,"worker_id":"w-test","reason":"permission_denied: governance: no_policy: task:test.echo has no declared policy"},"detail_withheld":false,"cursor":"eyJlIjpbMTc5NjkzNzU1Mi41MzUwMzc4LCJldnRfd2Z4XzE0MjIxYWU2M2JiOTRlYTdhMWIwZTFmOTpzdGFydGVkIl0sInQiOlsxNzk2OTM3NTUyLjU1NTkwMjUsNl0sInIiOlswLjAsIiJdfQ"}
+
+id: eyJlIjpbMTc5NjkzNzU1Mi41MzUwMzc4LCJldnRfd2Z4XzE0MjIxYWU2M2JiOTRlYTdhMWIwZTFmOTpzdGFydGVkIl0sInQiOlsxNzk2OTM3NTUyLjU2MDk4MTgsN10sInIiOlswLjAsIiJdfQ
+event: observation
+data: {"id":"transition:7","source":"transition","lane":"work","at":1796937552.5609818,"title":"demo \u00b7 run: running \u2192 failed","status":"failed","ref":{"execution_id":"wfx_14221ae63bb94ea7a1b0e1f9","step_id":null,"workflow_id":"demo"},"detail":{"kind":"workflow","previous":"running","attempt":0,"worker_id":"w-test","reason":"workflow failed"},"detail_withheld":false,"cursor":"eyJlIjpbMTc5NjkzNzU1Mi41MzUwMzc4LCJldnRfd2Z4XzE0MjIxYWU2M2JiOTRlYTdhMWIwZTFmOTpzdGFydGVkIl0sInQiOlsxNzk2OTM3NTUyLjU2MDk4MTgsN10sInIiOlswLjAsIiJdfQ"}
+
+id: eyJlIjpbMTc5NjkzNzU1Mi41NjEwNDMsImV2dF93ZnhfMTQyMjFhZTYzYmI5NGVhN2ExYjBlMWY5OmZhaWxlZCJdLCJ0IjpbMTc5NjkzNzU1Mi41NjA5ODE4LDddLCJyIjpbMC4wLCIiXX0
+event: observation
+data: {"id":"event:evt_wfx_14221ae63bb94ea7a1b0e1f9:failed","source":"event","lane":"work","at":1796937552.561043,"title":"workflow.failed","status":null,"ref":{"event_id":"evt_wfx_14221ae63bb94ea7a1b0e1f9:failed","execution_id":"wfx_14221ae63bb94ea7a1b0e1f9","correlation_id":"3231aa49c7a949d0"},"detail":{"error":{"category":"permission_denied","message":"governance: no_policy: task:test.echo has no declared policy","step_id":"a"},"execution_id":"wfx_14221ae63bb94ea7a1b0e1f9","status":"failed","workflow_id":"demo"},"detail_withheld":false,"cursor":"eyJlIjpbMTc5NjkzNzU1Mi41NjEwNDMsImV2dF93ZnhfMTQyMjFhZTYzYmI5NGVhN2ExYjBlMWY5OmZhaWxlZCJdLCJ0IjpbMTc5NjkzNzU1Mi41NjA5ODE4LDddLCJyIjpbMC4wLCIiXX0"}
+
+id: eyJlIjpbMTc5NjkzNzU1Mi41NjEwNDMsImV2dF93ZnhfMTQyMjFhZTYzYmI5NGVhN2ExYjBlMWY5OmZhaWxlZCJdLCJ0IjpbMTc5NjkzNzU1Mi41NjA5ODE4LDddLCJyIjpbMTc5NjkzNzU1Mi41NzE3OTgzLCJrcl9kNGI5Y2E1YzliNmY0OTc4YTU3OTgyM2IwN2NkYSJdfQ
+event: observation
+data: {"id":"record:kr_d4b9ca5c9b6f4978a579823b07cda","source":"record","lane":"agents","at":1796937552.5717983,"title":"Debate round 1: volume precedes range","status":"not_graded","ref":{"record_id":"kr_d4b9ca5c9b6f4978a579823b07cda","kind":"debate_round"},"detail":{"kind":"debate_round","instrument":"BTCUSDT","timeframe":"H1","series":"synthetic"},"detail_withheld":false,"cursor":"eyJlIjpbMTc5NjkzNzU1Mi41NjEwNDMsImV2dF93ZnhfMTQyMjFhZTYzYmI5NGVhN2ExYjBlMWY5OmZhaWxlZCJdLCJ0IjpbMTc5NjkzNzU1Mi41NjA5ODE4LDddLCJyIjpbMTc5NjkzNzU1Mi41NzE3OTgzLCJrcl9kNGI5Y2E1YzliNmY0OTc4YTU3OTgyM2IwN2NkYSJdfQ"}
+
+id: eyJlIjpbMTc5NjkzNzU1Mi41NjEwNDMsImV2dF93ZnhfMTQyMjFhZTYzYmI5NGVhN2ExYjBlMWY5OmZhaWxlZCJdLCJ0IjpbMTc5NjkzNzU1Mi41NjA5ODE4LDddLCJyIjpbMTc5NjkzNzU1Mi41NzQ0NDU3LCJrcl81MzhiMWY2ODJhNjQ0YmYyODA1ZGZhZmM3MTg4ZCJdfQ
+event: observation
+data: {"id":"record:kr_538b1f682a644bf2805dfafc7188d","source":"record","lane":"evidence","at":1796937552.5744457,"title":"Verification: regime.vol -> absret_next","status":"not_graded","ref":{"record_id":"kr_538b1f682a644bf2805dfafc7188d","kind":"verification_report"},"detail":{"kind":"verification_report","instrument":"BTCUSDT","timeframe":"H1","series":"synthetic"},"detail_withheld":false,"cursor":"eyJlIjpbMTc5NjkzNzU1Mi41NjEwNDMsImV2dF93ZnhfMTQyMjFhZTYzYmI5NGVhN2ExYjBlMWY5OmZhaWxlZCJdLCJ0IjpbMTc5NjkzNzU1Mi41NjA5ODE4LDddLCJyIjpbMTc5NjkzNzU1Mi41NzQ0NDU3LCJrcl81MzhiMWY2ODJhNjQ0YmYyODA1ZGZhZmM3MTg4ZCJdfQ"}
+
+id: eyJlIjpbMTc5NjkzNzU1Mi41NjEwNDMsImV2dF93ZnhfMTQyMjFhZTYzYmI5NGVhN2ExYjBlMWY5OmZhaWxlZCJdLCJ0IjpbMTc5NjkzNzU1Mi41NjA5ODE4LDddLCJyIjpbMTc5NjkzNzU1Mi41NzYyMDM2LCJrcl9hNWYzMjMxZjlkZDc0MWRlYjg3YmIxZWE0NTM3ZiJdfQ
+event: observation
+data: {"id":"record:kr_a5f3231f9dd741deb87bb1ea4537f","source":"record","lane":"decisions","at":1796937552.5762036,"title":"Idea approved for a cycle","status":"not_graded","ref":{"record_id":"kr_a5f3231f9dd741deb87bb1ea4537f","kind":"idea_decision"},"detail":{"kind":"idea_decision","instrument":"BTCUSDT","timeframe":"H1","series":"synthetic"},"detail_withheld":false,"cursor":"eyJlIjpbMTc5NjkzNzU1Mi41NjEwNDMsImV2dF93ZnhfMTQyMjFhZTYzYmI5NGVhN2ExYjBlMWY5OmZhaWxlZCJdLCJ0IjpbMTc5NjkzNzU1Mi41NjA5ODE4LDddLCJyIjpbMTc5NjkzNzU1Mi41NzYyMDM2LCJrcl9hNWYzMjMxZjlkZDc0MWRlYjg3YmIxZWE0NTM3ZiJdfQ"}
+
+event: snapshot
+data: {"server_time":1796937555.1047914,"sources":{"workflows":"ok","knowledge":"ok"},"live_trading":"disabled","workers":[],"alive_workers":0,"executions_by_status":{"failed":1},"active_runs":[],"knowledge":{"records_last_hour":3,"by_lane_last_hour":{"work":0,"agents":1,"experiments":0,"evidence":1,"decisions":1},"latest_record_age_s":2.5}}
+
+event: end
+data: {"reason":"max_duration","cursor":"eyJlIjpbMTc5NjkzNzU1Mi41NjEwNDMsImV2dF93ZnhfMTQyMjFhZTYzYmI5NGVhN2ExYjBlMWY5OmZhaWxlZCJdLCJ0IjpbMTc5NjkzNzU1Mi41NjA5ODE4LDddLCJyIjpbMTc5NjkzNzU1Mi41NzYyMDM2LCJrcl9hNWYzMjMxZjlkZDc0MWRlYjg3YmIxZWE0NTM3ZiJdfQ","server_time":1796937557.1191943}
+

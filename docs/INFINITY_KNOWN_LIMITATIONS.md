@@ -106,3 +106,13 @@ Repository-wide issues are kept in `KNOWN_ISSUES.md`. This file lists only what 
 - **The static ban is syntactic.** It finds forbidden imports and calls in the `ast`. Code that reaches the same effect indirectly would be caught only by the sandbox (no network, read-only root) and by the reviewer. *(design)*
 - **Nothing is applied by the system.** A person applies the approved patch with `git apply` and reverts with the reverse patch. If the base commit moved, the patch may no longer apply (`applies_to_head: false`). *(design: human decision)*
 - **Directive section 6 was not received.** M16 implements the one-line definition only. *(blocked on the user's text)*
+
+## Live observatory (M17)
+
+- **Not run on a device.** The Live section ran on the JVM and Robolectric only. *(NOT RUN)*
+- **Not run under load.** The stream was tested with one client at a time, against a test worker and a demo workflow. It has not run against a real worker, with many clients or with several API replicas. *(NOT RUN)*
+- **Polling, not notifications.** Each stream polls the database once a second. *(design; `LISTEN/NOTIFY` would need every writer to change)*
+- **Two seconds late on purpose.** Rows newer than the settle window are held back so that none is skipped. *(design)*
+- **Per-process limits.** The stream limits are kept in memory, so each API replica has its own. *(design)*
+- **Only what is recorded.** Record payloads, token streams of model calls, market data and orders are not in the feed. Live market data is M18. *(design)*
+

@@ -1186,3 +1186,40 @@ Phase 01 stops here.
 - **Recovery:** revert the M16 commit. There is no migration and nothing was applied to the source tree.
   - `improvement_*` records already written stay in the knowledge store; the reverted code's `KINDS` check would refuse only new writes.
   - Sandbox workspaces are removed after each gate. A leftover one under `<engineering_workspace_root>/improvements` can be deleted.
+
+## CP-029 — THANOS Infinity M17: Live Cognition Observatory (unreleased)
+
+- **Date:** 2026-12-10. **Parent:** `e4cf5e0` (M16, PR #41). **Branch:** `claude/infinity-m17-1796936655`.
+- **Directive.** After M16 the user asked for an assessment of five capability areas, then wrote "ئەمەوێت ئەوی سانۆس ئەیکات بە لایڤ ببینرێت و چاودێری بکرێت و دەست پێ بکە پلانەکانت" (what THANOS does should be seen and monitored live; start the plans).
+  - The user was told that `AGENTS.md` advises a new session; continuing here was the user's decision.
+  - M17 is beyond the original master plan. The plan's blocked row for the rest of section 12 lost the number M17, and M18 (live market data, Dukascopy ticks first) is planned, not started.
+- **Scope.**
+  - `backend/app/services/observatory.py`:
+    - workflow events (`wf_events`), transitions (`wf_transitions`, joined to their execution for the workflow id) and knowledge records (`amqi_records`) as one feed in five lanes;
+    - a per-source cursor `(timestamp, id)`, base64url JSON decoded strictly (400 `bad_cursor`), with an exact cursor for each item;
+    - rows read only up to `now − 2 s`;
+    - each source kept in its database order, merged by a stable sort on time;
+    - event payloads redacted (`redact_obj`) and withheld above 4 KB; transition reasons redacted and capped at 200 characters; record payloads never sent;
+    - a snapshot with workers (heartbeat age, `alive` within 30 s), runs by status, up to 20 active runs and knowledge in the last hour by lane;
+    - `StreamGate`: in-memory limits on open streams.
+  - `backend/app/api/v1/observatory.py`: `GET /observatory/snapshot`, `/feed` and `/stream`.
+    - Permissions: `research:read`; workflow items and workers only with `workflow:read`, otherwise the source is named `not_permitted`.
+    - The stream sends `retry`, `hello`, the backfill, a snapshot, polls each second, a snapshot every 10 s, a heartbeat after 15 s of quiet, and `end` after `THANOS_OBSERVATORY_STREAM_SECONDS`.
+    - It resumes from `Last-Event-ID`; beyond the limit it answers 429 `stream_limit`.
+  - Settings: `observatory_max_streams` (16), `observatory_streams_per_principal` (2) and `observatory_stream_seconds` (300).
+  - Route policy: three `read` entries, 382 in total. `docs/PHASE14_API_SECURITY_MATRIX.md` totals 382 (381 served; 375 authenticated, 6 public, 1 bridge; 215 read, 31 compute, 87 write, 49 admin), checked against the policy table.
+  - Android:
+    - `ObservatoryApi`, `SseParser` and `ObservatoryStreamClient` (core:network);
+    - `ObservatoryController` and models (domain);
+    - mapping and `ObservatoryRemoteRepository` (data);
+    - `LiveScreen` and `InfinitySection.Live` (feature);
+    - `ObservatoryViewModel`, DI and the `infinity/live` route (app).
+- **No migration. No new dependency. No write path.** Live trading stays hard-disabled and is shown as such.
+- **Test changes to existing files.** Neither change weakens a check:
+  - `test_infinity_m16.py` asserted exactly 379 policy entries; it now asserts at least 379, and `test_infinity_m17.py` asserts the exact 382;
+  - `test_infinity_m10.py` subtracts later milestones' routes before checking its exact 342, and `/observatory` was added to that list.
+- **Corrections made during development:**
+  - backfill items all carried the head cursor, so a resume from an early item skipped the rest; each item now has its own cursor, and a test resumes from every one;
+  - ordering by id strings put `transition:10` before `transition:9`;
+  - the route set `cache-control` twice (the middleware already sends `no-store`);
+  - on Android, closing the socket on cancellation was mapped to "offline"; the repository now checks for cancellation first.

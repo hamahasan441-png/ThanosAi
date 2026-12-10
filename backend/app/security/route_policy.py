@@ -584,6 +584,11 @@ POLICY: dict[tuple[str, str], R] = {
     # Infinity M16: self-improvement proposals. The gate runs in the Docker
     # sandbox (engineering:run); the decision is engineering:approve, admin
     # (Idempotency-Key), refused for the proposer, and applies nothing.
+    # Infinity M17: the Live Cognition Observatory (read-only; workflow items
+    # only with workflow:read as well).
+    ("GET", "/observatory/snapshot"): R("authenticated", "research:read", "read", "default", False),
+    ("GET", "/observatory/feed"): R("authenticated", "research:read", "read", "default", False),
+    ("GET", "/observatory/stream"): R("authenticated", "research:read", "read", "default", False),
     ("GET", "/infinity/improvements"): R("authenticated", "research:read", "read", "default", False),
     ("POST", "/infinity/improvements"): R("authenticated", "research:write", "write", "default", True),
     ("GET", "/infinity/improvements/{proposal_id}"): R("authenticated", "research:read", "read", "default", False),

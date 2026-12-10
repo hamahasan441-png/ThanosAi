@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased — THANOS Infinity M17
+
+The Live Cognition Observatory, which is beyond the original master plan; the user asked for it after M16. `APP_VERSION` stays 0.14.0. There is no migration and no new dependency. It is read-only: nothing here starts, changes or decides anything.
+
+- **`backend/app/services/observatory.py`:**
+  - workflow events, transitions and knowledge records as one feed in five lanes (work, agents, experiments, evidence, decisions);
+  - per-source cursors, decoded strictly, with an exact cursor for each item;
+  - a 2 s settle window, so no committed row is skipped;
+  - details: event payloads redacted and withheld above 4 KB, transition reasons redacted and capped, record payloads never sent;
+  - worker liveness from heartbeats;
+  - in-memory stream limits.
+- **Backend:**
+  - routes `GET /api/v1/observatory/snapshot`, `/feed` and `/stream` (Server-Sent Events, bounded duration, `Last-Event-ID` resume);
+  - permissions: `research:read`, with workflow items only for `workflow:read`;
+  - settings `THANOS_OBSERVATORY_MAX_STREAMS`, `THANOS_OBSERVATORY_STREAMS_PER_PRINCIPAL` and `THANOS_OBSERVATORY_STREAM_SECONDS`.
+
+  The route policy and the security matrix have 382 entries.
+- **Android:** a Live section in Infinity.
+  - The connection state is honest: `live` only while a stream is open and speaking.
+  - It shows workers, active runs, knowledge activity, lane filters, pause, and reconnect with backoff and a poll.
+  - The SSE client runs over the shared secure client.
+- **Tests:**
+  - `backend/tests/test_infinity_m17.py` (20, one on PostgreSQL) and 26 Android tests in four classes.
+  - Fixtures were captured unedited from the local backend.
+  - `test_infinity_m16.py` now checks that the policy has at least 379 entries; the exact count is checked in the M17 test.
+- **NOT RUN:** the app on a device, and the stream under load.
+
 ## Unreleased — THANOS Infinity M16
 
 Controlled self-improvement as proposals only (directive §6). The section text was not received, so the master plan's one-line definition was implemented within the plan the user approved. `APP_VERSION` stays 0.14.0. No migration and no new dependency. The system never writes to its own source tree; a person applies an approved patch.

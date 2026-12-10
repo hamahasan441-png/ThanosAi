@@ -18,6 +18,8 @@ import ai.thanos.feature.infinity.ProvidersScreen
 import ai.thanos.feature.infinity.GraphScreen
 import ai.thanos.feature.infinity.InfinityNav
 import ai.thanos.feature.infinity.InfinitySection
+import ai.thanos.feature.infinity.LiveScreen
+import ai.thanos.feature.infinity.rememberNowMs
 import ai.thanos.feature.infinity.OverviewScreen
 import ai.thanos.feature.infinity.ResearchScreen
 import ai.thanos.feature.infinity.VerificationScreen
@@ -157,6 +159,18 @@ fun NavGraphBuilder.infinityGraph(nav: NavController) {
                 // Restart the watcher after each action message: a resumed run is active again.
                 WhileVisible(state.message?.id) { vm.controller.watchRuns() }
                 ActivityScreen(state, vm.controller, n)
+            }
+        }
+        composable(InfinitySection.Live.route) { e ->
+            val parent = remember(e) { nav.getBackStackEntry(InfinityGraphRoute) }
+            val live: ObservatoryViewModel = hiltViewModel(parent)
+            InfinityPage(nav, e) { vm, n ->
+                val infinity by vm.controller.state.collectAsStateWithLifecycle()
+                val state by live.controller.state.collectAsStateWithLifecycle()
+                LaunchedEffect(Unit) { vm.controller.loadIdentity() }
+                // The stream is open only while this screen is visible.
+                WhileVisible { live.controller.watch() }
+                LiveScreen(state, infinity.identity, live.controller, n, rememberNowMs())
             }
         }
         composable(InfinitySection.Ideas.route) { e ->

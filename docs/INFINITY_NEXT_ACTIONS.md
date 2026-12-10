@@ -1,6 +1,6 @@
 # THANOS Infinity: next actions
 
-In priority order. Repository-wide actions remain in `NEXT_ACTIONS.md`. M16 is done (CP-028); M1–M16 of the master plan are all done. Nothing below has been started.
+In priority order. Repository-wide actions remain in `NEXT_ACTIONS.md`. M16 is done (CP-028); M1–M16 of the master plan are all done. M17, the live observatory, is done (CP-029). Nothing below has been started.
 
 0. **Live provider tests (M12).** Set `THANOS_ANTHROPIC_API_KEY` and `THANOS_ANTHROPIC_MODELS` (and Gemini, or an OpenAI-compatible provider) on a backend, then run `POST /api/v1/ai/intelligence/probes` once per model. Record the outcome as live in the docs only after a real request succeeds. Then run the benchmark at least three times per model before reading any ranking.
 0a. **Run the Idea Lab end to end on a device** against that backend: an idea, a council review with one real provider, an approved proposal and its cycle.
@@ -39,4 +39,8 @@ In priority order. Repository-wide actions remain in `NEXT_ACTIONS.md`. M16 is d
     - a second person approves it, and a person applies the patch and runs the full suite;
     - agent-drafted proposals once a provider is configured, still through the same gate and approval;
     - get the text of directive section 6 and check M16 against it.
-10. **Beyond M16.** The master plan has no later milestone. Anything new needs the user's direction, preferably in a new session.
+10. **Observatory follow-ups (M17):**
+    - open the Live section on a device against a backend with a running worker, start a cycle and watch it move;
+    - run several clients at once and check the stream limits;
+    - consider PostgreSQL `LISTEN/NOTIFY` if polling becomes a cost.
+11. **M18: live market data**, starting with Dukascopy tick bid/ask, recorded as fetched and never invented. Confirm the scope with the user before starting, preferably in a new session.
