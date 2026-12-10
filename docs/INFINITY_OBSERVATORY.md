@@ -96,4 +96,4 @@ The **Live** section of Infinity (`feature/infinity/LiveScreen.kt`).
   - Android lint.
 - **Polling, not database notifications.** The stream polls the database once a second per stream. With the default limit of 16 streams that is at most 16 small queries a second. PostgreSQL `LISTEN/NOTIFY` would remove the polling but needs a change to every writer.
 - **The limits are per process.** The stream limits are kept in memory. With several API replicas, each has its own limits.
-- **Not every action is visible.** Only what is recorded is shown. Model calls by the council appear as their records and events, not as token streams. Market data and orders are not in the feed: there is no live market feed yet (that is M18), and live trading is disabled.
+- **Not every action is visible.** Only what is recorded is shown. Model calls by the council appear as their records and events, not as token streams. Market data and orders are not in the feed: there is no live market feed yet (that is M19), and live trading is disabled.

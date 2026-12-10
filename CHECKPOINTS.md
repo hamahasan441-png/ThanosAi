@@ -1192,7 +1192,7 @@ Phase 01 stops here.
 - **Date:** 2026-12-10. **Parent:** `e4cf5e0` (M16, PR #41). **Branch:** `claude/infinity-m17-1796936655`.
 - **Directive.** After M16 the user asked for an assessment of five capability areas, then wrote "ئەمەوێت ئەوی سانۆس ئەیکات بە لایڤ ببینرێت و چاودێری بکرێت و دەست پێ بکە پلانەکانت" (what THANOS does should be seen and monitored live; start the plans).
   - The user was told that `AGENTS.md` advises a new session; continuing here was the user's decision.
-  - M17 is beyond the original master plan. The plan's blocked row for the rest of section 12 lost the number M17, and M18 (live market data, Dukascopy ticks first) is planned, not started.
+  - M17 is beyond the original master plan. The plan's blocked row for the rest of section 12 lost the number M17, M18 is THANOS on the phone alone (backend in the APK, user request after M17), and M19 (live market data, Dukascopy ticks first) is planned, not started.
 - **Scope.**
   - `backend/app/services/observatory.py`:
     - workflow events (`wf_events`), transitions (`wf_transitions`, joined to their execution for the workflow id) and knowledge records (`amqi_records`) as one feed in five lanes;
@@ -1217,9 +1217,38 @@ Phase 01 stops here.
 - **No migration. No new dependency. No write path.** Live trading stays hard-disabled and is shown as such.
 - **Test changes to existing files.** Neither change weakens a check:
   - `test_infinity_m16.py` asserted exactly 379 policy entries; it now asserts at least 379, and `test_infinity_m17.py` asserts the exact 382;
-  - `test_infinity_m10.py` subtracts later milestones' routes before checking its exact 342, and `/observatory` was added to that list.
+  - `test_infinity_m10.py` subtracts later milestones' routes before checking its exact 342, and `/observatory` was added to that list;
+  - `test_phase14_api.py`'s `Env` now defaults `observatory_stream_seconds` to 1. The role-matrix sweep opens `GET /observatory/stream` once per role, and with the 300 s default the first full run stalled for over 25 minutes. The sweep still checks every route and role; only the stream's length changed. To allow 1 s, the setting's floor was lowered from 10 to 1.
 - **Corrections made during development:**
   - backfill items all carried the head cursor, so a resume from an early item skipped the rest; each item now has its own cursor, and a test resumes from every one;
   - ordering by id strings put `transition:10` before `transition:9`;
   - the route set `cache-control` twice (the middleware already sends `no-store`);
   - on Android, closing the socket on cancellation was mapped to "offline"; the repository now checks for cancellation first.
+- **Static checks** (local):
+  - `ruff check backend ai scripts research`: `All checks passed!`;
+  - `scripts/check_module_registry.py`: `module registry ok: 15 modules`; `scripts/check_secrets.py`: `secret scan clean`; `scripts/check_android_structure.py`: `android structure present (12 paths)`;
+  - the CI bandit command (`bandit -q -r backend/app ai research -ll -b .bandit-baseline.json`) exited 0.
+- **Backend tests** (local, Python 3.13, PostgreSQL 16):
+
+  | Command | Result |
+  | --- | --- |
+  | `THANOS_TEST_POSTGRES_URL=postgresql+psycopg://thanos@127.0.0.1:55432/wftest pytest -q` (in `backend/`) | `669 passed, 1 skipped, 1 warning in 371.16s (0:06:11)` |
+
+  - The skip is the Docker sandbox test (no daemon). The warning is Starlette's deprecation notice for its test client.
+  - An earlier full run was stopped after more than 25 minutes in the role-matrix sweep (see the `test_phase14_api.py` change above); it produced no result line.
+  - The new file is `test_infinity_m17.py` (20 tests): cursor round trips and refusals, a lane for every kind and event, the SSE frame shape, backfill then tail in order without repeats, paging by limit, the settle window, payloads never sent and secrets redacted, the lane filter and a bad lane, missing or withheld sources named rather than faked, a cursor older than a source, worker liveness only on a fresh heartbeat, active runs, `StreamGate` limits, the exact 382-entry policy, 401 without a session, workflow items only with `workflow:read`, a stream's hello, items, snapshot and `end` with resume, 429 `stream_limit` and a 400 bad resume, resume from every backfill item's own cursor, and the feed and snapshot on PostgreSQL.
+- **Android** (local; Gradle 8.14.3; SDK platform 35). `gradle --offline --rerun-tasks :domain:test :core:network:test :data:test :feature:infinity:testDebugUnitTest :app:assembleDebug` gave `BUILD SUCCESSFUL in 1m 23s` (146 tasks executed) and produced `app-debug.apk` (12.8 MB):
+
+  | Module | Tests | Failures |
+  | --- | --- | --- |
+  | `:domain` | 48 | 0 |
+  | `:core:network` | 81 | 0 |
+  | `:data` | 23 | 0 |
+  | `:feature:infinity` | 40 (Compose UI, Robolectric) | 0 |
+
+  Four new fixtures are unedited responses from the real app through a test client: a snapshot, a 13-item feed, a stream (hello, 13 observations, a snapshot and `end`) and a 400 `bad_cursor`. The captured demo run itself ended with `permission_denied: governance: no_policy`, the real behaviour for an undeclared task, kept as it was.
+- **NOT RUN:**
+  - the Live section on a device or emulator (no KVM here, no phone), against a backend with a running worker;
+  - several clients at once against the stream limits, and any load test;
+  - Android lint.
+- **Recovery:** revert the two M17 commits. There is no migration and nothing is written by the observatory; the three settings fall back to unknown environment variables, which are ignored.

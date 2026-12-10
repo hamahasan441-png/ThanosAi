@@ -2,7 +2,7 @@
 
 ## 2026-12-10 — THANOS Infinity M17: Live Cognition Observatory
 
-- **Why this milestone.** After M16 the user asked for five capability areas to be assessed, then asked that what THANOS does be seen and monitored live on Android, and that the plan be started. The recommended order was the observatory first, because every later capability is easier to trust when its work can be watched, and then live market data (M18). The master plan's blocked row for the rest of section 12 lost the number M17. The user was told that `AGENTS.md` advises a new session.
+- **Why this milestone.** After M16 the user asked for five capability areas to be assessed, then asked that what THANOS does be seen and monitored live on Android, and that the plan be started. The recommended order was the observatory first, because every later capability is easier to trust when its work can be watched, and then live market data (renumbered M19 after the user asked for everything on the phone, which became M18). The master plan's blocked row for the rest of section 12 lost the number M17. The user was told that `AGENTS.md` advises a new session.
 - **Read what exists, write nothing.** Workflow events, transitions and knowledge records already record the work. The observatory reads them; there is no new table, no write path and no instrumentation of the engines. Record payloads are never sent, so the feed cannot leak a holdout value.
 - **SSE, not WebSockets.** Data flows one way, SSE runs over the existing HTTP stack and auth middleware, and `Last-Event-ID` gives resume for free. Streams end after a bounded time, so a revoked token or a stuck proxy cannot hold one open.
 - **Cursors had to be exact.**

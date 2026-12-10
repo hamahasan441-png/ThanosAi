@@ -114,5 +114,5 @@ Repository-wide issues are kept in `KNOWN_ISSUES.md`. This file lists only what 
 - **Polling, not notifications.** Each stream polls the database once a second. *(design; `LISTEN/NOTIFY` would need every writer to change)*
 - **Two seconds late on purpose.** Rows newer than the settle window are held back so that none is skipped. *(design)*
 - **Per-process limits.** The stream limits are kept in memory, so each API replica has its own. *(design)*
-- **Only what is recorded.** Record payloads, token streams of model calls, market data and orders are not in the feed. Live market data is M18. *(design)*
+- **Only what is recorded.** Record payloads, token streams of model calls, market data and orders are not in the feed. Live market data is M19. *(design)*
 
