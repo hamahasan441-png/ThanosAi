@@ -346,3 +346,15 @@ def test_cross_asset_cycle_and_verification_on_postgresql():
         with eng.begin() as c:
             c.execute(text(f"DROP SCHEMA {schema} CASCADE"))
         eng.dispose()
+
+
+def test_the_reverse_cross_asset_question_is_not_skipped_as_already_tested():
+    store = KnowledgeStore("sqlite://")
+    a, b = generate_m10("xa_planted_lead", 3000, 11)
+    cfg = CycleConfig(kinds=("cross_asset",), max_questions=4, permutations=99)
+    run_cycle(store, [Dataset("a", "v1", a)], cfg, cross=[Dataset("b", "v1", b)])
+    out = run_cycle(store, [Dataset("b", "v1", b)], cfg, cross=[Dataset("a", "v1", a)])
+    assert out["questions_run"] == 4
+    assert not [s for s in out["skipped_by_selection"] if s["reason"] == "already tested"]
+    again = run_cycle(store, [Dataset("b", "v1", b)], cfg, cross=[Dataset("a", "v1", a)])
+    assert again["questions_run"] == 0  # the same direction is not asked twice

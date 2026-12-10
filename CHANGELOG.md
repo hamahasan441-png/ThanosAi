@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — THANOS Infinity M10
+
+Cross-asset, regime and anomaly question kinds for the Infinity discovery cycle (master plan M10). `APP_VERSION` stays 0.14.0. No migration, no new route, no new dependency. Live trading stays hard-disabled, and nothing in `research/infinity` imports `research.trading`.
+
+- `research/infinity/features.py`: cross-asset features aligned by shared open time with no forward fill, rule-based and HMM regimes, anomaly scores, a clock check, the beyond-own and regime-heterogeneity tests. The existing `crossmarket`, `regimes` and `amqi_x.anomalies` engines are reused unchanged.
+- Cycle kinds `cross_asset`, `regime` and `anomaly` (off by default) with placebos in the cycle-wide BH family; candidates stay `information_relation` records with `relation.feature_spec` and `relation.condition`.
+- The M9 verifier rebuilds derived features, loads the partner instrument cut at its own holdout, and adds the gates `cross_asset_beyond_own` and `regime_specific`; a two-instrument holdout read is logged on both registrations.
+- 8 calibration scenarios; `POST /api/v1/infinity/cycles` takes `kinds` and `cross_sources`.
+- Tests: `test_infinity_m10.py` (15, including PostgreSQL).
+- Real data (CHECKPOINTS CP-022): no BTC/ETH cross-asset predictor beyond each instrument's own state; volatility clustering in the high-volatility regime is `supported_not_robust` on both.
+
 ## Unreleased — THANOS Infinity M9
 
 Scientific validation, adversarial verification and evidence integrity for Infinity findings (see `docs/INFINITY_VALIDATION_STANDARD.md`). `APP_VERSION` stays 0.14.0. No migration; new record kinds go into the existing AMQI knowledge store. No new dependency. Live trading stays hard-disabled, and nothing in `research/infinity` imports `research.trading`.

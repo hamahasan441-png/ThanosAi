@@ -525,7 +525,11 @@ def run_cycle(
                 "testability": 1.0,
                 "uncertainty": 1.0 if not q["already_explored"] else 0.2,
                 "computational_cost": min(1.0, cost[q["kind"]] / 200.0),
-                "similarity_to_past": 1.0 if q["already_explored"] else sim,
+                # A cross-asset question's text names both instruments, so
+                # "B about A" and "A about B" share every word; only its key
+                # (home, target, source) says whether it was asked before.
+                "similarity_to_past": 1.0 if q["already_explored"] else (
+                    min(sim, 0.99) if q["kind"] == "cross_asset" else sim),
             }
         )
         q["cost"] = cost[q["kind"]]

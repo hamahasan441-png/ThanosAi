@@ -1,10 +1,104 @@
 # THANOS Infinity: execution status
 
+## Checkpoint CP-022 (M10: cross-asset, regime and anomaly question kinds)
+
+- **Branch.** `claude/infinity-m10-1796880103`, cut from `origin/main` at `3466995` (M9, merged as PR #33). Draft PR #34.
+- **Scope.** Three new question kinds whose candidates go through the unchanged M9 stages. No engine was rebuilt: `crossmarket`, `regimes` and `amqi_x.anomalies` are imported as they are. No migration, no new route.
+- **Milestones.** M1–M10 are done. M11–M16 are not started. M17 is blocked on the missing directive text.
+
+### Capabilities added
+
+| Capability | Code | Tests |
+| --- | --- | --- |
+| Derived features with JSON specs: `xa.<INST>.{logret,absret,rv20}`, `regime.{vol,trend,behavior,hmm}`, `anomaly.{abs_ret_z,range_z,volume_z,iforest}`; causal refit schedule for the HMM and the isolation forest (first fit at bar 1,000, refit every 2,000 on at most 2,000 earlier bars) | `research/infinity/features.py` | features |
+| Alignment by shared open time, no forward fill, coarser partner refused, overlap ≥ 300; clock check for offset timestamps | `features.cross_values`, `clock_check` | features, calibration |
+| Question kinds `cross_asset`, `regime` (label scan plus per-level relations with a heterogeneity test), `anomaly`; placebos `placebo_xa`, `placebo_regime`, `placebo_anomaly` in the cycle-wide BH family | `engine.py`, `hypothesis.py` | cycle |
+| Verifier: partner loading cut at its own holdout, clock check in leakage, gates `cross_asset_beyond_own` and `regime_specific`, `regime_method` sensitivity variant, derived features in the truncation audit | `verification.py`, `sensitivity.py`, `temporal.py` | verifier |
+| Joint holdout access for two-instrument findings | `HoldoutRegistry.evaluate_joint` | verifier |
+| 8 calibration scenarios | `controls.generate_m10`, `run_m10_scenario` | calibration |
+| `CycleIn.kinds`, `cross_sources` (≤ 4) through the `infinity.cycle` workflow | `backend/app/api/v1/infinity.py`, `infinity_runtime.py`, `ai/workflows/adapters.py` | api |
+
+Test file: `backend/tests/test_infinity_m10.py` (15 tests, one on PostgreSQL).
+
+### Deviations from the approved plan
+
+- **Fit regions.** The plan fitted the HMM and the isolation forest on `[0, fit_end)` and refitted per fold. They use a causal refit schedule instead, and declare the whole fit window as lookback, so purged CV purges it. One rule serves the cycle, every verifier stage and the truncation audit.
+- **Beyond-own gate.** Conditional MI given A's own variable alone let a near-copy common shock through in development. The gate also requires the block-bootstrap CI of MI(B; y) − MI(A; y) to lie above 0.
+- **Regime heterogeneity** compares the level's MI with the mean per-level MI elsewhere, and standardises by rv20; pooling the other levels inflated their MI by mixing volatility states.
+- **No `cross_lag` sensitivity dimension:** the existing `lag` dimension already shifts the cross source.
+- **No new meta-research method:** M10 scans report to `information_scan`.
+- **`regime_null`** is a Gaussian walk, not GARCH: a GARCH series has real regime-specific magnitude structure, which the gate correctly finds.
+
+### Defects found and fixed in M10
+
+- The sensitivity grid's `build` parameter shadowed the variant builders (caught by the M9 tests).
+- The truncation audit failed on short prefixes a cross feature refuses; such cuts are now reported, not compared.
+- An M10 holdout query field would have changed the hash of every M9 query (risking adaptive-reuse invalidation); it is now added only for M10 findings.
+- Reverse cross-asset questions ("A about B" after "B about A") were skipped as already tested, because their text has the same words. Repeats of that kind are now judged by key.
+- The new workflow inputs were required, which broke cycles without `kinds`.
+
+### Real data (2026-12-10)
+
+BTCUSDT and ETHUSDT H1 (CP-021 versions), discovery on the 13,127 rows before the registered 2024-07-01 holdouts.
+
+| Cycle | Questions | Candidates | Statistically interesting | Controls (wrongly passed) | Seconds |
+| --- | --- | --- | --- | --- | --- |
+| BTC home, ETH cross, all three kinds | 12 | 252 | 49 | 60 (0) | 83.1 |
+| ETH home, BTC cross, all three kinds | 8 (4 cross skipped: defect) | 204 | 46 | 48 (0) | 71.0 |
+| ETH home, BTC cross, rerun after the fix | 4 | 48 | 0 | 12 (0) | 11.2 |
+
+Cycle grades of the derived candidates:
+
+| Family | BTCUSDT | ETHUSDT |
+| --- | --- | --- |
+| cross-asset | 32 inconclusive (failed beyond-own), 4 rejected | 29 inconclusive, 19 rejected (rerun) |
+| regime label | 18 out_of_sample_validated, 6 rejected | 18, 6 |
+| regime-conditional | 10 out_of_sample_validated, 66 inconclusive, 20 rejected | 11, 63, 22 |
+| anomaly | 19 out_of_sample_validated, 2 statistically_supported, 3 inconclusive, 12 rejected | 17, 0, 1, 18 |
+
+The cycle grades are discovery grades on replication only; none of them is a verification verdict.
+
+**Cross-asset.** ETH and BTC move together within the hour (r = 0.84 at lag 0; |r| ≤ 0.03 at lags ±1, ±2; clock check not flagged). Neither carries information about the other's next bar beyond the instrument's own variable. No cross-asset candidate passed, so none was declared or verified, and no joint holdout read happened.
+
+**Pre-declared verification.** Rule, fixed before the cycles: per instrument, the smallest-p cycle-passing cross-asset candidate and regime/anomaly candidate, placebos excluded. The first declaration read a missing key and picked nothing; it was corrected before any holdout read (sha256 of the final declaration `0e6be9b3…a8304`).
+
+| Candidate | BTCUSDT | ETHUSDT |
+| --- | --- | --- |
+| MI `absret → next_absret` given `regime.vol = high` | supported_not_robust | supported_not_robust |
+| holdout (4,416 rows) | supported, p ≤ 1e-6, 0.023 nats | supported, p ≤ 1e-6, 0.013 nats |
+| regime_specific | passed, p = 0.01, +0.0097 nats | passed, p = 0.02, +0.0094 nats |
+| sensitivity | stable (0.83) | stable (0.94) |
+| purged CV | passed | passed |
+| reliability | failed: 923 effective rows, 1,223 required | failed: 1,063 effective rows, 1,403 required |
+
+Volatility clustering is stronger inside the high-volatility regime than outside it. It is a magnitude effect, it has no direction, and it is not tradable. Reproduce of the BTC verification: `reproduced`. The holdouts now have 3 configurations left each.
+
+### Calibration (8 M10 scenarios × 10 seeds, α = 0.05, 99 permutations)
+
+| Scenario | 6,000 rows | 3,000 rows |
+| --- | --- | --- |
+| xa_independent | 0 of 10 false positives (direction and magnitude) | 0 |
+| xa_common_shock | 0 beyond-own, 0 direction | 0, 0 |
+| xa_planted_lead | 10 of 10, no wrong sign | 9 of 10, no wrong sign |
+| xa_timestamp_leak | flagged 10 of 10, 0 direction | 10 of 10, 0 |
+| regime_planted | 8 of 10 (at the floor) | **7 of 10: below the floor** |
+| regime_null | 0 | 0 |
+| anomaly_planted | magnitude 10 of 10, direction 0 | **magnitude 7 of 10: below the floor**, direction 0 |
+| anomaly_null | 0 | 0 |
+
+Records: `kr_4a435aaf1d4b4b8b8489829e4051e` (6,000), `kr_77f3790779fe4ec1babdf9236cdb6` (3,000), in the session's calibration store.
+
+### NOT RUN or blocked
+
+- Android and Compose.
+- A real-data cycle on PostgreSQL (the synthetic one in the test ran).
+- CI on the M10 commit, until it finishes.
+
 ## Checkpoint CP-021 (M9: scientific validation and adversarial verification)
 
 - **Branch.** `claude/infinity-m9-1796858330`, cut from `origin/main` at `462377e` (Infinity M1–M8, merged as PR #32). The M9 commit sits on top; its SHA is in `git log`.
 - **Scope.** Verification of existing Infinity candidates. No candidate engine was rebuilt, no migration was added, and nothing touches `research/trading`.
-- **Milestones.** M1–M9 are done. M10–M16 are not started. M17 is blocked on the missing directive text.
+- **Milestones (at CP-021).** M1–M9 were done; M10 is now done (CP-022 above).
 
 ### Capabilities added
 

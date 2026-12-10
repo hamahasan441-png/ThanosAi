@@ -1,12 +1,13 @@
 # THANOS Infinity: next actions
 
-In priority order. Repository-wide actions remain in `NEXT_ACTIONS.md`. M9 is done (CP-021); nothing below has been started.
+In priority order. Repository-wide actions remain in `NEXT_ACTIONS.md`. M10 is done (CP-022); nothing below has been started.
 
 1. **Get the rest of the original directive.** Its text ends inside section 12, after "LEVEL 2 — INITIAL EXPERIMENT". Evidence levels above 2 are still undefined.
-2. **Separate bid-ask bounce from genuine reversal.** On BTC and ETH H1 the `logret` → `next_ret`/`next_up` direction is negative and survives every M9 stage, but its sign reversal sits in small moves, so M9 holds it at `supported_not_robust`. Distinguishing the two needs quotes (bid/ask) or mid prices, which no stored dataset has.
-3. **Verify the rest of the CP-020 candidates.** 16 headline candidates were verified; about 90 more are stored. The holdouts registered in CP-021 have 4 configurations left each, so a new holdout (bars after 2024-12-31) is needed for a larger batch.
-4. **M10: more question kinds.** Cross-asset predictors with time alignment checked, regime and structural-break engines, and a novelty-driven GP objective. Each new kind must pass through the M9 verifier.
-5. **Alternative explanations beyond volatility.** Condition directional findings on session and on a market-wide factor.
-6. **Parallel verification.** Stages run serially in one worker; a large batch needs several workers or the compute universe (M13).
-7. **M11: an Android Infinity screen**, including verification reports, holdouts and contradictions.
-8. **M12–M16** as in `INFINITY_MASTER_PLAN.md`, each inside the boundaries of `INFINITY_SECURITY_GOVERNANCE.md`.
+2. **M11: an Android Infinity screen**, including verification reports, holdouts, contradictions and the M10 question kinds.
+3. **A new holdout for a larger verification batch.** The BTC and ETH H1 holdouts registered in CP-021 have 3 configurations left each. Most M9 and M10 candidates are unverified; bars after 2024-12-31 are needed for a fresh holdout.
+4. **Regime-conditional findings need more rows.** On BTC and ETH H1 the volatility clustering inside the high-volatility regime passed every M10 gate and the holdout, but failed sample adequacy (about 1,000 effective rows in the regime). Longer history or a finer timeframe would decide it.
+5. **Separate bid-ask bounce from genuine reversal.** Needs quotes or mid prices, which no stored dataset has.
+6. **Market-wide factors.** M10 cross-asset findings use one partner instrument. A factor built from several instruments, and conditioning directional findings on it and on the session, is the next alternative explanation to test.
+7. **Structural-break questions.** `regimes.cusum_volatility` exists but is not an Infinity question kind yet.
+8. **Parallel verification.** Stages run serially in one worker; a large batch needs several workers or the compute universe (M13).
+9. **M12–M16** as in `INFINITY_MASTER_PLAN.md`, each inside the boundaries of `INFINITY_SECURITY_GOVERNANCE.md`.

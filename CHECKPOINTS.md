@@ -708,3 +708,38 @@ Phase 01 stops here.
   - evidence levels above 2 (directive text truncated in §12);
   - CI, which had not finished on this commit at the time of writing.
 - **Recovery:** revert the M9 commit. There is no migration. Verification, holdout and calibration records already written stay as ordinary append-only records; the reverted code no longer reads them. With the revert, `run_cycle` no longer cuts at registered holdouts, so do not run cycles on a store whose holdouts must stay untouched.
+
+## CP-022 — THANOS Infinity M10: cross-asset, regime and anomaly question kinds (unreleased)
+
+- Date: 2026-12-10
+- Parent: `3466995` (Infinity M9, merged as PR #33). Branch `claude/infinity-m10-1796880103`, draft PR #34.
+- **Scope:**
+  - new `research/infinity/features.py`: cross-asset features (shared open times, no forward fill, coarser partner refused, overlap ≥ 300), rule-based and HMM regimes, anomaly z-scores and a causally refitted isolation forest; JSON feature specs; `Builder`; `clock_check`, `beyond_own`, `heterogeneity`. It reuses `research/intelligence/crossmarket.py`, `regimes.py` and `research/amqi_x/anomalies.py` without changing them;
+  - `engine.py` and `hypothesis.py`: question kinds `cross_asset`, `regime` and `anomaly` (off by default), placebos in the cycle-wide BH family, `run_cycle(cross=…)`;
+  - `finding.py` (`feature_spec`, `condition`), `verification.py` (partner loading, clock check, gates `cross_asset_beyond_own` and `regime_specific`, joint holdout), `holdout.py` (`evaluate_joint`), `sensitivity.py` and `temporal.py` (`build=`), `controls.py` and `calibration.py` (8 M10 scenarios);
+  - backend: `CycleIn.kinds` and `cross_sources`, workflow inputs and task schema; no new route, no new policy (342 policies);
+  - tests: `backend/tests/test_infinity_m10.py` (15);
+  - Infinity docs and the recovery set.
+- **No migration. No new dependency.** No Android file changed. Candidates are `information_relation` records; old records load unchanged, and an M9 holdout query hashes as before.
+- **Ruff:** `ruff check backend ai scripts research` → `All checks passed!`
+- **Repository checks:** `module registry ok: 15 modules`; `secret scan clean`.
+- **Backend tests** (local, Python 3.13, PostgreSQL 16):
+
+  | Command | Result |
+  | --- | --- |
+  | `THANOS_TEST_POSTGRES_URL=postgresql+psycopg://thanos@127.0.0.1:55432/wftest pytest -q` (in `backend/`) | pending: the full run was in progress at this commit |
+
+  The skip is the Phase 07 Docker sandbox test. An earlier full run in this session failed one test (`test_api_cycle_runs_in_the_worker_and_is_readable`: the new workflow inputs were required); fixed before this run.
+- **Real data** (Binance BTCUSDT and ETHUSDT H1, the CP-021 versions; discovery cut at the 2024-07-01 holdouts, 13,127 research rows each):
+  - Cycles: BTC home with ETH as cross source, 12 questions, 252 candidates, 49 statistically interesting, 60 controls, none passed wrongly (83 s). ETH home with BTC, 8 questions (its 4 cross questions were wrongly skipped as "already tested": defect fixed, then rerun: 4 questions, 48 candidates, 12 controls, none passed wrongly).
+  - Cross-asset: same-bar correlation 0.84, clock check not flagged. **No cross-asset candidate passed** in either direction: every one failed `beyond_own` (no information beyond the home instrument's own variable) or was rejected.
+  - Pre-declared before any holdout read (`declaration.json`, sha256 `0e6be9b3…a8304`): per instrument, the smallest-p cycle-passing cross-asset candidate (none) and regime/anomaly candidate. Both picks were MI `absret → next_absret | regime.vol = high`.
+  - Verification: both `supported_not_robust`. Holdout supported (p ≤ 1e-6; excess 0.023 nats BTC, 0.013 ETH), `regime_specific` passed (p 0.01 and 0.02), sensitivity stable (0.83, 0.94), purged CV passed; reliability failed on sample adequacy (about 920 and 1,060 effective rows inside the regime against 1,220 and 1,400 required). Magnitude only; no direction.
+  - Holdouts after M10: 3 configurations left on each. Reproduce of the BTC verification: `reproduced`.
+- **Calibration** (8 M10 scenarios × 10 seeds): met at 6,000 rows (`regime_planted` power 8 of 10, at the floor; no false positive anywhere; planted lead 10 of 10 with no wrong sign; timestamp leak flagged 10 of 10). At 3,000 rows `regime_planted` (7 of 10) and `anomaly_planted` magnitude (7 of 10) fall below the 0.8 floor; false positives stay 0.
+- **NOT RUN:**
+  - Android Gradle (no Android change);
+  - Compose (no Docker daemon);
+  - a full real-data cycle on PostgreSQL (a synthetic cross-asset cycle and verification ran on PostgreSQL 16 in the test);
+  - CI, which had not finished on this commit at the time of writing.
+- **Recovery:** revert the M10 commits. There is no migration. Records written by M10 cycles stay as append-only `information_relation` records with `relation.feature_spec`; after the revert the verifier ignores those fields and would re-test such a record without its derived feature, and the reverted verifier cannot rebuild their derived features (it reports them as not computable).

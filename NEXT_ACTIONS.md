@@ -1,11 +1,11 @@
 # Next actions
 
-THANOS Infinity M1–M8 was merged as PR #32. M9 (scientific validation and adversarial verification, CP-021) is on `claude/infinity-m9-1796858330`. See `docs/INFINITY_NEXT_ACTIONS.md`. Next for Infinity:
+THANOS Infinity M1–M9 is merged (PRs #32 and #33). M10 (cross-asset, regime and anomaly question kinds, CP-022) is on `claude/infinity-m10-1796880103`, draft PR #34. See `docs/INFINITY_NEXT_ACTIONS.md`. Next for Infinity:
 
-- Confirm CI on the M9 commit.
+- Confirm CI on the M10 commit.
 - Receive the rest of the directive after §12 "LEVEL 2 — INITIAL EXPERIMENT" before defining higher evidence levels.
-- Run a full discovery cycle against PostgreSQL and record it.
-- M10 and later in `docs/INFINITY_MASTER_PLAN.md` start only when the user asks. Do not start M10 in the M9 session.
+- Run a full real-data discovery cycle against PostgreSQL and record it.
+- M11 and later in `docs/INFINITY_MASTER_PLAN.md` start only when the user asks. Do not start M11 in the M10 session.
 
 Phase 14 security and governance (0.14.0) is on this branch. Do not start Phase 15 until the user sends that prompt.
 

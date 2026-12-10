@@ -42,9 +42,11 @@ CYCLE_WORKFLOW: dict[str, Any] = {
         "datasets": {"type": "array", "description": "dataset_id@version; first is home"},
         "max_questions": {"type": "integer"},
         "seed": {"type": "integer"},
-        "kinds": {"type": "array", "description": "question kinds; null = the default set"},
-        "cross_sources": {"type": "array", "description": "dataset_id@version of other "
-                          "instruments for cross_asset questions"},
+        "kinds": {"type": "array", "required": False,
+                  "description": "question kinds; absent = the default set"},
+        "cross_sources": {"type": "array", "required": False,
+                          "description": "dataset_id@version of other instruments for "
+                          "cross_asset questions"},
     },
     "steps": [
         {
