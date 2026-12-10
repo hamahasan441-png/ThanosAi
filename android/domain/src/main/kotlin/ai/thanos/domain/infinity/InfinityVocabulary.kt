@@ -121,7 +121,7 @@ object InfinityVocabulary {
     }
 
     /** Question kinds POST /infinity/cycles accepts (CycleIn.QuestionKind in backend/app/api/v1/infinity.py). */
-    val questionKinds = listOf("information", "dynamics", "equation", "cross_asset", "regime", "anomaly")
+    val questionKinds = listOf("information", "dynamics", "equation", "cross_asset", "regime", "anomaly", "template")
 
     /** The kinds a cycle runs when ``kinds`` is omitted (engine.KINDS default). */
     val defaultKinds = listOf("information", "dynamics", "equation")
@@ -133,6 +133,7 @@ object InfinityVocabulary {
         "cross_asset" to "does another instrument's state at the close of bar t add information beyond the instrument's own?",
         "regime" to "does a regime label, or a relation inside one regime, carry information?",
         "anomaly" to "do anomaly scores at t carry information about bar t+1? (magnitude only)",
+        "template" to "does a model from physics, control or game theory, fixed in advance with its predicted sign, describe the series?",
     )
 
     /** hypothesis.CLASSIFICATIONS; GET /infinity/hypotheses refuses any other filter. */

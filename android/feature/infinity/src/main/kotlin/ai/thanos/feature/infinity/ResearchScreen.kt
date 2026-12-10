@@ -6,6 +6,11 @@ import ai.thanos.domain.infinity.HypothesisRow
 import ai.thanos.domain.infinity.InfinityController
 import ai.thanos.domain.infinity.InfinityState
 import ai.thanos.domain.infinity.InfinityVocabulary
+import ai.thanos.domain.infinity.Fact
+import ai.thanos.domain.infinity.TemplateView
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
@@ -19,11 +24,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 
-private val researchTabs = listOf("Cross-asset", "Regime", "Anomaly")
+private val researchTabs = listOf("Cross-asset", "Regime", "Anomaly", "Model templates")
 
 fun isCrossAsset(h: HypothesisRow) = h.kind == "cross_asset" || h.relation?.source?.startsWith("xa.") == true
 fun isRegime(h: HypothesisRow) = h.relation?.let { it.source.startsWith("regime.") || it.conditionFeature != null } == true
 fun isAnomaly(h: HypothesisRow) = h.relation?.source?.startsWith("anomaly.") == true
+fun isTemplate(h: HypothesisRow) = h.kind == "template"
 
 /**
  * Cross-asset, regime and anomaly results. Built only from hypotheses and
@@ -38,6 +44,7 @@ fun ResearchScreen(state: InfinityState, c: InfinityController, nav: InfinityNav
         c.loadHypotheses(null)
         c.loadCycles()
     }
+    LaunchedEffect(tab) { if (tab == 3) c.loadTemplates() }
     InfinityShell(InfinitySection.Research, "Research modules", state, nav, c::dismissMessage) {
         item("tabs") { SubTabs(researchTabs, tab) { tab = it } }
         if (state.hypothesisFilter != null) item("filter-note") {
@@ -49,7 +56,8 @@ fun ResearchScreen(state: InfinityState, c: InfinityController, nav: InfinityNav
         when (tab) {
             0 -> crossAsset(state, c, nav, sortByQ) { sortByQ = it }
             1 -> regime(state, c, nav, sortByQ) { sortByQ = it }
-            else -> anomaly(state, c, nav, sortByQ) { sortByQ = it }
+            2 -> anomaly(state, c, nav, sortByQ) { sortByQ = it }
+            else -> templates(state, c, nav, sortByQ) { sortByQ = it }
         }
     }
 }
@@ -138,4 +146,47 @@ private fun LazyListScope.anomaly(state: InfinityState, c: InfinityController, n
         }
     }
     hypothesisList("an", state, c, nav, byQ, onSort, "No anomaly hypothesis is stored.", ::isAnomaly)
+}
+
+/**
+ * M14: the model template catalogue and the template tests stored so far. A
+ * template the stored data cannot test is shown greyed out with its reason.
+ */
+private fun LazyListScope.templates(state: InfinityState, c: InfinityController, nav: InfinityNav, byQ: Boolean, onSort: (Boolean) -> Unit) {
+    item("tp-intro") {
+        TerminalPanel(title = "Cross-disciplinary model templates") {
+            Body(InfinityVocabulary.kindMeaning.getValue("template"))
+            Muted("A template is one confirmatory test: the source model fixes the functional form and the predicted sign, " +
+                "the data only refits coefficients, and the result joins the cycle-wide BH family with a placebo. The " +
+                "mapping of model quantities to market variables is an analogy, not a claim about the market's mechanism.")
+            Muted("Volatility persistence, aftershock-like clustering and heavy tails are known stylised facts: a pass " +
+                "on them works as a positive control, not a discovery.")
+        }
+    }
+    sectionItems("tp-cat", state.templates, "Requesting the template catalogue…", "No templates",
+        "GET /infinity/templates returned none.", { it.templates.isEmpty() }, c::loadTemplates) { cat ->
+        cat.templates.forEach { t -> item("tp-${t.id}") { TemplatePanel(t) } }
+        if (cat.note.isNotBlank()) item("tp-note") { TerminalPanel { Muted(cat.note) } }
+    }
+    hypothesisList("tp", state, c, nav, byQ, onSort, "No template test is stored. Run a cycle with the template kind.", ::isTemplate)
+}
+
+@Composable
+private fun TemplatePanel(t: TemplateView) {
+    val accent = if (t.testable) Infinity.colors.text else Infinity.colors.textMuted
+    TerminalPanel(title = t.id, modifier = Modifier.testTag("template-${t.id}").alpha(if (t.testable) 1f else 0.6f)) {
+        Text("${t.model} · ${t.discipline}", style = MaterialTheme.typography.titleSmall, color = accent)
+        Muted(t.reference)
+        if (!t.testable) Body("Not testable on stored data: ${t.notTestableReason}", Infinity.colors.amber)
+        Facts(t.mapping + listOf(
+            Fact("Prediction", t.prediction),
+            Fact("Baseline", t.baseline),
+            Fact("Falsified if", t.falsification),
+            Fact("Placebo", t.placebo),
+            Fact("Required data", t.requiredData.joinToString()),
+            Fact("M9 verification", if (t.verifiableByM9) "yes: stored as an equation" else
+                "no: stored as a model_test record, which M9 does not verify"),
+        ))
+        t.limitations.forEach { Muted("Limitation: $it") }
+    }
 }

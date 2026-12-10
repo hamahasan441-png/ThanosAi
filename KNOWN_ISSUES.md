@@ -259,3 +259,11 @@ The archive rate-limits. A 429 is returned to the client as `market_data_unavail
 - Meta-research allocation is a recommendation; it does not change running cycles. Protected parameters (alpha, nulls, splits) cannot be tuned.
 - Agents (§11) were built in M12. The compute universe (§8, M13) is built only from its one-line definition, because the section text was not received. Its jobs are contained by rlimits and a stripped environment, not by a kernel sandbox (no network namespace, cgroup or seccomp). It has no GPU support. CPU is reported by the child, so a killed job's CPU is unknown, and charges are the upper bound. The ledger covers the last 500 cycle executions. Pools are per worker process. Verification still runs serially. See `docs/INFINITY_COMPUTE.md` and `docs/INFINITY_KNOWN_LIMITATIONS.md`.
 - M13 Android changes ran on the JVM and Robolectric only; nothing ran on a device (NOT RUN: no emulator).
+- M14 model templates (§9) are built from the one-line definition only, because the section text was not received.
+  - Kyle lambda and Glosten–Milgrom cannot run on stored bars (no signed flow or spreads).
+  - Only OU volatility and P feedback reach M9; PI feedback and the non-linear templates are `model_test` records that M9 refuses.
+  - Real-data passes are known stylised facts.
+  - EURUSD M1 P feedback is probably bid-ask bounce.
+  - M9 was not run on the real-data template findings.
+  - The M14 Android changes ran on the JVM and Robolectric only (NOT RUN on a device).
+  See `docs/INFINITY_TEMPLATES.md`.

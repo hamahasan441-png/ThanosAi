@@ -682,6 +682,12 @@ def _design(spec: dict[str, Any], variables: list[Variable], target_dim: Dim) ->
         if any(name not in by_name for name in spec["terms"]):
             return None
         return np.column_stack([by_name[name].values for name in spec["terms"]])
+    if spec["kind"] == "template":
+        # M14: a cross-disciplinary template; its columns are dimensionless
+        # by construction and the target is fixed by the template.
+        from research.infinity.templates import design
+
+        return design(spec, variables)
     tree = tree_from_json(spec["tree"])
     dims = {v.name: v.dimension for v in variables}
     if tree_dim(tree, dims) != target_dim:

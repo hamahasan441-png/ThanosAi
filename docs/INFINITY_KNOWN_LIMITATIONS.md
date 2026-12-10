@@ -33,7 +33,7 @@ Repository-wide issues are kept in `KNOWN_ISSUES.md`. This file lists only what 
 14. **The allocation recommendation is never applied automatically.** *(design: human decision)*
 15. ~~No Android screen for Infinity.~~ Resolved in M11 (CP-023) and extended in M12 (CP-024); see the Android sections below.
 16. **PostgreSQL.** Infinity adds no tables. Since M9 a test writes verification, stage, holdout and reproduction records to real PostgreSQL 16 (`test_verification_and_holdout_records_on_postgresql`). Discovery cycles themselves still ran on SQLite only. *(partly run)*
-17. **Sections 6, 9 and 10 of the directive are not built as Infinity components.** These are controlled self-improvement, the cross-disciplinary adapter and strategy invention. The 22 agents (section 11) were built in M12, and the compute universe (section 8) in M13 (from its one-line definition; the section text was not received). See `INFINITY_MASTER_PLAN.md`. *(unfinished)*
+17. **Sections 6 and 10 of the directive are not built as Infinity components.** These are controlled self-improvement and strategy invention. The 22 agents (section 11) were built in M12, the compute universe (section 8) in M13 and the cross-disciplinary adapter (section 9) in M14, the last two from their one-line definitions (the section texts were not received). See `INFINITY_MASTER_PLAN.md`. *(unfinished)*
 18. **The directive itself is incomplete.** Its text ends inside section 12. *(blocked on the user's text)*
 
 ## Android (M11)
@@ -74,4 +74,15 @@ Repository-wide issues are kept in `KNOWN_ISSUES.md`. This file lists only what 
 - **Only discovery experiments are isolated.** Selection, the multiple-testing family, replication, verification and calibration still run in the worker process. *(unfinished)*
 - **Address-space limits are coarse.** `RLIMIT_AS` counts virtual memory, so libraries that reserve large address ranges can fail below the configured megabytes; the default 1,024 MB was enough for every real-data job (peak RSS 90.6 MB). *(design)*
 - **Parallel equals serial only for seeded methods within their time budgets.** GP is bounded by wall-clock time and may differ under load. *(design)*
+
+## Model templates (M14)
+
+- **A template is an analogy.** Mapping a market variable onto a physical or game-theoretic quantity says nothing about the market's mechanism. A pass means the data behave as the model predicts on that test, nothing more. *(design)*
+- **Known stylised facts pass.** Volatility persistence, clustering of large moves and heavy tails passed on BTC, ETH and EURUSD. They act as positive controls, not discoveries. *(design)*
+- **Only two templates reach M9.** OU volatility and P feedback are single linear equations that M9 rebuilds. PI feedback (a nested claim) and the non-linear templates are `model_test` records, which M9 refuses; their evidence stops at the cycle's test, placebo and replication. *(unfinished)*
+- **Two templates cannot run on stored data.** Kyle lambda needs signed order flow; Glosten–Milgrom needs quoted spreads (it is calibrated on synthetic spreads only). *(data limit)*
+- **Short-horizon feedback can be microstructure.** A negative P-feedback coefficient on one-minute bars is what bid-ask bounce produces; it passed on EURUSD M1 and is not a tradable effect. *(data limit; quotes needed)*
+- **Calibration is 10 seeds per scenario.** Power was 8 of 10 (Omori on Hawkes) and 9 of 10 (OU) at 6,000 rows; shorter series detect less. *(design)*
+- **Focal points depend on one step size.** The round-level step is set from the median price (10^(floor(log10 median) − 2)); other scales of roundness are not tested. *(design)*
+- **The templates are the nine in `templates.py`.** Directive section 9 was not received, so any further models it may name are not built. *(blocked on the user's text)*
 

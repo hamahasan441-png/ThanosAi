@@ -16,6 +16,7 @@ import ai.thanos.domain.infinity.Badge
 import ai.thanos.domain.infinity.CalibrationRow
 import ai.thanos.domain.infinity.ContradictionRow
 import ai.thanos.domain.infinity.ComputeView
+import ai.thanos.domain.infinity.TemplateCatalogue
 import ai.thanos.domain.infinity.CycleRequest
 import ai.thanos.domain.infinity.CycleSummary
 import ai.thanos.domain.infinity.DatasetOption
@@ -225,12 +226,14 @@ class InfinityRemoteRepository(
     override suspend fun startCycle(request: CycleRequest): Started = call {
         val s = api.startCycle(
             CycleRequestBody(request.datasets, request.maxQuestions, request.seed, request.kinds, request.crossSources,
-                parallelism = request.parallelism, isolation = request.isolation),
+                parallelism = request.parallelism, isolation = request.isolation, templates = request.templates),
         )
         Started(s.created, s.runId, s.workflowRunId, s.status)
     }
 
     override suspend fun compute(): ComputeView = call { computeView(api.compute()) }
+
+    override suspend fun templates(): TemplateCatalogue = call { templateCatalogue(api.templates()) }
 
     override suspend fun cycles(): List<CycleSummary> = call { api.cycles(limit = 50).cycles.map(::cycleSummary) }
 

@@ -21,6 +21,8 @@ interface InfinityRepository {
     suspend fun startCycle(request: CycleRequest): Started
     /** M13: compute capacity, limits, the caller's quota and how recent cycles ran. */
     suspend fun compute(): ComputeView
+    /** M14: the model template catalogue (static). */
+    suspend fun templates(): TemplateCatalogue
     suspend fun cycles(): List<CycleSummary>
     suspend fun questions(): List<QuestionRow>
     suspend fun hypotheses(classification: String?): List<HypothesisRow>
@@ -49,6 +51,7 @@ data class InfinityState(
     val cycleForm: CycleForm = CycleForm(),
     val cycleErrors: List<String> = emptyList(),
     val compute: Section<ComputeView> = Section(),
+    val templates: Section<TemplateCatalogue> = Section(),
     val cycles: Section<List<CycleSummary>> = Section(),
     val questions: Section<List<QuestionRow>> = Section(),
     val hypotheses: Section<List<HypothesisRow>> = Section(),
@@ -155,6 +158,11 @@ class InfinityController(
     fun loadDatasets() = load({ it.datasets }, { s, v -> s.copy(datasets = v) }) { repo.datasets() }
     fun loadCycles() = load({ it.cycles }, { s, v -> s.copy(cycles = v) }) { repo.cycles() }
     fun loadCompute() = load({ it.compute }, { s, v -> s.copy(compute = v) }) { repo.compute() }
+    /** The catalogue is static on the backend: once loaded it is not requested again. */
+    fun loadTemplates() {
+        if (_state.value.templates.data != null) return
+        load({ it.templates }, { s, v -> s.copy(templates = v) }) { repo.templates() }
+    }
     fun loadQuestions() = load({ it.questions }, { s, v -> s.copy(questions = v) }) { repo.questions() }
 
     fun loadHypotheses(classification: String? = _state.value.hypothesisFilter) {

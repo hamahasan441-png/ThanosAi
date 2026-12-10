@@ -122,8 +122,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.launchItems(state: In
                 ChoiceChips(InfinityVocabulary.questionKinds, { it in form.kinds }, { it }) { k ->
                     c.editCycleForm { f ->
                         val kinds = f.kinds.toggle(k)
-                        f.copy(kinds = kinds, crossSources = if ("cross_asset" in kinds) f.crossSources else emptyList())
+                        f.copy(kinds = kinds, crossSources = if ("cross_asset" in kinds) f.crossSources else emptyList(),
+                            templates = if ("template" in kinds) f.templates else emptyList())
                     }
+                    if (k == "template") c.loadTemplates()
                 }
                 form.kinds.forEach { k -> InfinityVocabulary.kindMeaning[k]?.let { Muted("$k: $it") } }
                 if ("cross_asset" in form.kinds) {
@@ -133,6 +135,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.launchItems(state: In
                     }
                     Muted("Sources are aligned on shared bar-open timestamps of the same timeframe; missing bars stay missing (no forward fill).")
                 }
+                if ("template" in form.kinds) TemplatePicker(state, c)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(
                         value = form.maxQuestions,
@@ -217,6 +220,29 @@ private fun ComputePanel(cv: ComputeView) {
             }
         }
         if (cv.ledgerNote.isNotBlank()) Muted("Usage counts ${cv.ledgerNote}.")
+    }
+}
+
+/** M14: which model templates the template kind offers. None chosen = every template the home dataset can test. */
+@Composable
+private fun TemplatePicker(state: InfinityState, c: InfinityController) {
+    val form = state.cycleForm
+    Text("Model templates", style = MaterialTheme.typography.titleSmall, color = Infinity.colors.text)
+    val cat = state.templates.data
+    when {
+        cat != null -> {
+            Muted("None selected offers every template the home dataset can test. Each one is a single test in the " +
+                "cycle-wide BH family, with its own placebo.")
+            ChoiceChips(cat.templates.filter { it.testable }, { it.id in form.templates }, { it.id }) { t ->
+                c.editCycleForm { f -> f.copy(templates = f.templates.toggle(t.id)) }
+            }
+            cat.templates.filterNot { it.testable }.forEach { t ->
+                Muted("${t.id}: not offered (${t.notTestableReason}).")
+            }
+        }
+        state.templates.problem != null -> Body("The template catalogue could not be loaded: " +
+            "${state.templates.problem!!.detail}. The backend still checks every template id.", Infinity.colors.amber)
+        else -> Muted("Requesting the template catalogue…")
     }
 }
 

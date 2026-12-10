@@ -612,6 +612,7 @@ def _infinity_cycle(caps: Capabilities) -> Callable[..., Completed]:
                 cross_sources=[str(c) for c in inputs.get("cross_sources") or []],
                 parallelism=int(inputs.get("parallelism") or 1),
                 isolation=str(inputs.get("isolation") or "none"),
+                templates=[str(t) for t in inputs.get("templates") or []] or None,
             )
         except (KnowledgeError, ValueError) as exc:
             raise TaskError("rejected", str(exc), code="infinity_cycle") from exc
@@ -627,6 +628,8 @@ def _infinity_cycle(caps: Capabilities) -> Callable[..., Completed]:
             "candidates": out["candidates"],
             "by_classification": out["by_classification"],
             "seconds": out["seconds"],
+            # M14: templates offered and refused (with reasons), or None.
+            "templates": out.get("templates"),
             # M13: how the experiments ran; failed jobs are never hidden.
             "compute": {k: comp.get(k) for k in (
                 "mode", "parallelism", "jobs", "succeeded", "failed", "skipped",
@@ -1109,6 +1112,7 @@ def build_registry(caps: Capabilities) -> TaskRegistry:
                 "seed": _f("integer", required=False),
                 "kinds": _f("array", required=False),
                 "cross_sources": _f("array", required=False),
+                "templates": _f("array", required=False),
                 "parallelism": _f("integer", required=False),
                 "isolation": _f("string", required=False),
             },

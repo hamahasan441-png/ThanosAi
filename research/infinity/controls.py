@@ -311,7 +311,156 @@ M10_SCENARIOS: dict[str, dict[str, Any]] = {
     "anomaly_planted": {"kind": "anomaly", "truth": "magnitude only"},
     "anomaly_null": {"kind": "anomaly", "truth": "none"},
 }
-ALL_SCENARIOS = (*SCENARIOS, *M10_SCENARIOS)
+
+
+# ------------------------------------------------------------ M14 templates
+def _fgn(n: int, hurst: float, rng: np.random.Generator) -> np.ndarray:
+    """Fractional Gaussian noise (Davies-Harte), unit variance."""
+    k = np.arange(n + 1, dtype=float)
+    g = 0.5 * ((k + 1) ** (2 * hurst) - 2 * k ** (2 * hurst) + np.abs(k - 1) ** (2 * hurst))
+    row = np.concatenate([g, g[-2:0:-1]])
+    lam = np.clip(np.fft.fft(row).real, 0.0, None)
+    m = row.size
+    w = rng.normal(size=m) + 1j * rng.normal(size=m)
+    return np.fft.fft(np.sqrt(lam / (2 * m)) * w)[:n].real
+
+
+def _snap_levels(b: Bars, rng: np.random.Generator, share: float = 0.5) -> Bars:
+    from research.infinity.templates import step_for
+
+    step = step_for(float(np.median(b.close[: int(b.close.size * 0.6)])))
+    hi, lo = b.high.copy(), b.low.copy()
+    up = np.ceil(hi / step) * step
+    down = np.floor(lo / step) * step
+    snap_hi = ((up - hi) < 0.15 * step) & (rng.random(hi.size) < share)
+    snap_lo = ((lo - down) < 0.15 * step) & (rng.random(lo.size) < share)
+    hi[snap_hi] = up[snap_hi]
+    lo[snap_lo] = down[snap_lo]
+    return Bars(instrument=b.instrument, timeframe=b.timeframe, t=b.t, open=b.open, high=hi,
+                low=lo, close=b.close, volume=b.volume, source=b.source, series=b.series,
+                meta=b.meta)
+
+
+def generate_m14(name: str, n: int, seed: int) -> Bars:
+    rng = np.random.default_rng(seed)
+    if name in ("tpl_random_walk", "tpl_gaussian_iid"):
+        return bars_from(rng.normal(0, 0.01, n), None, seed, name)
+    if name == "tpl_ou_volatility":
+        # Stochastic volatility: log variance follows a discrete OU process.
+        h = np.zeros(n)
+        eta = rng.normal(0, 0.25, n)
+        for i in range(1, n):
+            h[i] = 0.95 * h[i - 1] + eta[i]
+        return bars_from(0.008 * np.exp(h / 2) * rng.normal(size=n), None, seed, name)
+    if name == "tpl_fgn_persistent":
+        return bars_from(0.01 * _fgn(n, 0.7, rng), None, seed, name)
+    if name == "tpl_hawkes":
+        r = rng.normal(0, 0.006, n)
+        mult = np.ones(n)
+        for j in np.flatnonzero(rng.random(n) < 0.005):
+            r[j] += rng.choice([-1, 1]) * 0.05
+            tail = np.arange(1, min(100, n - j - 1) + 1)
+            mult[j + tail] += 3.0 / (tail + 1.0)
+        return bars_from(r * mult, None, seed, name)
+    if name in ("tpl_feedback", "tpl_pi_feedback"):
+        kp, ki = (0.08, 0.0) if name == "tpl_feedback" else (0.03, 0.006)
+        e = rng.normal(0, 0.01, n)
+        x = np.zeros(n)
+        r = np.zeros(n)
+        devs = np.zeros(n)
+        for i in range(1, n):
+            # The error at bar i - 1, as the template measures it (close vs SMA20).
+            if i >= 20:
+                devs[i - 1] = x[i - 1] - np.log(np.mean(np.exp(x[i - 20:i])))
+            integ = devs[max(0, i - 20):i].sum() if i >= 39 else 0.0
+            r[i] = -kp * devs[i - 1] - ki * integ + e[i]
+            x[i] = x[i - 1] + r[i]
+        return bars_from(r, None, seed, name)
+    if name == "tpl_round_levels":
+        return _snap_levels(bars_from(rng.normal(0, 0.01, n), None, seed, name), rng)
+    if name == "tpl_student_t":
+        return bars_from(0.006 * rng.standard_t(3, n), None, seed, name)
+    if name == "tpl_spread":
+        r = rng.normal(0, 0.01, n)
+        b = bars_from(r, None, seed, name)
+        a = np.abs(np.concatenate(([0.0], r[:-1])))
+        sp = b.close * (2e-4 + 0.02 * a) * np.exp(rng.normal(0, 0.1, n))
+        return Bars(instrument=b.instrument, timeframe=b.timeframe, t=b.t, open=b.open,
+                    high=b.high, low=b.low, close=b.close, volume=b.volume, spread=sp,
+                    source=b.source, series=b.series, meta=b.meta)
+    raise ValueError(f"unknown scenario {name!r}")
+
+
+# Which template each scenario plants ("power") or must stay quiet for.
+M14_SCENARIOS: dict[str, dict[str, Any]] = {
+    "tpl_random_walk": {"kind": "template", "truth": "none", "quiet": "all"},
+    "tpl_ou_volatility": {"kind": "template", "truth": "persistent volatility",
+                          "power": "physics.ou_volatility"},
+    "tpl_fgn_persistent": {"kind": "template", "truth": "H = 0.7",
+                           "power": "physics.anomalous_diffusion"},
+    "tpl_hawkes": {"kind": "template", "truth": "aftershock decay",
+                   "power": "physics.omori_aftershocks"},
+    "tpl_feedback": {"kind": "template", "truth": "proportional feedback, Kp = 0.08",
+                     "power": "control.p_feedback"},
+    "tpl_pi_feedback": {"kind": "template", "truth": "PI feedback, Kp = 0.03, Ki = 0.006",
+                        "power": "control.pi_feedback"},
+    "tpl_round_levels": {"kind": "template", "truth": "highs and lows snapped to round levels",
+                         "power": "game_theory.focal_points"},
+    "tpl_gaussian_iid": {"kind": "template", "truth": "Gaussian tails",
+                         "quiet": "physics.power_law_tail"},
+    "tpl_student_t": {"kind": "template", "truth": "Student t(3) tails",
+                      "power": "physics.power_law_tail"},
+    "tpl_spread": {"kind": "template", "truth": "spread widens after large moves",
+                   "power": "game_theory.glosten_milgrom"},
+}
+ALL_SCENARIOS = (*SCENARIOS, *M10_SCENARIOS, *M14_SCENARIOS)
+
+
+def _m14_run(name: str, n: int, seed: int, alpha: float, null_runs: int) -> dict[str, Any]:
+    from research.infinity import templates as tp
+
+    b = generate_m14(name, n, seed)
+    st = state(b)
+    truth = M14_SCENARIOS[name]
+    ids = [truth["power"]] if "power" in truth else (
+        [i for i in tp.ORDER if tp.get(i).testable(b)[0]] if truth["quiet"] == "all"
+        else [truth["quiet"]])
+    out: dict[str, Any] = {"seed": seed}
+    for i in ids:
+        res = tp.run(i, st, b, alpha=alpha, null_runs=null_runs, seed=seed)
+        out[i] = res["status"] == "statistically_interesting"
+        if i == "physics.anomalous_diffusion":
+            out[f"{i}:persistent"] = bool((res.get("parameters") or {}).get("H_train", 0) > 0.5)
+    return out
+
+
+def run_m14_scenario(name: str, *, seeds: int = 10, n: int = 6000, alpha: float = 0.05,
+                     permutations: int = 99, base_seed: int = 0) -> dict[str, Any]:
+    started = time.monotonic()
+    rows = [_m14_run(name, n, base_seed + 1000 * s + 11, alpha, permutations)
+            for s in range(seeds)]
+    k = len(rows)
+    truth = M14_SCENARIOS[name]
+    checks: dict[str, Any] = {}
+    if "power" in truth:
+        tid = truth["power"]
+        hits = sum(bool(r.get(tid)) and r.get(f"{tid}:persistent", True) for r in rows)
+        checks[f"{tid}_power"] = _rate_check(hits, k, power=True, alpha=alpha)
+    else:
+        ids = sorted({key for r in rows for key in r if key != "seed" and ":" not in key})
+        for tid in ids:
+            checks[f"{tid}_false_positive"] = _rate_check(
+                sum(bool(r.get(tid)) for r in rows), k, power=False, alpha=alpha)
+    return {
+        "scenario": name,
+        "truth": truth,
+        "seeds": k,
+        "rows_per_series": n,
+        "checks": checks,
+        "passed": all(c["passed"] for c in checks.values()),
+        "runs": rows,
+        "seconds": round(time.monotonic() - started, 2),
+    }
 
 
 def _rel(x: np.ndarray, y: np.ndarray, fit: np.ndarray, test: slice, *, permutations: int,
@@ -488,6 +637,9 @@ def run_scenario(
 ) -> dict[str, Any]:
     if name in M10_SCENARIOS:
         return run_m10_scenario(name, seeds=seeds, n=n, alpha=alpha,
+                                permutations=permutations, base_seed=base_seed)
+    if name in M14_SCENARIOS:
+        return run_m14_scenario(name, seeds=seeds, n=n, alpha=alpha,
                                 permutations=permutations, base_seed=base_seed)
     truth = SCENARIOS[name]
     started = time.monotonic()

@@ -59,6 +59,8 @@ KINDS = (
     "method_run",
     "contradiction",
     "meta_experiment",
+    # THANOS Infinity M14: a non-linear cross-disciplinary template test.
+    "model_test",
     # THANOS Infinity M9: verification, holdout protocol and calibration.
     "verification_stage",
     "verification_report",

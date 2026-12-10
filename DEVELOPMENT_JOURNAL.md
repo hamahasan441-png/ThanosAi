@@ -1,5 +1,16 @@
 # Development journal
 
+## 2026-12-10 — THANOS Infinity M14: cross-disciplinary model templates
+
+- **Section 9 text was not received.** M14 implements the master plan's line "physics, control and game-theory models as hypothesis templates", and the docs say so. The user asked to start it in the M13 session after being told about the `AGENTS.md` rule.
+- **A template is a confirmatory test, not a search.** The theory fixes the form and sign; the data refit coefficients only; a placebo runs in the same BH family. This keeps a family of borrowed models from becoming a fishing expedition.
+- **Two designs were wrong at first, and calibration caught both.**
+  - The OU template regressed Δlog range on log range, which "passes" on iid data (regression to the mean). It now tests persistence with 0 < φ < 1.
+  - The tail template compared Pareto with an exponential after declustering and had no power (0 of 10 on Student t(3)), because declustering merged iid exceedances. It now keeps every exceedance and gates on a block Vuong test against a truncated Gaussian. Power is now 10 of 10, with 0 Gaussian false positives.
+- **M9 must test the claim, not something nearby.** Running M9 on the PI template's equation returned `robust_under_stress` on a P-only series, because the proportional term carried the equation. PI's claim is that the integral adds skill, so it is now a `model_test` record and M9 refuses it. Only OU volatility and P feedback, whose claims are their equations, reach M9.
+- **Refuse rather than fake.** No stored dataset has signed order flow or quoted spreads, so Kyle lambda and Glosten–Milgrom are refused with reasons. Glosten–Milgrom is calibrated on synthetic spreads only.
+- **Real-data passes are stylised facts.** Volatility persistence, aftershock-like clustering and heavy tails passed on BTC, ETH and EURUSD. They are written up as positive controls. EURUSD's one-minute P feedback is flagged as probable bid-ask bounce.
+
 ## 2026-12-10 — THANOS Infinity M13: compute universe
 
 - **Section 8 text was not received.** M13 implements the master plan's line "parallel jobs, quotas, isolation", and the docs say so.

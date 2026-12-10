@@ -14,6 +14,8 @@ data class CycleForm(
     /** M13: run each experiment as an isolated child process. */
     val isolated: Boolean = false,
     val parallelism: String = "1",
+    /** M14: templates offered by the template kind; empty = every one the data can test. */
+    val templates: List<String> = emptyList(),
 )
 
 data class CycleRequest(
@@ -25,6 +27,8 @@ data class CycleRequest(
     val crossSources: List<String>,
     val parallelism: Int = 1,
     val isolation: String = "none",
+    /** Null leaves the choice to the backend (every template the home dataset can test). */
+    val templates: List<String>? = null,
 )
 
 fun validateCycle(form: CycleForm): Pair<CycleRequest?, List<String>> {
@@ -48,6 +52,9 @@ fun validateCycle(form: CycleForm): Pair<CycleRequest?, List<String>> {
     val parallel = form.parallelism.trim().toIntOrNull()
     if (parallel == null || parallel !in 1..32) errors += "Parallel jobs must be a whole number from 1 to 32."
     if (parallel != null && parallel > 1 && !form.isolated) errors += "More than one parallel job needs isolated processes."
+    // M14: CycleIn.templates (max 9, each once) and InfinityRuntime.check_templates.
+    if (form.templates.isNotEmpty() && "template" !in form.kinds) errors += "Templates need the template question kind."
+    if (form.templates.size > 9 || form.templates.toSet().size != form.templates.size) errors += "Each template at most once (9 at most)."
     if (errors.isNotEmpty()) return null to errors
     return CycleRequest(
         datasets = form.datasets,
@@ -57,6 +64,7 @@ fun validateCycle(form: CycleForm): Pair<CycleRequest?, List<String>> {
         crossSources = form.crossSources,
         parallelism = parallel!!,
         isolation = if (form.isolated) "process" else "none",
+        templates = form.templates.ifEmpty { null },
     ) to emptyList()
 }
 

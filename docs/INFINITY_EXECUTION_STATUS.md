@@ -1,5 +1,30 @@
 # THANOS Infinity: execution status
 
+## Checkpoint CP-026 (M14: cross-disciplinary model templates)
+
+- **Branch.** `claude/infinity-m14-1796917361`, cut from `origin/main` at `74d3dc8` (M13, merged as PR #37).
+- **Scope.**
+  - Nine model templates (`templates.py`).
+  - The `template` question kind, with placebos in the cycle-wide BH family.
+  - The M9 bridge for linear-equation templates, and the `model_test` record kind.
+  - `GET /infinity/templates` and the `templates` cycle field.
+  - Ten calibration scenarios.
+  - The Android template picker, tab and finding facts.
+
+  See `INFINITY_TEMPLATES.md`. Milestones M1–M14 are done; M15 and M16 are not started.
+- **Directive.** The text of section 9 was not received. M14 implements the master plan's one-line definition.
+- **Started in the M13 session.** `AGENTS.md` says a later phase should not start in the session of the one before. The user was told this and asked for M14 anyway ("start m14").
+- **Real data.**
+  - BTCUSDT H1 with ETHUSDT H1, before the 2024-07-01 holdout: OU volatility, Omori aftershocks and power-law tails reproduced; P feedback, PI feedback, anomalous diffusion and focal points rejected.
+  - EURUSD M1, before a holdout on its last 20%: the same three, plus P feedback (statistically interesting, most likely bid-ask bounce); nothing to replicate on.
+  - No placebo passed. No holdout was read, and no M9 verification was run on these findings.
+- **Tests executed.** See `CHECKPOINTS.md` CP-026.
+- **NOT RUN.**
+  - Kyle lambda, and Glosten–Milgrom on real data: no stored dataset has the data either needs.
+  - M9 verification of the real-data template findings.
+  - The Android app on a device or emulator; Android lint.
+  - The Compose worker (no Docker daemon).
+
 ## Checkpoint CP-025 (M13: compute universe)
 
 - **Branch.** `claude/infinity-m13-1796901849`, cut from `origin/main` at `6d8c5f1` (M12, merged as PR #36).

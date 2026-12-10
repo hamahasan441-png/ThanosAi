@@ -85,6 +85,16 @@ METHODS: dict[str, Method] = {
                 "null_runs": 19,
             },
         ),
+        Method(
+            "template_test",
+            "1",
+            "cross-disciplinary model templates (M14)",
+            "one pre-specified physics, control or game-theory model per question, with its "
+            "own null, a placebo and a training/test split",
+            tunable=("templates",),
+            protected=("alpha", "null_runs", "split"),
+            defaults={"templates": [], "alpha": 0.05, "null_runs": 99},
+        ),
     )
 }
 
