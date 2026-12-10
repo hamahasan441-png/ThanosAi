@@ -1,0 +1,334 @@
+{
+ "cycles": [
+  {
+   "record_id": "kr_ac34a92ea29c46a0b530dbf4c1cc7",
+   "created_at": 1796881846.7158902,
+   "by_classification": {
+    "inconclusive": 29,
+    "newly_generated": 36,
+    "rejected": 19,
+    "syntactically_novel": 36
+   },
+   "candidates": 48,
+   "config": {
+    "alpha": 0.05,
+    "anomaly_features": [
+     "abs_ret_z",
+     "range_z",
+     "iforest"
+    ],
+    "cross_variables": [
+     "logret",
+     "absret",
+     "rv20"
+    ],
+    "gp_null_runs": 39,
+    "gp_seconds": 3.0,
+    "info_targets": [
+     "next_up"
+    ],
+    "kinds": [
+     "cross_asset"
+    ],
+    "max_questions": 12,
+    "max_rows": null,
+    "max_seconds": 1800,
+    "permutations": 199,
+    "prior": 0.1,
+    "regime_base_features": [
+     "logret",
+     "absret",
+     "rv20",
+     "range_rel"
+    ],
+    "regime_features": [
+     "vol",
+     "hmm"
+    ],
+    "replication_null_runs": 99,
+    "respect_holdouts": true,
+    "seed": 0,
+    "sparse_null_runs": 99,
+    "state_targets": [
+     "dlog_range"
+    ],
+    "targets": [
+     "next_range",
+     "next_ret",
+     "next_absret"
+    ]
+   },
+   "contradictions": 0,
+   "cycle_id": "ic_3e7e3ccf35a946b18fe7",
+   "dataset": "binance_ethusdt_h1@d7ed9c6d23c83405187d",
+   "derived_features": {
+    "built": [
+     "xa.BTCUSDT.logret",
+     "xa.BTCUSDT.absret",
+     "xa.BTCUSDT.rv20"
+    ],
+    "clock": {
+     "binance_btcusdt_h1@6c553938382664886415": {
+      "available": true,
+      "correlation_by_lag": {
+       "-1": -0.027396894493697962,
+       "-2": -0.002240934229355375,
+       "0": 0.8375512329036967,
+       "1": -0.01808613922832598,
+       "2": 0.011844173885191734
+      },
+      "flagged": false,
+      "interpretation": "B's return co-moves most with A's return at the same bar",
+      "rows": 13127,
+      "strongest_lag": 0
+     }
+    },
+    "cross_sources": [
+     "binance_btcusdt_h1@6c553938382664886415"
+    ],
+    "refused": []
+   },
+   "epistemic": "observation",
+   "holdout_cuts": {
+    "binance_btcusdt_h1@6c553938382664886415": 1719792000,
+    "binance_ethusdt_h1@d7ed9c6d23c83405187d": 1719792000
+   },
+   "limitations": [
+    "dependence and fitted equations are descriptions of these samples, not laws",
+    "no transaction-cost model or stress suite was applied: nothing is economically_relevant or robust_under_stress",
+    "GP runs are time-bounded, so results can differ across machines"
+   ],
+   "method_parameters": {
+    "genetic_programming": {
+     "alpha": 0.05,
+     "generations": 20,
+     "max_depth": 4,
+     "null_runs": 19,
+     "parsimony": 0.002,
+     "population": 120
+    },
+    "information_scan": {
+     "alpha": 0.05,
+     "bins": 6,
+     "lags": [
+      1,
+      2
+     ],
+     "permutations": 199
+    },
+    "sparse_regression": {
+     "alpha": 0.05,
+     "null_runs": 19,
+     "thresholds": 12
+    }
+   },
+   "negative_controls": {
+    "passed_wrongly": [],
+    "tested": 12
+   },
+   "questions_generated": 4,
+   "questions_run": 4,
+   "replication_datasets": [
+    "binance_btcusdt_h1@6c553938382664886415"
+   ],
+   "results": [],
+   "seconds": 11.22,
+   "skipped_by_selection": [],
+   "skipped_for_time": []
+  },
+  {
+   "record_id": "kr_060556b9d0bf44cab8b7e4f11ff29",
+   "created_at": 1796881744.6436915,
+   "by_classification": {
+    "inconclusive": 64,
+    "newly_generated": 156,
+    "rejected": 94,
+    "reproduced": 46,
+    "statistically_interesting": 46
+   },
+   "candidates": 204,
+   "config": {
+    "alpha": 0.05,
+    "anomaly_features": [
+     "abs_ret_z",
+     "range_z",
+     "iforest"
+    ],
+    "cross_variables": [
+     "logret",
+     "absret",
+     "rv20"
+    ],
+    "gp_null_runs": 39,
+    "gp_seconds": 3.0,
+    "info_targets": [
+     "next_up"
+    ],
+    "kinds": [
+     "cross_asset",
+     "regime",
+     "anomaly"
+    ],
+    "max_questions": 12,
+    "max_rows": null,
+    "max_seconds": 1800,
+    "permutations": 199,
+    "prior": 0.1,
+    "regime_base_features": [
+     "logret",
+     "absret",
+     "rv20",
+     "range_rel"
+    ],
+    "regime_features": [
+     "vol",
+     "hmm"
+    ],
+    "replication_null_runs": 99,
+    "respect_holdouts": true,
+    "seed": 0,
+    "sparse_null_runs": 99,
+    "state_targets": [
+     "dlog_range"
+    ],
+    "targets": [
+     "next_range",
+     "next_ret",
+     "next_absret"
+    ]
+   },
+   "contradictions": 6,
+   "cycle_id": "ic_c8b6b832aa8d413aad92",
+   "dataset": "binance_ethusdt_h1@d7ed9c6d23c83405187d",
+   "derived_features": {
+    "built": [
+     "xa.BTCUSDT.logret",
+     "xa.BTCUSDT.absret",
+     "xa.BTCUSDT.rv20",
+     "regime.vol",
+     "regime.hmm",
+     "anomaly.abs_ret_z",
+     "anomaly.range_z",
+     "anomaly.iforest"
+    ],
+    "clock": {
+     "binance_btcusdt_h1@6c553938382664886415": {
+      "available": true,
+      "correlation_by_lag": {
+       "-1": -0.027396894493697962,
+       "-2": -0.002240934229355375,
+       "0": 0.8375512329036967,
+       "1": -0.01808613922832598,
+       "2": 0.011844173885191734
+      },
+      "flagged": false,
+      "interpretation": "B's return co-moves most with A's return at the same bar",
+      "rows": 13127,
+      "strongest_lag": 0
+     }
+    },
+    "cross_sources": [
+     "binance_btcusdt_h1@6c553938382664886415"
+    ],
+    "refused": []
+   },
+   "epistemic": "observation",
+   "holdout_cuts": {
+    "binance_btcusdt_h1@6c553938382664886415": 1719792000,
+    "binance_ethusdt_h1@d7ed9c6d23c83405187d": 1719792000
+   },
+   "limitations": [
+    "dependence and fitted equations are descriptions of these samples, not laws",
+    "no transaction-cost model or stress suite was applied: nothing is economically_relevant or robust_under_stress",
+    "GP runs are time-bounded, so results can differ across machines"
+   ],
+   "method_parameters": {
+    "genetic_programming": {
+     "alpha": 0.05,
+     "generations": 20,
+     "max_depth": 4,
+     "null_runs": 19,
+     "parsimony": 0.002,
+     "population": 120
+    },
+    "information_scan": {
+     "alpha": 0.05,
+     "bins": 6,
+     "lags": [
+      1,
+      2
+     ],
+     "permutations": 199
+    },
+    "sparse_regression": {
+     "alpha": 0.05,
+     "null_runs": 19,
+     "thresholds": 12
+    }
+   },
+   "negative_controls": {
+    "passed_wrongly": [],
+    "tested": 48
+   },
+   "questions_generated": 12,
+   "questions_run": 8,
+   "replication_datasets": [
+    "binance_btcusdt_h1@6c553938382664886415"
+   ],
+   "results": [
+    {
+     "classifications": [
+      "newly_generated",
+      "statistically_interesting",
+      "reproduced"
+     ],
+     "evidence_grade": "out_of_sample_validated",
+     "hypothesis_id": "hy_d1c5ab45a7d1c6f2b81f",
+     "method": "information_scan",
+     "posterior_upper_bound": 1.0,
+     "record_id": "kr_86b821a67c7d42db9ea79825432c5",
+     "reproduced_on": [
+      "binance_btcusdt_h1@6c553938382664886415"
+     ],
+     "subject": "info:mi:anomaly.abs_ret_z->next_ret:lag0"
+    },
+    {
+     "classifications": [
+      "newly_generated",
+      "statistically_interesting",
+      "reproduced"
+     ],
+     "evidence_grade": "out_of_sample_validated",
+     "hypothesis_id": "hy_e479fd9fd0650a5a3cfd",
+     "method": "information_scan",
+     "posterior_upper_bound": 0.999999,
+     "record_id": "kr_62f1f93d34c745ffa31f7cebe48bf",
+     "reproduced_on": [
+      "binance_btcusdt_h1@6c553938382664886415"
+     ],
+     "subject": "info:te:anomaly.abs_ret_z->next_ret:lag1"
+    }
+   ],
+   "seconds": 70.96,
+   "skipped_by_selection": [
+    {
+     "id": "cross_asset|binance_ethusdt_h1@d7ed9c6d23c83405187d|next_ret|binance_btcusdt_h1@6c553938382664886415",
+     "reason": "already tested"
+    },
+    {
+     "id": "cross_asset|binance_ethusdt_h1@d7ed9c6d23c83405187d|next_up|binance_btcusdt_h1@6c553938382664886415",
+     "reason": "already tested"
+    },
+    {
+     "id": "cross_asset|binance_ethusdt_h1@d7ed9c6d23c83405187d|next_absret|binance_btcusdt_h1@6c553938382664886415",
+     "reason": "already tested"
+    },
+    {
+     "id": "cross_asset|binance_ethusdt_h1@d7ed9c6d23c83405187d|next_range|binance_btcusdt_h1@6c553938382664886415",
+     "reason": "already tested"
+    }
+   ],
+   "skipped_for_time": []
+  }
+ ]
+}

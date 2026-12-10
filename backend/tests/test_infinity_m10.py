@@ -153,6 +153,15 @@ def test_regime_and_anomaly_cycles_record_conditions_and_magnitude_only():
     assert cond
     c = from_record(cond[0])
     assert c.condition["feature"].startswith("regime.") and c.condition["level"]
+    # Each conditional finding is linked to the hypothesis that states its own
+    # level (M11: the specification carries the condition, so "high" and "low"
+    # no longer share a hypothesis id).
+    for r in cond:
+        parents = [store.get(p["id"]) for p in store.lineage(r["record_id"])["parents"]]
+        hyp = [p for p in parents if p and p["kind"] == "hypothesis"]
+        assert hyp, r["record_id"]
+        spec = hyp[0]["payload"]["hypothesis"]["specification"]
+        assert spec["condition"] == r["payload"]["relation"]["condition"]
     assert any(r["payload"]["subject"].startswith("info:mi:anomaly.") for r in recs)
     assert all(r["evidence_grade"] == "rejected" for r in recs
                if "placebo" in r["payload"]["subject"])

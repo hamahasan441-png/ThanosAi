@@ -1,0 +1,134 @@
+{
+ "holdouts": [
+  {
+   "record_id": "kr_14d9225494fa4e299f757befb4f76",
+   "kind": "holdout_registration",
+   "created_at": 1796860442.1074102,
+   "source": "infinity.holdout",
+   "dataset": "binance_ethusdt_h1@d7ed9c6d23c83405187d",
+   "instrument": "ETHUSDT",
+   "timeframe": "H1",
+   "series": "historical",
+   "data_end": 1719788400,
+   "code_version": "infinity-holdout-1",
+   "config_hash": "55e4714cec1834a3a7af109547ba498428b56b84d8b881ba6b8dbaf5f19170ef",
+   "evidence_grade": "not_graded",
+   "confidence": {
+    "basis": "registration"
+   },
+   "limitations": [
+    "a holdout stays untouched only if every reader uses this registry"
+   ],
+   "title": "holdout on binance_ethusdt_h1@d7ed9c6d23c83405187d from 1719792000",
+   "payload": {
+    "budget": 12,
+    "content_hash": "d7ed9c6d23c83405187d3e485aed799eaa6365fdc3376ceec3a80890564c8106",
+    "dataset_id": "binance_ethusdt_h1",
+    "epistemic": "observation",
+    "holdout_rows": 4416,
+    "holdout_start": 1719792000,
+    "purpose": "M9 real-data holdout: 2024-07..12",
+    "registered_at": 1796860442.1067646,
+    "registered_by": "m9-real-run",
+    "research_rows": 13127,
+    "version": "d7ed9c6d23c83405187d"
+   },
+   "record_hash": "12da0e59ebbea9903460f56a3056b8eab81c6301dce2f8c13a9d1b81db263b14",
+   "status": "active",
+   "invalidations": [],
+   "accesses": [
+    {
+     "record_id": "kr_bfe07543e0ca4d82a904d55eb8a93",
+     "query_hash": "e98679f0d4fad89de422316bc9f501baf615d57b1ea27415c01905e91f66f196",
+     "outcome": "evaluated",
+     "repeat": false,
+     "actor": "m9-real-run",
+     "at": 1796860461.0920982
+    },
+    {
+     "record_id": "kr_c902656b3fd34333a745f00bb60ff",
+     "query_hash": "71717f95ab8c3f3b7bd47778f58e0b03f927ffbfc2e1a4cff611b96816f67830",
+     "outcome": "evaluated",
+     "repeat": false,
+     "actor": "m9-real-run",
+     "at": 1796860463.1167734
+    },
+    {
+     "record_id": "kr_a6e0ff1a34f8478993871ea7b718c",
+     "query_hash": "415d4712e7f1ab4caa1e3aad373b762acc4689600e2ab51c7f650bf858673294",
+     "outcome": "evaluated",
+     "repeat": false,
+     "actor": "m9-real-run",
+     "at": 1796860465.8709552
+    }
+   ],
+   "distinct_configurations": 9,
+   "budget_left": 3
+  },
+  {
+   "record_id": "kr_49c3a8e1ff6c46c088f8baa131821",
+   "kind": "holdout_registration",
+   "created_at": 1796860442.086442,
+   "source": "infinity.holdout",
+   "dataset": "binance_btcusdt_h1@6c553938382664886415",
+   "instrument": "BTCUSDT",
+   "timeframe": "H1",
+   "series": "historical",
+   "data_end": 1719788400,
+   "code_version": "infinity-holdout-1",
+   "config_hash": "d8fae37ace0cd53113d9c5620cf9453f88a9105b81daa48c9fcba41a2d6b30bf",
+   "evidence_grade": "not_graded",
+   "confidence": {
+    "basis": "registration"
+   },
+   "limitations": [
+    "a holdout stays untouched only if every reader uses this registry"
+   ],
+   "title": "holdout on binance_btcusdt_h1@6c553938382664886415 from 1719792000",
+   "payload": {
+    "budget": 12,
+    "content_hash": "6c553938382664886415171a49d37ff45e8f22115f0befb27d6edef5aa7d7bba",
+    "dataset_id": "binance_btcusdt_h1",
+    "epistemic": "observation",
+    "holdout_rows": 4416,
+    "holdout_start": 1719792000,
+    "purpose": "M9 real-data holdout: 2024-07..12",
+    "registered_at": 1796860442.0851543,
+    "registered_by": "m9-real-run",
+    "research_rows": 13127,
+    "version": "6c553938382664886415"
+   },
+   "record_hash": "a0caab3d01fda6ad25751c2af6c91f0c132c7f0697d573398a1b180220baf28b",
+   "status": "active",
+   "invalidations": [],
+   "accesses": [
+    {
+     "record_id": "kr_34d565d7c609484d8c4a5b81a995c",
+     "query_hash": "0ae4e6f33d021297d1283f10b2edebf588888bd81760458b515048ff7ace9323",
+     "outcome": "evaluated",
+     "repeat": false,
+     "actor": "m9-real-run",
+     "at": 1796860445.0930207
+    },
+    {
+     "record_id": "kr_947c5ac48acd48e88162ad996457c",
+     "query_hash": "67b115c0b9b63825c61c0eda0c7bdf591cc4a2f0acaf6c81a75434a2696e5b09",
+     "outcome": "evaluated",
+     "repeat": false,
+     "actor": "m9-real-run",
+     "at": 1796860447.1297653
+    },
+    {
+     "record_id": "kr_323a8e570f614d29852d44f82db8d",
+     "query_hash": "0d419382bc6dac9192a67947256d0f517e31f7a8d71e20debfe1e05dbaa21b97",
+     "outcome": "evaluated",
+     "repeat": false,
+     "actor": "m9-real-run",
+     "at": 1796860449.8398492
+    }
+   ],
+   "distinct_configurations": 9,
+   "budget_left": 3
+  }
+ ]
+}

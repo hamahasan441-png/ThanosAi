@@ -12,6 +12,16 @@
 10. `THANOS_LIVE_TRADING_ENABLED=true` still fails process startup. There is no MT5 order path.
 11. CI check names confirmed on `3779ed8` are `backend-tests`, `secret-scan`, `compose-config`, `android-jvm`, and `android-assemble`. Action majors were updated after that commit. Run https://github.com/hamahasan441-png/ThanosAi/actions/runs/48101282376 on `228710e` succeeded for the same five checks.
 
+## THANOS Infinity M11 Android command center (CP-023)
+
+- **Not run on a device or emulator.** The screens passed 15 Compose UI tests under Robolectric. No instrumented test or manual walkthrough against a live backend was executed.
+- **Android lint:** NOT RUN.
+- **Pre-existing path defect (now fixed).** Six existing Retrofit interfaces (AMQI, discovery, intelligence, quant, trading, workflow) resolved to `/api/v1/api/v1/...`, so their screens could never have reached the backend. CP-023 fixed the paths. Those screens were not re-tested on a device either.
+- **Data the backend does not expose.**
+  - Regime timelines, anomaly event lists and per-alignment missing-bar counts have no endpoint. The Android screens say so and draw nothing.
+  - Hypothesis records stored before CP-023 can link a regime-conditional finding to the other level's hypothesis. The UI warns, but the records are not rewritten.
+- **Local dependency resolution.** In the authoring sandbox, Maven Central rate-limited Robolectric artifacts (HTTP 429), so the local run used Google's Maven Central mirror through an uncommitted Gradle init script. CI resolves from Maven Central as before.
+
 ## Dependabot pull requests
 
 The red checks on the open Dependabot PRs were not compile failures in the Phase 03 tree. They ran against an older workflow that still called `android-actions/setup-android` and asked sdkmanager for the removed `tools` package.

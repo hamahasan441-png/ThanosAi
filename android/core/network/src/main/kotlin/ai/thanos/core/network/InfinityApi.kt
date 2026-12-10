@@ -1,0 +1,816 @@
+package ai.thanos.core.network
+
+import java.io.IOException
+import java.time.Duration
+import java.util.Locale
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.longOrNull
+import okhttp3.MediaType.Companion.toMediaType
+import retrofit2.HttpException
+import retrofit2.Retrofit
+import retrofit2.converter.kotlinx.serialization.asConverterFactory
+import retrofit2.http.Body
+import retrofit2.http.GET
+import retrofit2.http.POST
+import retrofit2.http.Path
+import retrofit2.http.Query
+
+// THANOS Infinity (/api/v1/infinity, M1-M10). Field names follow
+// backend/app/api/v1/infinity.py and the records it returns; the test bodies in
+// InfinityApiTest are trimmed copies of real responses. Deep, open-ended parts
+// of a record (a hypothesis specification, a cycle configuration) stay JSON and
+// are shown as key/value text, never reinterpreted.
+//
+// No DTO here models holdout bars or prices: the backend never returns them,
+// and a field the client does not declare is dropped on decode.
+
+/**
+ * Nulls the backend sends for an optional value fall back to the declared
+ * default; nulls in a request are omitted, so the backend applies its own
+ * default (for example ``kinds``).
+ */
+@OptIn(ExperimentalSerializationApi::class)
+val infinityJson = Json {
+    ignoreUnknownKeys = true
+    coerceInputValues = true
+    explicitNulls = false
+    encodeDefaults = true
+}
+
+// ------------------------------------------------------------------ status
+@Serializable
+data class InfinityMethodDto(
+    val version: String = "",
+    val family: String = "",
+    val description: String = "",
+    val tunable: List<String> = emptyList(),
+    @SerialName("protected") val protectedParameters: List<String> = emptyList(),
+)
+
+@Serializable
+data class GraphSummaryDto(
+    val records: Int = 0,
+    @SerialName("by_kind") val byKind: Map<String, Int> = emptyMap(),
+    @SerialName("by_epistemic_status") val byEpistemicStatus: Map<String, Int> = emptyMap(),
+)
+
+@Serializable
+data class InfinityStatusDto(
+    val configured: Boolean = false,
+    @SerialName("evidence_levels") val evidenceLevels: Map<String, String> = emptyMap(),
+    @SerialName("evidence_levels_note") val evidenceLevelsNote: String = "",
+    val classifications: List<String> = emptyList(),
+    @SerialName("epistemic_statuses") val epistemicStatuses: List<String> = emptyList(),
+    val methods: Map<String, InfinityMethodDto> = emptyMap(),
+    @SerialName("never_assigned_by_a_cycle") val neverAssignedByACycle: List<String> = emptyList(),
+    @SerialName("cycle_seconds") val cycleSeconds: Double? = null,
+    @SerialName("max_rows") val maxRows: Int? = null,
+    val graph: GraphSummaryDto? = null,
+)
+
+// ------------------------------------------------------------------ cycles
+/** CycleIn: exactly the fields the backend accepts (extra="forbid"). */
+@Serializable
+data class CycleRequestBody(
+    val datasets: List<String>,
+    @SerialName("max_questions") val maxQuestions: Int,
+    val seed: Int,
+    val kinds: List<String>?,
+    @SerialName("cross_sources") val crossSources: List<String>,
+)
+
+@Serializable
+data class StartedDto(
+    val created: Boolean = false,
+    @SerialName("run_id") val runId: String? = null,
+    @SerialName("workflow_run_id") val workflowRunId: String = "",
+    val status: String = "",
+    val controls: Map<String, String>? = null,
+)
+
+@Serializable
+data class CycleResultDto(
+    @SerialName("record_id") val recordId: String = "",
+    val subject: String = "",
+    val method: String = "",
+    val classifications: List<String> = emptyList(),
+    @SerialName("evidence_grade") val evidenceGrade: String = "",
+    @SerialName("hypothesis_id") val hypothesisId: String? = null,
+    @SerialName("posterior_upper_bound") val posteriorUpperBound: Double? = null,
+    @SerialName("reproduced_on") val reproducedOn: List<JsonElement> = emptyList(),
+)
+
+@Serializable
+data class ClockCheckDto(
+    val available: Boolean = false,
+    @SerialName("correlation_by_lag") val correlationByLag: Map<String, Double> = emptyMap(),
+    val flagged: Boolean = false,
+    val interpretation: String = "",
+    val rows: Int? = null,
+    @SerialName("strongest_lag") val strongestLag: Int? = null,
+)
+
+@Serializable
+data class DerivedFeaturesDto(
+    val built: List<String> = emptyList(),
+    val clock: Map<String, ClockCheckDto> = emptyMap(),
+    @SerialName("cross_sources") val crossSources: List<String> = emptyList(),
+    val refused: List<JsonElement> = emptyList(),
+)
+
+@Serializable
+data class NegativeControlsDto(
+    val tested: Int = 0,
+    @SerialName("passed_wrongly") val passedWrongly: List<JsonElement> = emptyList(),
+)
+
+@Serializable
+data class CycleReportDto(
+    @SerialName("record_id") val recordId: String = "",
+    @SerialName("created_at") val createdAt: Double = 0.0,
+    @SerialName("cycle_id") val cycleId: String = "",
+    val dataset: String = "",
+    val seconds: Double? = null,
+    val candidates: Int = 0,
+    @SerialName("questions_generated") val questionsGenerated: Int = 0,
+    @SerialName("questions_run") val questionsRun: Int = 0,
+    @SerialName("by_classification") val byClassification: Map<String, Int> = emptyMap(),
+    val contradictions: Int = 0,
+    val results: List<CycleResultDto> = emptyList(),
+    val config: JsonObject = JsonObject(emptyMap()),
+    @SerialName("derived_features") val derivedFeatures: DerivedFeaturesDto? = null,
+    @SerialName("negative_controls") val negativeControls: NegativeControlsDto = NegativeControlsDto(),
+    @SerialName("holdout_cuts") val holdoutCuts: Map<String, Long> = emptyMap(),
+    @SerialName("replication_datasets") val replicationDatasets: List<String> = emptyList(),
+    @SerialName("skipped_for_time") val skippedForTime: List<JsonElement> = emptyList(),
+    val limitations: List<String> = emptyList(),
+)
+
+@Serializable
+data class CycleListDto(val cycles: List<CycleReportDto> = emptyList())
+
+@Serializable
+data class PriorityDto(
+    val score: Double? = null,
+    val factors: Map<String, Double> = emptyMap(),
+    val weights: Map<String, Double> = emptyMap(),
+)
+
+@Serializable
+data class QuestionDto(
+    @SerialName("record_id") val recordId: String = "",
+    @SerialName("cycle_id") val cycleId: String = "",
+    val kind: String = "",
+    val key: String = "",
+    val question: String = "",
+    val priority: PriorityDto = PriorityDto(),
+)
+
+@Serializable
+data class QuestionListDto(val questions: List<QuestionDto> = emptyList())
+
+@Serializable
+data class HypothesisValidationDto(
+    val status: String = "",
+    val reasons: List<String> = emptyList(),
+    @SerialName("primary_p") val primaryP: Double? = null,
+    @SerialName("cycle_bh_q") val cycleBhQ: Double? = null,
+    @SerialName("posterior_upper_bound") val posteriorUpperBound: Double? = null,
+    val prior: Double? = null,
+    val replications: List<JsonElement> = emptyList(),
+    @SerialName("not_assessed") val notAssessed: List<String> = emptyList(),
+)
+
+@Serializable
+data class EvidenceLevelDto(val level: Int = 0, val name: String = "")
+
+@Serializable
+data class InfinityHypothesisDto(
+    @SerialName("record_id") val recordId: String = "",
+    val id: String = "",
+    val question: String = "",
+    @SerialName("null_hypothesis") val nullHypothesis: String = "",
+    @SerialName("alternative_hypothesis") val alternativeHypothesis: String = "",
+    val classifications: List<String> = emptyList(),
+    val level: Int = 0,
+    @SerialName("evidence_level") val evidenceLevel: EvidenceLevelDto = EvidenceLevelDto(),
+    val specification: JsonObject = JsonObject(emptyMap()),
+    val features: Map<String, JsonElement> = emptyMap(),
+    val targets: Map<String, JsonElement> = emptyMap(),
+    @SerialName("multiple_testing") val multipleTesting: Map<String, JsonElement> = emptyMap(),
+    val validation: HypothesisValidationDto = HypothesisValidationDto(),
+    @SerialName("rejection_conditions") val rejectionConditions: List<String> = emptyList(),
+    val assumptions: List<String> = emptyList(),
+    @SerialName("statistical_methods") val statisticalMethods: List<String> = emptyList(),
+    @SerialName("expected_effect") val expectedEffect: String = "",
+    val timeframe: String = "",
+    @SerialName("data_requirements") val dataRequirements: Map<String, JsonElement> = emptyMap(),
+    val novelty: JsonObject = JsonObject(emptyMap()),
+    val reproducibility: Map<String, JsonElement> = emptyMap(),
+)
+
+@Serializable
+data class InfinityHypothesisListDto(val hypotheses: List<InfinityHypothesisDto> = emptyList())
+
+// ------------------------------------------------------------------ records and graph
+@Serializable
+data class RecordDto(
+    @SerialName("record_id") val recordId: String = "",
+    val kind: String = "",
+    @SerialName("created_at") val createdAt: Double = 0.0,
+    val source: String = "",
+    val dataset: String = "",
+    val instrument: String = "",
+    val timeframe: String = "",
+    val series: String = "",
+    @SerialName("data_end") val dataEnd: Long? = null,
+    @SerialName("code_version") val codeVersion: String = "",
+    @SerialName("config_hash") val configHash: String = "",
+    @SerialName("evidence_grade") val evidenceGrade: String = "",
+    val confidence: Map<String, JsonElement> = emptyMap(),
+    val limitations: List<String> = emptyList(),
+    val title: String = "",
+    val payload: JsonObject = JsonObject(emptyMap()),
+    @SerialName("record_hash") val recordHash: String = "",
+)
+
+@Serializable
+data class GraphNodeDto(
+    @SerialName("record_id") val recordId: String = "",
+    val distance: Int = 0,
+    val kind: String = "",
+    val title: String = "",
+    @SerialName("evidence_grade") val evidenceGrade: String = "",
+    val epistemic: String = "",
+)
+
+@Serializable
+data class GraphEdgeDto(val parent: String = "", val child: String = "", val relation: String = "")
+
+@Serializable
+data class NeighbourhoodDto(
+    val root: String = "",
+    val nodes: List<GraphNodeDto> = emptyList(),
+    val edges: List<GraphEdgeDto> = emptyList(),
+)
+
+@Serializable
+data class RecordDetailDto(
+    val record: RecordDto = RecordDto(),
+    val verified: Boolean = false,
+    val neighbourhood: NeighbourhoodDto = NeighbourhoodDto(),
+)
+
+@Serializable
+data class SearchHitDto(
+    @SerialName("record_id") val recordId: String = "",
+    val kind: String = "",
+    val title: String = "",
+    @SerialName("evidence_grade") val evidenceGrade: String = "",
+    val epistemic: String = "",
+    val similarity: Double = 0.0,
+)
+
+@Serializable
+data class SearchListDto(val results: List<SearchHitDto> = emptyList())
+
+@Serializable
+data class ClaimDto(
+    val conclusion: String = "",
+    val scope: String = "",
+    val sign: String? = null,
+    val subject: String = "",
+)
+
+@Serializable
+data class ClaimRefDto(@SerialName("record_id") val recordId: String = "", val claim: ClaimDto = ClaimDto())
+
+@Serializable
+data class ContradictionDto(
+    @SerialName("record_id") val recordId: String = "",
+    val subject: String = "",
+    val reason: String = "",
+    val resolution: String = "",
+    val earlier: ClaimRefDto = ClaimRefDto(),
+    val later: ClaimRefDto = ClaimRefDto(),
+)
+
+@Serializable
+data class ContradictionListDto(val contradictions: List<ContradictionDto> = emptyList())
+
+// ------------------------------------------------------------------ M9 verification
+@Serializable
+data class StageResultDto(val passed: Boolean? = null)
+
+@Serializable
+data class VerificationSummaryDto(
+    @SerialName("report_id") val reportId: String = "",
+    @SerialName("run_id") val runId: String = "",
+    @SerialName("record_id") val recordId: String = "",
+    val subject: String = "",
+    val verdict: String = "",
+    @SerialName("evidence_grade") val evidenceGrade: String = "",
+    val stages: Map<String, StageResultDto> = emptyMap(),
+    @SerialName("created_at") val createdAt: Double = 0.0,
+)
+
+@Serializable
+data class VerificationListDto(
+    val verifications: List<VerificationSummaryDto> = emptyList(),
+    val stages: List<String> = emptyList(),
+    val verdicts: List<String> = emptyList(),
+)
+
+@Serializable
+data class StageProgressDto(
+    val stage: String = "",
+    val done: Boolean = false,
+    val passed: Boolean? = null,
+    @SerialName("record_id") val recordId: String? = null,
+)
+
+@Serializable
+data class ProgressDto(
+    @SerialName("run_id") val runId: String = "",
+    val stages: List<StageProgressDto> = emptyList(),
+    val done: Boolean = false,
+    @SerialName("report_id") val reportId: String? = null,
+    val verdict: String? = null,
+)
+
+@Serializable
+data class ExecutionRefDto(
+    @SerialName("workflow_run_id") val workflowRunId: String = "",
+    val status: String = "",
+)
+
+@Serializable
+data class EffectDto(
+    val estimate: Double? = null,
+    val lo: Double? = null,
+    val hi: Double? = null,
+    val se: Double? = null,
+    @SerialName("null_level") val nullLevel: Double? = null,
+    val measure: String = "",
+    val method: String = "",
+    @SerialName("n_boot") val nBoot: Int? = null,
+)
+
+@Serializable
+data class FdrDto(
+    val tests: Int? = null,
+    val discoveries: Int? = null,
+    @SerialName("expected_false_discoveries_at_most") val expectedFalseDiscoveriesAtMost: Double? = null,
+    val method: String = "",
+)
+
+@Serializable
+data class FoldStabilityDto(
+    val values: List<Double> = emptyList(),
+    val stable: Boolean? = null,
+    val cv: Double? = null,
+    @SerialName("same_sign_share") val sameSignShare: Double? = null,
+)
+
+@Serializable
+data class PowerDto(
+    val mde: Double? = null,
+    @SerialName("power_at_observed") val powerAtObserved: Double? = null,
+    @SerialName("target_power") val targetPower: Double? = null,
+    @SerialName("observed_excess") val observedExcess: Double? = null,
+    val method: String = "",
+)
+
+@Serializable
+data class SampleDto(
+    val adequate: Boolean? = null,
+    @SerialName("effective_rows") val effectiveRows: Double? = null,
+    @SerialName("required_rows") val requiredRows: Double? = null,
+    val rows: Double? = null,
+)
+
+@Serializable
+data class ReliabilityDto(
+    val passed: Boolean? = null,
+    val effect: EffectDto? = null,
+    @SerialName("effect_ci_above_null") val effectCiAboveNull: Boolean? = null,
+    val fdr: FdrDto? = null,
+    @SerialName("fold_stability") val foldStability: FoldStabilityDto? = null,
+    val power: PowerDto? = null,
+    val sample: SampleDto? = null,
+)
+
+@Serializable
+data class StatisticsDto(
+    val reliability: ReliabilityDto? = null,
+    @SerialName("purged_cv_passed") val purgedCvPassed: Boolean? = null,
+)
+
+@Serializable
+data class SensitivityDto(
+    val classification: String = "",
+    @SerialName("supported_share") val supportedShare: Double? = null,
+    @SerialName("computed_share") val computedShare: Double? = null,
+    @SerialName("failing_dimensions") val failingDimensions: List<String> = emptyList(),
+)
+
+@Serializable
+data class ControlCheckDto(
+    val name: String = "",
+    val passed: Boolean? = null,
+    val p: Double? = null,
+    val level: Double? = null,
+    val status: String = "",
+)
+
+@Serializable
+data class AdversarialDto(
+    val passed: Boolean? = null,
+    val checks: List<ControlCheckDto> = emptyList(),
+    @SerialName("regime_specific") val regimeSpecific: JsonObject? = null,
+    @SerialName("beyond_own") val beyondOwn: JsonObject? = null,
+)
+
+@Serializable
+data class SignDto(
+    val passed: Boolean? = null,
+    @SerialName("magnitude_only") val magnitudeOnly: Boolean? = null,
+    val consistency: JsonObject? = null,
+    val replications: List<JsonElement> = emptyList(),
+)
+
+@Serializable
+data class ReplicationDto(
+    val dataset: String = "",
+    val instrument: String = "",
+    val timeframe: String = "",
+    val status: String = "",
+    val p: Double? = null,
+    @SerialName("value_nats") val valueNats: Double? = null,
+    @SerialName("null_mean_nats") val nullMeanNats: Double? = null,
+    @SerialName("rows_tested") val rowsTested: Int? = null,
+    @SerialName("same_source") val sameSource: Boolean? = null,
+    val reasons: List<String> = emptyList(),
+)
+
+@Serializable
+data class HoldoutStageDto(
+    val holdout: String? = null,
+    @SerialName("partner_holdout") val partnerHoldout: String? = null,
+    val passed: Boolean? = null,
+    val status: String = "",
+    val result: JsonObject? = null,
+)
+
+@Serializable
+data class CodeDto(val verification: String = "", val commit: String? = null)
+
+@Serializable
+data class IntervalsDto(
+    val fit: List<Long> = emptyList(),
+    val test: List<Long> = emptyList(),
+    val cv: String = "",
+    val holdout: String? = null,
+)
+
+@Serializable
+data class InfinityEvidenceDto(
+    val finding: JsonObject? = null,
+    val hypothesis: JsonObject? = null,
+    @SerialName("dataset_lineage") val datasetLineage: JsonObject? = null,
+    @SerialName("feature_definitions") val featureDefinitions: Map<String, JsonElement> = emptyMap(),
+    @SerialName("feature_availability") val featureAvailability: Map<String, JsonElement> = emptyMap(),
+    val configuration: Map<String, JsonElement> = emptyMap(),
+    @SerialName("configuration_hash") val configurationHash: String = "",
+    val code: CodeDto = CodeDto(),
+    val intervals: IntervalsDto = IntervalsDto(),
+    val statistics: StatisticsDto = StatisticsDto(),
+    val sensitivity: SensitivityDto? = null,
+    val adversarial: AdversarialDto? = null,
+    val sign: SignDto? = null,
+    val replication: List<ReplicationDto> = emptyList(),
+    val holdout: HoldoutStageDto? = null,
+    @SerialName("stage_records") val stageRecords: Map<String, String> = emptyMap(),
+)
+
+@Serializable
+data class VerificationPayloadDto(
+    @SerialName("run_id") val runId: String = "",
+    @SerialName("record_id") val recordId: String = "",
+    val subject: String = "",
+    val verdict: String = "",
+    val reasons: List<String> = emptyList(),
+    val classifications: List<String> = emptyList(),
+    @SerialName("never_assigned") val neverAssigned: List<String> = emptyList(),
+    val stages: Map<String, StageResultDto> = emptyMap(),
+    val evidence: InfinityEvidenceDto = InfinityEvidenceDto(),
+    @SerialName("result_hash") val resultHash: String = "",
+    val actor: String = "",
+    val trading: String = "",
+)
+
+@Serializable
+data class VerificationReportDto(
+    @SerialName("record_id") val recordId: String = "",
+    @SerialName("created_at") val createdAt: Double = 0.0,
+    val dataset: String = "",
+    val instrument: String = "",
+    val timeframe: String = "",
+    @SerialName("code_version") val codeVersion: String = "",
+    @SerialName("config_hash") val configHash: String = "",
+    @SerialName("evidence_grade") val evidenceGrade: String = "",
+    val limitations: List<String> = emptyList(),
+    val title: String = "",
+    val payload: VerificationPayloadDto = VerificationPayloadDto(),
+    @SerialName("record_hash") val recordHash: String = "",
+)
+
+@Serializable
+data class VerificationDetailDto(
+    val progress: ProgressDto = ProgressDto(),
+    val report: VerificationReportDto? = null,
+    val verified: Boolean? = null,
+    val execution: ExecutionRefDto? = null,
+    val controls: Map<String, String>? = null,
+)
+
+/** VerifyConfigIn; the defaults are the backend's. */
+@Serializable
+data class VerifyConfigBody(
+    val alpha: Double = 0.05,
+    val permutations: Int = 99,
+    @SerialName("cv_folds") val cvFolds: Int = 5,
+    @SerialName("cv_permutations") val cvPermutations: Int = 49,
+    @SerialName("max_rows") val maxRows: Int? = null,
+    val window: Int = 20,
+    val seed: Int = 0,
+    @SerialName("holdout_id") val holdoutId: String? = null,
+    val dataset: String? = null,
+)
+
+@Serializable
+data class VerificationRequestBody(
+    @SerialName("record_id") val recordId: String,
+    val config: VerifyConfigBody,
+)
+
+@Serializable
+data class ReproductionDto(
+    val verdict: String = "",
+    @SerialName("record_id") val recordId: String = "",
+    val original: String = "",
+    val again: String = "",
+    @SerialName("original_hash") val originalHash: String = "",
+    @SerialName("new_hash") val newHash: String = "",
+)
+
+// ------------------------------------------------------------------ holdouts
+/** Registration metadata only. Nothing here can carry an observation. */
+@Serializable
+data class HoldoutPayloadDto(
+    @SerialName("dataset_id") val datasetId: String = "",
+    val version: String = "",
+    @SerialName("content_hash") val contentHash: String = "",
+    @SerialName("holdout_start") val holdoutStart: Long = 0,
+    @SerialName("holdout_rows") val holdoutRows: Int = 0,
+    @SerialName("research_rows") val researchRows: Int = 0,
+    val budget: Int = 0,
+    val purpose: String = "",
+    @SerialName("registered_by") val registeredBy: String = "",
+    @SerialName("registered_at") val registeredAt: Double = 0.0,
+)
+
+@Serializable
+data class HoldoutAccessDto(
+    @SerialName("record_id") val recordId: String = "",
+    @SerialName("query_hash") val queryHash: String = "",
+    val outcome: String = "",
+    val repeat: Boolean = false,
+    val actor: String = "",
+    val at: Double = 0.0,
+)
+
+@Serializable
+data class HoldoutInvalidationDto(@SerialName("record_id") val recordId: String = "", val reason: String = "")
+
+@Serializable
+data class HoldoutDto(
+    @SerialName("record_id") val recordId: String = "",
+    @SerialName("created_at") val createdAt: Double = 0.0,
+    val dataset: String = "",
+    val instrument: String = "",
+    val timeframe: String = "",
+    @SerialName("code_version") val codeVersion: String = "",
+    @SerialName("record_hash") val recordHash: String = "",
+    val payload: HoldoutPayloadDto = HoldoutPayloadDto(),
+    val status: String = "",
+    val invalidations: List<HoldoutInvalidationDto> = emptyList(),
+    val accesses: List<HoldoutAccessDto> = emptyList(),
+    @SerialName("distinct_configurations") val distinctConfigurations: Int = 0,
+    @SerialName("budget_left") val budgetLeft: Int = 0,
+)
+
+@Serializable
+data class HoldoutListDto(val holdouts: List<HoldoutDto> = emptyList())
+
+// ------------------------------------------------------------------ calibration and meta
+@Serializable
+data class CalibrationScenarioDto(
+    val scenario: String = "",
+    val passed: Boolean? = null,
+    @SerialName("record_id") val recordId: String = "",
+    val seconds: Double? = null,
+    val checks: JsonElement = JsonNull,
+)
+
+@Serializable
+data class CalibrationReportDto(
+    @SerialName("report_id") val reportId: String = "",
+    @SerialName("created_at") val createdAt: Double = 0.0,
+    @SerialName("run_id") val runId: String = "",
+    val passed: Boolean? = null,
+    val scenarios: List<CalibrationScenarioDto> = emptyList(),
+    val config: Map<String, JsonElement> = emptyMap(),
+)
+
+@Serializable
+data class CalibrationListDto(val calibrations: List<CalibrationReportDto> = emptyList())
+
+@Serializable
+data class MethodPerformanceDto(
+    val runs: Int = 0,
+    val candidates: Int = 0,
+    val survivors: Int = 0,
+    val reproduced: Int = 0,
+    val seconds: Double? = null,
+    @SerialName("reproduction_rate_posterior_mean") val reproductionRatePosteriorMean: Double? = null,
+    @SerialName("reproduction_rate_90") val reproductionRate90: List<Double> = emptyList(),
+    @SerialName("seconds_per_reproduced") val secondsPerReproduced: Double? = null,
+)
+
+@Serializable
+data class MethodVerificationDto(
+    val verified: Int = 0,
+    @SerialName("by_verdict") val byVerdict: Map<String, Int> = emptyMap(),
+    val robust: Int = 0,
+    @SerialName("robust_rate_posterior_mean") val robustRatePosteriorMean: Double? = null,
+)
+
+@Serializable
+data class VerificationMetaDto(
+    val methods: Map<String, MethodVerificationDto> = emptyMap(),
+    @SerialName("verifications_considered") val verificationsConsidered: Int = 0,
+)
+
+@Serializable
+data class MetaPerformanceDto(
+    val methods: Map<String, MethodPerformanceDto> = emptyMap(),
+    @SerialName("runs_considered") val runsConsidered: Int = 0,
+    val definition: String = "",
+    val verification: VerificationMetaDto = VerificationMetaDto(),
+)
+
+// ------------------------------------------------------------------ API
+interface InfinityApi {
+    @GET("infinity/status")
+    suspend fun status(): InfinityStatusDto
+
+    @POST("infinity/cycles")
+    suspend fun startCycle(@Body body: CycleRequestBody): StartedDto
+
+    @GET("infinity/cycles")
+    suspend fun cycles(@Query("limit") limit: Int = 20): CycleListDto
+
+    @GET("infinity/questions")
+    suspend fun questions(@Query("limit") limit: Int = 100): QuestionListDto
+
+    @GET("infinity/hypotheses")
+    suspend fun hypotheses(
+        @Query("classification") classification: String? = null,
+        @Query("limit") limit: Int = 100,
+    ): InfinityHypothesisListDto
+
+    @GET("infinity/records/{id}")
+    suspend fun record(@Path("id") recordId: String, @Query("depth") depth: Int = 1): RecordDetailDto
+
+    @GET("infinity/search")
+    suspend fun search(
+        @Query("q") query: String,
+        @Query("kind") kind: String? = null,
+        @Query("limit") limit: Int = 20,
+    ): SearchListDto
+
+    @GET("infinity/contradictions")
+    suspend fun contradictions(@Query("limit") limit: Int = 50): ContradictionListDto
+
+    @GET("infinity/meta/performance")
+    suspend fun metaPerformance(): MetaPerformanceDto
+
+    @POST("infinity/verifications")
+    suspend fun startVerification(@Body body: VerificationRequestBody): StartedDto
+
+    @GET("infinity/verifications")
+    suspend fun verifications(
+        @Query("record_id") recordId: String? = null,
+        @Query("verdict") verdict: String? = null,
+        @Query("limit") limit: Int = 50,
+    ): VerificationListDto
+
+    @GET("infinity/verifications/{runId}")
+    suspend fun verification(@Path("runId") runId: String): VerificationDetailDto
+
+    @POST("infinity/verifications/{reportId}/reproduce")
+    suspend fun reproduce(@Path("reportId") reportId: String): ReproductionDto
+
+    @GET("infinity/calibrations")
+    suspend fun calibrations(@Query("limit") limit: Int = 20): CalibrationListDto
+
+    @GET("infinity/holdouts")
+    suspend fun holdouts(@Query("instrument") instrument: String? = null): HoldoutListDto
+
+    @GET("infinity/holdouts/{id}")
+    suspend fun holdout(@Path("id") holdoutId: String): HoldoutDto
+}
+
+class RetrofitInfinityApiFactory {
+    fun create(baseUrl: String): InfinityApi {
+        // Reproduction re-runs every verification stage synchronously.
+        val client = secureClientBuilder()
+            .callTimeout(Duration.ofSeconds(120))
+            .build()
+        val normalized = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
+        validateBaseUrl(normalized)
+        return Retrofit.Builder()
+            .baseUrl(normalized)
+            .client(client)
+            .addConverterFactory(infinityJson.asConverterFactory("application/json".toMediaType()))
+            .build()
+            .create(InfinityApi::class.java)
+    }
+}
+
+// ------------------------------------------------------------------ errors
+/** A failed call as the backend described it; no token or body beyond code and message. */
+data class ApiFailure(val httpStatus: Int?, val code: String, val message: String) {
+    val offline: Boolean get() = httpStatus == null && code == "offline"
+}
+
+fun apiFailure(error: Throwable): ApiFailure = when (error) {
+    is HttpException -> {
+        val raw = runCatching { error.response()?.errorBody()?.string() }.getOrNull().orEmpty()
+        val obj = runCatching { infinityJson.parseToJsonElement(raw).jsonObject["error"]?.jsonObject }
+            .getOrNull()
+        val code = (obj?.get("code") as? JsonPrimitive)?.content.orEmpty()
+        val message = (obj?.get("message") as? JsonPrimitive)?.content.orEmpty()
+        // FastAPI validation errors are {"detail": [...]} without an error object.
+        ApiFailure(error.code(), code.ifEmpty { "http_${error.code()}" }, message.ifEmpty { raw.take(300) })
+    }
+    is IOException -> ApiFailure(null, "offline", "the backend did not answer")
+    else -> ApiFailure(null, "client_error", error.message ?: error.javaClass.simpleName)
+}
+
+// ------------------------------------------------------------------ JSON display helpers
+/** A JSON value as one line of plain text, numbers rounded for reading. */
+fun jsonText(e: JsonElement?, maxChars: Int = 400): String = when (e) {
+    null, is JsonNull -> "—"
+    is JsonPrimitive -> if (e.isString) e.content else {
+        e.longOrNull?.toString() ?: e.doubleOrNull?.let(::formatNumber) ?: e.booleanOrNull?.toString()
+            ?: e.content
+    }
+    is JsonArray -> e.joinToString(", ", "[", "]") { jsonText(it, maxChars) }
+    is JsonObject -> e.entries.joinToString(", ", "{", "}") { "${it.key}: ${jsonText(it.value, maxChars)}" }
+}.take(maxChars)
+
+/** Top-level fields of an object as label/value pairs, in backend order. */
+fun jsonPairs(o: JsonObject?): List<Pair<String, String>> =
+    o?.entries?.map { it.key to jsonText(it.value) } ?: emptyList()
+
+fun jsonString(o: JsonObject?, key: String): String? =
+    (o?.get(key) as? JsonPrimitive)?.takeUnless { it is JsonNull }?.content
+
+fun jsonObject(o: JsonObject?, key: String): JsonObject? = o?.get(key) as? JsonObject
+
+fun jsonDouble(o: JsonObject?, key: String): Double? = (o?.get(key) as? JsonPrimitive)?.doubleOrNull
+
+fun jsonBool(o: JsonObject?, key: String): Boolean? = (o?.get(key) as? JsonPrimitive)?.booleanOrNull
+
+/** p-values and nats span many orders of magnitude: fixed decimals would print 0.000. */
+fun formatNumber(v: Double): String = when {
+    v.isNaN() -> "NaN"
+    v == 0.0 -> "0"
+    kotlin.math.abs(v) >= 1000 -> String.format(Locale.ROOT, "%.0f", v)
+    kotlin.math.abs(v) >= 1 -> String.format(Locale.ROOT, "%.3f", v).trimEnd('0').trimEnd('.')
+    kotlin.math.abs(v) >= 0.001 -> String.format(Locale.ROOT, "%.4f", v).trimEnd('0').trimEnd('.')
+    else -> String.format(Locale.ROOT, "%.2e", v)
+}

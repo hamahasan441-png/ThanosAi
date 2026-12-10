@@ -209,31 +209,31 @@ data class IntelReportDto(
 )
 
 interface IntelligenceApi {
-    @GET("api/v1/intelligence/dashboard")
+    @GET("intelligence/dashboard")
     suspend fun dashboard(): IntelDashboardDto
 
-    @GET("api/v1/intelligence/jobs")
+    @GET("intelligence/jobs")
     suspend fun jobs(@Query("status") status: String? = null): JobListDto
 
-    @POST("api/v1/intelligence/research")
+    @POST("intelligence/research")
     suspend fun research(@Body body: ResearchRequestDto): JobCreatedDto
 
-    @POST("api/v1/intelligence/autonomous/scan")
+    @POST("intelligence/autonomous/scan")
     suspend fun scan(@Body body: ScanRequestDto): JobCreatedDto
 
-    @POST("api/v1/intelligence/autonomous/{action}")
+    @POST("intelligence/autonomous/{action}")
     suspend fun autonomous(@Path("action") action: String): OrchestratorStatusDto
 
-    @POST("api/v1/intelligence/jobs/{jobId}/{action}")
+    @POST("intelligence/jobs/{jobId}/{action}")
     suspend fun jobAction(@Path("jobId") jobId: String, @Path("action") action: String): JobBriefDto
 
-    @GET("api/v1/intelligence/rankings")
+    @GET("intelligence/rankings")
     suspend fun rankings(): JsonObject
 
-    @POST("api/v1/intelligence/chart")
+    @POST("intelligence/chart")
     suspend fun chart(@Body body: IntelChartRequestDto): IntelChartDto
 
-    @GET("api/v1/intelligence/reports/{reportId}")
+    @GET("intelligence/reports/{reportId}")
     suspend fun report(@Path("reportId") reportId: String): IntelReportDto
 }
 

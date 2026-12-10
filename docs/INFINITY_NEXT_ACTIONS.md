@@ -1,9 +1,13 @@
 # THANOS Infinity: next actions
 
-In priority order. Repository-wide actions remain in `NEXT_ACTIONS.md`. M10 is done (CP-022); nothing below has been started.
+In priority order. Repository-wide actions remain in `NEXT_ACTIONS.md`. M11 is done (CP-023); nothing below has been started.
 
 1. **Get the rest of the original directive.** Its text ends inside section 12, after "LEVEL 2 — INITIAL EXPERIMENT". Evidence levels above 2 are still undefined.
-2. **M11: an Android Infinity screen**, including verification reports, holdouts, contradictions and the M10 question kinds.
+2. **Run the Android command center on a device or emulator against a live backend**, and add instrumented tests. M11 ran only JVM and Robolectric tests.
+2a. **Backend endpoints the Android app needs to draw more:**
+    - timestamped regime states (for the regime timeline);
+    - the anomalous bars per feature;
+    - per-alignment overlap and missing-bar counts.
 3. **A new holdout for a larger verification batch.** The BTC and ETH H1 holdouts registered in CP-021 have 3 configurations left each. Most M9 and M10 candidates are unverified; bars after 2024-12-31 are needed for a fresh holdout.
 4. **Regime-conditional findings need more rows.** On BTC and ETH H1 the volatility clustering inside the high-volatility regime passed every M10 gate and the holdout, but failed sample adequacy (about 1,000 effective rows in the regime). Longer history or a finer timeframe would decide it.
 5. **Separate bid-ask bounce from genuine reversal.** Needs quotes or mid prices, which no stored dataset has.

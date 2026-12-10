@@ -112,7 +112,7 @@ flowchart LR
 | M8 | Real-data cycles on BTC, ETH and EURUSD | 1 | **done** (CP-020) |
 | M9 | Scientific validation, adversarial verification and evidence integrity: sign, sensitivity, leakage, purged CV, holdout protocol, calibration, reliability, evidence packages, reproduction | 12 + the M9 directive | **done** (CP-021; see "M9" below) |
 | M10 | Cross-asset predictors and the regime and anomaly engines as Infinity question kinds | 2 | **done** (CP-022; see "M10" below) |
-| M11 | Android Infinity screen | 1 | next |
+| M11 | Android Infinity command center: six sections, finding and verification pages, real API only | 1 + the M11 directive | **done** (CP-023; see "M11" below; nothing run on a device) |
 | M12 | Governed Infinity agents (22 roles) with debate records | 11 | planned |
 | M13 | Compute universe: parallel jobs, quotas, isolation | 8 | planned |
 | M14 | Cross-disciplinary adapter (physics, control and game-theory models as hypothesis templates) | 9 | planned |
@@ -124,6 +124,7 @@ flowchart LR
 
 - CP-020: M1–M8 were built on branch `ccr-f4dff11e-himdw7`, opened as draft PR #31 together with Phase 14. Phase 14 merged first as PR #31 (`d8a7705`), so M1–M8 were re-sent as PR #32 and merged as `462377e`.
 - CP-021: M9 was specified by a separate directive ("THANOS INFINITY — M9: Scientific Validation, Adversarial Verification & Evidence Integrity") and built on branch `claude/infinity-m9-1796858330` from `462377e`.
+- CP-023: M11 was specified by a separate directive ("THANOS INFINITY — M11: The Ultimate Android Scientific Research Command Center") and built on branch `claude/infinity-m11-1796882839` from `2c7c548` (M10, PR #34).
 - CP-022: M10 was planned from this file at the user's request after M9 merged (PR #33, `3466995`), and built on branch `claude/infinity-m10-1796880103` (draft PR #34).
 
 ## M10 (CP-022)
@@ -158,3 +159,16 @@ flowchart LR
 ## Completion
 
 No completion percentage is given. The directive forbids invented percentages, and the milestones are not of equal size. The state of each milestone is in the table above and in `INFINITY_EXECUTION_STATUS.md`.
+
+## M11 (CP-023)
+
+The Android command center is documented in `docs/android/INFINITY_ANDROID.md`:
+- screens, routes and the endpoint behind each;
+- missing backend capabilities;
+- the security review, accessibility and performance;
+- the tests executed.
+
+It reuses the app's networking, auth, Hilt and navigation, and adds no runtime dependency. Two backend defects found while wiring it were fixed in the same change:
+1. the verification `controls` links pointed to a path no router serves;
+2. regime-conditional relations of different levels shared one hypothesis id, so a "high" finding linked to the "low" hypothesis.
+

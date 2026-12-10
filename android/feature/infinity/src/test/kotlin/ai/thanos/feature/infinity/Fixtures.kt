@@ -1,0 +1,135 @@
+package ai.thanos.feature.infinity
+
+import ai.thanos.domain.infinity.AccessRow
+import ai.thanos.domain.infinity.ActivityItem
+import ai.thanos.domain.infinity.Badge
+import ai.thanos.domain.infinity.ChartSpec
+import ai.thanos.domain.infinity.ContradictionRow
+import ai.thanos.domain.infinity.ClaimView
+import ai.thanos.domain.infinity.CountBar
+import ai.thanos.domain.infinity.CycleRequest
+import ai.thanos.domain.infinity.CycleSummary
+import ai.thanos.domain.infinity.DatasetOption
+import ai.thanos.domain.infinity.DetailSection
+import ai.thanos.domain.infinity.EvidenceOverview
+import ai.thanos.domain.infinity.ExecutionView
+import ai.thanos.domain.infinity.Fact
+import ai.thanos.domain.infinity.FindingDetail
+import ai.thanos.domain.infinity.GraphEdge
+import ai.thanos.domain.infinity.GraphNode
+import ai.thanos.domain.infinity.GraphView
+import ai.thanos.domain.infinity.HealthItem
+import ai.thanos.domain.infinity.HealthState
+import ai.thanos.domain.infinity.HoldoutState
+import ai.thanos.domain.infinity.HoldoutView
+import ai.thanos.domain.infinity.HypothesisRow
+import ai.thanos.domain.infinity.IdentityView
+import ai.thanos.domain.infinity.InfinityRepository
+import ai.thanos.domain.infinity.MethodRow
+import ai.thanos.domain.infinity.OverviewData
+import ai.thanos.domain.infinity.QuestionRow
+import ai.thanos.domain.infinity.Relation
+import ai.thanos.domain.infinity.Reproduction
+import ai.thanos.domain.infinity.RunRow
+import ai.thanos.domain.infinity.SearchRow
+import ai.thanos.domain.infinity.StageCell
+import ai.thanos.domain.infinity.StageStatus
+import ai.thanos.domain.infinity.Started
+import ai.thanos.domain.infinity.Target
+import ai.thanos.domain.infinity.Tone
+import ai.thanos.domain.infinity.VerificationDetail
+import ai.thanos.domain.infinity.VerificationRow
+import ai.thanos.domain.infinity.VerifyRequest
+import ai.thanos.domain.infinity.CalibrationRow
+import kotlinx.coroutines.CompletableDeferred
+
+// Explicit UI-test fixtures. They exercise layout and behaviour only; none of
+// these values is presented anywhere as research output.
+
+val stages = listOf(
+    StageCell("integrity", StageStatus.Passed), StageCell("leakage", StageStatus.Passed),
+    StageCell("sign", StageStatus.NotApplicable), StageCell("reliability", StageStatus.Failed),
+)
+
+val verificationRow = VerificationRow("rep-1", "run-1", "rec-1", "regime.vol → absret", Badge("supported_not_robust", Tone.Uncertain),
+    "statistically_supported", stages, 1_700_000_000.0)
+
+val relation = Relation("information", "mi", "regime.vol", "absret_next", 1, "regime.vol", "high")
+
+val hypothesis = HypothesisRow("rec-h", "hyp-1", "regime", "Does regime.vol inform absret?", "independent", "dependent",
+    Badge("statistically_interesting", Tone.Info), listOf(Badge("reproduced", Tone.Info)), "2 preliminary", 0.001, 0.02,
+    emptyList(), emptyList(), emptyList(), listOf("q above 0.05"), listOf("survived BH"), relation)
+
+val holdout = HoldoutView("ho-1", "btc@abc", "BTCUSDT", "H1", 1_719_792_000, 4000, 20000, 10, 6, 4, HoldoutState.Accessed,
+    true, "c0ffee00c0ffee00aa", "deadbeefdeadbeefbb", "M9 verification", "admin", 1_700_000_000.0, 1_700_100_000.0,
+    listOf(AccessRow(1_700_100_000.0, "evaluated", false, "worker", "abcdef123456789")), emptyList())
+
+val run = RunRow("wr-1", "infinity.verify", "running", HealthState.Running, 1_700_000_000.0, 1_700_000_010.0, null, null,
+    listOf(Fact("completed", "2")), canPause = true, canResume = false, canCancel = true)
+
+val sixteen = (1..16).map { DetailSection("$it. Section $it", facts = listOf(Fact("k$it", "v$it"))) } .let { l ->
+    l.toMutableList().also {
+        it[4] = DetailSection("5. Effect and statistics", charts = listOf(ChartSpec.Interval("MI with 95% interval", 0.02, 0.01, 0.03, 0.0, "nats")))
+    }
+}
+
+class FakeRepo : InfinityRepository {
+    var cycleCalls = 0
+    var controlCalls = mutableListOf<Pair<String, String>>()
+    var verifyCalls = 0
+    var canWrite = true
+    /** When set, startCycle suspends until completed, to observe the busy state. */
+    var cycleGate: CompletableDeferred<Unit>? = null
+
+    override suspend fun identity() = IdentityView("tester", "researcher", canWrite, canWrite)
+    override suspend fun overview() = OverviewData(
+        health = listOf(HealthItem("Backend API", HealthState.Operational, "status answered"),
+            HealthItem("Workflow worker", HealthState.Degraded, "no heartbeat")),
+        counts = listOf(Fact("hypothesis", "12")),
+        graphByKind = emptyList(),
+        verdicts = listOf(CountBar("rejected", 3, Tone.Failure)),
+        classifications = listOf(CountBar("reproduced", 2, Tone.Info)),
+        holdouts = listOf(Fact("BTCUSDT H1", "4 of 10 left")),
+        openContradictions = 1,
+        recent = listOf(ActivityItem("verification", 1_700_000_000.0, "regime.vol → absret", "BTCUSDT", null,
+            Badge("rejected", Tone.Failure), Target.Verification("run-1"))),
+        capabilities = listOf(Fact("Question kinds", "information, regime")),
+        notes = listOf("Backend health is not scientific validity."),
+    )
+    override suspend fun datasets() = listOf(DatasetOption("btc@1", "BTCUSDT", "H1", 20000), DatasetOption("eth@1", "ETHUSDT", "H1", 20000))
+    override suspend fun startCycle(request: CycleRequest): Started {
+        cycleCalls++
+        cycleGate?.await()
+        return Started(true, null, "wr-9", "queued")
+    }
+    override suspend fun cycles() = listOf(CycleSummary("rec-c", "cy-1", "btc@1", 1_700_000_000.0, listOf(Fact("Candidates", "3")),
+        emptyList(), listOf("cross_asset"), listOf("xa.ETHUSDT.logret"), emptyList(),
+        listOf(ai.thanos.domain.infinity.ClockView("eth@1", 19000, 0, false, true, "no lead", listOf(0 to 0.6, 1 to 0.01))),
+        emptyList(), emptyList(), "4 negative controls tested; none passed wrongly", emptyList()))
+    override suspend fun questions() = listOf(QuestionRow("rec-q", "cy-1", "regime", "Does regime.vol inform absret?", 0.7, emptyList()))
+    override suspend fun hypotheses(classification: String?) = listOf(hypothesis)
+    override suspend fun verifications(verdict: String?) =
+        listOf(verificationRow) to EvidenceOverview(stages.map { it.name }, listOf("rejected", "supported_not_robust"))
+    override suspend fun verification(runId: String) = VerificationDetail(runId, stages, false, null, null, emptyList(), null, "rec-1",
+        ExecutionView("wr-1", "running", HealthState.Running, canPause = true, canResume = false, canCancel = true), emptyList())
+    override suspend fun startVerification(request: VerifyRequest): Started { verifyCalls++; return Started(true, "run-2", "wr-2", "queued") }
+    override suspend fun reproduce(reportId: String) = Reproduction("reproduced", "rec-1", "aaa", "aaa")
+    override suspend fun holdouts() = listOf(holdout)
+    override suspend fun contradictions() = listOf(ContradictionRow("rec-x", "regime.vol → absret", "sign differs", "open", true,
+        ClaimView("rec-1", "supported", "BTCUSDT H1", "+"), ClaimView("rec-2", "rejected", "ETHUSDT H1", null)))
+    override suspend fun calibrations() = listOf(CalibrationRow("cal-1", "run-c", 1_700_000_000.0, Badge("passed", Tone.Info), emptyList(), listOf(Fact("xa_independent", "0 of 10 false positives"))))
+    override suspend fun methods() = listOf(MethodRow("mi_scan", listOf(Fact("verified", "5")), 0.6, 0.4, 0.8, emptyList()))
+    override suspend fun graph(recordId: String, depth: Int) = GraphView(recordId, depth,
+        listOf(GraphNode(recordId, "information_relation", "root relation", "statistically_supported", "reproduced", 0),
+            GraphNode("rec-h", "hypothesis", "linked hypothesis", "", "", 1)),
+        listOf(GraphEdge("rec-h", recordId, "tests")), truncated = false)
+    override suspend fun search(query: String) = listOf(SearchRow("rec-1", "information_relation", "root relation", "statistically_supported", 0.8))
+    override suspend fun finding(recordId: String) = FindingDetail(recordId, "regime.vol → absret_next", "information_relation", false,
+        Badge("statistically_supported", Tone.Info), sixteen, verificationRow, canVerify = true)
+    override suspend fun runs() = listOf(run)
+    override suspend fun steps(runId: String) = listOf("verify.integrity completed")
+    override suspend fun control(runId: String, action: String, actor: String): RunRow {
+        controlCalls += runId to action
+        return run.copy(status = if (action == "cancel") "cancelled" else action)
+    }
+}

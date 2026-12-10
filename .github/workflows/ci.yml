@@ -96,7 +96,7 @@ jobs:
           gradle-version: "8.11.1"
       - name: Test JVM modules that do not need the Android SDK
         working-directory: android
-        run: gradle :domain:test :core:network:test --no-daemon
+        run: gradle :domain:test :core:network:test :data:test --no-daemon
 
   android-assemble:
     name: android-assemble
@@ -121,3 +121,6 @@ jobs:
       - name: Assemble debug APK
         working-directory: android
         run: gradle :app:assembleDebug --no-daemon
+      - name: Infinity Compose UI tests (Robolectric, JVM)
+        working-directory: android
+        run: gradle :feature:infinity:testDebugUnitTest --no-daemon

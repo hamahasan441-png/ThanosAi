@@ -1,0 +1,70 @@
+package ai.thanos.domain.infinity
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class InfinityFormsTest {
+    private fun errors(f: CycleForm) = validateCycle(f).second
+
+    @Test
+    fun cycleRulesMatchTheBackend() {
+        // CycleIn bounds and InfinityRuntime.check_cross, one rule per case.
+        assertTrue(errors(CycleForm()).any { "at least one dataset" in it })
+        assertTrue(errors(CycleForm(datasets = (1..7).map { "d$it@1" })).any { "at most 6" in it })
+        assertTrue(errors(CycleForm(datasets = listOf("a@1"), maxQuestions = "13")).any { "1 to 12" in it })
+        assertTrue(errors(CycleForm(datasets = listOf("a@1"), seed = "-1")).any { "Seed" in it })
+        assertTrue(errors(CycleForm(datasets = listOf("a@1"), crossSources = listOf("b@1"))).any { "need the cross_asset" in it })
+        assertTrue(errors(CycleForm(datasets = listOf("a@1"), kinds = listOf("cross_asset"))).any { "at least one cross source" in it })
+        assertTrue(errors(CycleForm(datasets = listOf("a@1"), kinds = listOf("cross_asset"), crossSources = listOf("a@1")))
+            .any { "another dataset" in it })
+        assertTrue(errors(CycleForm(datasets = listOf("a@1"), kinds = listOf("astrology"))).any { "Unknown" in it })
+        val (ok, none) = validateCycle(
+            CycleForm(datasets = listOf("a@1"), kinds = listOf("cross_asset", "regime"), crossSources = listOf("b@1"), maxQuestions = " 6 ", seed = "7"),
+        )
+        assertTrue(none.isEmpty())
+        assertEquals(CycleRequest(listOf("a@1"), 6, 7, listOf("cross_asset", "regime"), listOf("b@1")), ok)
+    }
+
+    @Test
+    fun verifyRulesMatchVerifyConfigIn() {
+        assertNotNull(validateVerify("kr_1", VerifyForm()).first)
+        assertTrue(validateVerify("kr_1", VerifyForm(alpha = "0.2")).second.any { "Alpha" in it })
+        assertTrue(validateVerify("kr_1", VerifyForm(permutations = "10")).second.any { "Permutations" in it })
+        assertTrue(validateVerify("kr_1", VerifyForm(maxRows = "100")).second.any { "Max rows" in it })
+        assertTrue(validateVerify("kr_1", VerifyForm(dataset = "nover")).second.any { "dataset_id@version" in it })
+        val r = validateVerify("kr_1", VerifyForm(holdoutId = " kr_h ")).first!!
+        assertEquals("kr_h", r.holdoutId)
+        assertNull(r.maxRows)
+    }
+
+    @Test
+    fun emeraldIsOnlyForVerifiedEvidence() {
+        val verified = V.verdictMeaning.keys.filter { V.verdict(it).tone == Tone.Verified }
+        assertEquals(listOf("robust_under_stress"), verified)
+        listOf("rejected", "rejected_directional").forEach { assertEquals(Tone.Failure, V.verdict(it).tone) }
+        listOf("supported_not_robust", "fragile", "inconclusive").forEach { assertEquals(Tone.Uncertain, V.verdict(it).tone) }
+        assertEquals(Tone.Verified, V.grade("robust_under_adversarial_testing").tone)
+        assertEquals(Tone.Info, V.grade("out_of_sample_validated").tone)
+        // Request success is health, not evidence: health never uses the verified colour.
+        HealthState.entries.forEach { assertTrue(V.healthTone(it) != Tone.Verified) }
+    }
+
+    @Test
+    fun stagesAndRunsMapFromBackendStates() {
+        assertEquals(StageStatus.Pending, V.stage(false, null))
+        assertEquals(StageStatus.NotApplicable, V.stage(true, null))
+        assertEquals(StageStatus.Failed, V.stage(true, false))
+        assertTrue(V.canPause("running") && !V.canPause("paused") && V.canResume("paused"))
+        assertTrue(!V.canCancel("completed") && V.canCancel("queued"))
+        assertEquals(HealthState.Failed, V.runState("timed_out"))
+        assertEquals("2024-07-01 00:00 UTC", formatUtc(1719792000.0))
+        assertEquals("—", formatUtc(null))
+    }
+
+    private companion object {
+        val V = InfinityVocabulary
+    }
+}

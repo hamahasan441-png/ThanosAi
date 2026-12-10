@@ -1,5 +1,23 @@
 # Development journal
 
+## 2026-12-10 — THANOS Infinity M11: Android command center
+
+- **Audit first.**
+  - I read the M9/M10 router, captured real responses from the M10 store with the FastAPI test client, and built DTOs from them, not from assumptions.
+  - The audit found three defects:
+    1. every existing Android API path was doubled (`/api/v1/api/v1/...`);
+    2. M9's verification `controls` pointed at a path no router serves;
+    3. M10's regime levels shared a hypothesis id, so a "high" finding linked to the "low" hypothesis. This shows in the real data.
+
+  All three are fixed, with regression tests.
+- **Architecture.**
+  - The logic lives in a JVM `InfinityController` (domain), so loading, polling, duplicate guards and "no success before the backend" are unit-tested without Android.
+  - The feature module only renders. The app hosts the controller in one ViewModel per nested graph.
+- **Charts.**
+  - Drawn on Canvas, from backend numbers only.
+  - Where the backend has no data (regime timeline, anomaly events), the screen says so instead of drawing.
+- **Tests.** UI tests run under Robolectric. In the sandbox, Maven Central returned 429 for Robolectric artifacts, so the run used Google's mirror through a local init script. Nothing ran on a device.
+
 ## 2026-12-10 — THANOS Infinity M10: cross-asset, regime and anomaly questions
 
 Planned from the master plan at the user's request after M9 merged, and cut `claude/infinity-m10-1796880103` from `origin/main` (`3466995`).

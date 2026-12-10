@@ -1,0 +1,92 @@
+{
+ "verifications": [
+  {
+   "report_id": "kr_20cf894ac93246a5be534ebea605d",
+   "run_id": "vr_75d5e2db517d4599aa26",
+   "record_id": "kr_477e1fb7a9854427b7e7833e4dda9",
+   "subject": "info:mi:absret->next_absret|regime.vol=high:lag0",
+   "verdict": "supported_not_robust",
+   "evidence_grade": "out_of_sample_validated",
+   "stages": {
+    "adversarial": {
+     "passed": true
+    },
+    "holdout": {
+     "passed": true
+    },
+    "integrity": {
+     "passed": true
+    },
+    "leakage": {
+     "passed": true
+    },
+    "purged_cv": {
+     "passed": true
+    },
+    "reliability": {
+     "passed": false
+    },
+    "sensitivity": {
+     "passed": true
+    },
+    "sign": {
+     "passed": null
+    }
+   },
+   "created_at": 1796881791.901954
+  },
+  {
+   "report_id": "kr_66065d3bf39c4bb98e71c72fbae0f",
+   "run_id": "vr_7a6c373164074dc5abe4",
+   "record_id": "kr_d483b342f73644bf9db16189d07fd",
+   "subject": "info:mi:absret->next_absret|regime.vol=high:lag0",
+   "verdict": "supported_not_robust",
+   "evidence_grade": "out_of_sample_validated",
+   "stages": {
+    "adversarial": {
+     "passed": true
+    },
+    "holdout": {
+     "passed": true
+    },
+    "integrity": {
+     "passed": true
+    },
+    "leakage": {
+     "passed": true
+    },
+    "purged_cv": {
+     "passed": true
+    },
+    "reliability": {
+     "passed": false
+    },
+    "sensitivity": {
+     "passed": true
+    },
+    "sign": {
+     "passed": null
+    }
+   },
+   "created_at": 1796881785.8203566
+  }
+ ],
+ "stages": [
+  "integrity",
+  "leakage",
+  "sign",
+  "sensitivity",
+  "purged_cv",
+  "reliability",
+  "adversarial",
+  "holdout"
+ ],
+ "verdicts": [
+  "robust_under_stress",
+  "supported_not_robust",
+  "fragile",
+  "rejected",
+  "rejected_directional",
+  "inconclusive"
+ ]
+}

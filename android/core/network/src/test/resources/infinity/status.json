@@ -1,0 +1,108 @@
+{
+ "configured": true,
+ "evidence_levels": {
+  "0": "untested_idea",
+  "1": "formalized_hypothesis",
+  "2": "initial_experiment"
+ },
+ "evidence_levels_note": "the source directive was truncated after LEVEL 2; higher levels are not defined",
+ "classifications": [
+  "newly_generated",
+  "syntactically_novel",
+  "structurally_novel",
+  "statistically_interesting",
+  "reproduced",
+  "independently_validated",
+  "robust_under_stress",
+  "economically_relevant",
+  "rejected",
+  "inconclusive"
+ ],
+ "epistemic_statuses": [
+  "fact",
+  "observation",
+  "hypothesis",
+  "assumption",
+  "opinion",
+  "rejected_claim",
+  "unknown"
+ ],
+ "methods": {
+  "information_scan": {
+   "version": "1",
+   "family": "information-theoretic discovery",
+   "description": "MI and transfer entropy with shift nulls, BH, and one later-split re-test",
+   "tunable": [
+    "bins",
+    "lags"
+   ],
+   "protected": [
+    "alpha",
+    "permutations",
+    "split"
+   ]
+  },
+  "sparse_regression": {
+   "version": "1",
+   "family": "mathematical discovery",
+   "description": "STLSQ over a dimensionally filtered term library with a pipeline null",
+   "tunable": [
+    "thresholds"
+   ],
+   "protected": [
+    "alpha",
+    "null_runs",
+    "min_sign_agreement",
+    "splits"
+   ]
+  },
+  "genetic_programming": {
+   "version": "1",
+   "family": "symbolic regression",
+   "description": "dimension-checked expression trees with parsimony and a pipeline null",
+   "tunable": [
+    "population",
+    "generations",
+    "max_depth",
+    "parsimony"
+   ],
+   "protected": [
+    "alpha",
+    "null_runs",
+    "min_sign_agreement",
+    "splits"
+   ]
+  }
+ },
+ "never_assigned_by_a_cycle": [
+  "robust_under_stress",
+  "economically_relevant"
+ ],
+ "cycle_seconds": 45.0,
+ "max_rows": 20000,
+ "graph": {
+  "records": 1860,
+  "by_kind": {
+   "research_question": 40,
+   "hypothesis": 406,
+   "equation": 14,
+   "validation_evidence": 373,
+   "contradiction": 56,
+   "information_relation": 552,
+   "rejected_finding": 144,
+   "method_run": 66,
+   "report": 5,
+   "holdout_registration": 2,
+   "verification_stage": 160,
+   "holdout_access": 20,
+   "verification_report": 20,
+   "verification_reproduction": 2
+  },
+  "by_epistemic_status": {
+   "unknown": 40,
+   "hypothesis": 305,
+   "observation": 1130,
+   "rejected_claim": 385
+  }
+ }
+}

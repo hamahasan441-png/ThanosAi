@@ -1,0 +1,202 @@
+{
+ "hypotheses": [
+  {
+   "record_id": "kr_13e0530d94024b4698263ec23e1fe",
+   "alternative_hypothesis": "xa.BTCUSDT.rv20 carries information about next_range (te, lag 2).",
+   "assumptions": [
+    "stationarity within each split",
+    "quantile bins fitted on the training split"
+   ],
+   "classifications": [
+    "newly_generated",
+    "syntactically_novel",
+    "inconclusive"
+   ],
+   "data_requirements": {
+    "dataset": "binance_ethusdt_h1@d7ed9c6d23c83405187d",
+    "rows": 13127
+   },
+   "evidence_level": {
+    "level": 2,
+    "name": "initial_experiment"
+   },
+   "expected_effect": "information above the shift null on train, confirmed on the later split",
+   "experiment_design": {
+    "test": "last 40%, read once for survivors",
+    "train": "first 60%"
+   },
+   "features": {
+    "xa.BTCUSDT.rv20": "rv20 of BTCUSDT at the bar with the same open time (from binance_btcusdt_h1@6c553938382664886415)"
+   },
+   "id": "hy_a62e31bdbbcff0c6bd6b",
+   "level": 2,
+   "multiple_testing": {
+    "cycle_bh_q": 1.7777777777777777e-06,
+    "cycle_family_size": 48,
+    "distinct_trials_on_dataset_before_cycle": 156,
+    "scan_bh_q": 1.7142857142857143e-06
+   },
+   "novelty": {
+    "classifications": [
+     "syntactically_novel"
+    ],
+    "previous_records": [],
+    "scope": "relative to this knowledge store only; not a literature search",
+    "structurally_novel": true,
+    "syntactically_novel": true
+   },
+   "null_hypothesis": "xa.BTCUSDT.rv20 carries no information about next_range (te, lag 2) beyond circular shifts.",
+   "question": "Does the state of BTCUSDT at the close of bar t carry information about next_range on ETHUSDT H1 beyond what ETHUSDT's own state carries?",
+   "rejection_conditions": [
+    "BH q > alpha",
+    "test-split p > alpha",
+    "a negative control passes"
+   ],
+   "reproducibility": {
+    "code_version": "infinity-engine-1",
+    "dataset": "binance_ethusdt_h1@d7ed9c6d23c83405187d",
+    "permutations": 199,
+    "seed": 0
+   },
+   "specification": {
+    "bin_edges_fitted_on": "training split only",
+    "bins": 6,
+    "confirmation": "one re-test on the later split, alpha unchanged",
+    "estimator": "plug-in entropy, Miller-Madow correction, nats",
+    "kind": "cross_asset",
+    "lag": 2,
+    "measure": "te",
+    "multiple_testing": "Benjamini-Hochberg over every test in the scan",
+    "null": "circular shift of the source, minimum shift n/10",
+    "p_value": "permutation; Gaussian tail of the null when no shift reaches the observed value",
+    "permutations": 199,
+    "source": "xa.BTCUSDT.rv20",
+    "target": "next_range"
+   },
+   "statistical_methods": [
+    "plug-in entropy with Miller-Madow correction",
+    "circular-shift null",
+    "BH"
+   ],
+   "targets": {
+    "next_range": "(high-low) of bar t+1 divided by close of bar t"
+   },
+   "timeframe": "H1",
+   "validation": {
+    "cycle_bh_q": 1.7777777777777777e-06,
+    "not_assessed": [
+     "robust_under_stress",
+     "economically_relevant"
+    ],
+    "posterior_upper_bound": 0.9996621241369784,
+    "primary_p": 1e-06,
+    "prior": 0.1,
+    "reasons": [
+     "no information beyond A's own variable (conditional p=0.93)",
+     "B is not more informative than A's own variable (the interval of the difference includes 0)"
+    ],
+    "replications": [],
+    "status": "inconclusive"
+   }
+  },
+  {
+   "record_id": "kr_c0e573a928ef46c8a444799d34a96",
+   "alternative_hypothesis": "xa.BTCUSDT.rv20 carries information about next_range (te, lag 1).",
+   "assumptions": [
+    "stationarity within each split",
+    "quantile bins fitted on the training split"
+   ],
+   "classifications": [
+    "newly_generated",
+    "syntactically_novel",
+    "inconclusive"
+   ],
+   "data_requirements": {
+    "dataset": "binance_ethusdt_h1@d7ed9c6d23c83405187d",
+    "rows": 13127
+   },
+   "evidence_level": {
+    "level": 2,
+    "name": "initial_experiment"
+   },
+   "expected_effect": "information above the shift null on train, confirmed on the later split",
+   "experiment_design": {
+    "test": "last 40%, read once for survivors",
+    "train": "first 60%"
+   },
+   "features": {
+    "xa.BTCUSDT.rv20": "rv20 of BTCUSDT at the bar with the same open time (from binance_btcusdt_h1@6c553938382664886415)"
+   },
+   "id": "hy_06cc428df841e4c90488",
+   "level": 2,
+   "multiple_testing": {
+    "cycle_bh_q": 1.7777777777777777e-06,
+    "cycle_family_size": 48,
+    "distinct_trials_on_dataset_before_cycle": 156,
+    "scan_bh_q": 1.7142857142857143e-06
+   },
+   "novelty": {
+    "classifications": [
+     "syntactically_novel"
+    ],
+    "previous_records": [],
+    "scope": "relative to this knowledge store only; not a literature search",
+    "structurally_novel": true,
+    "syntactically_novel": true
+   },
+   "null_hypothesis": "xa.BTCUSDT.rv20 carries no information about next_range (te, lag 1) beyond circular shifts.",
+   "question": "Does the state of BTCUSDT at the close of bar t carry information about next_range on ETHUSDT H1 beyond what ETHUSDT's own state carries?",
+   "rejection_conditions": [
+    "BH q > alpha",
+    "test-split p > alpha",
+    "a negative control passes"
+   ],
+   "reproducibility": {
+    "code_version": "infinity-engine-1",
+    "dataset": "binance_ethusdt_h1@d7ed9c6d23c83405187d",
+    "permutations": 199,
+    "seed": 0
+   },
+   "specification": {
+    "bin_edges_fitted_on": "training split only",
+    "bins": 6,
+    "confirmation": "one re-test on the later split, alpha unchanged",
+    "estimator": "plug-in entropy, Miller-Madow correction, nats",
+    "kind": "cross_asset",
+    "lag": 1,
+    "measure": "te",
+    "multiple_testing": "Benjamini-Hochberg over every test in the scan",
+    "null": "circular shift of the source, minimum shift n/10",
+    "p_value": "permutation; Gaussian tail of the null when no shift reaches the observed value",
+    "permutations": 199,
+    "source": "xa.BTCUSDT.rv20",
+    "target": "next_range"
+   },
+   "statistical_methods": [
+    "plug-in entropy with Miller-Madow correction",
+    "circular-shift null",
+    "BH"
+   ],
+   "targets": {
+    "next_range": "(high-low) of bar t+1 divided by close of bar t"
+   },
+   "timeframe": "H1",
+   "validation": {
+    "cycle_bh_q": 1.7777777777777777e-06,
+    "not_assessed": [
+     "robust_under_stress",
+     "economically_relevant"
+    ],
+    "posterior_upper_bound": 0.9996621241369784,
+    "primary_p": 1e-06,
+    "prior": 0.1,
+    "reasons": [
+     "no information beyond A's own variable (conditional p=0.895)",
+     "B is not more informative than A's own variable (the interval of the difference includes 0)"
+    ],
+    "replications": [],
+    "status": "inconclusive"
+   }
+  }
+ ]
+}

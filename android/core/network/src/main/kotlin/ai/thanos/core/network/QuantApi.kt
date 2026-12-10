@@ -277,49 +277,49 @@ data class QuantComparisonRequestDto(@SerialName("experiment_ids") val experimen
 
 // -------------------------------------------------------------------- API
 interface QuantApi {
-    @GET("api/v1/quant/status")
+    @GET("quant/status")
     suspend fun status(): QuantStatusDto
 
-    @GET("api/v1/quant/providers")
+    @GET("quant/providers")
     suspend fun providers(): QuantProviderListDto
 
-    @GET("api/v1/quant/instruments")
+    @GET("quant/instruments")
     suspend fun instruments(): QuantInstrumentListDto
 
-    @GET("api/v1/quant/acquisitions")
+    @GET("quant/acquisitions")
     suspend fun acquisitions(@Query("limit") limit: Int = 20): QuantAcquisitionListDto
 
-    @POST("api/v1/quant/acquisitions")
+    @POST("quant/acquisitions")
     suspend fun acquire(@Body body: QuantAcquisitionRequestDto): QuantAcquisitionCreatedDto
 
-    @POST("api/v1/quant/acquisitions/{id}/{action}")
+    @POST("quant/acquisitions/{id}/{action}")
     suspend fun acquisitionControl(@Path("id") id: String, @Path("action") action: String): QuantAcquisitionDto
 
-    @GET("api/v1/quant/datasets")
+    @GET("quant/datasets")
     suspend fun datasets(): QuantDatasetListDto
 
-    @GET("api/v1/quant/datasets/{id}/{version}/quality")
+    @GET("quant/datasets/{id}/{version}/quality")
     suspend fun quality(@Path("id") datasetId: String, @Path("version") version: String): QuantQualityDto
 
-    @GET("api/v1/quant/datasets/{id}/{version}/lineage")
+    @GET("quant/datasets/{id}/{version}/lineage")
     suspend fun lineage(@Path("id") datasetId: String, @Path("version") version: String): QuantLineageDto
 
-    @GET("api/v1/quant/experiments")
+    @GET("quant/experiments")
     suspend fun experiments(@Query("limit") limit: Int = 30): QuantExperimentListDto
 
-    @POST("api/v1/quant/experiments")
+    @POST("quant/experiments")
     suspend fun createExperiment(@Body body: JsonObject): QuantExperimentSummaryDto
 
-    @POST("api/v1/quant/experiments/{id}/run")
+    @POST("quant/experiments/{id}/run")
     suspend fun run(@Path("id") experimentId: String): QuantRunDto
 
-    @GET("api/v1/quant/runs/{id}")
+    @GET("quant/runs/{id}")
     suspend fun runStatus(@Path("id") runId: String): QuantRunDto
 
-    @GET("api/v1/quant/experiments/{id}/report")
+    @GET("quant/experiments/{id}/report")
     suspend fun report(@Path("id") experimentId: String): QuantReportDto
 
-    @POST("api/v1/quant/comparisons")
+    @POST("quant/comparisons")
     suspend fun compare(@Body body: QuantComparisonRequestDto): QuantComparisonDto
 }
 

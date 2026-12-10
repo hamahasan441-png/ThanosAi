@@ -1,0 +1,54 @@
+{
+ "contradictions": [
+  {
+   "record_id": "kr_7002773d26af4d3a959bae712c6d1",
+   "earlier": {
+    "claim": {
+     "conclusion": "supported",
+     "scope": "BTCUSDT H1",
+     "sign": null,
+     "subject": "info:te:anomaly.abs_ret_z->next_range:lag1"
+    },
+    "record_id": "kr_b71721a501db4f12a018bf74ea178"
+   },
+   "epistemic": "observation",
+   "later": {
+    "claim": {
+     "conclusion": "rejected",
+     "scope": "ETHUSDT H1",
+     "sign": null,
+     "subject": "info:te:anomaly.abs_ret_z->next_range:lag1"
+    },
+    "record_id": "kr_c32604478d27430d89c5564fe0cdf"
+   },
+   "reason": "one claim is supported and the other rejected; different scope (BTCUSDT H1 vs ETHUSDT H1): may be scope-dependent",
+   "resolution": "open",
+   "subject": "info:te:anomaly.abs_ret_z->next_range:lag1"
+  },
+  {
+   "record_id": "kr_e0e64e8e4e0849148794b58651462",
+   "earlier": {
+    "claim": {
+     "conclusion": "supported",
+     "scope": "BTCUSDT H1",
+     "sign": null,
+     "subject": "info:te:anomaly.abs_ret_z->next_absret:lag2"
+    },
+    "record_id": "kr_6287902f412d4ebe8b1b5c41ad92d"
+   },
+   "epistemic": "observation",
+   "later": {
+    "claim": {
+     "conclusion": "rejected",
+     "scope": "ETHUSDT H1",
+     "sign": null,
+     "subject": "info:te:anomaly.abs_ret_z->next_absret:lag2"
+    },
+    "record_id": "kr_25ab8221ae324379b36f582e75d6b"
+   },
+   "reason": "one claim is supported and the other rejected; different scope (BTCUSDT H1 vs ETHUSDT H1): may be scope-dependent",
+   "resolution": "open",
+   "subject": "info:te:anomaly.abs_ret_z->next_absret:lag2"
+  }
+ ]
+}

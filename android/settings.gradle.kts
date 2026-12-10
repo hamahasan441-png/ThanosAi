@@ -17,6 +17,7 @@ dependencyResolutionManagement {
 rootProject.name = "ThanosAi"
 include(
     ":feature:command",
+    ":feature:infinity",
     ":app",
     ":domain",
     ":data",

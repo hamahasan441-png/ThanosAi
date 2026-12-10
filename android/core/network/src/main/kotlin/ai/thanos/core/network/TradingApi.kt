@@ -307,61 +307,61 @@ data class SimulateDto(
 )
 
 interface TradingApi {
-    @GET("api/v1/trading/status")
+    @GET("trading/status")
     suspend fun status(): TradingStatusDto
 
-    @GET("api/v1/trading/mt5/status")
+    @GET("trading/mt5/status")
     suspend fun mt5Status(): Mt5StatusDto
 
-    @GET("api/v1/trading/mt5/account")
+    @GET("trading/mt5/account")
     suspend fun mt5Account(): Mt5AccountDto
 
-    @GET("api/v1/trading/mt5/symbols")
+    @GET("trading/mt5/symbols")
     suspend fun mt5Symbols(): Mt5SymbolsDto
 
-    @GET("api/v1/trading/mt5/market-data")
+    @GET("trading/mt5/market-data")
     suspend fun mt5MarketData(): Mt5MarketDataDto
 
-    @GET("api/v1/trading/strategies")
+    @GET("trading/strategies")
     suspend fun strategies(): List<StrategyDto>
 
-    @GET("api/v1/trading/strategies/{version}/eligibility")
+    @GET("trading/strategies/{version}/eligibility")
     suspend fun eligibility(@Path("version") version: String): EligibilityDto
 
-    @GET("api/v1/trading/experiments")
+    @GET("trading/experiments")
     suspend fun experiments(@Query("limit") limit: Int = 20): List<ExperimentDto>
 
-    @GET("api/v1/trading/paper/accounts")
+    @GET("trading/paper/accounts")
     suspend fun paperAccounts(): List<PaperAccountDto>
 
-    @GET("api/v1/trading/paper/accounts/{id}")
+    @GET("trading/paper/accounts/{id}")
     suspend fun paperAccount(@Path("id") accountId: String): PaperAccountDto
 
-    @POST("api/v1/trading/paper/accounts/{id}/{action}")
+    @POST("trading/paper/accounts/{id}/{action}")
     suspend fun paperControl(@Path("id") accountId: String, @Path("action") action: String): PaperAccountDto
 
-    @GET("api/v1/trading/paper/positions")
+    @GET("trading/paper/positions")
     suspend fun paperPositions(): PaperPositionsDto
 
-    @GET("api/v1/trading/paper/trades")
+    @GET("trading/paper/trades")
     suspend fun paperTrades(@Query("limit") limit: Int = 30): List<TradeDto>
 
-    @GET("api/v1/trading/risk/profiles")
+    @GET("trading/risk/profiles")
     suspend fun riskProfiles(): RiskProfilesDto
 
-    @GET("api/v1/trading/risk/exposure")
+    @GET("trading/risk/exposure")
     suspend fun exposure(@Query("account_id") accountId: String): ExposureDto
 
-    @GET("api/v1/trading/kill-switch")
+    @GET("trading/kill-switch")
     suspend fun killSwitch(): KillStateDto
 
-    @POST("api/v1/trading/kill-switch")
+    @POST("trading/kill-switch")
     suspend fun setKillSwitch(@Body body: KillRequestDto): KillStateDto
 
-    @GET("api/v1/trading/journal")
+    @GET("trading/journal")
     suspend fun journal(@Query("limit") limit: Int = 30): JournalDto
 
-    @POST("api/v1/trading/execution/simulate")
+    @POST("trading/execution/simulate")
     suspend fun simulate(@Body body: SimulateRequestDto): SimulateDto
 }
 

@@ -7,3 +7,8 @@ The Android health interface exists in `:core:network` and is not called by the 
 Streaming, model lists, agent runs, and market data endpoints are not defined. Screens that need them show a pending state.
 
 Market data: see `research/market_data/DUKASCOPY_CONTRACT.md`. No bars are fetched.
+
+## Retrofit paths (fixed in CP-023)
+
+`API_BASE_URL` already ends in `/api/v1/`, so annotation paths are relative (`"infinity/status"`). Six interfaces (AMQI, discovery, intelligence, quant, trading, workflow) had `"api/v1/..."` paths, which resolved to `/api/v1/api/v1/...`. They were corrected, and `InfinityApiTest` checks every interface by reflection. The Infinity endpoints are listed in `INFINITY_ANDROID.md`.
+

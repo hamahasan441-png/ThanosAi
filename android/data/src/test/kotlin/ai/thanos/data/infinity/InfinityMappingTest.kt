@@ -1,0 +1,128 @@
+package ai.thanos.data.infinity
+
+import ai.thanos.core.network.ApiFailure
+import ai.thanos.core.network.CycleListDto
+import ai.thanos.core.network.HoldoutListDto
+import ai.thanos.core.network.InfinityHypothesisListDto
+import ai.thanos.core.network.RecordDetailDto
+import ai.thanos.core.network.VerificationDetailDto
+import ai.thanos.core.network.VerificationListDto
+import ai.thanos.core.network.infinityJson
+import ai.thanos.core.network.jsonObject
+import ai.thanos.domain.infinity.ChartSpec
+import ai.thanos.domain.infinity.HoldoutState
+import ai.thanos.domain.infinity.ProblemKind
+import ai.thanos.domain.infinity.StageStatus
+import ai.thanos.domain.infinity.Tone
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+// Inputs are the trimmed real responses in core/network/src/test/resources/infinity.
+class InfinityMappingTest {
+    private inline fun <reified T> fixture(name: String): T =
+        infinityJson.decodeFromString(requireNotNull(javaClass.classLoader.getResource("infinity/$name")).readText())
+
+    @Test
+    fun cycleSummaryKeepsTheClockCheckAndKinds() {
+        val c = cycleSummary(fixture<CycleListDto>("cycles.json").cycles[0])
+        assertEquals(listOf("cross_asset"), c.kinds)
+        val clock = c.clock.single()
+        assertEquals(listOf(-2, -1, 0, 1, 2), clock.points.map { it.first })
+        assertEquals(0, clock.strongestLag)
+        assertTrue(c.controls.startsWith("12 negative controls tested; none passed wrongly"))
+        assertTrue(c.holdoutCuts.all { "2024-07-01 00:00 UTC" in it.value })
+    }
+
+    @Test
+    fun hypothesesExposeTheirRelation() {
+        val h = fixture<InfinityHypothesisListDto>("hypotheses.json").hypotheses.map(::hypothesisRow)
+        val r = h.first().relation!!
+        assertEquals("cross_asset", r.kind)
+        assertEquals("xa.BTCUSDT.rv20", r.source)
+        assertEquals(2, r.lag)
+        assertNull(r.conditionFeature)
+        assertEquals(Tone.Uncertain, h.first().status.tone)
+        // A hypothesis written before M11 names its regime level only in its statement.
+        val evidence = fixture<VerificationDetailDto>("verification.json").report!!.payload.evidence
+        val old = infinityJson.decodeFromJsonElement(ai.thanos.core.network.InfinityHypothesisDto.serializer(), evidence.hypothesis!!)
+        val rel = relationOf(old)!!
+        assertEquals("regime.vol", rel.conditionFeature)
+        assertEquals("low", rel.conditionLevel)
+    }
+
+    @Test
+    fun verificationDetailShowsBackendStagesAndVerdict() {
+        val d = verificationDetail(fixture("verification.json"))
+        assertEquals(8, d.stages.size)
+        assertEquals(StageStatus.NotApplicable, d.stages.first { it.name == "sign" }.status)
+        assertEquals(StageStatus.Failed, d.stages.first { it.name == "reliability" }.status)
+        assertEquals("supported_not_robust", d.verdict!!.text)
+        assertEquals(listOf("reliability not passed"), d.reasons)
+        assertNotNull(d.verdictMeaning)
+        assertNull(d.execution)
+        val titles = d.sections.map { it.title }
+        assertTrue("Untouched holdout" in titles && "Provenance and reproduction" in titles)
+        val interval = d.sections.flatMap { it.charts }.filterIsInstance<ChartSpec.Interval>().single()
+        assertTrue(interval.lo < interval.estimate && interval.estimate < interval.hi)
+        val list = verificationRows(fixture<VerificationListDto>("verifications.json"))
+        assertEquals(8, list.second.stageNames.size)
+        assertEquals(list.second.stageNames, list.first.first().stages.map { it.name })
+    }
+
+    @Test
+    fun holdoutStatesFollowTheRegistry() {
+        val h = fixture<HoldoutListDto>("holdouts.json").holdouts
+        val v = holdoutView(h.first())
+        assertEquals(HoldoutState.Accessed, v.state)
+        assertEquals(9, v.used)
+        assertEquals(3, v.left)
+        assertTrue(v.protected)
+        assertEquals(HoldoutState.Exhausted, holdoutView(h.first().copy(budgetLeft = 0)).state)
+        assertEquals(HoldoutState.Invalid, holdoutView(h.first().copy(status = "invalidated")).state)
+        assertEquals(HoldoutState.Untouched, holdoutView(h.first().copy(distinctConfigurations = 0, accesses = emptyList())).state)
+        // The view holds counts, hashes and the access log: no field can carry an observation.
+        val names = v.javaClass.declaredFields.map { it.name }.toSet()
+        assertFalse(names.any { it in setOf("bars", "close", "open", "high", "low", "observations", "prices") })
+    }
+
+    @Test
+    fun findingDetailHasSixteenSectionsAndFlagsAMislinkedHypothesis() {
+        val record = fixture<RecordDetailDto>("record.json")
+        val verification = fixture<VerificationDetailDto>("verification.json")
+        val rows = verificationRows(fixture<VerificationListDto>("verifications.json")).first
+            .filter { it.recordId == record.record.recordId }
+        val detail = findingDetail(
+            record = record.record,
+            verified = record.verified,
+            hypothesis = verification.report!!.payload.evidence.hypothesis,
+            question = null,
+            verifications = rows,
+            latest = verification,
+            contradictions = emptyList(),
+        )
+        assertEquals((1..16).toList(), detail.sections.map { it.title.substringBefore('.').toInt() })
+        // Real CP-022 data: the "high" finding is linked to the "low" hypothesis (fixed in M11 for new cycles).
+        assertTrue(detail.sections[2].warnings.single().contains("different regime level"))
+        assertTrue(detail.sections[3].paragraphs.any { "not causation" in it })
+        val holdout = detail.sections.first { it.title.startsWith("12.") }
+        assertTrue(holdout.paragraphs.any { "never receives holdout observations" in it })
+        assertTrue(detail.canVerify)
+        assertEquals("supported_not_robust", detail.sections.first { it.title.startsWith("15.") }.badges.first().text)
+        assertNotNull(jsonObject(record.record.payload, "relation"))
+    }
+
+    @Test
+    fun failuresBecomePlainProblems() {
+        assertEquals(ProblemKind.SignedOut, problemOf(ApiFailure(401, "unauthenticated", "a valid bearer token is required")).kind)
+        assertEquals(ProblemKind.Forbidden, problemOf(ApiFailure(403, "forbidden", "research:write")).kind)
+        assertEquals(ProblemKind.NotConfigured, problemOf(ApiFailure(503, "infinity_not_configured", "set THANOS_RESEARCH_DATA_PATH")).kind)
+        assertEquals(ProblemKind.Conflict, problemOf(ApiFailure(409, "holdout_exhausted", "no budget")).kind)
+        assertEquals(ProblemKind.Offline, problemOf(ApiFailure(null, "offline", "x")).kind)
+        assertEquals(ProblemKind.Invalid, problemOf(ApiFailure(422, "http_422", "")).kind)
+        assertTrue(problemOf(ApiFailure(403, "forbidden", "research:write")).detail.contains("research:write"))
+    }
+}
