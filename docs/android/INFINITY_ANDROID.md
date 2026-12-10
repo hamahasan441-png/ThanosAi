@@ -226,7 +226,7 @@ No route, dependency or module was added. `InfinityApi` gained `GET infinity/tem
 
 ### Tests (executed for CP-026)
 
-`gradle --offline --rerun-tasks :domain:test :core:network:test :data:test :feature:infinity:testDebugUnitTest :app:assembleDebug` gave `BUILD SUCCESSFUL` and produced `app-debug.apk`.
+`gradle --offline --rerun-tasks :domain:test :core:network:test :data:test :feature:infinity:testDebugUnitTest :app:assembleDebug` gave `BUILD SUCCESSFUL in 36s` and produced `app-debug.apk`.
 
 | Module | Tests (all) | New in M14 | Failures |
 | --- | --- | --- | --- |

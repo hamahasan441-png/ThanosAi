@@ -902,3 +902,116 @@ Phase 01 stops here.
   - Android lint.
   - CI on `6772a12`: at the time of writing, `security-scan`, `secret-scan`, `compose-config`, `android-jvm` and `android-assemble` had succeeded, and `backend-tests` was still running.
 - **Recovery:** revert the M13 commits. There is no migration. Cycle executions written with the new input fields keep them, and the reverted code ignores them.
+
+## CP-026 — THANOS Infinity M14: cross-disciplinary model templates (unreleased)
+
+- **Date:** 2026-12-10. **Parent:** `74d3dc8` (M13 merge, PR #37). **Branch:** `claude/infinity-m14-1796917361`.
+- **Directive.** The user asked to "start m14" in the M13 session, after being told that `AGENTS.md` says a later phase should not start in the session of the one before. The text of directive §9 was not received, so M14 implements the master plan's definition: "physics, control and game-theory models as hypothesis templates".
+- **Scope.**
+  - `research/infinity/templates.py` (`infinity-templates-1`), nine templates:
+    - OU volatility, anomalous diffusion, Omori aftershocks and power-law tails;
+    - P and PI feedback;
+    - Schelling focal points, Glosten–Milgrom and Kyle lambda.
+
+    Each states its mapping, prediction, baseline, falsification, placebo, required data and limitations. Kyle lambda (signed flow) and Glosten–Milgrom (spreads) are refused on stored bars with the reason.
+  - Cycle (`engine.py`, `hypothesis.py`, `meta.py`):
+    - the `template` question kind, off by default;
+    - placebos as negative controls in the cycle-wide BH family;
+    - replication on the other datasets;
+    - a `templates` summary of what was offered and refused;
+    - meta-research method `template_test`.
+  - M9 bridge:
+    - `mathlab._design` builds `template` specs;
+    - `temporal` purges by the template's lookback;
+    - OU volatility and P feedback are `equation` records;
+    - PI feedback and the non-linear templates are `model_test` records (a new knowledge kind; no migration), which `finding.from_record` refuses with a stated reason.
+  - Calibration: ten `tpl_*` scenarios in `controls.M14_SCENARIOS`, part of `ALL_SCENARIOS`.
+  - API:
+    - `GET /infinity/templates` (authenticated, `research:read`);
+    - `templates` on `POST /infinity/cycles` (at most 9, each once; 422 for an unknown id; 400 without the template kind);
+    - the workflow input and task adapter pass it through.
+
+    `docs/PHASE14_API_SECURITY_MATRIX.md` totals 369 entries (368 served; 362 authenticated, 6 public, 1 bridge), checked against the policy table.
+  - Android: template kind and picker, a Model templates research tab, template facts on the finding page.
+- **No migration. No new dependency.** Nothing new imports `research.trading`.
+- **Corrections made during development** (see `DEVELOPMENT_JOURNAL.md`):
+  - the OU template's first form passed on iid ranges;
+  - the tail test's first form had no power;
+  - M9 on the PI equation verified the P term rather than the PI claim. PI is now a `model_test`.
+- **Calibration** (10 seeds × 6,000 rows, 99 nulls):
+
+  | Scenario | Result |
+  | --- | --- |
+  | random walk | 0 false positives for every template |
+  | OU volatility | 9/10 |
+  | fGn H = 0.7 | 10/10 |
+  | Hawkes | 8/10 |
+  | P feedback | 10/10 |
+  | PI feedback | 10/10 |
+  | round levels | 10/10 |
+  | Gaussian tails | 0 false positives |
+  | Student t(3) | 10/10 |
+  | spread | 10/10 |
+
+  A GARCH null fooled none of diffusion, P, PI or focal points, and the placebos passed on no planted series.
+- **Ruff:** `ruff check backend ai scripts research` gave `All checks passed!`
+- **Repository checks:**
+  - `module registry ok: 15 modules`;
+  - `secret scan clean`;
+  - `android structure present (12 paths)`;
+  - the CI bandit command (`bandit -q -r backend/app ai research -ll -b .bandit-baseline.json`) exited 0.
+- **Backend tests** (local, Python 3.13, PostgreSQL 16):
+
+  | Command | Result |
+  | --- | --- |
+  | `THANOS_TEST_POSTGRES_URL=postgresql+psycopg://thanos@127.0.0.1:55432/wftest pytest -q` (in `backend/`) | `589 passed, 1 skipped, 1 warning in 295.04s (0:04:55)` |
+
+  - The skip is the Docker sandbox test (`tests/test_phase07.py`: no daemon). The warning is Starlette's deprecation notice for its test client.
+
+  - The new file is `test_infinity_m14.py` (23 tests). It covers:
+    - the registry and its refusals;
+    - each planted scenario and its placebo;
+    - random-walk and Gaussian nulls;
+    - the linear spec round trip and replication;
+    - M9 `robust_under_stress` with an evaluated holdout on a P-feedback template equation;
+    - `model_test` refused by M9;
+    - the cycle's BH family, placebos and refusals;
+    - default kinds unchanged;
+    - parallel equal to serial;
+    - the route's authentication and the policy entry;
+    - 422 and 400 refusals;
+    - a worker-run template cycle.
+- **Android** (local; Gradle 8.14.3; SDK platform 35). `gradle --offline --rerun-tasks :domain:test :core:network:test :data:test :feature:infinity:testDebugUnitTest :app:assembleDebug` gave `BUILD SUCCESSFUL in 36s` and produced `app-debug.apk`:
+
+  | Module | Tests | Failures |
+  | --- | --- | --- |
+  | `:domain` | 36 | 0 |
+  | `:core:network` | 72 | 0 |
+  | `:data` | 15 | 0 |
+  | `:feature:infinity` | 30 (Compose UI, Robolectric) | 0 |
+
+  Three new fixtures are unedited responses from a local backend, read with an observer token: `templates.json`, `record_model_test.json` and `hypotheses_template.json`.
+- **Real data.** Each run used a fresh SQLite store with the holdout registered first. Kind `template`, `max_questions` 12, seed 0, 99 nulls.
+  - **BTCUSDT H1 `6c553938382664886415` with ETHUSDT H1 `d7ed9c6d23c83405187d`,** cut at 1719792000 (13,127 rows each). Took 0.98 s wall and 0.87 CPU s.
+    - 7 questions and 14 candidates. No placebo passed.
+    - OU volatility (φ = 0.49), Omori aftershocks and power-law tails (α ≈ 2.0) were statistically interesting and reproduced on ETHUSDT.
+    - Rejected:
+      - P feedback (the fitted sign contradicts negative feedback);
+      - PI feedback;
+      - anomalous diffusion (H = 0.53, then 0.49);
+      - focal points (training p = 0.06).
+  - **EURUSD M1 `e2a59b6d24136254879b`,** with a holdout on its last 20% (first 13,824 rows used). Took 0.79 s.
+    - OU volatility, Omori, power-law tails and P feedback (Kp = 0.017) were statistically interesting. Nothing could be replicated, because there is no second EURUSD dataset.
+    - PI, diffusion and focal points were rejected.
+  - Reading:
+    - the three physics passes are known stylised facts (positive controls);
+    - P feedback on one-minute bars is probably bid-ask bounce;
+    - nothing is tradable;
+    - no holdout was read, and no M9 verification was run on these findings.
+- **NOT RUN:**
+  - Kyle lambda, and Glosten–Milgrom on real data (no signed flow or spreads);
+  - M9 on the real-data template findings;
+  - the Compose worker (no Docker daemon);
+  - the app on a device or emulator, or against a live backend;
+  - Android lint.
+- **Recovery:** revert the M14 commits. There is no migration. Any `model_test` records already written stay in the knowledge store; the reverted code's `KINDS` check would refuse only new writes of that kind.
