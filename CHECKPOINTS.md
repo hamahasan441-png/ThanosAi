@@ -1712,6 +1712,75 @@ Phase 01 stops here.
 - **NOT RUN:**
   - the timeline, the microstructure call or a flow cycle on a phone;
   - Glosten–Milgrom on a real tick dataset with a forward holdout;
-  - Roll and Corwin–Schultz against a measured spread on real data (EURUSD, above);
-  - CI on this commit, until GitHub runs it (PR #48).
+  - Roll and Corwin–Schultz against a measured spread on real data (EURUSD, above; run in CP-037).
+- **CI:** all 7 checks passed on `71bb9b3` (PR #48).
 - **Recovery:** revert the M23 commit. There is no migration. Knowledge records from `structural_break` cycles stay as immutable records; a reverted build lists them but cannot re-run their question kind.
+
+## CP-037 — THANOS Infinity M24: tick replay, measured costs and strategy conditions (unreleased)
+
+- **Date:** 2026-12-11. **Parent:** `71bb9b3` (M23, CP-036). **Branch:** `claude/m21-market-physics-179700660320631`, committed on top of M23 while PR #48 is open.
+- **Directive.** The fifth milestone of the approved plan for the thirteen-item request: strategy intelligence, backtesting and tick replay. The replay is built from the Phase 08 backtester and the Phase 13 `simulator.fill_quote`. backtesting.py (AGPL), vectorbt (Commons Clause) and hftbacktest (Rust/numba) were not used. No code was copied and no dependency was added.
+- **Changed:**
+  - `research/trading/replay.py` (new, `replay-1`):
+    - `tick_acquisitions` and `load_quotes`: the acquisitions a `dukascopy_ticks` dataset version names (a snapshot's segments and parent included), one raw `.bi5` object per hour from the content-addressed store, decoded into bid and ask quotes. Missing hours are reported. Non-tick datasets are refused with `not_tick_data` or `no_provenance` before the instrument is looked up;
+    - `rebuild_check`: the quotes rebuilt into minute bars with `providers.ticks_to_minutes`, compared field for field;
+    - `run`: the Phase 08 signals, ATR sizing and exits, executed quote by quote (entry by `fill_quote` after the latency; stops at the crossing quote; targets as limits; time and end-of-data exits). The result has a deterministic `result_hash` over the configuration, the rule, the data and quotes digests, the trades and the order counts;
+    - `_compare`: the same rule through the Phase 08 bar backtester, matched per signal bar;
+    - `frames`: one page of thinned frames (last quote of each slice, with its low bid and high ask) and the trade events in it;
+    - `measured_costs` (quoted spread overall and by UTC hour; latency drift at 0, 100, 250, 500 and 1000 ms, quotes older than 5 s dropped) and `bar_costs` (a bar dataset's spread column, or `no_measured_spread`);
+    - `ReplayStore`: immutable JSON files named `rp_` + the first 24 hex digits of the result hash.
+  - `research/quant/acquisition.py`: `AcquisitionService.raw(provider_id, sha)` returns a stored raw object after a hash check (`raw_missing` 404).
+  - `research/discovery/series.py` (new): `flow_imbalance`, `perm_entropy_240` and `dfa_alpha_512`, each causal. `research/discovery/strategy.py`: the `series` condition (validation, a cached `Context.series`, evaluation). Specs without it keep their fingerprints.
+  - `research/infinity/strategy_dna.py` (`15.1`):
+    - `cost_model`: `assumed` (M15) or `measured` (each bar's observed spread, no commission; at least 95% of the research rows need a spread);
+    - `context_filter`: one per-bar condition from a template `model_test` record on the same instrument and timeframe whose latest M22 verdict is `out_of_sample_supported` (Kyle → flow sign; entropy deficit → entropy below the training median; anomalous diffusion → the DFA side of 0.5);
+    - `invent` stores a refusal for either; the record holds `costs` and `context`; `package` marks a measured-cost package `spread: "observed"` with the `SPREAD` capability.
+  - API:
+    - `backend/app/api/v1/quant.py`: `POST /quant/replays` (201), `GET /quant/replays`, `GET /quant/replays/{id}`, `GET /quant/replays/{id}/frames`, `POST /quant/costs`. Every window is cut at the first active holdout; a stored replay is withheld when an active holdout overlaps it (409 `holdout_overlap`); frames re-read the quotes and refuse a changed digest (409 `quotes_changed`). The API keeps one window's quotes in memory.
+    - `backend/app/api/v1/infinity.py`: `InventConfigIn.cost_source` and `context`.
+  - `backend/app/security/route_policy.py`: 400 entries (+5: 393 authenticated, 6 public, 1 bridge; read 222, compute 35, write 94, admin 49). `docs/PHASE14_API_SECURITY_MATRIX.md` updated.
+  - Tests:
+    - `backend/tests/test_infinity_m24.py` (new, 15 tests). Hand-built quotes cover a long filled at the ask after the latency, a gapped stop, a short reading the ask, time and end-of-data exits, determinism and the bar comparison, the rebuild check finding a changed bar, frame paging and thinning, stale quotes in the measured costs, and the immutable store. Series causality by truncation and against direct references. The DNA cost model and each context refusal; an invention with measured costs and a refused context. The API on 12 hours of synthetic `.bi5` files through a mocked transport (holdout cut, refusals, frames, costs) and the route enforcement (401, 403, 200, 404).
+    - Count and prefix assertions in `test_infinity_m10`, `m20` and `m23` now allow the new routes.
+  - Android:
+    - `core/network`: `Replay.kt` (new): the DTOs, `replayLines`, `costsLines`, `replayChart`, `frameText`, `eventLines` and the speed list.
+    - `QuantApi.kt`: the five routes; the section Replay.
+    - `QuantLabScreen.kt`: the Replay section and player (Canvas bid and ask lines with entry and exit marks, a text legend, a live-region description, Play and Pause, speed, previous and next hour, a slider).
+    - `QuantLabViewModel.kt`: replay, paging, a 250 ms play loop and scrubbing; `ThanosApp.kt` wires the actions.
+    - Tests: `ReplayTest.kt` (4) on six unedited `quant/m24_*.json` bodies.
+  - Docs:
+    - `docs/QUANT_LAB.md` §15 and the route table, `INFINITY_STRATEGY_DNA.md` ("M24"), `INFINITY_ARCHITECTURE.md`, `API_CONTRACTS.md`, `android/SCREEN_REGISTRY.md`;
+    - the Infinity master plan, execution status, changelog, next actions and known limitations;
+    - the security matrix, `docs/MODULE_REGISTRY.md` and `docs/DEVELOPMENT_STATUS.md`;
+    - `CHANGELOG.md`, `DEVELOPMENT_JOURNAL.md`, `NEXT_ACTIONS.md` and `KNOWN_ISSUES.md`.
+- **Real-data run** (2026-12-11, SQLite, the M23 folder copied):
+  - **Data.** The M23 EURUSD acquisition `qa_76686a9aa2299be3f9e3215601916` completed after one resume (118 hours done, 2 with no data). Dataset `dukascopy_ticks_eurusd_m1@99c6df10cfcceb7972de`: 7,053 minute bars, 2024-03-04 to 2024-03-08, `accepted_with_warnings`, no holdout.
+  - **Microstructure** (the check CP-036 could not run):
+    - measured relative spread mean 1.99e-5, median 1.83e-5;
+    - Corwin–Schultz mean 2.18e-5; against the measured spread over four 1,440-bar windows, median ratio 0.98, correlation −0.77;
+    - Roll undefined over the whole window; defined in 3 of 4 windows, median ratio 1.35, correlation −0.90;
+    - Kyle, Amihud and VPIN refused (quote-count volume).
+  - **Timeline:** PELT volatility 20 segments; BOCPD 8 changes, median delay 99 bars; PELT drift 1 segment; the trend lane mostly `range`.
+  - **Replay** through the API (auth disabled, loopback) with an illustrative RSI fade (`rsi14 < 25` long, `> 75` short, 2 ATR stop and target, 30 bars). It was **not pre-declared and is not a finding**:
+    - 358,169 quotes from 118 raw objects, 0 invalid records; the rebuild matched all 7,053 bars; 0.41 s for the first replay;
+    - latency 250 ms: 65 trades (38 target, 26 stop, 1 time), 14 orders expired, mean R 0.153; median entry spread 2 points, latency drift −0.5, stop overshoot 0.65;
+    - bar backtester: 72 trades, 57 matched by signal, median entry difference 0 points, 56 with the same exit, mean R 0.201;
+    - latency 0 ms: 66 trades, mean R 0.217; 1000 ms: 63 trades, mean R 0.196 (0.06 s each);
+    - `result_hash` `06abd53efdf9c9cda8d189f8…`, replay id `rp_06abd53efdf9c9cda8d189f8`;
+    - frames for the hour of the first trade: 218 frames, 1,558 quotes, 2 events, 0.02 s.
+  - **Costs:** spread median 2, mean 2.40, p90 3, p99 14 points. Absolute latency drift, median 0.5, 0.5, 0.5, 1.0 and 1.0 points at 0, 100, 250, 500 and 1000 ms (p90 1.5, 2.0, 2.0, 2.5, 3.0).
+  - **Refusals:** costs on `binance_btcusdt_h1` → 400 `no_measured_spread`; a replay on it → 409 `not_tick_data`.
+  - **Strategy DNA with measured costs or a context filter: NOT RUN on real data.** No record in the real M22 store passes the M15 gate (no `robust_under_stress`). The M9 robust findings exist only on the Binance BTC and ETH H1 datasets, which carry no spread column (measured costs would be refused) and taker flow only from 2025-01-01 in those versions, inside their holdout. The verified Kyle record is on the M23 dataset version in another store.
+  - **API capture:** the replay, list, frames and costs bodies and the two refusals, saved unedited as Android fixtures.
+- **Backend tests** (local, Python 3.13, PostgreSQL 16): `THANOS_TEST_POSTGRES_URL=postgresql+psycopg://thanos@127.0.0.1:55432/wftest pytest -q` (in `backend/`): `783 passed, 1 skipped, 1 warning in 654.01s (0:10:54)`. The skip is the Docker sandbox test (no daemon). 15 tests are new.
+  - The first full run gave 2 failures (`test_cross_asset_cycle_and_verification_on_postgresql`, `test_idea_lab_and_council_on_postgresql`): the local PostgreSQL had stopped after a container restart (connection refused). It was started again and the suite repeated.
+- **Checks:** `ruff check backend ai scripts research` clean; module registry ok (15 modules); secret scan clean; Android structure present; bandit exit 0; `git diff --check` clean.
+- **Android** (local; Gradle 8.14.3, offline):
+  - Tests: domain 48, core:network 102 (4 new), data 28, feature:infinity 40, feature:embedded 14; 0 failures. The first run did not compile: the test fake `CapturingQuantApi` lacked the five new methods, and two assertions read a nullable message. A frame test then failed because it expected an entry mark from the last frame before the entry quote; marks appear from the first frame at or after their quote, which the test now checks on both sides.
+  - `:app:assembleRemoteDebug :app:assembleEmbeddedDebug`: `app-embedded-debug.apk` 61,243,424 bytes, `app-remote-debug.apk` 14,079,144 bytes. The first build failed twice: `FlowRow` in the player needed `@OptIn(ExperimentalLayoutApi::class)`, and the app module cannot see `JsonObject`, so the request is built by `replayRequest` in `core/network`.
+  - `:app:lintRemoteDebug :app:lintEmbeddedDebug :feature:command:lintDebug`: 0 errors. The app has the same 11 warnings as CP-036 (Gradle and plugin versions, ChromeOS ABI); `feature:command` has none.
+- **NOT RUN:**
+  - the Replay player, a replay or the costs call on a phone;
+  - Strategy DNA with measured costs or a context filter on real data (above);
+  - CI on this commit, until GitHub runs it (PR #48).
+- **Recovery:** revert the M24 commit. There is no migration. Replay files under `quant/replays/` are inert JSON that a reverted build does not read. Strategy DNA records made with `cost_source` or `context` stay as immutable records; a reverted build lists them but cannot re-run them.

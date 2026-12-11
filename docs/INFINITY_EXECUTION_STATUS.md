@@ -1,5 +1,16 @@
 # THANOS Infinity: execution status
 
+## Checkpoint CP-037 (M24: tick replay, measured costs and strategy conditions)
+
+- **Branch.** `claude/m21-market-physics-179700660320631`, on top of the M23 commit `71bb9b3`, while PR #48 is open.
+- **Scope.** `research/trading/replay.py` (tick replay, measured costs, replay store), `research/discovery/series.py` and the Phase 08 `series` condition, Strategy DNA 15.1 (measured costs and context filters) (`QUANT_LAB.md` §15; `INFINITY_STRATEGY_DNA.md`, "M24").
+  - Five routes: `POST/GET /quant/replays`, `GET /quant/replays/{id}`, `GET /quant/replays/{id}/frames`, `POST /quant/costs`.
+  - Android: the Quant Lab Replay player.
+- **Beyond the master plan.** The fifth milestone of the approved plan for the user's thirteen-item request.
+- **Real data.** EURUSD M1 ticks (5 days): the M23 spread estimators against the measured spread, a replay with an illustrative rule (not a finding), its latency sensitivity and the measured costs.
+- **Tests executed.** See `CHECKPOINTS.md` CP-037.
+- **NOT RUN.** Strategy DNA with measured costs or a context filter on real data (no real record passes the M15 gate); a replay on a phone; CI until GitHub runs it.
+
 ## Checkpoint CP-036 (M23: liquidity, order flow and regimes)
 
 - **Branch.** `claude/m21-market-physics-179700660320631`, on top of the M22 commit `29b60b8`, while PR #48 is open.
@@ -9,7 +20,7 @@
 - **Beyond the master plan.** The fourth milestone of the approved plan for the user's thirteen-item request.
 - **Real data.** Fresh Binance BTC and ETH H1 with taker flow on every bar. Pre-declared per round: Kyle's λ `out_of_sample_supported` on both forward holdouts; drift regimes rejected on both research splits.
 - **Tests executed.** See `CHECKPOINTS.md` CP-036.
-- **NOT RUN.** The timeline, microstructure or a flow cycle on a phone; Glosten–Milgrom on a real tick dataset with a forward holdout; the spread estimators against the measured EURUSD spread (the Dukascopy acquisition had not finished; recorded with M24); CI until GitHub runs it.
+- **NOT RUN.** The timeline, microstructure or a flow cycle on a phone; Glosten–Milgrom on a real tick dataset with a forward holdout; the spread estimators against the measured EURUSD spread (the Dukascopy acquisition had not finished; done in M24, CP-037). CI passed 7/7 on `71bb9b3`.
 
 ## Checkpoint CP-035 (M22: symbolic regression and law validation)
 

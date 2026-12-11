@@ -467,6 +467,16 @@ POLICY: dict[tuple[str, str], R] = {
         "authenticated", "research:read", "compute", "heavy", True
     ),
     ("GET", "/quant/resolve"): R("authenticated", "research:read", "read", "default", False),
+    # M24: tick replay (paper only) and measured costs on research rows.
+    ("POST", "/quant/replays"): R("authenticated", "research:write", "write", "heavy", True),
+    ("GET", "/quant/replays"): R("authenticated", "research:read", "read", "default", False),
+    ("GET", "/quant/replays/{replay_id}"): R(
+        "authenticated", "research:read", "read", "default", False
+    ),
+    ("GET", "/quant/replays/{replay_id}/frames"): R(
+        "authenticated", "research:read", "read", "heavy", False
+    ),
+    ("POST", "/quant/costs"): R("authenticated", "research:read", "compute", "heavy", True),
     ("GET", "/quant/datasets"): R("authenticated", "research:read", "read", "default", False),
     ("GET", "/quant/datasets/{dataset_id}/{version}"): R(
         "authenticated", "research:read", "read", "default", False

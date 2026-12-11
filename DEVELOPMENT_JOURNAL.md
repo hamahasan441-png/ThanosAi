@@ -1,5 +1,18 @@
 # Development journal
 
+## 2026-12-11 — THANOS Infinity M24: tick replay, measured costs and strategy conditions (CP-037)
+
+- **Replay what was stored, and prove it.** The M19 tick provider kept every raw hourly file in the content-addressed store, so replay needs no download. Before a replay, the quotes are rebuilt into minute bars with the same function that built the dataset. If one bar differs, the replay is refused. On real EURUSD all 7,053 bars matched.
+- **No intrabar guess.** The Phase 08 bar backtester must assume the stop came first when a bar touches both. Quote by quote, the order is known. A stop fills at the quote that crossed it, so a gap shows up as overshoot (median 0.65 points on the real run).
+- **Reuse, not a second engine.** Signals, sizing and exits are the Phase 08 ones; the entry is Phase 13's `simulator.fill_quote`. The replay adds only the quote walk. The same rule also runs through the bar backtester, and the two are matched per trade: 57 of 65 matched, median entry difference 0 points.
+- **The Infinity boundary held.** Infinity code may not import `research.trading` (a tested rule), so the replay lives in `research/trading` and the per-bar series in `research/discovery`. Strategy DNA reads both through the Phase 08 spec.
+- **Order of refusals matters.** A replay on a Binance dataset first answered "unknown instrument" (404). The tick-provenance check now runs first, so it answers `not_tick_data` (409), which says what is wrong.
+- **Costs measured where they can be.** Only Dukascopy tick datasets carry a spread. Measured costs on any other dataset are refused, not estimated. On H1 crypto bars Roll and Corwin–Schultz are not spreads (M23), so they are not used as costs. Latency drift is reported as what it is: mid movement during the latency, not broker slippage.
+- **The M23 check, finished.** On five days of EURUSD minute bars Corwin–Schultz got the level of the spread right and Roll overstated it. Neither tracked how the spread changed between days. That is now in the record instead of the warning alone.
+- **Context filters are hypotheses.** The Kyle result is contemporaneous. Filtering the next bar by this bar's flow is a new claim that the Phase 08 ladder must test. A filter also needs an `out_of_sample_supported` record on the same instrument and timeframe, and it cannot open the M9 gate.
+- **Real DNA run not possible.** No real record passes the M15 gate, and the robust M9 findings are on datasets without a spread column. This is recorded as NOT RUN with the reason. It was not replaced by a synthetic run presented as real.
+- **GitHub sources.** None were needed: the replay is built from the Phase 08 and Phase 13 code already here. backtesting.py (AGPL) and vectorbt (Commons Clause) were not used.
+
 ## 2026-12-11 — THANOS Infinity M23: liquidity, order flow and regimes (CP-036)
 
 - **Flow first, because it was already stored.** M20 kept Binance's taker-buy volume, so Kyle's λ could be tested on real signed flow instead of an estimate. Bulk-volume classification is used only when flow is absent, and its output says it is an estimate.

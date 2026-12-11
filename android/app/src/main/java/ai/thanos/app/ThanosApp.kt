@@ -116,6 +116,12 @@ fun QuantLabRoute(
             onAmqiRecord = viewModel::openAmqiRecord,
             onLiquidity = viewModel::liquidity,
             onRegimes = viewModel::regimes,
+            onReplay = viewModel::replay,
+            onReplayLatency = viewModel::replayLatency,
+            onPlay = viewModel::play,
+            onSpeed = viewModel::speed,
+            onScrub = viewModel::scrub,
+            onPage = viewModel::replayPage,
         ),
     )
 }

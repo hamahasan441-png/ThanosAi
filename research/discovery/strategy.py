@@ -161,6 +161,17 @@ def _validate_condition(cond: dict[str, Any]) -> None:
         v = cond.get("value")
         if not isinstance(v, (int, float)) or isinstance(v, bool) or v != v:
             raise StrategyError("a finding condition needs a numeric value")
+    elif "series" in cond:
+        # M24: causal market-state series (flow, entropy, DFA), see series.py.
+        from research.discovery.series import SERIES
+
+        if cond["series"] not in SERIES:
+            raise StrategyError(f"unknown series {cond['series']}; known: {list(SERIES)}")
+        if cond.get("op") not in (">", "<"):
+            raise StrategyError("a series condition needs op > or <")
+        v = cond.get("value")
+        if not isinstance(v, (int, float)) or isinstance(v, bool) or v != v:
+            raise StrategyError("a series condition needs a numeric value")
     elif "expression" in cond or "weights" in cond:
         for key in ("features", "mu", "sd", "threshold"):
             if key not in cond:
@@ -183,6 +194,17 @@ class Context:
         self._reg: dict[str, np.ndarray] | None = None
         self._htf: dict[str, np.ndarray] = {}
         self._finding: dict[str, np.ndarray] = {}
+        self._series: dict[str, np.ndarray] = {}
+
+    def series(self, name: str) -> np.ndarray:
+        if name not in self._series:
+            from research.discovery.series import SeriesError, values
+
+            try:
+                self._series[name] = values(name, self.bars)
+            except SeriesError as exc:
+                raise StrategyError(str(exc)) from exc
+        return self._series[name]
 
     def finding(self, sig: dict[str, Any]) -> np.ndarray:
         key = json.dumps(sig, sort_keys=True, default=float)
@@ -254,6 +276,11 @@ def _condition(ctx: Context, cond: dict[str, Any]) -> np.ndarray:
             return (prev >= 0) & (cur < 0)
     if "finding" in cond:
         x = ctx.finding(cond["finding"])
+        with np.errstate(invalid="ignore"):
+            hit = x > cond["value"] if cond["op"] == ">" else x < cond["value"]
+        return np.nan_to_num(hit, nan=False).astype(bool)
+    if "series" in cond:
+        x = ctx.series(cond["series"])
         with np.errstate(invalid="ignore"):
             hit = x > cond["value"] if cond["op"] == ">" else x < cond["value"]
         return np.nan_to_num(hit, nan=False).astype(bool)

@@ -62,7 +62,7 @@ from research.discovery.strategy import StrategyError, complexity, fingerprint, 
 from research.infinity import signal as sg
 from research.infinity.holdout import HoldoutRegistry
 
-VERSION = "15.0"
+VERSION = "15.1"  # 15.1 (M24): measured costs and a context filter
 SOURCE = "infinity_strategy"
 KIND = "strategy_dna"
 TRIAL_FAMILY = "infinity.strategy_dna"
@@ -78,6 +78,16 @@ MAX_TRIALS = len(ENTRY_QUANTILES) * len(EXITS) * len(SIDES)
 MIN_SIGNAL_ROWS = 300
 MIN_OOS_TRADES = 20
 ALPHA = 0.05
+COST_SOURCES = ("assumed", "measured")
+MIN_SPREAD_COVERAGE = 0.95
+# M24: a template record that passed the M22 verifier can add one pre-declared
+# condition to every trial. Only templates with a per-bar quantity have one.
+CONTEXT_FILTERS = {
+    "game_theory.kyle_lambda": "flow_imbalance on the trade's side of zero",
+    "physics.entropy_deficit": "perm_entropy_240 below its training-split median",
+    "physics.anomalous_diffusion": "dfa_alpha_512 on the record's side of 0.5",
+}
+CONTEXT_VERDICT = "out_of_sample_supported"
 LADDER = (
     "draft",
     "backtested",
@@ -108,10 +118,20 @@ class InventConfig:
     adversarial_top: int = 2
     max_trials: int = MAX_TRIALS
     monte_carlo_runs: int = 500
+    # "assumed": cost_bps of notional per side plus any spread column.
+    # "measured" (M24): the data's measured spread column only; refused
+    # without one. No commission is in the data, so none is charged.
+    cost_source: str = "assumed"
+    context: str | None = None  # M24: a verified template record (CONTEXT_FILTERS)
 
     def check(self) -> InventConfig:
         if not 0.0 <= self.cost_bps <= 100.0:
             raise InventionError("cost_bps must be in [0, 100]")
+        if self.cost_source not in COST_SOURCES:
+            raise InventionError(f"cost_source must be one of {list(COST_SOURCES)}")
+        if self.context is not None and not (
+                isinstance(self.context, str) and 3 <= len(self.context) <= 40):
+            raise InventionError("context must be a record id")
         if not 1 <= self.adversarial_top <= 5:
             raise InventionError("adversarial_top must be 1..5")
         if not 1 <= self.max_trials <= MAX_TRIALS:
@@ -238,15 +258,86 @@ def signal_of(rec: dict[str, Any], report: dict[str, Any] | None, center: float 
 
 
 def make_spec(sig: dict[str, Any], threshold: float, exit_: dict[str, Any], side: str,
-              name: str) -> dict[str, Any]:
+              name: str, context: dict[str, Any] | None = None) -> dict[str, Any]:
     long_when = [{"finding": sig, "op": ">", "value": float(threshold)}]
     short_when = [{"finding": sig, "op": "<", "value": -float(threshold)}]
+    if context is not None:
+        long_when.append(dict(context["long"]))
+        short_when.append(dict(context["short"]))
     spec: dict[str, Any] = {"name": name, "exit": dict(exit_)}
     if side in ("both", "long"):
         spec["long_when"] = long_when
     if side in ("both", "short"):
         spec["short_when"] = short_when
     return validate(spec)
+
+
+def cost_model(cfg: InventConfig, bars: Bars) -> tuple[Costs | None, dict[str, Any], list[str]]:
+    """Backtest costs and their description, or the reasons they cannot be had."""
+    if cfg.cost_source == "assumed":
+        return (Costs(commission_rate=cfg.cost_bps / 1e4),
+                {"source": "assumed", "commission_rate": cfg.cost_bps / 1e4,
+                 "spread": "data column, if any"}, [])
+    sp = None if bars.spread is None else np.asarray(bars.spread, dtype=float)
+    cover = 0.0 if sp is None or not len(sp) else float(np.isfinite(sp).mean())
+    if cover < MIN_SPREAD_COVERAGE:
+        return None, {"source": "measured", "spread_coverage": cover}, [
+            f"measured costs need a measured spread on at least {MIN_SPREAD_COVERAGE:.0%} of "
+            f"the research rows; these have {cover:.0%} (only Dukascopy tick datasets carry "
+            "one)"]
+    rel = sp / np.asarray(bars.close, dtype=float)
+    rel = rel[np.isfinite(rel)]
+    return (Costs(commission_rate=0.0),
+            {"source": "measured", "spread": "data column (measured: each bar's first quote)",
+             "spread_coverage": cover, "relative_spread_median": float(np.median(rel)),
+             "relative_spread_p90": float(np.quantile(rel, 0.9)),
+             "commission": "none charged: these data hold no commission"}, [])
+
+
+def context_filter(store: KnowledgeStore, record_id: str, g: dict[str, Any], bars: Bars,
+                   train: slice) -> tuple[dict[str, Any] | None, list[str]]:
+    """One pre-declared condition from a template record the M22 verifier
+    supported on a forward holdout, for the same instrument and timeframe."""
+    rec = store.get(record_id)
+    if rec is None:
+        return None, ["unknown context record"]
+    res = (rec["payload"] or {}).get("template")
+    if rec["kind"] != "model_test" or not isinstance(res, dict):
+        return None, ["a context filter comes from a template model_test record"]
+    tid = res.get("template")
+    reasons = []
+    if tid not in CONTEXT_FILTERS:
+        reasons.append(f"no per-bar condition is defined for {tid}; context filters exist for "
+                       f"{sorted(CONTEXT_FILTERS)}")
+    if (rec["instrument"], rec["timeframe"]) != (g["instrument"], g["timeframe"]):
+        reasons.append("the context record is about another instrument or timeframe")
+    reps = [r for r in reports_for(store, record_id) if r["payload"].get("method") == "template"]
+    verdict = reps[0]["payload"]["verdict"] if reps else None
+    if verdict != CONTEXT_VERDICT:
+        reasons.append(f"the context record's latest template verdict is {verdict}; a filter "
+                       f"needs {CONTEXT_VERDICT}")
+    if reasons:
+        return None, reasons
+    if tid == "game_theory.kyle_lambda":
+        long_c = {"series": "flow_imbalance", "op": ">", "value": 0.0}
+        short_c = {"series": "flow_imbalance", "op": "<", "value": 0.0}
+    elif tid == "physics.entropy_deficit":
+        from research.discovery.series import values
+
+        pe = values("perm_entropy_240", bars)[train]
+        pe = pe[np.isfinite(pe)]
+        if pe.size < MIN_SIGNAL_ROWS:
+            return None, ["too few permutation-entropy values on the training split"]
+        long_c = short_c = {"series": "perm_entropy_240", "op": "<",
+                            "value": float(np.median(pe))}
+    else:  # physics.anomalous_diffusion
+        h = (res.get("parameters") or {}).get("H_train")
+        if not isinstance(h, (int, float)) or h == 0.5:
+            return None, ["the record states no side of H = 0.5"]
+        long_c = short_c = {"series": "dfa_alpha_512", "op": ">" if h > 0.5 else "<",
+                            "value": 0.5}
+    return {"record_id": record_id, "report_id": reps[0]["record_id"], "template": tid,
+            "rule": CONTEXT_FILTERS[tid], "long": long_c, "short": short_c}, []
 
 
 def _metrics(m: dict[str, Any]) -> dict[str, Any]:
@@ -276,8 +367,10 @@ def _save(store: KnowledgeStore, g: dict[str, Any], cfg: InventConfig, bars: Bar
     limitations = [
         "the Phase 08 splits lie inside the research region the finding was discovered and "
         "verified on: they test tradability after costs, not whether the finding is real",
-        f"costs are an assumption ({cfg.cost_bps} bp of notional per side plus any spread in "
-        "the data), not a measured execution cost",
+        (f"costs are an assumption ({cfg.cost_bps} bp of notional per side plus any spread in "
+         "the data), not a measured execution cost") if cfg.cost_source == "assumed" else
+        ("costs are the measured spread column of the data (one feed's quotes); no "
+         "commission and no slippage beyond the quote are in the data"),
         "single-instrument state only; derived and cross-asset features are not supported",
         "no Phase 13 holdout has been read: eligibility and paper trading are human actions",
         "research only: no live trading, no broker orders",
@@ -363,7 +456,16 @@ def invent(
     center = float(np.median(train))
     sig = signal_of(rec, report, center)
     spread = np.abs(train - center)
-    costs = Costs(commission_rate=cfg.cost_bps / 1e4)
+    costs, cost_info, why = cost_model(cfg, bars)
+    if why:
+        return _save(store, g, cfg, bars, {"data": data, "costs": cost_info}, "refused", why)
+    assert costs is not None
+    ctx = None
+    if cfg.context:
+        ctx, why = context_filter(store, cfg.context, g, bars, split.train)
+        if why:
+            return _save(store, g, cfg, bars, {"data": data, "costs": cost_info}, "refused",
+                         why)
     grid = [(q, k, side) for q in ENTRY_QUANTILES for k in range(len(EXITS)) for side in SIDES]
     grid = grid[: cfg.max_trials]
     trials: list[dict[str, Any]] = []
@@ -380,7 +482,7 @@ def invent(
             continue
         name = f"infinity {record_id[-10:]} q{int(q * 100)} x{k} {side}"
         try:
-            spec = make_spec(sig, thr, EXITS[k], side, name)
+            spec = make_spec(sig, thr, EXITS[k], side, name, ctx)
         except StrategyError as exc:
             row.update(status="skipped", reasons=[f"spec refused: {exc}"])
             trials.append(row)
@@ -450,7 +552,8 @@ def invent(
         research.record_experiment(
             kind="validation", subject=fp, dataset=label, dataset_hash=bars.content_hash(),
             series=bars.series, split=split.to_dict(),
-            params={"cost_bps": cfg.cost_bps, "trials": len(tested), "source": record_id},
+            params={"cost_bps": cfg.cost_bps, "cost_source": cfg.cost_source,
+                    "context": cfg.context, "trials": len(tested), "source": record_id},
             seed=cfg.seed,
             metrics={"validation": t["validation"], "test": t["test"], "q_value": q,
                      "p_value": t["p_value"]},
@@ -480,7 +583,8 @@ def invent(
                                 {"report_hash": rep["report_hash"], "failed": rep["failed"]})
         research.record_experiment(
             kind="adversarial", subject=fp, dataset=label, dataset_hash=bars.content_hash(),
-            series=bars.series, split={}, params={"cost_bps": cfg.cost_bps},
+            series=bars.series, split={},
+            params={"cost_bps": cfg.cost_bps, "cost_source": cfg.cost_source},
             seed=cfg.seed, metrics={"tests": rep["tests"]}, verdict=rep["verdict"],
             reasons=rep["failed"], agent=SOURCE,
         )
@@ -503,7 +607,8 @@ def invent(
     return _save(store, g, cfg, bars, {
         "data": data,
         "signal": sig,
-        "costs": {"commission_rate": cfg.cost_bps / 1e4, "spread": "data column, if any"},
+        "costs": cost_info,
+        "context": ctx,
         "trials": trials,
         "trial_count": len(grid),
         "backtested": len(tested),
@@ -561,10 +666,13 @@ def package(store: KnowledgeStore, research: Any, load: Loader, dna_id: str,
         raise InventionError("the dataset version changed since invention", code="data_changed")
     trial = next(t for t in p["trials"] if t.get("fingerprint") == version)
     cost_bps = float(p["config"]["cost_bps"])
+    measured = p["config"].get("cost_source") == "measured"
     # Phase 13 charges a spread once per round trip; the same 2 x cost_bps of
     # notional, as a price distance at the research region's median close.
+    # Measured costs (M24) use the observed spread column instead.
     research_bars = full.slice(0, int(p["data"]["research_rows"]))
-    spread = 2 * cost_bps / 1e4 * float(np.median(research_bars.close))
+    spread: Any = "observed" if measured else round(
+        2 * cost_bps / 1e4 * float(np.median(research_bars.close)), 10)
     body = {
         "schema": contracts.SCHEMA,
         "name": f"Infinity DNA {version[:12]}",
@@ -572,9 +680,9 @@ def package(store: KnowledgeStore, research: Any, load: Loader, dna_id: str,
         "instruments": [full.instrument.upper()],
         "timeframes": [full.timeframe.upper()],
         "sizing": {"mode": "fixed_fractional", "risk_fraction": 0.005},
-        "costs": {"spread": round(spread, 10), "commission_per_lot": 0.0,
+        "costs": {"spread": spread, "commission_per_lot": 0.0,
                   "slippage_points": 0, "latency_ms": 0},
-        "required_capabilities": ["OHLC"],
+        "required_capabilities": ["OHLC", "SPREAD"] if measured else ["OHLC"],
         "risk_limits": {"max_risk_per_trade": 0.005},
         "failure_conditions": {"max_drawdown": 0.25, "min_trades": MIN_OOS_TRADES},
         "provenance": {
@@ -589,6 +697,7 @@ def package(store: KnowledgeStore, research: Any, load: Loader, dna_id: str,
         "limitations": [
             "invented from an M9-verified Infinity equation; Phase 08 splits are not "
             "independent of the data it was found on",
+            "costs: the observed spread column (no commission in the data)" if measured else
             f"costs: a fixed spread of 2 x {cost_bps} bp of the median close; replace it with "
             "measured costs before evaluation",
             "the provenance names the full dataset version, so the Phase 13 holdout must be "

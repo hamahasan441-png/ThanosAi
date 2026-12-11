@@ -178,6 +178,31 @@ Every `next_ret` equation was then given to M9, and every equation to the invent
 
 **Holdout reads.** M9 used its defaults (99 permutations) and its holdout stage read the holdout once for each of the 9 `next_ret` findings, so there are 9 `holdout_access` records. These holdouts are **not untouched**: the BTC/ETH cut has been read since CP-021. A pass on them would not have been an independent confirmation. It did not matter here: the 8 `rejected` findings failed the base test on the research region, and the EURUSD one passed its holdout but failed reliability.
 
+## M24: measured costs and context filters (version 15.1, CP-037)
+
+Two options on `POST /infinity/strategies`. Both default to the M15 behaviour, so earlier requests and records are unchanged.
+
+**`cost_source`** (`assumed` by default, or `measured`):
+- `assumed` is M15: `cost_bps` per side as a commission rate, plus the dataset's spread column when it has one.
+- `measured` charges each bar's observed spread (the Phase 08 backtester fills at the next open plus that bar's spread column) and **no commission**, because these data hold none. It needs a finite spread on at least 95% of the research rows. Only Dukascopy tick datasets carry one, so a Binance or Dukascopy-candle dataset is refused, and the refusal is stored. The record's `costs` field gives the source, the coverage and the median and 90th-percentile relative spread.
+- A measured-cost package (`/package`) says `spread: "observed"`, requires the `OHLC` and `SPREAD` capabilities, and states "no commission in the data" in its limitations.
+
+**`context`** (a knowledge record id, optional) adds one pre-declared per-bar condition to every trial: to `long_when` for longs and to `short_when` for shorts. The condition reads a causal market-state series (`research/discovery/series.py`, a new Phase 08 condition kind `{"series": name, "op": ">"|"<", "value": x}`; each value at bar *i* uses bars up to *i* only, which a truncation test checks):
+
+| Context record (template) | Series | Long when | Short when |
+| --- | --- | --- | --- |
+| `game_theory.kyle_lambda` | `flow_imbalance`: `(2·buy − volume)/volume` from taker-buy volume | > 0 | < 0 |
+| `physics.entropy_deficit` | `perm_entropy_240`: permutation entropy (order 3) of the last 240 log returns | < the training-split median | < the same median |
+| `physics.anomalous_diffusion` | `dfa_alpha_512`: the DFA exponent of the last 512 log returns, recomputed every 24 bars | > 0.5 if the record's `H_train` > 0.5, otherwise < 0.5 | the same |
+
+The context record must be a template `model_test` record about the same instrument and timeframe, and its **latest M22 template verdict must be `out_of_sample_supported`**. Anything else is refused with a reason, and the refusal is stored.
+
+The Kyle finding is contemporaneous: flow explains the return of the same bar. Using the bar's flow as a filter for the *next* bar is a new hypothesis that the Phase 08 ladder tests. The finding did not show it.
+
+The M9 gate is unchanged: the seed finding must still be `robust_under_stress`. A context record is a filter, not a seed, and it cannot open the gate.
+
+**Real data: not run.** No record in the real M22 store passes the gate. The M9 robust findings exist only on the Binance BTC and ETH H1 datasets, which carry no spread column (so `measured` is refused), and the verified Kyle record is on another dataset version in another store. Tests cover both paths on synthetic data: a measured-cost invention that completes, the coverage refusal, and each context refusal.
+
 ## Not built
 
 - §10 as written (not received).
@@ -185,4 +210,4 @@ Every `next_ret` equation was then given to M9, and every equation to the invent
 - Automatic Phase 13 registration or evaluation.
 - Any promotion, paper or live action.
 - Multi-instrument strategies.
-- A cost model measured from data.
+- A cost model measured from data beyond the observed spread: commission, broker slippage and swap are not in the stored data (M24 measures the spread; see above).

@@ -90,7 +90,7 @@ Repository-wide issues are kept in `KNOWN_ISSUES.md`. This file lists only what 
 
 - **No strategy has been invented from real data.** Every real `next_ret` equation was `rejected` or `supported_not_robust` by M9, so the gate refused all of them (CP-027). The machinery is verified only on synthetic controls. *(data limit)*
 - **The Phase 08 splits are not independent evidence.** They lie inside the research region where the finding was discovered and verified; they show whether the finding survives costs, exits and attacks, not that it is real. Only a Phase 13 holdout newer than every bar M9 read is independent, and the current real data has none. *(design)*
-- **Costs are an assumption.** The default is 5 bp per side as a commission rate; the Phase 13 package turns it into a fixed spread at the research region's median close. Neither is measured from data. *(unfinished)*
+- **Costs are an assumption by default.** The default is 5 bp per side as a commission rate; the Phase 13 package turns it into a fixed spread at the research region's median close. Since M24, `cost_source: "measured"` charges each bar's observed spread instead, but only Dukascopy tick datasets carry one, and commission, broker slippage and swap are still not measured. *(data limit)*
 - **Signals use the single-instrument state only.** M10 derived features (regime, anomaly) and cross-asset inputs are refused in a `finding` condition. *(unfinished)*
 - **The grid is fixed.** Four entry quantiles, three exit menus and three side modes; other rule shapes (sizing by signal, time filters, multi-finding rules) are not searched. *(design)*
 - **The package is not registered.** Registering it, the Phase 13 evaluation and paper trading are human actions on the `/trading` routes; promotion is a human action on `/discovery`. Live trading is disabled. *(design: human decision)*
@@ -164,4 +164,15 @@ Repository-wide issues are kept in `KNOWN_ISSUES.md`. This file lists only what 
 - **BOCPD's false-alarm rate is not zero.** On iid N(0,1) values raw BOCPD gives about one change per 3,000 values; the timeline runs it on 20-bar block means with hazard 1/50, where the tests saw 1 false change in 90,000 bars over ten seeds. Changes are known only after a delay (median 99–199 bars on the real H1 runs). *(method)*
 - **PELT lanes are retrospective.** They read the whole window and are labelled so; they must not be read as what was known at the time. *(design)*
 - **One window per request.** The timeline reads at most 20,000 bars and microstructure at most 200,000; longer histories need several windows. *(design)*
+- **Not run on a phone.** *(NOT RUN)*
+
+## M24: tick replay, measured costs and strategy conditions
+
+- **The replay has no order book.** Fills are at the quoted bid or ask after a latency; there is no queue position, partial fill, market impact or broker rejection. A target fills at its price whenever a quote crosses it. *(data: Dukascopy publishes top-of-book quotes only)*
+- **Dukascopy's spread is one venue's spread.** Another broker's spread, commission and swap differ. The measured costs say so. *(data)*
+- **Latency drift is not slippage.** It is how far the mid moved while an order travelled; broker slippage cannot be seen in these data. *(data)*
+- **Replays are descriptions.** A replay of a few days computes no statistic and is not evidence that a rule works. The real-data run used an illustrative rule that was not pre-declared. *(design)*
+- **Tick datasets only.** Replay needs the raw tick files of a `dukascopy_ticks` dataset; Binance and Dukascopy candles are refused. A window with a missing hour is refused rather than filled. *(design)*
+- **Context filters are new hypotheses.** The Kyle finding is contemporaneous, so filtering the next bar by this bar's flow is not something the finding showed; the Phase 08 ladder has to test it. *(design)*
+- **Strategy DNA with measured costs has not run on real data.** No real record passes the M15 gate. *(data limit)*
 - **Not run on a phone.** *(NOT RUN)*

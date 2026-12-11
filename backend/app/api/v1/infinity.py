@@ -622,6 +622,11 @@ class InventConfigIn(BaseModel):
     adversarial_top: int = Field(default=2, ge=1, le=5)
     max_trials: int = Field(default=sd.MAX_TRIALS, ge=1, le=sd.MAX_TRIALS)
     monte_carlo_runs: int = Field(default=500, ge=100, le=2000)
+    cost_source: Literal["assumed", "measured"] = Field(
+        default="assumed", description="measured: the data's observed spread column (M24)")
+    context: str | None = Field(
+        default=None, min_length=3, max_length=40,
+        description="a template model_test record the M22 verifier supported out of sample")
 
 
 class InventIn(BaseModel):

@@ -31,7 +31,7 @@ In priority order. Repository-wide actions remain in `NEXT_ACTIONS.md`. M16 is d
 8c. **Strategy DNA follow-ups (M15):**
     - find a real `next_ret` finding that M9 judges `robust_under_stress` before inventing; none exists on the stored data;
     - acquire bars newer than the end of each dataset M9 read, so a survivor's Phase 13 package can be evaluated on an independent holdout;
-    - measure costs (spread and slippage) per instrument instead of the 5 bp assumption;
+    - measure costs (spread and slippage) per instrument instead of the 5 bp assumption. **Done for the spread in CP-037** (`cost_source: "measured"`, Dukascopy tick datasets only); slippage and commission are not in the stored data;
     - allow causal M10 features in a `finding` condition, with a truncation test;
     - get the text of directive section 10 and check M15 against it.
 9. **Self-improvement follow-ups (M16):**
@@ -76,3 +76,9 @@ In priority order. Repository-wide actions remain in `NEXT_ACTIONS.md`. M16 is d
     - a *lagged* flow question (does net taker buying in one bar say anything about the next?), which would be a forecast claim and needs the full M9 treatment;
     - re-express Kyle's λ per unit of quote volume, or per unit of contemporaneous volatility, and test whether its size, not only its sign, carries over (ETH's holdout R² fell from 0.31 to 0.07 with the 2024 scale);
     - regime-conditional findings from the timeline lanes (M10 conditions on PELT or BOCPD states), with the causal lanes only.
+17. **M24 follow-ups (tick replay, measured costs and strategy conditions, CP-037):**
+    - run Strategy DNA with measured costs once a `next_ret` finding on a Dukascopy tick dataset reaches `robust_under_stress`: acquire a longer EURUSD tick history (weeks, not days), run cycles on its research rows, register a forward holdout and verify;
+    - a context-filter invention on real data: it needs the seed finding and the `out_of_sample_supported` context record on the same dataset version and store;
+    - replay a Phase 13 package (its rule and sizing) from the `/trading` registry, not only a Phase 08 rule;
+    - bar replay for Binance with the M23 spread estimates is not built: those estimates are not spreads at H1 (QUANT_LAB §14), so it would replay an assumption;
+    - frames over several days at once for the phone (today one page is at most 7 days and 2,000 frames).

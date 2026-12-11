@@ -152,6 +152,32 @@ data class QuantWorkspaceState(
     val vpin: List<Float> = emptyList(),
     val regimes: List<String> = emptyList(),
     val regimeBands: List<RegimeBand> = emptyList(),
+    // M24: tick replay of the Backtest rule on stored quotes (paper only) and measured costs.
+    val replay: List<String> = emptyList(),
+    val replayLatency: String = "250",
+    val player: ReplayPlayerState = ReplayPlayerState(),
+)
+
+/** A point of the replay chart, as fractions of the page's time (x) and price (y, 0 at the top). */
+data class ReplayPoint(val x: Float, val y: Float)
+
+data class ReplayMarkView(val x: Float, val y: Float, val entry: Boolean, val long: Boolean)
+
+/** The replay player: one page of quote frames played up to [cursor]. */
+data class ReplayPlayerState(
+    val ready: Boolean = false,
+    val frames: Int = 0,
+    val cursor: Int = 0,
+    val playing: Boolean = false,
+    val speed: Int = 1,
+    val bid: List<ReplayPoint> = emptyList(),
+    val ask: List<ReplayPoint> = emptyList(),
+    val marks: List<ReplayMarkView> = emptyList(),
+    val now: String = "",
+    val page: String = "",
+    val events: List<String> = emptyList(),
+    val canPrev: Boolean = false,
+    val canNext: Boolean = false,
 )
 
 /** One state span of a regime lane, as fractions [from, to) of the window. */
@@ -212,6 +238,12 @@ class QuantWorkspaceActions(
     val onAmqiRecord: (String) -> Unit = {},
     val onLiquidity: (QuantDataset) -> Unit = {},
     val onRegimes: (QuantDataset) -> Unit = {},
+    val onReplay: (QuantDataset) -> Unit = {},
+    val onReplayLatency: (String) -> Unit = {},
+    val onPlay: () -> Unit = {},
+    val onSpeed: () -> Unit = {},
+    val onScrub: (Float) -> Unit = {},
+    val onPage: (Int) -> Unit = {},
 )
 
 const val DEFAULT_SPEC =
@@ -226,6 +258,7 @@ fun tradesUpTo(trades: List<QuantTrade>, upto: Int): List<Pair<QuantTrade, Boole
 private val Up = Color(0xFF1B7F3B)
 private val Down = Color(0xFFB3261E)
 private val Line = Color(0xFF1A5FB4)
+private val AskLine = Color(0xFFC64600)
 
 @Composable
 fun QuantLabScreen(
@@ -418,6 +451,45 @@ private fun RegimeBands(bands: List<RegimeBand>) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ReplayPlayer(p: ReplayPlayerState, actions: QuantWorkspaceActions) {
+    if (!p.ready) return
+    Text(p.page, style = MaterialTheme.typography.bodySmall)
+    Canvas(
+        modifier = Modifier.fillMaxWidth().height(160.dp).semantics {
+            contentDescription = "Quotes up to ${p.now}; ${p.marks.size} trade events shown"
+        },
+    ) {
+        fun at(q: ReplayPoint) = Offset(size.width * q.x, size.height * q.y)
+        p.ask.zipWithNext().forEach { (a, b) -> drawLine(AskLine, at(a), at(b), 1.5f) }
+        p.bid.zipWithNext().forEach { (a, b) -> drawLine(Line, at(a), at(b), 1.5f) }
+        p.marks.forEach { m ->
+            val c = Offset(size.width * m.x, size.height * m.y)
+            drawCircle(if (!m.entry) Color.Black else if (m.long) Up else Down, radius = 7f, center = c)
+        }
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("\u25A0 bid", color = Line, style = MaterialTheme.typography.bodySmall)
+        Text("\u25A0 ask", color = AskLine, style = MaterialTheme.typography.bodySmall)
+        Text("\u25CF entry (green long, red short), black exit", style = MaterialTheme.typography.bodySmall)
+    }
+    Text(p.now, style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = actions.onPlay) { Text(if (p.playing) "Pause" else "Play") }
+        OutlinedButton(onClick = actions.onSpeed) { Text("Speed ${p.speed}x") }
+        OutlinedButton(onClick = { actions.onPage(-1) }, enabled = p.canPrev) { Text("Previous hour") }
+        OutlinedButton(onClick = { actions.onPage(1) }, enabled = p.canNext) { Text("Next hour") }
+    }
+    Slider(
+        value = if (p.frames > 1) p.cursor / (p.frames - 1f) else 0f,
+        onValueChange = actions.onScrub,
+        modifier = Modifier.semantics { contentDescription = "Replay position, frame ${p.cursor + 1} of ${p.frames}" },
+    )
+    Lines(p.events)
+}
+
 /** A series already on a 0..1 scale (VPIN), drawn without rescaling. */
 @Composable
 private fun UnitSeriesChart(values: List<Float>, label: String) {
@@ -545,6 +617,21 @@ private fun QuantWorkspace(ws: QuantWorkspaceState, actions: QuantWorkspaceActio
             DatasetChoices(ws, actions.onRegimes)
             RegimeBands(ws.regimeBands)
             Lines(ws.regimes)
+        }
+        "Replay" -> {
+            Heading("Tick replay")
+            Text(
+                "Replays the Backtest rule on the stored bid and ask quotes of a Dukascopy tick dataset's " +
+                    "research rows: the entry is the first quote after the latency, stops and targets are read " +
+                    "from the quotes. Paper only: nothing is sent to a broker. A replay describes execution; " +
+                    "it is not evidence that the rule works. Measured costs come with it. Choose a tick dataset:",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            OutlinedTextField(ws.replayLatency, actions.onReplayLatency,
+                label = { Text("Latency (ms)") }, singleLine = true)
+            DatasetChoices(ws, actions.onReplay)
+            ReplayPlayer(ws.player, actions)
+            Lines(ws.replay)
         }
         "Acquire" -> {
             Heading("C. Acquisition center")

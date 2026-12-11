@@ -226,6 +226,8 @@ Prefix `/api/v1/quant`. Mutating controls accept requests only from loopback or 
 | `POST /comparisons` (201), `GET /comparisons/{id}` | compatibility and rows |
 | `POST /multimarket` | profiles, pairs and statement |
 | `POST /microstructure` | M23: signed flow, Kyle's λ, Amihud, Roll and Corwin–Schultz against the measured spread, VPIN on a dataset's research rows (§14) |
+| `POST /replays` (201), `GET /replays`, `GET /replays/{id}`, `GET /replays/{id}/frames` | M24: tick replay of a Phase 08 rule on a Dukascopy tick dataset's stored quotes; list; detail; one page of thinned quote frames with the trade events (§15) |
+| `POST /costs` | M24: measured spread and latency drift from stored quotes, or a bar dataset's spread column (§15) |
 
 Error codes:
 
@@ -494,3 +496,66 @@ Timeline on the 9,528 research rows (2.1 s for BTC, 2.0 s for ETH, on this machi
 **EURUSD ticks: not run in CP-036.** A Dukascopy tick dataset is the only kind that carries a measured spread, so it is where Roll and Corwin–Schultz can be checked. Dukascopy serves one hour per request and answered HTTP 503 often (13 to 90 seconds per hour, some hours failing four times), so the five-day acquisition had not finished when M23 was committed. Its descriptive results, with the two estimators read against the measured spread, are recorded with M24 (CHECKPOINTS CP-037).
 
 The Kyle and drift-regime templates on these research rows and their verification on the forward holdout are in `INFINITY_TEMPLATES.md` ("M23") and CHECKPOINTS CP-036.
+
+## 15. Tick replay and measured costs (M24)
+
+**Replay** (`research/trading/replay.py`, `replay-1`, numpy only). Paper only: nothing is downloaded, nothing is ordered and nothing is promoted.
+
+- **Quotes.** A `dukascopy_ticks` dataset version names its acquisition in its provenance (a feed snapshot names those of its segments and its parent). The acquisition ledger names one raw `.bi5` object per UTC hour; the content-addressed raw store (`AcquisitionService.raw`) returns its bytes after a SHA-256 check. The hours are decoded into bid and ask quotes. Other datasets are refused with 409 `not_tick_data` (or `no_provenance`).
+- **Rebuild check.** The quotes are turned back into minute bars with the function that built the dataset (`providers.ticks_to_minutes`, rounded to the instrument's digits). Every bar in the window must match field for field, or the replay is refused (409 `quotes_do_not_rebuild`). A window with a missing hour is refused (409 `quotes_incomplete`).
+- **Signals and sizing** are those of the Phase 08 backtester: the rule's signals at each bar's close, computed on bars up to the window's end only; the ATR of the signal bar; `risk_per_trade` of equity per stop distance; one position at a time; both sides at once skipped.
+- **Execution, quote by quote.** The entry is `simulator.fill_quote` at the first quote at or after the bar's close plus the latency (buy at the ask, sell at the bid, then adverse slippage). If that quote is older than `max_quote_age_ms` after the target time, the order expires. A long exits at the bid, a short at the ask. A stop fills at the quote that crossed it, so a gap fills worse than the stop. A target is a limit and fills at its price. The time exit is the first quote after the close of the `max_bars`-th bar. There is no intrabar ordering assumption.
+- **What it still lacks:** an order book, queue position, partial fills and broker rejections.
+- **Comparison.** The same rule runs through the Phase 08 bar backtester on the same window. Trades are matched by signal bar, and the entry difference and exit reason are reported per trade.
+- **Result.** It is deterministic. `result_hash` covers the configuration, the rule, the data and quotes digests, the trades and the order counts, and the replay id is its first 24 hex digits. Results are stored as JSON files under `quant/replays/`. A replay of a few days describes execution; it is not evidence that a rule works. No statistic is computed.
+
+**Measured costs** (`POST /quant/costs`):
+- On a tick dataset: the quoted spread in points (overall and median by UTC hour), and the latency drift, which is how far the mid moved between a bar's close and the first quote after 0, 100, 250, 500 and 1000 ms (a quote more than 5 s late is dropped). Latency drift is price movement while an order travels, not broker slippage, which these data cannot show. There is no commission in the data.
+- On a bar dataset: the spread column, when it has one. Otherwise it is refused with 400 `no_measured_spread`. Only Dukascopy tick datasets carry one.
+
+**Strategy DNA** (M15, version 15.1) gains two options (see `INFINITY_STRATEGY_DNA.md`):
+- `cost_source: "measured"` replaces the assumed commission with each bar's observed spread. It needs a measured spread on at least 95% of the research rows.
+- `context: <record id>` adds a per-bar condition from a template record whose latest verdict is `out_of_sample_supported`.
+
+**Routes** (400 policy entries):
+
+| Route | Policy | Result |
+| --- | --- | --- |
+| `POST /quant/replays` `{dataset_id, version, strategy, start?, end?, latency_ms, slippage_points, commission_rate, risk_per_trade, initial_equity, max_quote_age_ms}` (201) | `research:write`, write, heavy, audited | a replay on one window of at most 50,000 bars (413 `range_too_large`) and 4,000,000 quotes, cut at the earliest active holdout |
+| `GET /quant/replays` | `research:read` | stored replays, newest first; a summary is withheld when an active holdout now overlaps its window |
+| `GET /quant/replays/{id}` | `research:read` | the replay with trades and the comparison; 409 `holdout_overlap` |
+| `GET /quant/replays/{id}/frames?from_ms&span_ms&max_frames` | `research:read`, heavy | one page (at most 7 days, 2,000 frames) of `[t_ms, bid, ask, low_bid, high_ask, quotes]` frames, each the last quote of its slice with the slice's extremes, and the trade events in the page. The quotes are read again; 409 `quotes_changed` if their digest differs from the replay's |
+| `POST /quant/costs` `{dataset_id, version, start?, end?}` | `research:read`, compute, heavy, audited | measured costs as above |
+
+**Android.** Quant Lab gains a **Replay** section after Regimes. It lists the datasets and takes a latency. A tap replays the rule in the Strategy field on that dataset, opens the hour of the first trade, and asks for its costs. The player draws the bid and ask lines with entry and exit marks on a Canvas, with a text legend and a spoken description of the frame under the cursor. It offers Play and Pause, a speed (1×, 2×, 4×, 8× or 16×), the previous and next hour, and a slider to scrub. Tests decode unedited bodies from the capture below.
+
+### Real-data run (2026-12-11)
+
+The M23 EURUSD tick acquisition (`qa_76686a9aa2299be3f9e3215601916`, completed after one resume: 118 hours done, 2 with no data) built `dukascopy_ticks_eurusd_m1@99c6df10cfcceb7972de`: 7,053 minute bars from 2024-03-04 to 2024-03-08, `accepted_with_warnings`, no holdout.
+
+**Microstructure on these bars** (the check CP-036 could not run):
+- measured relative spread: mean 1.99e-5, median 1.83e-5;
+- Corwin–Schultz: mean 2.18e-5. Against the measured spread over four 1,440-bar windows, median ratio 0.98 and correlation −0.77;
+- Roll: undefined over the whole window. Defined in 3 of 4 windows, median ratio 1.35, correlation −0.90;
+- Kyle, Amihud and VPIN are refused: Dukascopy volume counts quotes;
+- timeline: PELT volatility 20 segments; BOCPD 8 changes, known a median 99 bars after they began; PELT drift one segment; the trend rules call most bars `range`.
+
+So on five days of EURUSD minute bars, Corwin–Schultz got the level of the spread about right and Roll overstated it, and neither tracked how the spread changed from day to day (negative correlation over four windows).
+
+**Replay** through the API, with an illustrative RSI fade (`rsi14 < 25` long, `> 75` short, stop and target 2 ATR, 30 bars). This rule was not pre-declared and is not a finding:
+
+| | Value |
+| --- | --- |
+| Quotes | 358,169 from 118 raw objects, 0 invalid records; the rebuild matched all 7,053 bars |
+| Time | 0.41 s for the first replay (quotes loaded); 0.06 s for each later one |
+| Trades (latency 250 ms) | 65: 38 target, 26 stop, 1 time; mean R 0.153; 14 orders expired |
+| Execution | median entry spread 2 points; median latency drift −0.5 points; median stop overshoot 0.65 points |
+| Bar backtester on the same window | 72 trades, 57 matched by signal, median entry difference 0 points, 56 with the same exit; mean R 0.201 |
+| Latency 0 ms; 1000 ms | 66 trades, mean R 0.217; 63 trades, mean R 0.196 |
+| Frames for the hour of the first trade | 218 frames, 1,558 quotes, 2 events, 0.02 s |
+
+**Costs** on the same window: spread median 2, mean 2.40, p90 3, p99 14 points. Absolute latency drift, median 0.5 points at 0, 100 and 250 ms and 1.0 at 500 and 1000 ms (p90 1.5, 2.0, 2.0, 2.5 and 3.0).
+
+**Refusals:** costs on `binance_btcusdt_h1` → 400 `no_measured_spread`; a replay on it → 409 `not_tick_data`.
+
+**Strategy DNA with measured costs: not run on real data.** No record in the real M22 store passes the M15 gate (none is `robust_under_stress`). The M9 robust findings exist only on the Binance BTC and ETH H1 datasets, which carry no spread column, and the verified Kyle record is on another dataset version in another store. The measured-cost and context paths are covered by tests on synthetic data (CHECKPOINTS CP-037).

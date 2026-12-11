@@ -1,14 +1,14 @@
 # Phase 14 API security matrix
 
-Updated for THANOS Infinity M23: the twenty `/infinity` routes of M1–M9 are included (M10 and M11 added none), plus the 25 M12 routes: 17 for the Idea Lab (`/infinity/ideas`, `/infinity/proposals`, `/infinity/suggestions`, `/infinity/agents`) and 8 for provider intelligence (`/ai/intelligence`), the M13 route `GET /infinity/compute`, the M14 route `GET /infinity/templates`, and the four M15 Strategy DNA routes (`POST` and `GET /infinity/strategies`, `GET /infinity/strategies/{dna_id}`, `GET /infinity/strategies/{dna_id}/package`), the six M16 self-improvement routes under `/infinity/improvements` (list, propose, detail, `evaluate`, `decision`, `patch`), the three read-only M17 observatory routes (`GET /observatory/snapshot`, `/observatory/feed` and `/observatory/stream`), the seven M19 live-feed routes under `/quant/feeds` (create, list, detail, `pause`, `resume`, `stop`, `snapshot`), and the three M20 routes: the read-only data catalogue and resolver (`GET /quant/catalogue`, `GET /quant/resolve`) and holdout retirement (`POST /infinity/holdouts/{holdout_id}/retire`, `research:write`, audited), the M21 physics profile (`POST /infinity/physics/profile`, `research:read`, compute, heavy bucket, audited), and the two M23 routes: the regime timeline (`POST /intelligence/regimes/timeline`) and microstructure (`POST /quant/microstructure`), both `research:read`, compute, heavy bucket, audited, and both reading only a dataset's research rows before any active Infinity holdout.
+Updated for THANOS Infinity M24: the twenty `/infinity` routes of M1–M9 are included (M10 and M11 added none), plus the 25 M12 routes: 17 for the Idea Lab (`/infinity/ideas`, `/infinity/proposals`, `/infinity/suggestions`, `/infinity/agents`) and 8 for provider intelligence (`/ai/intelligence`), the M13 route `GET /infinity/compute`, the M14 route `GET /infinity/templates`, and the four M15 Strategy DNA routes (`POST` and `GET /infinity/strategies`, `GET /infinity/strategies/{dna_id}`, `GET /infinity/strategies/{dna_id}/package`), the six M16 self-improvement routes under `/infinity/improvements` (list, propose, detail, `evaluate`, `decision`, `patch`), the three read-only M17 observatory routes (`GET /observatory/snapshot`, `/observatory/feed` and `/observatory/stream`), the seven M19 live-feed routes under `/quant/feeds` (create, list, detail, `pause`, `resume`, `stop`, `snapshot`), and the three M20 routes: the read-only data catalogue and resolver (`GET /quant/catalogue`, `GET /quant/resolve`) and holdout retirement (`POST /infinity/holdouts/{holdout_id}/retire`, `research:write`, audited), the M21 physics profile (`POST /infinity/physics/profile`, `research:read`, compute, heavy bucket, audited), and the two M23 routes: the regime timeline (`POST /intelligence/regimes/timeline`) and microstructure (`POST /quant/microstructure`), both `research:read`, compute, heavy bucket, audited, and both reading only a dataset's research rows before any active Infinity holdout, and the five M24 routes: tick replay (`POST /quant/replays`, `research:write`, write, heavy bucket, audited; `GET /quant/replays`, `GET /quant/replays/{replay_id}` and `GET /quant/replays/{replay_id}/frames`, `research:read`, the frames in the heavy bucket) and measured costs (`POST /quant/costs`, `research:read`, compute, heavy bucket, audited). Replays are paper only, read only research rows, and a stored replay that a later holdout covers is withheld.
 
 This file is generated from `backend/app/security/route_policy.py`, the table the server enforces. A test (`test_route_inventory_equals_the_policy_table` in `backend/tests/test_phase14_api.py`) fails when a served route has no entry, or when an entry names no served route. Regenerate this file whenever the table changes.
 
 ## Totals
 
-- **395 policy entries:** 394 served routes under `/api/v1` plus `/docs/oauth2-redirect`.
-  - By auth: 388 `authenticated`, 6 `public`, 1 `bridge`.
-  - By kind: 219 `read`, 34 `compute`, 93 `write`, 49 `admin`.
+- **400 policy entries:** 399 served routes under `/api/v1` plus `/docs/oauth2-redirect`.
+  - By auth: 393 `authenticated`, 6 `public`, 1 `bridge`.
+  - By kind: 222 `read`, 35 `compute`, 94 `write`, 49 `admin`.
 - **Public routes:**
   - `GET /health` and `GET /ready`;
   - `POST /identity/login`, which is rate-limited in the `auth` bucket;
@@ -287,6 +287,11 @@ This file is generated from `backend/app/security/route_policy.py`, the table th
 | GET | `/quant/comparisons/{comparison_id}` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | POST | `/quant/multimarket` | authenticated | research:write | write | heavy | yes | Res Adm Own, svc |
 | POST | `/quant/microstructure` | authenticated | research:read | compute | heavy | yes | Obs Res Op Adm Own, svc |
+| POST | `/quant/replays` | authenticated | research:write | write | heavy | yes | Res Adm Own, svc |
+| GET | `/quant/replays` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| GET | `/quant/replays/{replay_id}` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| GET | `/quant/replays/{replay_id}/frames` | authenticated | research:read | read | heavy | denials | Obs Res Op Adm Own, svc |
+| POST | `/quant/costs` | authenticated | research:read | compute | heavy | yes | Obs Res Op Adm Own, svc |
 | GET | `/amqi/status` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | GET | `/amqi/policy` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | GET | `/amqi/opportunities` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |

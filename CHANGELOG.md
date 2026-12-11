@@ -1,5 +1,31 @@
 # Changelog
 
+## Unreleased — THANOS Infinity M24: tick replay, measured costs and strategy conditions (CP-037)
+
+The fifth milestone of the approved plan for the thirteen-item request. `APP_VERSION` stays 0.14.0. No migration, no new dependency. Nothing here places an order: replays are paper simulations on stored quotes.
+
+- **`research/trading/replay.py`** (`replay-1`):
+  - the quotes come from the raw Dukascopy `.bi5` files already stored, through the acquisition ledger and the content-addressed store with a SHA-256 check (`AcquisitionService.raw`); nothing is downloaded;
+  - a rebuild check turns them back into minute bars with the dataset's own function, and every bar must match;
+  - a Phase 08 rule is replayed quote by quote: entries through `simulator.fill_quote` after a latency, stops at the crossing quote (gaps fill worse), targets as limits, time exits; no intrabar ordering assumption;
+  - the same rule through the Phase 08 bar backtester, matched per trade;
+  - paged, thinned frames for a player; a deterministic result hash; a JSON replay store;
+  - measured costs: the quoted spread (overall and by UTC hour) and the latency drift at 0–1000 ms; a bar dataset's spread column otherwise.
+- **`research/discovery/series.py`** and a Phase 08 `series` condition: flow imbalance, rolling permutation entropy and a rolling DFA exponent, each causal (truncation tests).
+- **Strategy DNA 15.1:**
+  - `cost_source: "measured"` charges each bar's observed spread and no commission (needs 95% spread coverage, so Dukascopy tick datasets only);
+  - `context` adds a per-bar filter from a template record whose latest M22 verdict is `out_of_sample_supported` (Kyle → flow sign, entropy deficit → low entropy, anomalous diffusion → the DFA side);
+  - every refusal is stored; the M9 gate is unchanged.
+- **API** (400 policy entries, +5): `POST /quant/replays`, `GET /quant/replays`, `GET /quant/replays/{id}`, `GET /quant/replays/{id}/frames`, `POST /quant/costs`. All authenticated. Replays are cut at the first active holdout, and stored replays are withheld when a holdout later overlaps them.
+- **Android Quant Lab:** a Replay section with a player (bid and ask lines, entry and exit marks, play, pause, speed, previous and next hour, scrubbing) and the measured costs. Tested on unedited bodies from the real run.
+- **Real data** (2026-12-11, EURUSD M1, 5 days, 358,169 quotes):
+  - the rebuild matched all 7,053 bars;
+  - Corwin–Schultz got the level of the measured spread right (median ratio 0.98), Roll overstated it (1.35), and both were negatively correlated with it over four windows;
+  - an illustrative rule (not pre-declared, not a finding) replayed in 0.41 s; 57 of 65 tick trades matched bar trades, with a median entry difference of 0 points;
+  - spread median 2 points (p99 14); latency drift median 0.5–1.0 points.
+
+  Strategy DNA with measured costs was not run on real data: no real record passes the M15 gate. See CHECKPOINTS CP-037.
+
 ## Unreleased — THANOS Infinity M23: liquidity, order flow and regimes (CP-036)
 
 The fourth milestone of the approved plan for the thirteen-item request. `APP_VERSION` stays 0.14.0. No migration, no new dependency: everything is numpy. ruptures, changepy and Adams & MacKay's BOCPD were algorithm references only. Nothing here places an order.

@@ -293,6 +293,9 @@ Infinity M9 (CHECKPOINTS CP-021) adds a verification suite for those candidates:
 - liquidity, order flow and regimes (M23, CP-036): `research/quant/microstructure.py` (signed flow, Kyle λ, Amihud, Roll and Corwin–Schultz, VPIN), PELT, BOCPD and the regime timeline in `research/intelligence/regimes.py`, the Kyle and drift-regime templates and the `structural_break` question kind.
   - `POST /quant/microstructure` and `POST /intelligence/regimes/timeline` are descriptive, authenticated compute routes. They read only the research rows before a dataset's first active holdout (`backend/app/services/holdout_view.py`).
   - Kyle's λ held on the BTC and ETH forward holdouts; it is contemporaneous impact, not a forecast.
+- tick replay, measured costs and strategy conditions (M24, CP-037): `research/trading/replay.py` replays a Phase 08 rule quote by quote on the stored raw Dukascopy files after a field-for-field rebuild check (paper only, `simulator.fill_quote`), compares it with the bar backtester, pages frames for a player and measures the spread and latency drift; `research/discovery/series.py` adds the Phase 08 `series` condition.
+  - Strategy DNA 15.1 takes measured costs (observed spread, Dukascopy tick datasets only) and a context filter from an `out_of_sample_supported` template record; the M9 gate is unchanged.
+  - Five authenticated routes under `/quant/replays` and `/quant/costs`, cut at the first active holdout; the Android Quant Lab Replay player.
 
 Infinity M12 (CP-024) adds the Idea & Hypothesis Lab and a governed council (`research/infinity/ideas.py`, `ideabuilder.py`, `agents.py`; `docs/INFINITY_IDEA_LAB.md`):
 - human, AI-suggested and imported ideas with versions and decisions;

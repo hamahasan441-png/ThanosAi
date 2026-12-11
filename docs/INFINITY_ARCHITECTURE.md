@@ -50,6 +50,8 @@ flowchart TB
 | `research/infinity/template_verify.py` | M22: verification of template `model_test` records (integrity, reproduction, placebo, forward holdout) with M9's step protocol and holdout registry; M23 adds the flow and breaks holdout tests | `templates`, `physics`, `holdout`, `verification`, `graph`, `meta` |
 | `research/quant/microstructure.py` | M23: signed flow, Kyle's λ with HAC errors, Amihud, Roll and Corwin–Schultz against the measured spread, VPIN; used by the Kyle template and `POST /quant/microstructure` | NumPy |
 | `research/intelligence/regimes.py` (M23 part) | PELT, BOCPD and `timeline()`; the drift-regime template and `POST /intelligence/regimes/timeline` use it. The `structural_break` question kind asks the drift-regime template | NumPy |
+| `research/trading/replay.py` | M24: tick replay of a Phase 08 rule on the stored Dukascopy quotes (rebuild check, quote-by-quote fills, paged frames), measured costs, and the replay store; `/quant/replays` and `/quant/costs`. Outside Infinity: Infinity code does not import `research.trading` | `research.quant`, `research.discovery`, `research.trading.simulator` |
+| `research/discovery/series.py` | M24: causal per-bar series (flow imbalance, rolling permutation entropy, rolling DFA exponent) for the Phase 08 `series` condition; Strategy DNA context filters use them | NumPy |
 | `backend/app/services/infinity_runtime.py` | Wiring and the `infinity.cycle` workflow | AMQI X runtime |
 | `backend/app/api/v1/infinity.py` | HTTP API | runtime, graph, meta |
 | `ai/workflows/adapters.py` (`infinity.cycle.run`) | Runs a cycle in the worker | runtime |
