@@ -5,6 +5,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import androidx.core.content.edit
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -41,14 +42,14 @@ class KeystoreTokenStore(context: Context) : TokenSource {
     }
 
     fun save(token: String) {
-        prefs.edit().putString(ENTRY, encrypt(token)).apply()
+        prefs.edit { putString(ENTRY, encrypt(token)) }
         cached = token
         _signedIn.value = true
     }
 
     fun clear() {
         cached = null
-        prefs.edit().remove(ENTRY).apply()
+        prefs.edit { remove(ENTRY) }
         _signedIn.value = false
     }
 

@@ -1,3 +1,5 @@
+from typing import Any
+
 from fastapi import Depends, FastAPI
 
 from app.api.v1.router import api_router
@@ -108,4 +110,13 @@ def _govern(application: FastAPI, security: object) -> None:
     register_runtime_actions(sec, state)  # type: ignore[arg-type]
 
 
-app = create_app()
+
+def __getattr__(name: str) -> Any:
+    # `uvicorn app.main:app` (the Dockerfile) builds the app from the
+    # environment on first access. Importing this module for create_app alone,
+    # as the phone's embedded runtime does, no longer builds a second app.
+    if name == "app":
+        built = create_app()
+        globals()["app"] = built
+        return built
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

@@ -33,7 +33,11 @@ android {
             // The app's own backend (ai.thanos.embedded.EmbeddedRuntime.PORT); cleartext to
             // 127.0.0.1 only, see src/embedded/res/xml/network_security_config.xml.
             buildConfigField("String", "API_BASE_URL", "\"http://127.0.0.1:8765/api/v1/\"")
-            ndk { abiFilters += listOf("arm64-v8a") }
+            // Same ABI list as :embedded (thanos.abis, default arm64-v8a).
+            ndk {
+                abiFilters += providers.gradleProperty("thanos.abis").orElse("arm64-v8a").get()
+                    .split(",").map { it.trim() }.filter { it.isNotEmpty() }
+            }
         }
     }
     buildFeatures {

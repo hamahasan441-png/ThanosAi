@@ -6,6 +6,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import androidx.core.content.edit
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -61,6 +62,6 @@ class KeystoreSecretBox : SecretBox {
 class PrefsSealedStore(context: Context) : SealedStore {
     private val prefs = context.applicationContext.getSharedPreferences("thanos_provider_keys", Context.MODE_PRIVATE)
     override fun get(name: String): String? = prefs.getString(name, null)
-    override fun put(name: String, value: String) { prefs.edit().putString(name, value).apply() }
-    override fun remove(name: String) { prefs.edit().remove(name).apply() }
+    override fun put(name: String, value: String) = prefs.edit { putString(name, value) }
+    override fun remove(name: String) = prefs.edit { remove(name) }
 }

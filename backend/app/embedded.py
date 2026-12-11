@@ -107,12 +107,22 @@ def create_owner(settings: Settings, username: str, password: str) -> dict[str, 
     from app.security.runtime import build_security
 
     rt = build_security(settings)
-    if rt.store is None or rt.identity is None:
-        raise EmbeddedError(f"security store not configured: {rt.error}")
-    user = rt.identity.bootstrap_owner(username, password)
-    rt.audit(actor="embedded", actor_type="operator", action="identity.bootstrap_owner",
-             resource=f"user:{user['id']}", decision="allow")
-    return {"created": user["username"], "role": user["role"], "id": user["id"]}
+    try:
+        if rt.store is None or rt.identity is None:
+            raise EmbeddedError(f"security store not configured: {rt.error}")
+        user = rt.identity.bootstrap_owner(username, password)
+        rt.audit(actor="embedded", actor_type="operator", action="identity.bootstrap_owner",
+                 resource=f"user:{user['id']}", decision="allow")
+        return {"created": user["username"], "role": user["role"], "id": user["id"]}
+    finally:
+        _release(rt)
+
+
+def _release(rt: Any) -> None:
+    # A one-off security runtime: close its database connections now rather
+    # than leaving them to the garbage collector.
+    if rt.store is not None:
+        rt.store.engine.dispose()
 
 
 class EmbeddedServer:
@@ -242,9 +252,12 @@ def has_owner(settings: Settings) -> bool:
     from app.security.runtime import build_security
 
     rt = build_security(settings)
-    if rt.identity is None:
-        raise EmbeddedError(f"security store not configured: {rt.error}")
-    return bool(rt.identity.user_count())
+    try:
+        if rt.identity is None:
+            raise EmbeddedError(f"security store not configured: {rt.error}")
+        return bool(rt.identity.user_count())
+    finally:
+        _release(rt)
 
 
 class Bridge:

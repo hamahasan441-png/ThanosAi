@@ -8,13 +8,17 @@ plugins {
 // 3.13, the packages in requirements.txt and the repository's own `app`, `ai`
 // and `research` packages, copied at build time (never duplicated in git).
 // Only the app's `embedded` flavor depends on this module.
+// Phones are arm64-v8a. `-Pthanos.abis=arm64-v8a,x86_64` adds the emulator ABI, which
+// needs the x86_64 pydantic-core wheel from scripts/android/build_pydantic_core_wheel.sh.
+val abis = providers.gradleProperty("thanos.abis").orElse("arm64-v8a").get()
+    .split(",").map { it.trim() }.filter { it.isNotEmpty() }
+
 android {
     namespace = "ai.thanos.embedded"
     compileSdk = 35
     defaultConfig {
         minSdk = 26
-        // Phones. pydantic-core is built for arm64 only, so no emulator ABI.
-        ndk { abiFilters += listOf("arm64-v8a") }
+        ndk { abiFilters += abis }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
