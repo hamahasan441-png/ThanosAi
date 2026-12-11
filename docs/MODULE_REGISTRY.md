@@ -290,6 +290,9 @@ Infinity M9 (CHECKPOINTS CP-021) adds a verification suite for those candidates:
 - symbolic regression and law validation (M22, CP-035): GP-2 in `research/infinity/mathlab.py` (Pareto front, PySR-score selection, constant refinement, `exp`/`square`/`abs`) and the template verifier `research/infinity/template_verify.py`.
   - The verifier tests `model_test` records with integrity, reproduction, placebo and a forward-holdout stage, through the existing verification routes.
   - Its best verdict is `out_of_sample_supported`; it never assigns `robust_under_stress`, so template records cannot reach M15.
+- liquidity, order flow and regimes (M23, CP-036): `research/quant/microstructure.py` (signed flow, Kyle λ, Amihud, Roll and Corwin–Schultz, VPIN), PELT, BOCPD and the regime timeline in `research/intelligence/regimes.py`, the Kyle and drift-regime templates and the `structural_break` question kind.
+  - `POST /quant/microstructure` and `POST /intelligence/regimes/timeline` are descriptive, authenticated compute routes. They read only the research rows before a dataset's first active holdout (`backend/app/services/holdout_view.py`).
+  - Kyle's λ held on the BTC and ETH forward holdouts; it is contemporaneous impact, not a forecast.
 
 Infinity M12 (CP-024) adds the Idea & Hypothesis Lab and a governed council (`research/infinity/ideas.py`, `ideabuilder.py`, `agents.py`; `docs/INFINITY_IDEA_LAB.md`):
 - human, AI-suggested and imported ideas with versions and decisions;

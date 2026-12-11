@@ -147,7 +147,28 @@ data class QuantWorkspaceState(
     val comparison: List<String> = emptyList(),
     val message: String = "",
     val amqi: AmqiState = AmqiState(),
+    // M23: liquidity and the regime timeline of one dataset's research rows.
+    val liquidity: List<String> = emptyList(),
+    val vpin: List<Float> = emptyList(),
+    val regimes: List<String> = emptyList(),
+    val regimeBands: List<RegimeBand> = emptyList(),
 )
+
+/** One state span of a regime lane, as fractions [from, to) of the window. */
+data class RegimeSpan(val from: Float, val to: Float, val state: String)
+
+/** One lane of the regime band. [marks] are change points as fractions of the window. */
+data class RegimeBand(val name: String, val causal: Boolean, val spans: List<RegimeSpan>, val marks: List<Float>)
+
+/** What a screen reader hears for one lane: its states by share of the window and its changes. */
+fun regimeBandDescription(band: RegimeBand): String {
+    val share = band.spans.groupBy { it.state }
+        .mapValues { (_, v) -> v.sumOf { (it.to - it.from).toDouble() } }
+        .entries.sortedByDescending { it.value }
+        .joinToString { "${it.key} ${"%.0f".format(100 * it.value)}%" }
+    val how = if (band.causal) "past bars only" else "retrospective"
+    return "${band.name}, $how: $share; ${band.marks.size} change points"
+}
 
 data class AmqiProgramItem(val id: String, val label: String, val results: List<String>, val actions: List<String>)
 
@@ -189,6 +210,8 @@ class QuantWorkspaceActions(
     val onAmqiCalibrate: () -> Unit = {},
     val onAmqiControl: (String, String) -> Unit = { _, _ -> },
     val onAmqiRecord: (String) -> Unit = {},
+    val onLiquidity: (QuantDataset) -> Unit = {},
+    val onRegimes: (QuantDataset) -> Unit = {},
 )
 
 const val DEFAULT_SPEC =
@@ -355,6 +378,65 @@ private fun EquityChart(points: List<Pair<Int, Double>>) {
 
 private val Mono = FontFamily.Monospace
 
+private fun regimeColor(state: String): Color = when (state) {
+    "strong_bull" -> Color(0xFF1B7F3B)
+    "weak_bull", "up" -> Color(0xFF7CC08E)
+    "strong_bear" -> Color(0xFFB3261E)
+    "weak_bear", "down" -> Color(0xFFE59A94)
+    "low", "calm", "compression" -> Color(0xFF1A5FB4)
+    "high", "turbulent", "expanding", "expansion" -> Color(0xFFE66100)
+    "range", "normal", "mid" -> Color(0xFF9A9996)
+    else -> Color(0xFF613583)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RegimeBands(bands: List<RegimeBand>) {
+    bands.forEach { band ->
+        Text(band.name + if (band.causal) "" else " (retrospective)", style = MaterialTheme.typography.bodySmall)
+        Canvas(
+            modifier = Modifier.fillMaxWidth().height(16.dp).semantics {
+                contentDescription = regimeBandDescription(band)
+            },
+        ) {
+            band.spans.forEach { s ->
+                drawRect(
+                    regimeColor(s.state),
+                    Offset(size.width * s.from, 0f),
+                    Size(maxOf(1f, size.width * (s.to - s.from)), size.height),
+                )
+            }
+            band.marks.forEach { m ->
+                drawLine(Color.Black, Offset(size.width * m, 0f), Offset(size.width * m, size.height), 2f)
+            }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            band.spans.map { it.state }.distinct().forEach { st ->
+                Text("\u25A0 $st", color = regimeColor(st), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+/** A series already on a 0..1 scale (VPIN), drawn without rescaling. */
+@Composable
+private fun UnitSeriesChart(values: List<Float>, label: String) {
+    Canvas(modifier = Modifier.fillMaxWidth().height(90.dp).semantics { contentDescription = label }) {
+        if (values.size < 2) return@Canvas
+        val step = size.width / (values.size - 1)
+        fun y(v: Float) = size.height * (1f - v.coerceIn(0f, 1f))
+        values.zipWithNext().forEachIndexed { i, (a, b) ->
+            drawLine(Line, Offset(i * step, y(a)), Offset((i + 1) * step, y(b)), 2f)
+        }
+    }
+}
+
+@Composable
+private fun DatasetChoices(ws: QuantWorkspaceState, onPick: (QuantDataset) -> Unit) {
+    ViewNotice(if (ws.view == "ready" && ws.datasets.isEmpty()) "empty" else ws.view, "datasets")
+    ws.datasets.forEach { ds -> TextButton(onClick = { onPick(ds) }) { Text(ds.label) } }
+}
+
 @Composable
 private fun Lines(lines: List<String>) {
     lines.forEach { Text(it, fontFamily = Mono, style = MaterialTheme.typography.bodySmall) }
@@ -436,6 +518,33 @@ private fun QuantWorkspace(ws: QuantWorkspaceState, actions: QuantWorkspaceActio
                 TextButton(onClick = { actions.onInspect(ds) }) { Text(ds.label) }
             }
             Lines(ws.datasetDetail)
+        }
+        "Liquidity" -> {
+            Heading("Liquidity and order flow")
+            Text(
+                "Signed flow, Kyle's lambda, Amihud, Roll and Corwin-Schultz against the measured spread, " +
+                    "and VPIN, on a dataset's research rows: bars inside an active Infinity holdout are not read. " +
+                    "Each measure says what it used or why it was not computed. Choose a dataset:",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            DatasetChoices(ws, actions.onLiquidity)
+            Lines(ws.liquidity)
+            if (ws.vpin.size >= 2) {
+                Text("VPIN over the window (scale 0 to 1)", style = MaterialTheme.typography.bodySmall)
+                UnitSeriesChart(ws.vpin, "VPIN series, ${ws.vpin.size} points, last ${"%.2f".format(ws.vpin.last())}")
+            }
+        }
+        "Regimes" -> {
+            Heading("Regime timeline")
+            Text(
+                "Trend, volatility, HMM and BOCPD lanes use past bars only; PELT lanes read the whole window. " +
+                    "Black marks are change points. States describe these bars; none is a forecast. " +
+                    "The latest research rows are read, up to 20,000 bars. Choose a dataset:",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            DatasetChoices(ws, actions.onRegimes)
+            RegimeBands(ws.regimeBands)
+            Lines(ws.regimes)
         }
         "Acquire" -> {
             Heading("C. Acquisition center")

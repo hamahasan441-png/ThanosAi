@@ -124,7 +124,8 @@ flowchart LR
 | M20 | Universal market data engine I and forward validation: extension feeds, signed flow, a catalogue and resolver, holdout retirement, a verifier guard, and a real forward holdout | beyond the plan (13-item request, 2026-12-11) | **done** (CP-033; see "M20" below; every CP-021 candidate re-verified on 2025-01 to 2026-11) |
 | M21 | Market physics: surrogates, fractal scaling, chaos, entropy and nonlinearity estimators as templates and a descriptive profile | beyond the plan (13-item request, 2026-12-11) | **done** (CP-034; see "M21" below; calibrated over ten seeds; forward-holdout verification of physics records waits for M22) |
 | M22 | Symbolic regression and law validation: GP-2 (Pareto front, PySR score, constant refinement, more operators) and a template verifier with a forward-holdout stage | beyond the plan (13-item request, 2026-12-11) | **done** (CP-035; see "M22" below; the four M21 physics records verified on the forward holdout: all `out_of_sample_supported`) |
-| M23–M26 | Liquidity, order flow and regimes; tick replay and strategy intelligence; an autonomous research programme with live views; Android integration and a signed release APK | beyond the plan (13-item request, 2026-12-11) | **planned** (approved plan; one checkpoint each, CP-036 to CP-039) |
+| M23 | Liquidity, order flow and regimes: microstructure measures, PELT and BOCPD, the regime timeline, the Kyle and drift-regime templates and the `structural_break` question kind | beyond the plan (13-item request, 2026-12-11) | **done** (CP-036; Kyle's λ `out_of_sample_supported` on the BTC and ETH H1 forward holdouts; drift regimes rejected) |
+| M24–M26 | Tick replay and strategy intelligence; an autonomous research programme with live views; Android integration and a signed release APK | beyond the plan (13-item request, 2026-12-11) | **planned** (approved plan; one checkpoint each, CP-037 to CP-039) |
 | — | The rest of section 12 and anything after it (was numbered M17 until CP-029) | 12+ | **blocked: text not received** |
 
 ## History of this plan
@@ -143,6 +144,7 @@ flowchart LR
 - CP-033: M20–M26 follow a request in Sorani for thirteen capabilities, a search of GitHub sources to make them simpler, and a release APK at the end. The user approved the plan and chose that the agent creates the signing key and that the APK goes to the user only. GitHub libraries are used as algorithm references and are not runtime dependencies: the phone has numpy 1.26 and no scipy. M20 continues the approved forward-holdout milestone. Built on branch `claude/m20-forward-holdouts-1796978364` from `7b355b6`.
 - CP-034: M21 continues the approved plan on a new branch, `claude/m21-market-physics-179700660320631`, from main after the user squash-merged PR #47 (M20) as `78c4060`.
 - CP-035: M22 is committed on the same branch while its PR (#48, M21) is still open.
+- CP-036: M23 is committed on the same branch, after CI passed 7/7 on the M22 commit `29b60b8`.
 - CP-022: M10 was planned from this file at the user's request after M9 merged (PR #33, `3466995`), and built on branch `claude/infinity-m10-1796880103` (draft PR #34).
 
 ## M10 (CP-022)
@@ -258,6 +260,17 @@ It reuses the app's networking, auth, Hilt and navigation, and adds no runtime d
 | Android Improvements tab: diff, gates, approve and reject behind a reason and a confirmation; no apply button | IMPLEMENTED AND VERIFIED on the JVM; not run on a device | `docs/android/INFINITY_ANDROID.md` |
 | Agent-drafted proposals (needs a configured provider) | NOT BUILT; agent principals are refused | `INFINITY_SELF_IMPROVEMENT.md` |
 | A proposal that passed a real sandbox gate, or an applied patch | NOT PRODUCED | CP-028 |
+
+## M23 (CP-036)
+
+| Item | Status | Where |
+| --- | --- | --- |
+| Microstructure: signed flow, Kyle's λ with HAC errors, Amihud, Roll and Corwin–Schultz against the measured spread, VPIN with taker flow or a labelled bulk-volume estimate | IMPLEMENTED AND VERIFIED (known answers: λ 0.00202 against 0.002, Roll and Corwin–Schultz against a planted 0.001 spread, VPIN 1.0 and 0.0; real BTC and ETH H1). The check against a real measured spread (EURUSD ticks) was not run in CP-036 | `research/quant/microstructure.py`, `POST /quant/microstructure` |
+| PELT (mean, mean-variance) and BOCPD (absorbing bin, posterior-median run length, confirmed changes with their detection bar) | IMPLEMENTED AND VERIFIED (PELT equals exhaustive optimal partitioning on 9 cases; BOCPD causal by prefix; timeline false changes 1 in 90,000 bars over ten seeds) | `research/intelligence/regimes.py` 9.3 |
+| Regime timeline with causal and retrospective lanes, cut at the active holdout | IMPLEMENTED AND VERIFIED (planted-regime test; real BTC and ETH H1 research rows; real API capture) | `POST /intelligence/regimes/timeline` |
+| `game_theory.kyle_lambda` on taker flow; `statistics.drift_regimes` and the `structural_break` question kind; their holdout tests | IMPLEMENTED AND VERIFIED (20-seed calibration: power 20/20 each; false positives 1/20, 0/20, 0/20); real data: Kyle `out_of_sample_supported` on BTC and ETH, drift rejected | `research/infinity/templates.py` (`infinity-templates-3`), `template_verify.py` |
+| Android: Quant Lab Liquidity and Regimes sections with a VPIN chart and a regime band | IMPLEMENTED AND VERIFIED on the JVM (real bodies); not run on a device | `Microstructure.kt`, `QuantLabScreen.kt`, `QuantLabViewModel.kt` |
+| Glosten–Milgrom on a real tick dataset with a forward holdout | NOT RUN | `INFINITY_NEXT_ACTIONS.md` item 16 |
 
 ## M22 (CP-035)
 

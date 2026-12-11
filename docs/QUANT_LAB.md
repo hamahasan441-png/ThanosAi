@@ -225,6 +225,7 @@ Prefix `/api/v1/quant`. Mutating controls accept requests only from loopback or 
 | `POST /feeds/{id}/pause`, `…/resume` (202), `…/stop`, `…/snapshot` (202) | M19: switch the feed and its schedule; request a snapshot |
 | `POST /comparisons` (201), `GET /comparisons/{id}` | compatibility and rows |
 | `POST /multimarket` | profiles, pairs and statement |
+| `POST /microstructure` | M23: signed flow, Kyle's λ, Amihud, Roll and Corwin–Schultz against the measured spread, VPIN on a dataset's research rows (§14) |
 
 Error codes:
 
@@ -288,6 +289,7 @@ The existing Quant Lab screen has a section selector. There is no new route.
 - **Live (C2, M19):** a follow form (followable providers only, backfill days, poll minutes), the feeds with pause, resume, stop and snapshot as the server state allows, and a detail with segments, gaps by kind, snapshots and "Places no orders".
 - **Experiments (D):** choose datasets, kind and spread; create, run (polled) and report.
 - **Reports (E):** the report lines and comparisons.
+- **Liquidity and Regimes (M23):** see §14.
 
 Each list distinguishes loading, empty, offline, error and partial. Backend error codes are shown as sent. JSON parsing stays in `:core:network`, and `:feature:command` receives strings.
 
@@ -428,3 +430,67 @@ Live HTTP client, real clock, SQLite; `FeedService` driven directly over a copy 
 A separate capture run served the Android fixtures through the API and the workflow worker. A one-week BTCUSDT H1 base (168 bars) was extended by a bounded feed to 2026-12-01, giving 720 bars: one snapshot, parent = the base, `accepted`, and no schedule created. An extension request for ETHUSDT on that base was refused with `extension_mismatch`.
 
 These versions are the fresh data the CP-021 holdout lacked. See `INFINITY_VALIDATION_STANDARD.md` ("Retirement and forward holdouts") and CHECKPOINTS CP-033 for the forward-holdout verification.
+
+## 14. Liquidity, order flow and the regime timeline (M23)
+
+**Microstructure** (`research/quant/microstructure.py`, `microstructure-1`, numpy only). Every measure names the input it used, or why it was not computed.
+
+| Measure | Input | Notes |
+| --- | --- | --- |
+| Signed flow | taker-buy volume (Binance, M20) | `2·buy − volume` per bar; imbalance in [−1, 1]; coverage of observed bars |
+| Kyle's λ (Kyle 1985) | signed flow in units of the median bar volume | OLS of the bar's log return on its signed flow with Newey–West (Bartlett) errors, `floor(4(n/100)^(2/9))` lags. **Contemporaneous:** it measures impact within the bar and forecasts nothing |
+| Amihud illiquidity (2002) | traded volume | mean \|log return\| per unit of quote volume; refused for Dukascopy, whose volume counts quotes |
+| Roll (1984), Corwin–Schultz (2012) | close; high and low | Roll is undefined when the return autocovariance is not negative; negative Corwin–Schultz estimates are set to 0 |
+| Spread validation | the measured spread (Dukascopy ticks, M19) | Roll and Corwin–Schultz against the measured relative spread per window (1,440 bars on M1): median ratio, correlation, and how many windows each estimator left undefined |
+| VPIN (Easley, López de Prado, O'Hara 2012) | taker-buy volume | volume buckets (50 per day of average volume), split pro rata across bars; 50-bucket window. Without taker flow, bulk volume classification is used and the result says `bvc_estimate`; with quote counts it is refused |
+
+**Routes** (both `research:read`, compute, heavy bucket, audited; 395 policy entries):
+
+| Route | Result |
+| --- | --- |
+| `POST /quant/microstructure` `{dataset_id, version, start?, end?}` | the measures above on one window of at most 200,000 bars. Omitting `start` reads the latest rows. 413 `range_too_large`, 400 below 200 rows |
+| `POST /intelligence/regimes/timeline` `{dataset_id, version, start?, end?, seed}` | timestamped regime lanes on one window of at most 20,000 bars. Omitting `start` reads the latest 20,000 research rows |
+
+Both cut the dataset at the earliest active Infinity holdout (`backend/app/services/holdout_view.py`) before anything is computed. The response carries `holdout_cut` and `research_rows`, and a window that starts at or after the cut is refused with 400. Nothing is stored.
+
+**Timeline lanes** (`research/intelligence/regimes.py`, version 9.3):
+- `trend`, `volatility`: the Phase 09 rule states (past bars only);
+- `hmm`: the filtered three-state Gaussian HMM (calm, normal, turbulent), fitted on its training rows;
+- `pelt_volatility`: PELT (Killick et al. 2012) on a robust log-volatility series, segments labelled low, mid or high by tercile of their return standard deviation. **Retrospective:** it reads the whole window;
+- `pelt_drift`: PELT on the EWMA-standardised returns, segments of at least 100 bars, up or down. Retrospective;
+- `bocpd`: Bayesian online change points (Adams and MacKay 2007) on 20-bar means of the log-volatility series, Normal–Inverse-Gamma model, hazard 1/50 per block, an absorbing last run-length bin, and the posterior median run length. A change is confirmed after 10 blocks; each point carries the bar at which it was known (`detected_at`) and the delay.
+
+Each causal lane says so. States describe the bars; none is a forecast. ruptures (BSD-2) and changepy (MIT) were algorithm references for PELT; Adams and MacKay's paper for BOCPD. Nothing was copied, and no dependency was added.
+
+**Android.** Quant Lab gains **Liquidity** and **Regimes** sections after Datasets. Each lists the datasets, computes on a tap (a later tap cancels an earlier request), and shows the lines above. Liquidity draws the VPIN series on a fixed 0–1 scale. Regimes draws one coloured band per lane, with black marks at change points, a text legend, and a spoken description of each band (states by share, number of changes). The calls use their own client with a 300 s timeout. Tests decode unedited bodies from the capture below.
+
+### Real-data run (2026-12-11)
+
+Fresh Binance acquisitions, so that every bar carries taker-buy volume (the CP-033 versions carry it only from 2025-01-01, inside their forward holdout):
+
+| Dataset | Bars | Research rows (before the 2025-01-01 forward holdout) |
+| --- | --- | --- |
+| `binance_btcusdt_h1@2e32634d63c152767641` (2023-12-01 to 2026-11-30, `accepted_with_warnings`, taker flow on 100% of bars) | 26,304 | 9,528 |
+| `binance_ethusdt_h1@1e26f43df7c041419c22` (same range) | 26,304 | 9,528 |
+
+Research rows only:
+
+| | BTCUSDT H1 | ETHUSDT H1 |
+| --- | --- | --- |
+| Mean imbalance; lag-1 autocorrelation; correlation with the bar's return | −0.017; 0.147; 0.486 | −0.0004; 0.178; 0.468 |
+| Kyle's λ per median bar volume (HAC se, t, lags; R²) | 0.0170 (0.00053, 32.3, 11; 0.443) | 0.0213 (0.00068, 31.4, 11; 0.434) |
+| Amihud, \|log return\| per million of quote volume | 4.6e-5 | 1.1e-4 |
+| VPIN mean, 95th percentile (19,847 buckets) | 0.083, 0.119 | 0.080, 0.118 |
+| Roll; Corwin–Schultz (no measured spread to check them against) | 13.4 bp; 18.8 bp | 17.0 bp; 23.2 bp |
+
+On hourly crypto bars Roll and Corwin–Schultz are not spread measurements. Their assumptions (a constant spread, bounce as the only negative autocovariance, an intraday range made of spread and variance) do not hold at this frequency, and these bars carry no measured spread to check them against. They are reported only as what the formulas give.
+
+Timeline on the 9,528 research rows (2.1 s for BTC, 2.0 s for ETH, on this machine):
+- PELT volatility: 24 segments (BTC) and 23 (ETH).
+- BOCPD: 3 confirmed changes on each, known 199 bars (BTC median) and 99 bars (ETH) after they began.
+- PELT drift: one segment on each, with no drift change.
+- The trend rules call 96% (BTC) and 98% (ETH) of the bars `range`.
+
+**EURUSD ticks: not run in CP-036.** A Dukascopy tick dataset is the only kind that carries a measured spread, so it is where Roll and Corwin–Schultz can be checked. Dukascopy serves one hour per request and answered HTTP 503 often (13 to 90 seconds per hour, some hours failing four times), so the five-day acquisition had not finished when M23 was committed. Its descriptive results, with the two estimators read against the measured spread, are recorded with M24 (CHECKPOINTS CP-037).
+
+The Kyle and drift-regime templates on these research rows and their verification on the forward holdout are in `INFINITY_TEMPLATES.md` ("M23") and CHECKPOINTS CP-036.

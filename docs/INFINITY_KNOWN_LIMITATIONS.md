@@ -155,3 +155,13 @@ Repository-wide issues are kept in `KNOWN_ISSUES.md`. This file lists only what 
 - **GP depends on time.** The front, and the selected equation, depend on how many generations fit in `gp_seconds`; a phone reaches fewer. *(design)*
 - **Refinement is local.** Levenberg–Marquardt starts from the GP constants and finds a nearby optimum only. A constant the intercept absorbs is left as it was (the 1e-6 minimum gain), not removed from the tree. *(method)*
 - **Not run on a phone.** *(NOT RUN)*
+
+## M23: liquidity, order flow and regimes
+
+- **Kyle's λ is contemporaneous.** Taker flow and the return are measured over the same bar, so the template confirms price impact, not a forecast. It cannot be used to trade. *(design)*
+- **Flow exists only where the exchange publishes it.** Taker-buy volume is Binance's own aggressor classification. Dukascopy volume counts quotes, so Amihud and VPIN are refused there. Bulk volume classification is an estimate and is labelled so. *(data)*
+- **Roll and Corwin–Schultz are daily-bar estimators.** On hourly or minute bars they measure noise as well as the spread. They are checked against the measured spread only where one exists (Dukascopy ticks). *(method)*
+- **BOCPD's false-alarm rate is not zero.** On iid N(0,1) values raw BOCPD gives about one change per 3,000 values; the timeline runs it on 20-bar block means with hazard 1/50, where the tests saw 1 false change in 90,000 bars over ten seeds. Changes are known only after a delay (median 99–199 bars on the real H1 runs). *(method)*
+- **PELT lanes are retrospective.** They read the whole window and are labelled so; they must not be read as what was known at the time. *(design)*
+- **One window per request.** The timeline reads at most 20,000 bars and microstructure at most 200,000; longer histories need several windows. *(design)*
+- **Not run on a phone.** *(NOT RUN)*

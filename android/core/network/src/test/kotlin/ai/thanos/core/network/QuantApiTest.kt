@@ -322,4 +322,6 @@ private class CapturingQuantApi : QuantApi {
     override suspend fun runStatus(runId: String) = error("unused")
     override suspend fun report(experimentId: String) = error("unused")
     override suspend fun compare(body: QuantComparisonRequestDto) = error("unused")
+    override suspend fun microstructure(body: MicrostructureRequestDto) = error("unused")
+    override suspend fun regimeTimeline(body: TimelineRequestDto) = error("unused")
 }

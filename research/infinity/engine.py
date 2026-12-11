@@ -305,7 +305,9 @@ def _archive(store: KnowledgeStore, env: dict[str, np.ndarray]) -> NoveltyArchiv
 
 
 DERIVED_KINDS = ("cross_asset", "regime", "anomaly")
-KINDS = ("information", "dynamics", "equation", *DERIVED_KINDS, "template")
+# M23: structural_break questions run break templates through the template path.
+TEMPLATE_KINDS = ("template", "structural_break")
+KINDS = ("information", "dynamics", "equation", *DERIVED_KINDS, *TEMPLATE_KINDS)
 
 
 def rows_of(bars: Bars, st: dict[str, Any]) -> Bars:
@@ -454,7 +456,7 @@ def experiment(
 ) -> dict[str, Any]:
     """The computation of one (question, method): no store, no records.
     Runs in this process or in an isolated child (M13)."""
-    if q["kind"] == "template":
+    if q["kind"] in TEMPLATE_KINDS:
         bars = derived["home_bars"]
         common = {"alpha": cfg.alpha, "null_runs": cfg.template_null_runs, "seed": cfg.seed}
         return {"kind": "template", "results": [
@@ -709,8 +711,11 @@ def run_cycle(
     home_bars = rows_of(home.bars, st)
     tpl_run: list[str] = []
     tpl_refused: list[dict[str, str]] = []
-    if "template" in cfg.kinds:
-        tpl_run, tpl_refused = tp.offered(home_bars, cfg.templates or None)
+    for tkind in TEMPLATE_KINDS:
+        if tkind in cfg.kinds:
+            a, b = tp.offered(home_bars, cfg.templates or None, kind=tkind)
+            tpl_run += a
+            tpl_refused += b
 
     # 1. questions, priorities, budgeted selection
     explored, past_texts = _explored(store)
@@ -731,7 +736,7 @@ def run_cycle(
             "templates": [
                 {"id": i, "model": tp.get(i).model, "discipline": tp.get(i).discipline,
                  "reference": tp.get(i).reference, "prediction": tp.get(i).prediction,
-                 "target": tp.get(i).target}
+                 "target": tp.get(i).target, "kind": tp.get(i).question_kind}
                 for i in tpl_run
             ],
         }
@@ -746,6 +751,7 @@ def run_cycle(
         "regime": 40.0,
         "anomaly": 20.0,
         "template": 15.0,
+        "structural_break": 30.0,
     }
     # The M10 kinds are information scans over derived features, so they
     # report to the same method in meta-research.
@@ -757,6 +763,7 @@ def run_cycle(
         "regime": ["information_scan"],
         "anomaly": ["information_scan"],
         "template": ["template_test"],
+        "structural_break": ["template_test"],
     }
     for q in questions:
         sim = max((jaccard(tokens(q["question"]), tokens(t)) for t in past_texts), default=0.0)
@@ -799,7 +806,7 @@ def run_cycle(
     skipped_time: list[str] = []
     env = {v.name: v.values for v in st["variables"]}
     slim: dict[str, Any] = {"clock": derived["clock"]}
-    if "template" in cfg.kinds:
+    if set(TEMPLATE_KINDS) & set(cfg.kinds):
         slim["home_bars"] = home_bars
 
     def question_record(q: dict[str, Any]) -> dict[str, Any]:
@@ -1013,7 +1020,7 @@ def run_cycle(
         },
         "method_parameters": params,
         "templates": {"offered": tpl_run, "refused": tpl_refused,
-                      "version": tp.VERSION} if "template" in cfg.kinds else None,
+                      "version": tp.VERSION} if set(TEMPLATE_KINDS) & set(cfg.kinds) else None,
         "compute": compute_report,
         "limitations": [
             "dependence and fitted equations are descriptions of these samples, not laws",
@@ -1530,7 +1537,8 @@ def _template_stat(res: dict[str, Any]) -> float:
               (st_.get("train") or {}).get("z_vs_gaussian") if isinstance(st_.get("train"), dict)
               else None,
               (res.get("parameters") or {}).get("round_ratio_train"),
-              (res.get("parameters") or {}).get("value_train")):
+              (res.get("parameters") or {}).get("value_train"),
+              (res.get("parameters") or {}).get("gain_train")):
         if v is not None and np.isfinite(v):
             return float(v)
     return float("nan")

@@ -390,7 +390,48 @@ def generate_m14(name: str, n: int, seed: int) -> Bars:
                     source=b.source, series=b.series, meta=b.meta)
     if name in PHYSICS_GENERATORS:
         return bars_from(PHYSICS_GENERATORS[name](n, rng), None, seed, name)
+    if name in ("tpl_kyle", "tpl_flow_independent"):
+        return _flow_bars(n, rng, seed, name, impact=0.004 if name == "tpl_kyle" else 0.0)
+    if name == "tpl_drift_regimes":
+        return bars_from(_drift_regimes(n, rng), None, seed, name)
+    if name == "tpl_garch_drift":
+        return bars_from(_garch_t5(n, rng), None, seed, name)
+    if name == "tpl_ar1_drift":
+        return bars_from(_ar1(n, rng), None, seed, name)
     raise ValueError(f"unknown scenario {name!r}")
+
+
+# M23 scenarios: order flow with and without price impact; drift regimes.
+def _flow_bars(n: int, rng: np.random.Generator, seed: int, name: str, impact: float) -> Bars:
+    """Bars with taker-buy volume. The buy fraction is persistent (AR(1)
+    around 0.5); with ``impact`` > 0 the bar's return is impact times the
+    net buying in median-volume units plus noise (Kyle 1985); with 0 the
+    flow is independent of returns."""
+    v = rng.lognormal(4.6, 0.4, n)
+    dev = np.zeros(n)
+    e = rng.normal(0, 0.08, n)
+    for i in range(1, n):
+        dev[i] = 0.3 * dev[i - 1] + e[i]
+    buy = np.clip(0.5 + dev, 0.02, 0.98) * v
+    q = (2.0 * buy - v) / float(np.median(v))
+    r = impact * q + rng.normal(0, 0.006, n)
+    b = bars_from(r, v, seed, name)
+    return Bars(instrument=b.instrument, timeframe=b.timeframe, t=b.t, open=b.open,
+                high=b.high, low=b.low, close=b.close, volume=b.volume, source=b.source,
+                series=b.series, meta=b.meta, buy_volume=buy)
+
+
+def _drift_regimes(n: int, rng: np.random.Generator) -> np.ndarray:
+    """Gaussian returns whose mean switches between +-0.25 sd in segments of
+    400-1500 bars (a two-state drift regime)."""
+    mu = np.empty(n)
+    i, sign = 0, 1.0
+    while i < n:
+        k = int(rng.integers(400, 1500))
+        mu[i:i + k] = sign * 0.25 * 0.008
+        sign = -sign
+        i += k
+    return mu + rng.normal(0, 0.008, n)
 
 
 # M21 physics scenarios: known systems with and without the claimed structure.
@@ -481,6 +522,18 @@ M14_SCENARIOS: dict[str, dict[str, Any]] = {
                   "power": "physics.low_dim_chaos"},
     "tpl_ar1_gauss": {"kind": "template", "truth": "linear Gaussian AR(1), phi = 0.5",
                       "quiet": "physics", "min_rows": 20000},
+    "tpl_kyle": {"kind": "template", "truth": "return = 0.004 x net taker buying + noise",
+                 "power": "game_theory.kyle_lambda"},
+    "tpl_flow_independent": {"kind": "template", "truth": "taker flow independent of returns",
+                             "quiet": "game_theory.kyle_lambda"},
+    "tpl_drift_regimes": {"kind": "structural_break",
+                          "truth": "mean switches between +-0.25 sd every 400-1500 bars",
+                          "power": "statistics.drift_regimes"},
+    "tpl_garch_drift": {"kind": "structural_break",
+                        "truth": "GARCH(1, 1) volatility clustering, no drift",
+                        "quiet": "statistics.drift_regimes"},
+    "tpl_ar1_drift": {"kind": "structural_break", "truth": "Gaussian AR(1), phi = 0.5, no drift",
+                      "quiet": "statistics.drift_regimes"},
 }
 ALL_SCENARIOS = (*SCENARIOS, *M10_SCENARIOS, *M14_SCENARIOS)
 

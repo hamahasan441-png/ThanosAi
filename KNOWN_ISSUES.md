@@ -12,6 +12,16 @@
 10. `THANOS_LIVE_TRADING_ENABLED=true` still fails process startup. There is no MT5 order path.
 11. CI check names confirmed on `3779ed8` are `backend-tests`, `secret-scan`, `compose-config`, `android-jvm`, and `android-assemble`. Action majors were updated after that commit. Run https://github.com/hamahasan441-png/ThanosAi/actions/runs/48101282376 on `228710e` succeeded for the same five checks.
 
+## THANOS Infinity M23 liquidity, order flow and regimes (CP-036)
+
+1. **Kyle's λ is contemporaneous.** Taker flow and the return are measured over the same bar, so the `out_of_sample_supported` verdicts confirm price impact, not a forecast. They cannot be traded.
+2. **Flow exists only where the exchange publishes it.** Binance bars carry taker-buy volume. Dukascopy volume counts quotes, so Amihud and VPIN are refused there. Bulk-volume classification is used only without flow and is labelled as an estimate.
+3. **The spread estimators are unvalidated on Binance.** Binance bars carry no measured spread, so Roll and Corwin–Schultz are shown with that warning. On H1 bars they also measure noise. The check against a measured spread needs a Dukascopy tick dataset; the EURUSD acquisition had not finished at the M23 commit, so that check is recorded with M24 (CP-037).
+4. **Dukascopy is slow and returns HTTP 503 often.** One hourly tick file per request took 13 to 90 seconds and sometimes much longer, so a multi-day tick range takes hours.
+5. **The forward holdouts were read again.** BTC and ETH H1 in the `m23real` folder each have one more configuration used (Kyle). That folder is separate from the CP-033 folder.
+6. **PELT lanes are retrospective, and BOCPD's changes come late** (median 99 to 199 bars on real H1). Both are labelled.
+7. **Not run:** the Liquidity and Regimes sections on a phone; Glosten–Milgrom on a real tick dataset with a forward holdout.
+
 ## THANOS Infinity M22 symbolic regression and law validation (CP-035)
 
 1. **Template records cannot reach `robust_under_stress`.** The template verifier has no stress suite and no cost model, so its best verdict is `out_of_sample_supported`, and the M15 strategy gate stays closed to template records. This is by design until both exist.

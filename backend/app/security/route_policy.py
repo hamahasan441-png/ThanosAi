@@ -341,6 +341,9 @@ POLICY: dict[tuple[str, str], R] = {
         "authenticated", "research:read", "compute", "heavy", True
     ),
     ("POST", "/intelligence/replay"): R("authenticated", "research:read", "compute", "heavy", True),
+    ("POST", "/intelligence/regimes/timeline"): R(
+        "authenticated", "research:read", "compute", "heavy", True
+    ),
     ("POST", "/intelligence/challenge"): R(
         "authenticated", "research:write", "write", "heavy", True
     ),
@@ -460,6 +463,9 @@ POLICY: dict[tuple[str, str], R] = {
         "authenticated", "data:acquire", "write", "heavy", True
     ),
     ("GET", "/quant/catalogue"): R("authenticated", "research:read", "read", "default", False),
+    ("POST", "/quant/microstructure"): R(
+        "authenticated", "research:read", "compute", "heavy", True
+    ),
     ("GET", "/quant/resolve"): R("authenticated", "research:read", "read", "default", False),
     ("GET", "/quant/datasets"): R("authenticated", "research:read", "read", "default", False),
     ("GET", "/quant/datasets/{dataset_id}/{version}"): R(

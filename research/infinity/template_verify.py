@@ -198,6 +198,35 @@ def holdout_test(t: tp.Template, res: dict[str, Any], hold: Bars, research: Bars
                    statistic={"holdout_r2_fixed_coefficients": obs,
                               "baseline": "research-rows mean spread",
                               "coefficients_from_research": [par["intercept"], par["b"]]})
+    elif t.family == "flow":
+        # lambda, the intercept and the flow unit come from the research rows.
+        x, _, _ = tp.flow_columns(hold, scale=float(par["flow_scale"]))
+        base = float(np.nanmean(tp._returns(research)))  # noqa: SLF001
+
+        def fscore(xx: np.ndarray) -> float:
+            pp = float(par["intercept"]) + float(par["lambda"]) * xx
+            m = np.isfinite(r) & np.isfinite(pp)
+            if m.sum() < 50:
+                return -math.inf
+            ss = float(((r[m] - base) ** 2).sum())
+            return 1.0 - float(((r[m] - pp[m]) ** 2).sum()) / ss if ss > 0 else -math.inf
+
+        obs = fscore(x)
+        n = x.size
+        lo = max(1, n // 10)
+        null = [fscore(np.roll(x, int(k))) for k in rng.integers(lo, n - lo, size=null_runs)]
+        p = null_p(obs, null) if np.isfinite(obs) else 1.0
+        out.update(passed=bool(p <= alpha and obs > 0), p=p,
+                   statistic={"holdout_r2_fixed_coefficients": obs,
+                              "baseline": "research-rows mean return",
+                              "coefficients_from_research": [par["intercept"], par["lambda"]],
+                              "flow_scale_from_research": par["flow_scale"]})
+    elif t.family == "breaks":
+        s = tp.drift_split(r, rng, min(null_runs, tp.BREAK_RUNS),
+                           penalty=float(par["penalty_train"]), phi=float(par["ar1_phi_train"]))
+        out.update(passed=bool(s["p"] <= alpha), p=s["p"], statistic=s,
+                   penalty_from_research=par["penalty_train"],
+                   ar1_phi_from_research=par["ar1_phi_train"])
     else:
         return {"passed": None, "rows": len(hold),
                 "reason": f"the {t.family} family has no holdout test"}

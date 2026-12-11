@@ -2,6 +2,15 @@
 
 The repository-wide changelog is `CHANGELOG.md`. This file lists Infinity changes only.
 
+## Infinity M23 — 2026-12-11 (CP-036)
+
+- **Microstructure** (`research/quant/microstructure.py`, `microstructure-1`): signed flow, Kyle's λ with Newey–West errors, Amihud, Roll and Corwin–Schultz validated against the measured Dukascopy spread, VPIN (taker flow, or a labelled bulk-volume estimate).
+- **Change points** (`regimes.py` 9.3): PELT (mean and mean-variance costs), BOCPD with an absorbing run-length bin, and a timestamped regime timeline with causal and retrospective lanes marked.
+- **Templates** (`infinity-templates-3`): `game_theory.kyle_lambda` is testable on taker flow; new `statistics.drift_regimes`, asked only by the new `structural_break` question kind. The template verifier tests both on a forward holdout.
+- **API:** `POST /quant/microstructure` and `POST /intelligence/regimes/timeline` (395 policy entries); both read only research rows before an active holdout.
+- **Android:** Quant Lab Liquidity and Regimes sections, with a VPIN chart and a regime band.
+- **Real data:** fresh Binance BTCUSDT and ETHUSDT H1 with taker flow. Kyle's λ is `out_of_sample_supported` on both forward holdouts (a contemporaneous positive control); drift regimes are rejected on both. See `INFINITY_TEMPLATES.md` ("M23"), `QUANT_LAB.md` §14 and CHECKPOINTS CP-036.
+
 ## Infinity M22 — 2026-12-11 (CP-035)
 
 - **GP-2** (`mathlab.py`, `infinity-gp-2`): the Pareto front in the record, PySR-score selection on the validation split, Levenberg–Marquardt constant refinement on the training split, `exp`, `square` and `abs`, and a 1e-6 minimum relative gain for front members and refinements.

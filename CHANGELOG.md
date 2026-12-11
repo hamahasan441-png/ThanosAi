@@ -1,5 +1,33 @@
 # Changelog
 
+## Unreleased — THANOS Infinity M23: liquidity, order flow and regimes (CP-036)
+
+The fourth milestone of the approved plan for the thirteen-item request. `APP_VERSION` stays 0.14.0. No migration, no new dependency: everything is numpy. ruptures, changepy and Adams & MacKay's BOCPD were algorithm references only. Nothing here places an order.
+
+- **`research/quant/microstructure.py`** (`microstructure-1`):
+  - signed flow from the M20 taker-buy volume;
+  - Kyle's λ with Newey–West errors, Amihud illiquidity, and the Roll and Corwin–Schultz spreads;
+  - VPIN with real taker flow;
+  - bulk-volume classification only without flow, labelled as an estimate.
+
+  The two spread estimators are read against the measured Dukascopy spread when bars carry one. Whatever a bar type cannot support is refused with the reason.
+- **Regimes** (`research/intelligence/regimes.py` 9.3):
+  - PELT with exact pruning, checked against exhaustive optimal partitioning;
+  - BOCPD, which is causal and records the bar each change was detected at;
+  - a timeline of six lanes, each marked causal or retrospective.
+- **Templates** (`infinity-templates-3`):
+  - `game_theory.kyle_lambda` is testable on bars with taker flow.
+  - New `statistics.drift_regimes` (PELT on volatility-scaled, AR(1)-prewhitened returns against block sign-flips), asked by the new `structural_break` question kind.
+  - The M22 verifier gained holdout tests for both.
+  - Calibration over 20 seeds: power 20/20 for each; false positives 1/20 with independent flow and 0/20 on GARCH and AR(1).
+- **API** (395 policy entries, +2): `POST /quant/microstructure` and `POST /intelligence/regimes/timeline`. Both are authenticated compute routes, and both read only the research rows before a dataset's first active holdout.
+- **Android Quant Lab:** Liquidity (flow, impact, spread and a VPIN chart) and Regimes (one coloured band per lane with change marks). Tested on unedited bodies from the real run.
+- **Real data** (2026-12-11, fresh Binance BTC and ETH H1 with taker flow, pre-declared per round):
+  - Kyle's λ is `out_of_sample_supported` on both forward holdouts (holdout R² 0.326 and 0.074 with the research coefficients, p 1e-6). This is the contemporaneous price impact: a positive control, not a forecast.
+  - Drift regimes were rejected on both research splits.
+
+  See CHECKPOINTS CP-036.
+
 ## Unreleased — THANOS Infinity M22: symbolic regression and law validation (CP-035)
 
 The third milestone of the approved plan for the thirteen-item request. `APP_VERSION` stays 0.14.0. No migration, no new route, no new dependency. Nothing here places an order.

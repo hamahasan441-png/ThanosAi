@@ -528,6 +528,14 @@ interface QuantApi {
 
     @POST("quant/comparisons")
     suspend fun compare(@Body body: QuantComparisonRequestDto): QuantComparisonDto
+
+    // M23: bounded computations on a dataset's research rows; use a client
+    // made with a longer call timeout (see RetrofitQuantApiFactory).
+    @POST("quant/microstructure")
+    suspend fun microstructure(@Body body: MicrostructureRequestDto): MicrostructureDto
+
+    @POST("intelligence/regimes/timeline")
+    suspend fun regimeTimeline(@Body body: TimelineRequestDto): RegimeTimelineDto
 }
 
 val AcquisitionActions = setOf("cancel", "resume")
@@ -538,7 +546,9 @@ val ExperimentKinds = listOf(
 )
 
 /** Workspace sections of the Quant Lab screen, in display order. */
-val QuantSections = listOf("Backtest", "Data", "Datasets", "Acquire", "Live", "Experiments", "Reports", "AMQI X")
+val QuantSections = listOf(
+    "Backtest", "Data", "Datasets", "Liquidity", "Regimes", "Acquire", "Live", "Experiments", "Reports", "AMQI X",
+)
 
 val FeedActions = setOf("pause", "resume", "stop", "snapshot")
 
@@ -855,9 +865,11 @@ fun quantViewState(loading: Boolean, offline: Boolean, error: String?, items: In
     }
 
 class RetrofitQuantApiFactory {
-    fun create(baseUrl: String): QuantApi {
+    /** [callTimeoutSeconds]: 30 for ordinary reads; the M23 analyses take longer on a phone. */
+    fun create(baseUrl: String, callTimeoutSeconds: Long = 30): QuantApi {
+        require(callTimeoutSeconds in 1..600) { "call timeout must be 1..600 seconds" }
         val client = secureClientBuilder()
-            .callTimeout(Duration.ofSeconds(30))
+            .callTimeout(Duration.ofSeconds(callTimeoutSeconds))
             .build()
         val normalized = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
         validateBaseUrl(normalized)

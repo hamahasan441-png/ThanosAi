@@ -114,6 +114,8 @@ fun QuantLabRoute(
             onAmqiCalibrate = viewModel::startAmqiCalibration,
             onAmqiControl = viewModel::controlAmqi,
             onAmqiRecord = viewModel::openAmqiRecord,
+            onLiquidity = viewModel::liquidity,
+            onRegimes = viewModel::regimes,
         ),
     )
 }

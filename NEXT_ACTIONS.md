@@ -14,8 +14,9 @@ THANOS Infinity M1–M16 is merged (PRs #32–#41), with CI fixes in PR #40; all
 - M20–M26, the approved plan for the thirteen-item request (one commit and one checkpoint per milestone; a new branch from main whenever the previous pull request was merged):
   - M20 (CP-033) is done and merged (PR #47, `78c4060`): extension feeds, signed flow, the catalogue and resolver, holdout retirement, and a real forward holdout.
   - M21 (CP-034) is done: market physics estimators, four physics templates and the profile route. CI passed 7/7 on `f53e0aa` (draft PR #48).
-  - M22 (CP-035) is done on the same branch: GP-2 (Pareto front, PySR score, constant refinement) and the template verifier. The four M21 physics records are `out_of_sample_supported` on the forward holdout.
-  - Next is M23: order-flow measures (flow imbalance, Kyle λ, Amihud, Roll and Corwin–Schultz against the measured spread, VPIN), PELT and BOCPD change points, a `structural_break` question kind and a regime timeline.
+  - M22 (CP-035) is done on the same branch (CI passed 7/7 on `29b60b8`): GP-2 (Pareto front, PySR score, constant refinement) and the template verifier. The four M21 physics records are `out_of_sample_supported` on the forward holdout.
+  - M23 (CP-036) is done on the same branch: order flow (Kyle λ with HAC errors, Amihud, Roll and Corwin–Schultz, VPIN), PELT and BOCPD, the regime timeline, the `structural_break` kind, two compute routes, and the Quant Lab Liquidity and Regimes sections. Kyle λ is `out_of_sample_supported` on the BTC and ETH forward holdouts (a positive control); drift regimes were rejected. See CHECKPOINTS CP-036.
+  - Next is M24: tick replay from the stored raw Dukascopy files (paper only, with `simulator.fill_quote`), measured per-instrument costs, M15 conditions from physics, regime and flow findings, a paged replay API and an Android Replay player.
   - M26 ends with a signed release APK, sent to the user only.
   See `docs/INFINITY_MASTER_PLAN.md` and `docs/INFINITY_NEXT_ACTIONS.md` items 13 to 15.
 - Self-improvement follow-ups:

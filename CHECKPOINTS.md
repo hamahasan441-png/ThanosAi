@@ -1619,5 +1619,99 @@ Phase 01 stops here.
 - **NOT RUN:**
   - a template verification or a GP-2 cycle on a phone;
   - the scaling, events, tail, levels and spread holdout tests on real data;
-  - CI on this commit, until GitHub runs it (PR #48).
+- **CI:** PR #48; all 7 checks passed on `29b60b8`.
 - **Recovery:** revert the M22 commit. There is no migration. Template verification reports and stage records stay as immutable records; a reverted build lists them but cannot reproduce them. The holdout accesses stay counted.
+
+## CP-036 — THANOS Infinity M23: liquidity, order flow and regimes (unreleased)
+
+- **Date:** 2026-12-11. **Parent:** `29b60b8` (M22, CP-035). **Branch:** `claude/m21-market-physics-179700660320631`, committed on top of M22 while PR #48 is open.
+- **Directive.** The fourth milestone of the approved plan for the thirteen-item request: liquidity intelligence, order flow and regime detection. ruptures (BSD-2), changepy (MIT) and Adams & MacKay's BOCPD were algorithm references only. No code was copied and no dependency was added; everything is numpy.
+- **Changed:**
+  - `research/quant/microstructure.py` (new, `microstructure-1`):
+    - signed flow from the M20 taker-buy volume, `volume_kind`, and `bvc_buy_fraction` (bulk-volume classification, labelled as an estimate);
+    - `ols_hac` (Newey–West errors) and `kyle_lambda`;
+    - `amihud`, `roll_spread`, `corwin_schultz`, and `spread_validation` against the measured Dukascopy spread;
+    - `vpin` (Easley, López de Prado and O'Hara 2012), 50 buckets a day;
+    - `analyze`, which states what each bar type allows and refuses the rest with a reason.
+  - `research/intelligence/regimes.py` (`9.3`):
+    - `pelt` (exact pruning; costs `mean` and `meanvar`) and `segment_gain`;
+    - `bocpd` (Normal-Inverse-Gamma prior, Student-t predictive). It is causal and records the bar each change was detected at;
+    - `timeline`: six lanes, each marked causal or retrospective (trend, volatility, filtered HMM, PELT volatility, PELT drift, BOCPD). At most 20,000 bars.
+  - `research/infinity/templates.py` (`infinity-templates-3`):
+    - `game_theory.kyle_lambda` is testable on bars with taker flow (family `flow`);
+    - new `statistics.drift_regimes` (family `breaks`);
+    - every template has a `question_kind`.
+  - `research/infinity/template_verify.py`: holdout tests for the flow and breaks families, with the research coefficients fixed.
+  - `research/infinity/engine.py`, `hypothesis.py`: the `structural_break` question kind (cost 30).
+  - `research/infinity/controls.py`: calibration scenarios `tpl_kyle`, `tpl_flow_independent`, `tpl_drift_regimes`, `tpl_garch_drift` and `tpl_ar1_drift`.
+  - `backend/app/services/holdout_view.py` (new): `research_rows` cuts any request at the first active holdout of the dataset.
+  - API:
+    - `POST /quant/microstructure` and `POST /intelligence/regimes/timeline` are compute routes that need authentication. They read research rows only. An omitted `start` reads the latest rows the cap allows.
+    - `POST /infinity/cycles` accepts `structural_break`.
+    - `infinity_runtime.check_templates` refuses a template whose kind the request did not choose.
+  - `backend/app/security/route_policy.py`: 395 entries (+2); `docs/PHASE14_API_SECURITY_MATRIX.md` updated.
+  - Tests:
+    - `backend/tests/test_infinity_m23.py` (new, 21 tests). It covers a planted Kyle impact with HAC errors, Roll and Corwin–Schultz against a known spread, VPIN edge cases, and BVC labelling. PELT is checked against exhaustive optimal partitioning. BOCPD causality, timeline lanes on planted regimes, the question kinds, the placebos and false-positive scenarios, and the holdout tests are covered. A `structural_break` cycle through verification is run, as are the two routes' holdout cut and policy, and the omitted-start window.
+    - Earlier count, version and discipline assertions in `test_infinity_m10`, `m14`, `m20` and `m21` now allow the new routes and templates.
+  - Android:
+    - `core/network`: `Microstructure.kt` (new): the DTOs, `microstructureLines`, `vpinSeries`, `timelineBands` and `timelineLines`.
+    - `QuantApi.kt`: the two routes; the sections Liquidity and Regimes; `RetrofitQuantApiFactory.create(callTimeoutSeconds)`.
+    - `QuantLabScreen.kt`: Liquidity (lines and a VPIN chart) and Regimes (one coloured band per lane with change marks).
+    - `QuantLabViewModel.kt`: a 300 s client for these two calls; cancellable jobs.
+    - Tests: `MicrostructureTest.kt` (4) on three unedited `quant/m23_*.json` bodies.
+  - Docs:
+    - `docs/QUANT_LAB.md` §14, `CHART_INTELLIGENCE.md`, `INFINITY_TEMPLATES.md` ("M23"), `INFINITY_VALIDATION_STANDARD.md`, `INFINITY_ARCHITECTURE.md`;
+    - the Infinity master plan, execution status, changelog, next actions and known limitations;
+    - the security matrix, `docs/MODULE_REGISTRY.md` and `docs/DEVELOPMENT_STATUS.md`;
+    - `CHANGELOG.md`, `DEVELOPMENT_JOURNAL.md`, `NEXT_ACTIONS.md` and `KNOWN_ISSUES.md`.
+- **Calibration** (20 seeds, alpha 0.05):
+  - `tpl_kyle` power 20/20;
+  - `tpl_flow_independent` false positives 1/20 (binomial tail p 0.64);
+  - `tpl_drift_regimes` power 20/20;
+  - `tpl_garch_drift` false positives 0/20;
+  - `tpl_ar1_drift` false positives 0/20.
+  - Before AR(1) prewhitening was added, `tpl_ar1_drift` gave 1 false positive in 2 seeds; that version was discarded.
+- **Real-data run** (2026-12-11, SQLite, fresh folder `m23real`):
+  - **Data.** Fresh Binance BTCUSDT and ETHUSDT H1, 2023-12-01 to 2026-11-30: 26,304 bars each, taker flow on every bar, `accepted_with_warnings`. Forward holdouts from 2025-01-01 (budget 20) leave 9,528 research rows each.
+  - **Microstructure** (research rows):
+
+    | | BTC | ETH |
+    | --- | --- | --- |
+    | Kyle λ per median bar volume (HAC se, t) | 0.0170 (0.00053, 32.3) | 0.0213 (0.00068, 31.4) |
+    | R² | 0.443 | 0.434 |
+    | Imbalance lag-1 autocorrelation | 0.147 | 0.178 |
+    | VPIN mean, p95 (19,847 buckets) | 0.083, 0.119 | 0.080, 0.118 |
+    | Roll, Corwin–Schultz | 13.4 bp, 18.8 bp | 17.0 bp, 23.2 bp |
+
+    These bars carry no measured spread, so the two spread estimates are not validated on them.
+  - **Timeline** (research rows, about 2 s each):
+    - PELT volatility found 24 and 23 segments;
+    - PELT drift found 1 segment each;
+    - BOCPD found 3 changes each, detected with a median delay of 199 and 99 bars;
+    - the trend lane is `range` for 96% and 98% of bars.
+  - **Cycles,** one per home dataset (seeds 23, 24; 99 nulls):
+    - `kyle_lambda` statistically interesting on both: BTC λ 0.0189, test R² 0.381 against unsigned volume's −0.013; ETH λ 0.0230, test R² 0.312 against −0.001;
+    - `drift_regimes` rejected on both (no drift change on either split).
+  - **Pre-declared** per round (`m23_predeclared.json`, `m23_predeclared_eth.json`), each before its holdout was read. **Both `out_of_sample_supported`.**
+    - BTC: holdout R² 0.326 with the research coefficients;
+    - ETH: holdout R² 0.074.
+    - Both p 1e-6 against circular shifts of the holdout flow.
+  - **Reading.** This is the contemporaneous price impact of net taker buying: a positive control, not a discovery, and not a forecast.
+  - **EURUSD (Dukascopy ticks): NOT RUN at this commit.**
+    - The 120-hour acquisition (2024-03-04 to 2024-03-09, `qa_76686a9aa2299be3f9e3215601916`) was still running when this commit was made: 43 hours fetched and 5 failed with HTTP 503 after four attempts each.
+    - Partial data is never registered, so the spread estimators were not yet read against the measured spread on real data.
+    - The failed hours are resumed after the run. The descriptive results are recorded with M24 (CP-037), whose tick replay reads the same raw files.
+  - **API capture** (auth disabled, loopback): the microstructure and timeline bodies for BTC and a refused timeline, saved unedited as Android fixtures.
+- **Backend tests** (local, Python 3.13, PostgreSQL 16): `THANOS_TEST_POSTGRES_URL=postgresql+psycopg://thanos@127.0.0.1:55432/wftest pytest -q` (in `backend/`): `768 passed, 1 skipped, 1 warning in 568.89s (0:09:28)`. The skip is the Docker sandbox test (no daemon). 23 tests are new: 21 in `test_infinity_m23.py` and the two new power scenarios (`tpl_kyle`, `tpl_drift_regimes`) in the parametrised M14 power test.
+  - The first regression run of the earlier milestones gave 5 failures, all count, version or discipline assertions about the new routes and templates. They were updated as earlier milestones did.
+- **Checks:** `ruff check backend ai scripts research` clean; module registry ok (15 modules); secret scan clean; Android structure present; bandit exit 0; `git diff --check` clean.
+- **Android** (local; Gradle 8.14.3, offline):
+  - Tests: domain 48, core:network 98 (4 new), data 28, feature:infinity 40, feature:embedded 14; 0 failures.
+  - `:app:assembleRemoteDebug :app:assembleEmbeddedDebug`: `app-embedded-debug.apk` 61,207,076 bytes, `app-remote-debug.apk` 14,021,194 bytes.
+  - `:app:lintRemoteDebug :app:lintEmbeddedDebug :feature:command:lintDebug`: 0 errors. The app has the same 11 warnings as CP-035; `feature:command` has none.
+- **NOT RUN:**
+  - the timeline, the microstructure call or a flow cycle on a phone;
+  - Glosten–Milgrom on a real tick dataset with a forward holdout;
+  - Roll and Corwin–Schultz against a measured spread on real data (EURUSD, above);
+  - CI on this commit, until GitHub runs it (PR #48).
+- **Recovery:** revert the M23 commit. There is no migration. Knowledge records from `structural_break` cycles stay as immutable records; a reverted build lists them but cannot re-run their question kind.

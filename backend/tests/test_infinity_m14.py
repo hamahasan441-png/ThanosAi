@@ -47,8 +47,9 @@ def _cfg(**kw: Any) -> CycleConfig:
 # ------------------------------------------------------------- registry
 def test_every_template_states_its_claim_and_how_it_fails():
     cat = tp.catalogue()
-    assert [t["id"] for t in cat] == list(tp.ORDER) and len(cat) == 13  # 9 + 4 from M21
-    assert {t["discipline"] for t in cat} == {"physics", "control", "game_theory"}
+    assert [t["id"] for t in cat] == list(tp.ORDER) and len(cat) == 14  # 9 + 4 (M21) + 1 (M23)
+    # M23 added the statistics discipline (statistics.drift_regimes).
+    assert {t["discipline"] for t in cat} == {"physics", "control", "game_theory", "statistics"}
     for t in cat:
         for k in ("model", "reference", "prediction", "baseline", "falsification", "placebo"):
             assert isinstance(t[k], str) and len(t[k]) > 10, (t["id"], k)
@@ -111,7 +112,8 @@ def test_a_random_walk_and_gaussian_tails_pass_no_template(seed):
     b = c.generate_m14("tpl_random_walk", 6000, seed)
     st = state(b)
     run_ids, _ = tp.offered(b)
-    assert len(run_ids) == 10  # 7 + M21's three physics templates that fit 6,000 bars
+    # 7 + M21's three physics templates that fit 6,000 bars + M23's drift regimes
+    assert len(run_ids) == 11
     for tid in run_ids:
         assert tp.run(tid, st, b, null_runs=49, seed=seed)["status"] != (
             "statistically_interesting"), tid
@@ -289,7 +291,7 @@ def test_templates_route_is_authenticated_read_only_and_honest(tmp_path):
     r = env.call("GET", f"{V}/templates", env.h("observer"))
     assert r.status_code == 200, r.text
     body = r.json()
-    assert body["version"] == tp.VERSION and len(body["templates"]) == 13
+    assert body["version"] == tp.VERSION and len(body["templates"]) == 14
     kyle = next(t for t in body["templates"] if t["id"] == "game_theory.kyle_lambda")
     assert kyle["testable_on_stored_ohlcv"] is False and kyle["not_testable_reason"]
     # No "online" indicator (as a word: "nonlinear" is a physics template's model).

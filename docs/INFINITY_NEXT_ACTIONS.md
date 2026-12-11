@@ -9,14 +9,14 @@ In priority order. Repository-wide actions remain in `NEXT_ACTIONS.md`. M16 is d
 1. **Get the rest of the original directive.** Its text ends inside section 12, after "LEVEL 2 — INITIAL EXPERIMENT". Evidence levels above 2 are still undefined.
 2. **Run the Android command center on a device or emulator against a live backend**, and add instrumented tests. M11 ran only JVM and Robolectric tests.
 2a. **Backend endpoints the Android app needs to draw more:**
-    - timestamped regime states (for the regime timeline);
+    - timestamped regime states (for the regime timeline). **Done in M23 (CP-036):** `POST /intelligence/regimes/timeline`;
     - the anomalous bars per feature;
     - per-alignment overlap and missing-bar counts.
 3. **A new holdout for a larger verification batch.** The BTC and ETH H1 holdouts registered in CP-021 have 3 configurations left each. Most M9 and M10 candidates are unverified; bars after 2024-12-31 are needed for a fresh holdout.
 4. **Regime-conditional findings need more rows.** On BTC and ETH H1 the volatility clustering inside the high-volatility regime passed every M10 gate and the holdout, but failed sample adequacy (about 1,000 effective rows in the regime). Longer history or a finer timeframe would decide it.
 5. **Separate bid-ask bounce from genuine reversal.** Needs quotes or mid prices, which no stored dataset has.
 6. **Market-wide factors.** M10 cross-asset findings use one partner instrument. A factor built from several instruments, and conditioning directional findings on it and on the session, is the next alternative explanation to test.
-7. **Structural-break questions.** `regimes.cusum_volatility` exists but is not an Infinity question kind yet.
+7. **Structural-break questions.** **Done in M23 (CP-036):** the `structural_break` question kind asks `statistics.drift_regimes` (PELT on prewhitened standardised returns). Variance breaks are described by the timeline but are not a claim.
 8. **Parallel verification.** Verification stages still run serially in one worker. M13 isolates and parallelises only discovery experiments; the next step is to run the verifier's stages through the same `ai/compute` pool.
 8a. **Compute hardening (M13 follow-ups):**
     - run jobs under a separate user and a cgroup or container, so memory and CPU are measured by the kernel and the network is closed;
@@ -71,3 +71,8 @@ In priority order. Repository-wide actions remain in `NEXT_ACTIONS.md`. M16 is d
     - verify the other template families (scaling, events, tails, levels, spread) on real forward holdouts. Only the physics family has met real data in the verifier so far; the others are tested on synthetic series;
     - propose features from GP subtrees (discovery-engine item 16), and run GP-2 on EURUSD once the flat bars are handled;
     - GP is still bounded by wall-clock time, so its front can differ on the phone; record the generations reached in each result.
+16. **M23 follow-ups (liquidity, order flow and regimes, CP-036):**
+    - run Glosten–Milgrom on a real Dukascopy tick dataset with a forward holdout; the M23 tick acquisition was descriptive only;
+    - a *lagged* flow question (does net taker buying in one bar say anything about the next?), which would be a forecast claim and needs the full M9 treatment;
+    - re-express Kyle's λ per unit of quote volume, or per unit of contemporaneous volatility, and test whether its size, not only its sign, carries over (ETH's holdout R² fell from 0.31 to 0.07 with the 2024 scale);
+    - regime-conditional findings from the timeline lanes (M10 conditions on PELT or BOCPD states), with the causal lanes only.

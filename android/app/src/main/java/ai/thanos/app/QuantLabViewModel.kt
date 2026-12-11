@@ -40,6 +40,12 @@ import ai.thanos.core.network.catalogueLines
 import ai.thanos.core.network.resolveLines
 import ai.thanos.core.network.instrumentLine
 import ai.thanos.core.network.lineageLines
+import ai.thanos.core.network.MicrostructureRequestDto
+import ai.thanos.core.network.TimelineRequestDto
+import ai.thanos.core.network.microstructureLines
+import ai.thanos.core.network.timelineBands
+import ai.thanos.core.network.timelineLines
+import ai.thanos.core.network.vpinSeries
 import ai.thanos.core.network.providerLine
 import ai.thanos.core.network.qualityLines
 import ai.thanos.core.network.quantSectionOrDefault
@@ -60,12 +66,16 @@ import ai.thanos.feature.command.QuantDataset
 import ai.thanos.feature.command.QuantLabUiState
 import ai.thanos.feature.command.QuantTrade
 import ai.thanos.feature.command.QuantWorkspaceState
+import ai.thanos.feature.command.RegimeBand
+import ai.thanos.feature.command.RegimeSpan
 import ai.thanos.feature.command.ResolveForm
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -76,6 +86,10 @@ import kotlinx.coroutines.launch
 class QuantLabViewModel @Inject constructor() : ViewModel() {
     private val api = RetrofitDiscoveryApiFactory().create(BuildConfig.API_BASE_URL)
     private val quant = RetrofitQuantApiFactory().create(BuildConfig.API_BASE_URL)
+    // M23 analyses run synchronously on the backend; on a phone they can take minutes.
+    private val analysis = RetrofitQuantApiFactory().create(BuildConfig.API_BASE_URL, callTimeoutSeconds = 300)
+    private var liquidityJob: Job? = null
+    private var regimesJob: Job? = null
     private val amqi = RetrofitAmqiApiFactory().create(BuildConfig.API_BASE_URL)
     private val _state = MutableStateFlow(
         QuantLabUiState(workspace = QuantWorkspaceState(sections = QuantSections, experimentKinds = ExperimentKinds)),
@@ -308,6 +322,42 @@ class QuantLabViewModel @Inject constructor() : ViewModel() {
                 lines += "Lineage unavailable: ${describe(error)}"
             }
             ws { it.copy(datasetDetail = lines) }
+        }
+    }
+
+    // ------------------------------------------------- M23: liquidity and regimes
+    /** A later choice cancels an earlier one, so an old result never replaces a newer one. */
+    fun liquidity(dataset: QuantDataset) {
+        liquidityJob?.cancel()
+        liquidityJob = viewModelScope.launch {
+            ws { it.copy(liquidity = listOf("Computing on ${dataset.label}; this can take a minute."), vpin = emptyList()) }
+            val (lines, series) = try {
+                val m = analysis.microstructure(MicrostructureRequestDto(dataset.datasetId, dataset.version))
+                microstructureLines(m) to vpinSeries(m)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                listOf("Liquidity unavailable: ${describe(error)}") to emptyList()
+            }
+            ws { it.copy(liquidity = lines, vpin = series) }
+        }
+    }
+
+    fun regimes(dataset: QuantDataset) {
+        regimesJob?.cancel()
+        regimesJob = viewModelScope.launch {
+            ws { it.copy(regimes = listOf("Computing on ${dataset.label}; this can take a minute."), regimeBands = emptyList()) }
+            val (lines, bands) = try {
+                val t = analysis.regimeTimeline(TimelineRequestDto(dataset.datasetId, dataset.version))
+                timelineLines(t) to timelineBands(t).map { b ->
+                    RegimeBand(b.name, b.causal, b.spans.map { (from, to, st) -> RegimeSpan(from, to, st) }, b.marks)
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                listOf("Regime timeline unavailable: ${describe(error)}") to emptyList()
+            }
+            ws { it.copy(regimes = lines, regimeBands = bands) }
         }
     }
 

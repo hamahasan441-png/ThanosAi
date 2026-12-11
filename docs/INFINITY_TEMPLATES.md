@@ -13,7 +13,7 @@ A **model template** is a model from another discipline, written in advance as o
 
 The data only refits coefficients. A template is therefore one confirmatory test, not a search. The mapping is an analogy, not a claim about the market's mechanism. The records say so.
 
-## Catalogue (`research/infinity/templates.py`, `infinity-templates-1`; M21 made it `infinity-templates-2`)
+## Catalogue (`research/infinity/templates.py`, `infinity-templates-1`; M21 made it `infinity-templates-2`, M23 `infinity-templates-3`)
 
 | Id | Discipline | Model | Prediction tested | Test and null | Stored as |
 | --- | --- | --- | --- | --- | --- |
@@ -24,12 +24,13 @@ The data only refits coefficients. A template is therefore one confirmatory test
 | `control.p_feedback` | control | proportional negative feedback to a set-point | next return = a − Kp·(log close − log SMA20), with Kp > 0 | as for OU | `equation` (M9 can verify) |
 | `control.pi_feedback` | control | proportional-integral controller | the integral term (20-bar sum of the deviation) adds out-of-sample skill beyond P; both gains positive | nested comparison against a circularly shifted integral column | `model_test` (see below) |
 | `game_theory.focal_points` | game theory | Schelling focal points | bar highs and lows end within 2% of a step of round levels more often than near offset levels | step = 10^(floor(log10 median close) − 2); count against 99 offset grids, on both splits | `model_test` |
-| `game_theory.glosten_milgrom` | game theory | Glosten–Milgrom adverse selection | next relative spread = a + b·\|r\|, b > 0 | as for OU | needs quoted spreads; not testable on stored datasets |
-| `game_theory.kyle_lambda` | game theory | Kyle (1985) price impact | impact grows with signed order flow | never run | needs signed order flow; never testable on stored bars |
+| `game_theory.glosten_milgrom` | game theory | Glosten–Milgrom adverse selection | next relative spread = a + b·\|r\|, b > 0 | as for OU | `model_test`; needs quoted spreads (Dukascopy tick datasets, M19) |
+| `game_theory.kyle_lambda` (testable since M23) | game theory | Kyle (1985) price impact | the bar's log return = a + λ·(net taker buying in median-bar-volume units), λ > 0, with out-of-sample skill above unsigned volume | fit on the training rows, test R² against 99 circular shifts of the flow; placebo: the flow's sign randomised per bar | `model_test`; needs taker-buy volume (Binance, M20) on 95% of bars |
 | `physics.multifractality` (M21) | physics | multifractal scaling (MF-DFA) | width h(−3) − h(3) above shuffled and phase-randomised surrogates on both splits | 39 + 39 surrogates; needs 10,000 bars | `model_test` |
 | `physics.nonlinear_dependence` (M21) | physics | nonlinear serial dependence (BDS) | mean of \|W₂\| and \|W₃\| above IAAFT surrogates on both splits | 39 IAAFT surrogates on 1,500 returns per split | `model_test` |
 | `physics.entropy_deficit` (M21) | physics | ordinal-pattern entropy (Bandt–Pompe) | permutation entropy (order 4) below IAAFT surrogates on both splits | 39 IAAFT surrogates on 2,048 returns per split | `model_test` |
 | `physics.low_dim_chaos` (M21) | physics | low-dimensional deterministic chaos | D2 saturates (m = 2..6) below the data limit, λ₁ > 0, D2(6) below IAAFT surrogates, on both splits | surrogates only when D2 saturates and λ₁ > 0 | `model_test` |
+| `statistics.drift_regimes` (M23) | statistics | piecewise-constant drift (structural breaks) | the PELT gain of a mean-change segmentation of the prewhitened standardised returns is above its null on both splits | 39 block sign-flips (50-bar blocks) per split; segments of at least 100 bars; needs 2,000 bars; asked only by the `structural_break` question kind | `model_test` |
 
 `GET /infinity/templates` returns this catalogue with the mapping, references, baselines, placebos, required data and limitations. It also reports `testable_on_stored_ohlcv` with the reason for any template that cannot run, and `verifiable_by_m9`.
 
@@ -126,8 +127,8 @@ How to read these:
 
 ## Not built
 
-- `game_theory.kyle_lambda`: no stored dataset has signed order flow.
-- `game_theory.glosten_milgrom` on real data: no stored dataset has quoted spreads. It is tested on synthetic spreads only.
+- `game_theory.kyle_lambda`: no stored dataset had signed order flow until M20; M23 made it testable (see below).
+- `game_theory.glosten_milgrom` on real data: Dukascopy tick datasets carry a measured spread since M19, but the template has not yet been run on a real one with a forward holdout.
 - M9 verification of non-linear templates (`model_test`): a template-specific verifier would be needed.
 - Any template beyond these thirteen. Directive §9 was not received, so its list (if any) is unknown.
 
@@ -297,3 +298,59 @@ Four records were pre-declared in `m22_predeclared.json` before any holdout was 
 Every stage passed. Every holdout p is 1e-6: no surrogate reached the observed value, and `null_p` refines the permutation floor with the Gaussian tail of the null, floored at 1e-6. A reproduction of the first report gave `reproduced` with the same result hash and no budget spent. Each holdout now has 10 of 20 configurations left.
 
 **Reading.** These are positive controls, as in M21. Multifractality and nonlinear dependence of hourly crypto returns hold on 23 months of later data. That supports the templates and the verifier; it is not a new law, and it says nothing about direction or profit.
+
+## M23: order flow and structural breaks (CP-036)
+
+**Question kinds.** Each template now has a question kind. Every template so far is asked by the `template` kind. `statistics.drift_regimes` is asked only by the new `structural_break` kind (cost 30). So a cycle with `kinds=("template",)` never runs it, and `check_templates` refuses a template whose kind the request did not choose.
+
+**`game_theory.kyle_lambda`** (family `flow`).
+- Testable when taker-buy volume is observed on at least 95% of bars. Otherwise the reason names what is missing:
+  - no flow at all: "only datasets whose provider publishes it (Binance, M20) carry it";
+  - some flow: "these bars carry no signed order flow".
+- Signed flow `2·buy − volume`, in units of the training rows' median bar volume. The fit is on the training rows (60%); the score is the test R² (last 20%) against the research-rows mean.
+- Interesting only when all four hold:
+  - λ > 0;
+  - the score beats 99 circular shifts of the flow;
+  - the test R² is positive;
+  - the score is above the test R² of unsigned volume.
+- The HAC t and lags of the training fit are recorded.
+- Placebo: the same test with the flow's sign randomised per bar.
+- **Reading.** Taker-buy volume and the bar's return are measured over the same hour. λ is the price impact *within* the bar, not a forecast: the flow is not known before the bar closes.
+
+**`statistics.drift_regimes`** (family `breaks`).
+- Returns are divided by a causal EWMA volatility (λ 0.94), demeaned, and prewhitened with an AR(1), so volatility clustering and short-range autocorrelation are not read as drift regimes.
+- PELT (mean cost, penalty 2·log n, segments of at least 100 bars) gives the cost reduction (gain) of the best segmentation. The null is 39 block sign-flips (50-bar blocks) of the same series with the same penalty. Both splits must be significant.
+- The placebo is a block sign-flip of the returns.
+- Variance breaks are not claimed here: GARCH data have them by construction, so a variance-break template would reject nothing.
+
+**Verifier** (`template_verify.holdout_test`; `infinity-template-verify-1`, the same stages):
+- flow: the research coefficients and flow scale, scored on the holdout against circular shifts of the holdout flow; it passes when p ≤ alpha and the score is positive;
+- breaks: `drift_split` on the holdout with the research penalty and AR(1) coefficient.
+
+**Calibration** (`M14_SCENARIOS`, 20 seeds, alpha 0.05; `$S/m23_calibration.log` in the session's scratchpad):
+
+| Scenario | Truth | Result |
+| --- | --- | --- |
+| `tpl_kyle` | return = 0.004 × net taker buying + noise | power 20/20 |
+| `tpl_flow_independent` | flow independent of returns | false positives 1/20 (binomial tail p 0.64) |
+| `tpl_drift_regimes` | ±0.25 sd drift in segments of 400–1,500 bars | power 20/20 |
+| `tpl_garch_drift` | GARCH(1,1) with t₅ shocks, no drift | false positives 0/20 |
+| `tpl_ar1_drift` | Gaussian AR(1), φ 0.5, no drift | false positives 0/20 (1 of 2 before AR(1) prewhitening was added) |
+
+### Real data (CP-036)
+
+Fresh Binance BTCUSDT and ETHUSDT H1, 2023-12-01 to 2026-11-30, with taker-buy volume on every bar. Forward holdouts from 2025-01-01 (16,776 rows each, budget 20). The research rows before them are 9,528. Two cycles were run, one per home dataset (`kinds` template and `structural_break`; 99 nulls; seeds 23 and 24). The statistically interesting non-placebo records of each round were pre-declared in its own file (`m23_predeclared.json`, `m23_predeclared_eth.json`) before its holdout was read.
+
+| Dataset | Template | Research result | Verdict on the forward holdout |
+| --- | --- | --- | --- |
+| BTCUSDT H1 | `kyle_lambda` | λ 0.0189 per median bar volume (HAC t 25.7, 9 lags); test R² 0.381 against unsigned volume's −0.013; p 1e-6 | `out_of_sample_supported`: holdout R² 0.326 with the research coefficients, p 1e-6 |
+| ETHUSDT H1 | `kyle_lambda` | λ 0.0230 (HAC t 24.6); test R² 0.312 against −0.001; p 1e-6 | `out_of_sample_supported`: holdout R² 0.074, p 1e-6 |
+| BTCUSDT H1 | `drift_regimes` | rejected: PELT found no drift change on either split (gain 0, p 1.0) | not verified (not interesting) |
+| ETHUSDT H1 | `drift_regimes` | rejected, as for BTC | not verified |
+
+Glosten–Milgrom was not offered: these bars carry no spread.
+
+**Reading.**
+- Net taker buying and the same hour's return move together: positive λ, and R² above 0.3 in the research rows. That held on 23 months of later data. It is the textbook contemporaneous price impact, so it is a positive control for the flow template and the verifier, not a discovery. It forecasts nothing.
+- On ETH the holdout R² with fixed research coefficients fell from 0.31 to 0.07. The flow is measured in units of the 2024 median bar volume (11,916 ETH); with the research λ fixed, the size of the impact per unit did not carry over, even though its sign and existence did (p 1e-6 against the shifted flow).
+- No drift regimes: after volatility scaling and AR(1) prewhitening, these hourly returns show no piecewise-constant drift that PELT can separate from noise.

@@ -11,6 +11,8 @@ polled by ``quant.follow`` on one interval schedule per feed. Without a workflow
 refused with 503 rather than run here. An extension feed with ``until`` (M20)
 is a bounded historical fetch: it gets one follow execution and no schedule.
 ``/quant/catalogue`` and ``/quant/resolve`` (M20) read every source together.
+``/quant/microstructure`` (M23) measures flow, impact, illiquidity, spread
+estimators and VPIN on one dataset's research rows.
 """
 
 from __future__ import annotations
@@ -26,10 +28,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from ai.workflows.engine import EngineError
 from app.api.v1.workflows import _trusted
 from app.core.errors import AppError
+from app.services.holdout_view import research_rows
 from app.services.quant_runtime import QuantRuntime, ensure_workflows
 from research.discovery.bars import BarsError
 from research.discovery.datasets import DatasetError
-from research.quant import compare, instruments, multimarket
+from research.discovery.engine import jsonable
+from research.quant import compare, instruments, microstructure, multimarket
 from research.quant.acquisition import AcquisitionError, provider_state
 from research.quant.engine import NEEDS, MarketDataEngine
 from research.quant.engine import EngineError as DataEngineError
@@ -60,7 +64,7 @@ def _guard() -> Iterator[None]:
         raise AppError("unknown_instrument", str(exc), 404) from exc
     except DatasetError as exc:
         raise AppError("unknown_dataset", str(exc), 404) from exc
-    except (multimarket.MultiMarketError, BarsError) as exc:
+    except (multimarket.MultiMarketError, microstructure.MicrostructureError, BarsError) as exc:
         raise AppError("invalid_request", str(exc), 400) from exc
     except EngineError as exc:
         raise AppError(exc.code, exc.message, exc.status_code, exc.details or None) from exc
@@ -151,6 +155,18 @@ class FeedIn(BaseModel):
         default=None, min_length=3, max_length=200, pattern=r"^[A-Za-z0-9_.-]+@[A-Za-z0-9_.-]+$"
     )
     until: int | None = Field(default=None, ge=0, le=4_102_444_800)
+
+
+class MicrostructureIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    dataset_id: str = Field(min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_.-]+$")
+    version: str = Field(min_length=1, max_length=40, pattern=r"^[A-Za-z0-9]+$")
+    # Omitted: the last MAX_MICROSTRUCTURE_BARS research rows.
+    start: int | None = Field(default=None, ge=0)
+    end: int | None = Field(default=None, ge=1)
+
+
+MAX_MICROSTRUCTURE_BARS = 200_000
 
 
 class ControlIn(BaseModel):
@@ -701,6 +717,31 @@ def get_comparison(request: Request, comparison_id: str) -> dict[str, Any]:
     if out is None:
         raise AppError("unknown_comparison", f"no comparison {comparison_id}", 404)
     return out
+
+
+# ------------------------------------------------------------ microstructure (M23)
+@router.post("/microstructure")
+def dataset_microstructure(request: Request, body: MicrostructureIn) -> dict[str, Any]:
+    """Signed flow, Kyle's lambda, Amihud, Roll and Corwin-Schultz against the
+    measured spread, and VPIN, on one window of the dataset's research rows
+    (before any active Infinity holdout). Each measure names its input or
+    why it was not computed. Bounded: at most 200,000 bars."""
+    rt = _rt(request)
+    _dataset(rt, body.dataset_id, body.version)
+    with _guard():
+        bars = rt.datasets.load(body.dataset_id, body.version)
+        rows, cut = research_rows(request.app.state, bars)
+        end = len(rows) if body.end is None else min(body.end, len(rows))
+        start = max(0, end - MAX_MICROSTRUCTURE_BARS) if body.start is None else body.start
+        if end - start > MAX_MICROSTRUCTURE_BARS:
+            raise AppError("range_too_large",
+                           f"a window holds at most {MAX_MICROSTRUCTURE_BARS} bars", 413)
+        if end - start < microstructure.MIN_ROWS:
+            raise AppError("invalid_request", f"the window holds fewer than "
+                           f"{microstructure.MIN_ROWS} research rows", 400)
+        out = microstructure.analyze(rows.slice(start, end))
+    return jsonable({"dataset": f"{body.dataset_id}@{body.version}", "holdout_cut": cut,
+                     "research_rows": len(rows), "range": [start, end], **out})
 
 
 # ------------------------------------------------------------ multi-market

@@ -92,6 +92,8 @@ M9 verifies equations and information relations only. A template `model_test` re
 
 It never assigns `robust_under_stress` or `economically_relevant`: there is no stress suite and no cost model for template records. See `INFINITY_TEMPLATES.md` ("M22").
 
+M23 adds two holdout tests. **Flow** (Kyle's λ): the research intercept, λ and flow scale are applied to the holdout flow, and the R² is scored against circular shifts of that flow. **Breaks** (drift regimes): the research PELT penalty and AR(1) coefficient are applied to the holdout's standardised returns against block sign-flips. In both, nothing is refitted on the holdout. See `INFINITY_TEMPLATES.md` ("M23").
+
 ### Holdout protocol
 
 - Registration binds dataset id, version and content hash, the start time and a configuration budget (1–25, default 5). It is refused when any Infinity record on that instrument and timeframe already read bars at or after the start.

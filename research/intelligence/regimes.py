@@ -6,7 +6,11 @@
 * a Gaussian hidden Markov model fitted on the training span and read with
   the forward filter only, so each posterior uses past bars;
 * CUSUM change points on volatility (online, known when the alarm fires);
-* rolling two-sample Kolmogorov-Smirnov tests for distribution shift.
+* rolling two-sample Kolmogorov-Smirnov tests for distribution shift;
+* (M23) PELT change points (Killick, Fearnhead and Eckley 2012), a
+  retrospective segmentation, and Bayesian online change-point detection
+  (Adams and MacKay 2007), which is causal: each change point carries the
+  bar at which it was first detected.
 
 Each bar keeps an uncertainty: the HMM's filtered posterior and whether the
 methods agree. A bar is ``uncertain`` rather than forced into a label when
@@ -27,7 +31,7 @@ from research.discovery.evidence import forward_atr_returns
 from research.discovery.features import atr, efficiency_ratio, ema, log_returns, sma, true_range
 from research.intelligence.events import EventRecord, make_event
 
-VERSION = "9.2"  # 9.2: environment label tested against a random-walk null
+VERSION = "9.3"  # 9.3: PELT, BOCPD and the regime timeline (M23)
 TREND_STATES = ("strong_bull", "weak_bull", "range", "weak_bear", "strong_bear")
 ALGORITHMS = {
     "trend_state": {
@@ -64,6 +68,27 @@ ALGORITHMS = {
     "distribution_shift": {
         "definition": "two-sample KS between consecutive windows of returns every `step` bars, "
         "BH-corrected"
+    },
+    "pelt_volatility": {
+        "definition": "PELT (Killick et al. 2012) on the level of log(r^2 + c), c = 0.1 var(r), "
+        "standardised by its median absolute deviation; Gaussian mean cost, penalty 2 log n, "
+        "segments of at least 30 bars. Retrospective: it reads the whole series"
+    },
+    "bocpd": {
+        "definition": "Bayesian online change-point detection (Adams and MacKay 2007) on "
+        "20-bar means of the same log-squared returns (near Gaussian; single bars are skewed "
+        "and raise false alarms), robustly standardised, Normal-Inverse-Gamma prior, hazard "
+        "1/50 blocks, run lengths truncated at 500 blocks; a change point is a block start that "
+        "stays the start of the posterior median run for 10 blocks, at least 10 blocks after "
+        "the previous one, reported with the bar at which it was first detected (the last bar "
+        "of the block that showed it). In calibration, BOCPD on single iid Gaussian values "
+        "reported about one false change per 3,000; on these block means, one in ten "
+        "9,000-bar iid series"
+    },
+    "pelt_drift": {
+        "definition": "PELT on returns divided by a causal EWMA volatility (lambda 0.94), "
+        "demeaned; Gaussian mean cost with unit variance, penalty 2 log n, segments of at "
+        "least 100 bars. Retrospective"
     },
 }
 
@@ -624,3 +649,298 @@ def transition_effects(
                 stats.normal_sf_two_sided((a.mean() - b.mean()) / se) if se > 0 else 1.0
             )
     return out
+
+
+# ------------------------------------------------------------ change points (M23)
+def _seg_cost_mean(c1: np.ndarray, c2: np.ndarray, a: np.ndarray, b: int) -> np.ndarray:
+    """Sum of squared deviations of y[a:b] from its mean, for each a."""
+    n = b - a
+    s1 = c1[b] - c1[a]
+    return (c2[b] - c2[a]) - s1 * s1 / n
+
+
+def _seg_cost_meanvar(c1: np.ndarray, c2: np.ndarray, a: np.ndarray, b: int) -> np.ndarray:
+    """Twice the negative Gaussian log-likelihood (constants dropped) of
+    y[a:b] at its own mean and variance."""
+    n = b - a
+    var = _seg_cost_mean(c1, c2, a, b) / n
+    return n * np.log(np.maximum(var, 1e-12))
+
+
+def pelt(
+    y: np.ndarray, *, cost: str = "mean", penalty: float | None = None, min_size: int = 2
+) -> dict[str, Any]:
+    """Optimal segmentation by PELT (Killick, Fearnhead and Eckley 2012):
+    minimise the sum of segment costs plus ``penalty`` per change point,
+    pruning candidates that can never be optimal again (exact for these
+    costs, K = 0). ``cost="mean"`` assumes unit variance (standardise ``y``
+    first); ``"meanvar"`` fits each segment's mean and variance. Returns the
+    change points (first index of each new segment) and the penalised gain
+    over no change. Reference implementations: ruptures (BSD-2), changepy (MIT)."""
+    y = np.asarray(y, dtype=float)
+    if not np.isfinite(y).all():
+        raise ValueError("pelt needs finite values")
+    n = y.size
+    m = max(1, int(min_size))
+    if n < 2 * m:
+        return {"change_points": [], "penalty": penalty, "gain": 0.0, "cost": cost, "n": n}
+    if penalty is None:
+        penalty = (2.0 if cost == "mean" else 3.0) * math.log(n)
+    seg = {"mean": _seg_cost_mean, "meanvar": _seg_cost_meanvar}[cost]
+    c1 = np.concatenate(([0.0], np.cumsum(y)))
+    c2 = np.concatenate(([0.0], np.cumsum(y * y)))
+    F = np.full(n + 1, np.inf)
+    F[0] = -penalty
+    last = np.zeros(n + 1, dtype=np.int64)
+    R = np.array([0], dtype=np.int64)
+    for t in range(m, n + 1):
+        if t - m >= m:
+            R = np.append(R, t - m)
+        vals = F[R] + seg(c1, c2, R, t)
+        tot = vals + penalty
+        j = int(np.argmin(tot))
+        F[t] = tot[j]
+        last[t] = R[j]
+        R = R[vals <= F[t]]
+    cps = []
+    t = n
+    while t > 0:
+        t = int(last[t])
+        if t > 0:
+            cps.append(t)
+    cps.reverse()
+    whole = float(seg(c1, c2, np.array([0]), n)[0])
+    return {"change_points": cps, "penalty": float(penalty), "cost": cost, "n": n,
+            "min_size": m, "gain": whole - float(F[n])}
+
+
+def segment_gain(y: np.ndarray, penalty: float, min_size: int) -> float:
+    """PELT's penalised cost reduction over no change (0 when no change pays)."""
+    return float(pelt(y, cost="mean", penalty=penalty, min_size=min_size)["gain"])
+
+
+def bocpd(
+    x: np.ndarray,
+    *,
+    hazard: float = 1 / 250,
+    max_run: int = 500,
+    confirm: int = 10,
+    mu0: float = 0.0,
+    kappa0: float = 1.0,
+    alpha0: float = 1.0,
+    beta0: float = 1.0,
+) -> dict[str, Any]:
+    """Bayesian online change-point detection (Adams and MacKay 2007) with a
+    Normal-Inverse-Gamma prior and Student-t predictive. Every quantity at
+    bar t uses bars up to t only. Run lengths of ``max_run`` and more share
+    one absorbing bin, which keeps the parameters of whichever of its two
+    feeders (the run of ``max_run - 1`` growing, or itself) holds more
+    mass; dropping that mass instead would reset every long run at
+    ``max_run`` and report a change that never happened."""
+    x = np.asarray(x, dtype=float)
+    n = x.size
+    R = max_run + 1
+    p = np.zeros(R)
+    p[0] = 1.0
+    mu = np.full(R, mu0)
+    kappa = kappa0 + np.arange(R, dtype=float)
+    alpha = alpha0 + 0.5 * np.arange(R, dtype=float)
+    beta = np.full(R, beta0)
+    lg = np.array([math.lgamma(a + 0.5) - math.lgamma(a) for a in alpha])
+    map_run = np.zeros(n, dtype=np.int64)
+    cp_mass = np.zeros(n)
+    for t in range(n):
+        xt = x[t]
+        if not np.isfinite(xt):
+            map_run[t] = map_run[t - 1] + 1 if t else 0
+            continue
+        scale2 = beta * (kappa + 1.0) / (alpha * kappa)
+        nu = 2.0 * alpha
+        z = (xt - mu) ** 2 / (nu * scale2)
+        logpred = lg - 0.5 * np.log(nu * math.pi * scale2) - (alpha + 0.5) * np.log1p(z)
+        pred = np.exp(logpred - logpred.max())
+        grow = p * pred * (1.0 - hazard)
+        change = float((p * pred).sum() * hazard)
+        newp = np.empty(R)
+        newp[0] = change
+        newp[1:] = grow[:-1]
+        newp[-1] += grow[-1]
+        keep_last = grow[-1] > grow[-2]
+        s = newp.sum()
+        p = newp / s if s > 0 else np.eye(1, R)[0]
+        # Posterior parameters for each run length after seeing xt.
+        mu_new = (kappa * mu + xt) / (kappa + 1.0)
+        beta_new = beta + kappa * (xt - mu) ** 2 / (2.0 * (kappa + 1.0))
+        last = (mu_new[-1], beta_new[-1]) if keep_last else (mu_new[-2], beta_new[-2])
+        mu[1:] = mu_new[:-1]
+        beta[1:] = beta_new[:-1]
+        mu[-1], beta[-1] = last
+        mu[0], beta[0] = mu0, beta0
+        # The posterior median run length: the most probable single bin would
+        # favour a new run (one concentrated bin) over an old run whose mass
+        # is spread over many lengths.
+        map_run[t] = int(np.searchsorted(np.cumsum(p), 0.5))
+        cp_mass[t] = float(p[: min(confirm, R)].sum())
+    # Run length 0 at bar t means a change after x_t: the new run starts at t + 1.
+    starts = np.arange(n) - map_run + 1
+    found: list[dict[str, Any]] = []
+    i = 0
+    while i < n:
+        s0 = int(starts[i])
+        j = i
+        while j + 1 < n and int(starts[j + 1]) == s0:
+            j += 1
+        # A start that stays the median run's start for ``confirm`` bars and
+        # lies at least ``confirm`` bars after the last change found (the
+        # estimate wobbles by a bar or two just after a change). A run in the
+        # absorbing bin has no exact start and is never one.
+        if (0 < s0 and j - i + 1 >= confirm and map_run[i] < R - 1
+                and (not found or s0 >= found[-1]["index"] + confirm)):
+            found.append({"index": s0, "detected_at": i, "confirmed_at": i + confirm - 1})
+        i = j + 1
+    return {"change_points": found, "map_run_length": map_run, "short_run_mass": cp_mass,
+            "hazard": hazard, "max_run": max_run, "confirm": confirm}
+
+
+def log_vol_series(r: np.ndarray) -> np.ndarray:
+    """log(r^2 + c), c = 0.1 var(r), centred on its median and scaled by its
+    MAD: a robust volatility level whose shifts PELT and BOCPD read."""
+    r = np.nan_to_num(np.asarray(r, dtype=float))
+    c = 0.1 * float(np.var(r)) or 1e-18
+    lv = np.log(r * r + c)
+    med = float(np.median(lv))
+    mad = float(np.median(np.abs(lv - med))) * 1.4826 or 1.0
+    return (lv - med) / mad
+
+
+def ewma_standardised(r: np.ndarray, lam: float = 0.94, warmup: int = 50) -> np.ndarray:
+    """r_t divided by an EWMA volatility of r_{t-1}, r_{t-2}, ... (causal).
+    Flipping the sign of any r leaves every scale unchanged. NaN for the
+    first ``warmup`` bars."""
+    r = np.nan_to_num(np.asarray(r, dtype=float))
+    out = np.full(r.shape, np.nan)
+    if r.size <= warmup:
+        return out
+    v = float(np.mean(r[:warmup] ** 2))
+    for i in range(warmup, r.size):
+        if v > 0:
+            out[i] = r[i] / math.sqrt(v)
+        v = lam * v + (1.0 - lam) * r[i] * r[i]
+    return out
+
+
+def _runs(labels: np.ndarray, min_len: int) -> list[tuple[int, int, str]]:
+    """Runs of equal labels; a run shorter than ``min_len`` joins the run before it."""
+    out: list[list[Any]] = []
+    for i, lab in enumerate(labels.astype(str)):
+        if out and out[-1][2] == lab:
+            out[-1][1] = i + 1
+        else:
+            out.append([i, i + 1, lab])
+    merged: list[list[Any]] = []
+    for a, b, lab in out:
+        if merged and (b - a < min_len or merged[-1][2] == lab):
+            merged[-1][1] = b
+        else:
+            merged.append([a, b, lab])
+    return [(int(a), int(b), str(lab)) for a, b, lab in merged]
+
+
+def _segments(t: np.ndarray, runs: list[tuple[int, int, str]], offset: int) -> list[dict[str, Any]]:
+    return [{"start": int(t[a]), "end": int(t[b - 1]), "start_index": a + offset,
+             "end_index": b - 1 + offset, "bars": b - a, "state": lab} for a, b, lab in runs]
+
+
+def _level_terciles(levels: list[float]) -> list[str]:
+    if not levels:
+        return []
+    q1, q2 = np.quantile(levels, [1 / 3, 2 / 3])
+    return ["low" if v <= q1 else "high" if v > q2 else "mid" for v in levels]
+
+
+TIMELINE_MAX_BARS = 20_000
+BOCPD_BLOCK = 20
+BOCPD_HAZARD = 1 / 50
+
+
+def timeline(
+    bars: Bars, *, start: int = 0, end: int | None = None, train_end: int | None = None,
+    seed: int = 0, max_segments: int = 400,
+) -> dict[str, Any]:
+    """Timestamped regime lanes for one window of bars. Causal lanes (rules,
+    filtered HMM, BOCPD) say which bar each state or change was known at;
+    PELT lanes read the whole window and are marked retrospective."""
+    end = len(bars) if end is None else min(end, len(bars))
+    if end - start > TIMELINE_MAX_BARS:
+        raise ValueError(f"a timeline window holds at most {TIMELINE_MAX_BARS} bars")
+    if end - start < 300:
+        raise ValueError("a timeline needs at least 300 bars")
+    b = bars.slice(start, end)
+    n = len(b)
+    min_len = max(1, n // max_segments)
+    res = classify(b, train_end=train_end, seed=seed)
+    lanes: dict[str, Any] = {}
+    for key in ("trend", "volatility"):
+        lanes[key] = {"causal": True, "kind": "states",
+                      "segments": _segments(b.t, _runs(res.rules[key], min_len), start)}
+    if res.hmm.get("available"):
+        names = np.array(res.hmm["names"] + ["unknown"], dtype=object)[res.hmm["state"]]
+        lanes["hmm"] = {"causal": True, "kind": "states", "fit_end_index":
+                        res.hmm["fit_end_index"] + start,
+                        "segments": _segments(b.t, _runs(names, min_len), start)}
+    else:
+        lanes["hmm"] = {"available": False, "reason": res.hmm.get("reason")}
+    r = log_returns(b.close)
+    lv = log_vol_series(r)
+    pv = pelt(lv, cost="mean", min_size=30)
+    bounds = [0, *pv["change_points"], n]
+    rr = np.nan_to_num(r)
+    vols = [float(np.std(rr[a:c])) for a, c in zip(bounds[:-1], bounds[1:], strict=True)]
+    labels = _level_terciles(vols)
+    lanes["pelt_volatility"] = {
+        "causal": False, "kind": "segments", "penalty": pv["penalty"],
+        "change_points": [{"index": c + start, "t": int(b.t[c])} for c in pv["change_points"]],
+        "segments": [{"start": int(b.t[a]), "end": int(b.t[c - 1]), "start_index": a + start,
+                      "end_index": c - 1 + start, "bars": c - a, "state": lab, "return_std": v}
+                     for a, c, v, lab in zip(bounds[:-1], bounds[1:], vols, labels, strict=True)],
+    }
+    k = BOCPD_BLOCK
+    nb = n // k
+    xb = lv[: nb * k].reshape(nb, k).mean(axis=1)
+    med = float(np.median(xb))
+    xb = (xb - med) / ((float(np.median(np.abs(xb - med))) * 1.4826) or 1.0)
+    bo = bocpd(xb, hazard=BOCPD_HAZARD)
+    lanes["bocpd"] = {
+        "causal": True, "kind": "points", "block_bars": k, "hazard_per_block": bo["hazard"],
+        "confirm_blocks": bo["confirm"],
+        "change_points": [{"index": c["index"] * k + start, "t": int(b.t[c["index"] * k]),
+                           "detected_at_index": (c["detected_at"] + 1) * k - 1 + start,
+                           "detected_at": int(b.t[(c["detected_at"] + 1) * k - 1]),
+                           "delay_bars": (c["detected_at"] + 1) * k - 1 - c["index"] * k}
+                          for c in bo["change_points"]],
+    }
+    z = ewma_standardised(r)
+    ok = np.isfinite(z)
+    first = int(np.argmax(ok)) if ok.any() else n
+    zz = z[first:] - np.nanmean(z[first:]) if first < n else np.array([])
+    pd_ = pelt(zz, cost="mean", min_size=100) if zz.size >= 200 else {"change_points": [],
+                                                                      "penalty": None}
+    db = [0, *pd_["change_points"], zz.size]
+    lanes["pelt_drift"] = {
+        "causal": False, "kind": "segments", "penalty": pd_["penalty"],
+        "segments": [{"start": int(b.t[a + first]), "end": int(b.t[c - 1 + first]),
+                      "start_index": a + first + start, "end_index": c - 1 + first + start,
+                      "bars": c - a, "mean_z": float(np.mean(zz[a:c])),
+                      "state": "up" if np.mean(zz[a:c]) > 0 else "down"}
+                     for a, c in zip(db[:-1], db[1:], strict=True) if c > a],
+    }
+    return {
+        "version": VERSION, "instrument": b.instrument, "timeframe": b.timeframe,
+        "range": [start, end], "start": int(b.t[0]), "end": int(b.t[-1]), "rows": n,
+        "data_hash": b.content_hash(), "lanes": lanes, "summary": summary(res),
+        "algorithms": {k: ALGORITHMS[k] for k in (
+            "trend_state", "volatility_state", "hmm", "pelt_volatility", "bocpd", "pelt_drift")},
+        "notes": ["states and change points describe these bars; none is a forecast",
+                  "PELT lanes read the whole window (retrospective); trend, volatility, HMM "
+                  "and BOCPD use past bars only"],
+    }

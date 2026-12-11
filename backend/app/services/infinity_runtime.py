@@ -381,16 +381,19 @@ class InfinityRuntime:
 
     @staticmethod
     def check_templates(kinds: list[str] | None, templates: list[str] | None) -> None:
-        """M14: a template list needs the template kind, names known templates
-        once each, and at most all of them."""
+        """M14: a template list names known templates once each, and at most
+        all of them; each needs its question kind (template, or M23
+        structural_break for break templates)."""
         templates = list(templates or [])
         if not templates:
             return
-        if "template" not in (kinds or []):
-            raise ValueError("templates need the template question kind")
         unknown = [t for t in templates if t not in tp.TEMPLATES]
         if unknown:
             raise ValueError(f"unknown templates {unknown}")
+        for t in templates:
+            kind = tp.get(t).question_kind
+            if kind not in (kinds or []):
+                raise ValueError(f"{t} needs the {kind} question kind")
         if len(templates) > len(tp.TEMPLATES) or len(set(templates)) != len(templates):
             raise ValueError("each template at most once")
 

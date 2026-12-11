@@ -1,5 +1,21 @@
 # Development journal
 
+## 2026-12-11 — THANOS Infinity M23: liquidity, order flow and regimes (CP-036)
+
+- **Flow first, because it was already stored.** M20 kept Binance's taker-buy volume, so Kyle's λ could be tested on real signed flow instead of an estimate. Bulk-volume classification is used only when flow is absent, and its output says it is an estimate.
+- **Every estimator against a known answer.** A planted impact recovers λ, and the Newey–West errors widen when the residuals are autocorrelated. Roll and Corwin–Schultz recover a known bounce spread. VPIN is 1 for one-sided flow and 0 for balanced flow. PELT equals exhaustive optimal partitioning on random series. BOCPD is causal: no change it reports uses later bars.
+- **The drift template had to reject what is not drift.**
+  - On raw returns, volatility clustering looks like drift changes. Scaling by a causal EWMA volatility fixed that for GARCH.
+  - A Gaussian AR(1) still gave a false positive in 1 of 2 seeds, so the returns are also prewhitened with an AR(1). After that, 0/20 for both.
+  - Variance breaks are not claimed as a template: GARCH data have them by construction.
+- **Question kinds.** `drift_regimes` costs a PELT run per null, so it belongs to its own `structural_break` kind. A cycle asked only for `template` never runs it, and the runtime refuses a template whose kind the request did not choose.
+- **Holdouts on every new read path.** The two new routes are descriptive, but they would otherwise show holdout bars. `holdout_view.research_rows` cuts every request at the first active holdout. An omitted `start` reads the latest research rows the cap allows, not the oldest.
+- **Pre-declared, per round.** A cycle asks questions about its first dataset only, so BTC and ETH were separate rounds, each with its own pre-declaration file written before its holdout was read.
+  - Kyle's λ held on both forward holdouts. On ETH, with the research coefficients fixed, R² fell from 0.31 to 0.07: the sign and existence carried over, the size per unit of flow did not.
+  - It is the contemporaneous price impact, a positive control, not a forecast. Drift regimes were rejected on both.
+- **Dukascopy is slow.** One hourly tick file per request, with frequent HTTP 503s (13–90 s per file, sometimes far longer), made a five-day EURUSD range take hours. The tick dataset is descriptive only. The raw files it stores are what M24's tick replay reads.
+- **GitHub sources.** ruptures (BSD-2) and changepy (MIT) for PELT; Adams and MacKay's BOCPD and its ports. Nothing was copied, and no dependency was added.
+
 ## 2026-12-11 — THANOS Infinity M22: symbolic regression and law validation (CP-035)
 
 - **Why a second verifier.** M9 rebuilds an equation and refits it; a template's claim (multifractality, BDS dependence, an Omori decay, a tail exponent) is not one equation, so M9 cannot replay it. The template verifier reuses M9's step protocol, holdout registry, version substitution and report shape, so nothing is duplicated except the stages that have to differ.

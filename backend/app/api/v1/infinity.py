@@ -85,7 +85,7 @@ def _mine(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 QuestionKind = Literal["information", "dynamics", "equation", "cross_asset", "regime", "anomaly",
-                       "template"]
+                       "template", "structural_break"]
 
 
 class CycleIn(BaseModel):
@@ -95,7 +95,7 @@ class CycleIn(BaseModel):
     seed: int = Field(default=0, ge=0, le=2**31 - 1)
     # M10: question kinds (default: the M1-M9 kinds) and, for cross_asset,
     # the other instruments' datasets whose state is asked about.
-    kinds: list[QuestionKind] | None = Field(default=None, min_length=1, max_length=7)
+    kinds: list[QuestionKind] | None = Field(default=None, min_length=1, max_length=8)
     cross_sources: list[str] = Field(default_factory=list, max_length=4)
     # M14: which model templates the template kind offers (empty = every
     # template the home dataset can test).

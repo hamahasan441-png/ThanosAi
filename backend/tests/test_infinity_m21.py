@@ -132,7 +132,8 @@ def test_the_iaaft_null_has_its_stated_size_on_a_linear_gaussian_process():
 
 # ------------------------------------------------------------ templates
 def test_physics_templates_state_their_claims_and_minimum_lengths():
-    assert len(PHYSICS) == 4 and tp.VERSION == "infinity-templates-2"
+    # M21 made the registry version 2; M23 (flow and breaks) made it 3.
+    assert len(PHYSICS) == 4 and int(tp.VERSION.rsplit("-", 1)[1]) >= 2
     for tid in PHYSICS:
         t = tp.get(tid)
         d = t.describe()
@@ -279,7 +280,7 @@ def test_the_profile_route_is_an_audited_authenticated_compute_read(tmp_path):
 
     from app.security.route_policy import POLICY
 
-    assert len(POLICY) == 393  # M20 392 + the physics profile
+    assert len(POLICY) >= 393  # M20 392 + the physics profile; M23 adds two and holds the count
     pol = POLICY[("POST", "/infinity/physics/profile")]
     assert (pol.auth, pol.permission, pol.mutation, pol.rate, pol.audit) == (
         "authenticated", "research:read", "compute", "heavy", True)

@@ -7,6 +7,11 @@ the data may only refit coefficients or estimate one exponent. Each template
 says which market quantity plays which role, what it predicts, which
 baseline it must beat and how it fails.
 
+M23 adds two families. ``flow``: Kyle's price impact on the taker-buy
+volume that Binance publishes (bars with ``buy_volume``). ``breaks``:
+drift regimes found by PELT change points, offered under the
+``structural_break`` question kind rather than ``template``.
+
 Three templates are linear in state variables (``linear``). Their structure
 is stored as ``{"kind": "template", ...}`` and ``mathlab._design`` rebuilds
 it, so ``replicate()`` and the M9 verifier treat it like any equation. The
@@ -33,9 +38,17 @@ import numpy as np
 from research.discovery.bars import Bars
 from research.infinity import physics
 from research.infinity.mathlab import Variable, null_p, r2, splits
+from research.intelligence import regimes
+from research.quant import microstructure
 
-VERSION = "infinity-templates-2"
-DISCIPLINES = ("physics", "control", "game_theory")
+VERSION = "infinity-templates-3"
+DISCIPLINES = ("physics", "control", "game_theory", "statistics")
+# Families offered under the structural_break question kind (M23); every
+# other template belongs to the template kind.
+BREAK_FAMILIES = ("breaks",)
+BREAK_BLOCK = 50  # bars per sign block of the drift-regime null
+BREAK_MIN_SEGMENT = 100
+BREAK_RUNS = 39
 SPLIT = 0.6  # chronological: first 60% train, last 40% test (non-linear tests)
 MIN_ROWS = 600
 
@@ -56,7 +69,8 @@ class Template:
     falsification: str
     placebo: str
     required_data: tuple[str, ...]
-    family: str  # linear, scaling, events, tail, levels, spread, physics, unavailable
+    family: str  # linear, scaling, events, tail, levels, spread, physics, flow, breaks,
+    #               unavailable
     target: str | None = None
     terms: tuple[str, ...] = ()
     signs: tuple[int, ...] = ()
@@ -73,6 +87,10 @@ class Template:
         return self.family == "linear"
 
     @property
+    def question_kind(self) -> str:
+        return "structural_break" if self.family in BREAK_FAMILIES else "template"
+
+    @property
     def verifiable_by_m9(self) -> bool:
         """M9 rebuilds and stresses the whole fixed equation, so it can only
         verify a template whose claim is that equation."""
@@ -85,10 +103,18 @@ class Template:
             return False, self.limitations[0]
         if self.family == "spread":
             if bars is None:
-                return False, "needs quoted spreads; no stored dataset carries a spread"
+                return False, ("needs quoted spreads: only Dukascopy tick datasets (M19) carry "
+                               "a measured spread")
             sp = bars.spread
             if sp is None or np.isfinite(sp).mean() < 0.95 or not np.nanmax(sp) > 0:
                 return False, "these bars carry no usable spread"
+        if self.family == "flow":
+            if bars is None:
+                return False, ("needs signed order flow (taker buy volume): only datasets whose "
+                               "provider publishes it (Binance, M20) carry it")
+            f = microstructure.signed_flow(bars)
+            if f is None or f["coverage"] < 0.95:
+                return False, "these bars carry no signed order flow (taker buy volume)"
         if bars is not None and len(bars) < self.min_rows:
             return False, f"needs at least {self.min_rows} bars"
         if bars is not None and self.family == "physics":
@@ -109,6 +135,7 @@ class Template:
             "placebo": self.placebo,
             "required_data": list(self.required_data),
             "family": self.family,
+            "question_kind": self.question_kind,
             "verifiable_by_m9": self.verifiable_by_m9,
             "testable_on_stored_ohlcv": ok,
             "not_testable_reason": why or None,
@@ -299,24 +326,62 @@ TEMPLATES: dict[str, Template] = {
             placebo="the spread circularly shifted by a third of the sample",
             required_data=("close", "spread"),
             family="spread",
-            limitations=("needs quoted spreads; no stored dataset carries one, so this "
-                         "template has run only on synthetic bars",),
+            limitations=("needs quoted spreads: the Dukascopy tick datasets (M19) carry the "
+                         "ask minus bid at each minute's first quote; bars are bid-side",
+                         "the spread is quoted, not the effective spread of real trades"),
         ),
         Template(
             id="game_theory.kyle_lambda",
             discipline="game_theory",
             model="Kyle (1985) informed trading: price impact linear in signed order flow",
             reference="Kyle (1985)",
-            mapping={"order flow": "signed (buyer- minus seller-initiated) volume",
-                     "lambda": "price impact per unit of order flow"},
-            prediction="log return = lambda * signed volume with lambda > 0",
-            baseline="unsigned volume",
-            falsification="lambda <= 0",
-            placebo="not defined: never run",
-            required_data=("close", "signed order flow"),
-            family="unavailable",
-            limitations=("needs signed order flow (taker buy and sell volume); stored bars "
-                         "carry only total volume, so this template is never run",),
+            mapping={"order flow": "taker-buy minus taker-sell volume of the bar, in units of "
+                                   "the training split's median bar volume",
+                     "lambda": "log return per unit of net taker buying"},
+            prediction="the bar's log return = a + lambda * signed flow with lambda > 0, "
+                       "with out-of-sample skill",
+            baseline="the same regression on circularly shifted flow (its autocorrelation "
+                     "kept, its link to the same bar's return removed); the regression on "
+                     "unsigned volume is reported and must be beaten",
+            falsification="lambda <= 0, test R² within the shifted-flow null, or test R² not "
+                          "above that of unsigned volume",
+            placebo="the flow's sign randomised per bar",
+            required_data=("close", "volume", "taker buy volume"),
+            family="flow",
+            limitations=("contemporaneous price impact within a bar: it explains the bar's "
+                         "own return and forecasts nothing, so no strategy can use it",
+                         "the aggressor side is the exchange's classification; only Binance "
+                         "datasets (M20) carry it"),
+        ),
+        Template(
+            id="statistics.drift_regimes",
+            discipline="statistics",
+            model="structural breaks in drift: the mean of volatility-standardised returns is "
+                  "piecewise constant between change points",
+            reference="Killick, Fearnhead and Eckley (2012) PELT; Hamilton (1989)",
+            mapping={"series": "log return divided by a causal EWMA volatility (lambda 0.94), "
+                               "demeaned on each split and prewhitened with an AR(1)",
+                     "segments": "PELT optimal segmentation in the mean, penalty 2 log n, at "
+                                 "least 100 bars per segment",
+                     "statistic": "penalised cost reduction (gain) of the segmentation over "
+                                  "one constant mean"},
+            prediction="the gain exceeds that of block sign-flipped surrogates on the training "
+                       "and test splits",
+            baseline="39 surrogates of the prewhitened series with the sign of every 50-bar "
+                     "block randomised: the volatility path and the dependence within a block "
+                     "are kept, drift regimes longer than a block are removed",
+            falsification="the gain within the surrogate null (p > alpha) on either split",
+            placebo="the returns with every 50-bar block's sign randomised",
+            required_data=("close",),
+            family="breaks",
+            min_rows=2000,
+            limitations=("retrospective segmentation: the claim is that drift regimes exist, "
+                         "not when the next one starts",
+                         "dependence beyond the AR(1) prewhitening and longer than a block "
+                         "(long memory) also raises the gain",
+                         "variance breaks are not offered as a claim: no null separates "
+                         "abrupt variance shifts from smooth volatility clustering; the regime "
+                         "timeline shows them descriptively"),
         ),
         Template(
             id="physics.multifractality",
@@ -440,13 +505,16 @@ def catalogue() -> list[dict[str, Any]]:
     return [TEMPLATES[k].describe() for k in ORDER]
 
 
-def offered(bars: Bars | None = None, chosen: tuple[str, ...] | list[str] | None = None
-            ) -> tuple[list[str], list[dict[str, str]]]:
-    """Template ids that can run on ``bars`` and those refused, with reasons."""
+def offered(bars: Bars | None = None, chosen: tuple[str, ...] | list[str] | None = None,
+            kind: str | None = None) -> tuple[list[str], list[dict[str, str]]]:
+    """Template ids that can run on ``bars`` and those refused, with reasons.
+    With ``kind``, only the templates of that question kind."""
     ids = list(chosen) if chosen else list(ORDER)
     run, refused = [], []
     for i in ids:
         t = get(i)
+        if kind is not None and t.question_kind != kind:
+            continue
         ok, why = t.testable(bars)
         (run.append(i) if ok else refused.append({"template": i, "reason": why}))
     return run, refused
@@ -928,6 +996,128 @@ def _spread(bars: Bars, *, alpha: float, null_runs: int, seed: int,
             "parameters": {"intercept": float(cf[0]), "b": b}}
 
 
+# ------------------------------------------------------------ flow (M23)
+def flow_columns(bars: Bars, scale: float | None = None) -> tuple[np.ndarray, np.ndarray, float]:
+    """(signed flow, unsigned volume), both in units of ``scale`` (the median
+    bar volume of the first 60% of rows unless given), and the scale."""
+    f = microstructure.signed_flow(bars)
+    v = np.asarray(bars.volume, dtype=float)
+    q = f["signed"] if f is not None else np.full(v.shape, np.nan)
+    if scale is None:
+        k = int(v.size * SPLIT)
+        ok = np.isfinite(q[:k]) & (v[:k] > 0)
+        scale = float(np.median(v[:k][ok])) if ok.any() else float("nan")
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return q / scale, np.where(np.isfinite(q), v / scale, np.nan), float(scale)
+
+
+def _flow(bars: Bars, *, alpha: float, null_runs: int, seed: int,
+          flip: bool = False) -> dict[str, Any]:
+    x, vol, scale = flow_columns(bars)
+    if flip:
+        x = x * np.random.default_rng(seed + 4_000_037).choice((-1.0, 1.0), size=x.size)
+    y = _returns(bars)
+    n = y.size
+    tr_s, _, te = splits(n)
+    tr = np.zeros(n, dtype=bool)
+    tr[tr_s] = True
+    cf = _fit(x.reshape(-1, 1), y, tr)
+    cu = _fit(vol.reshape(-1, 1), y, tr)
+    if cf is None or cu is None or not np.isfinite(scale):
+        return {"status": "rejected", "primary_p": 1.0, "reasons": ["too few rows"],
+                "statistic": {}, "parameters": {}}
+    base = float(np.nanmean(y[tr]))
+    m = np.isfinite(x) & np.isfinite(y)
+    score = _r2_on(np.nan_to_num(x).reshape(-1, 1), np.where(m, y, np.nan), cf, te, base)
+    unsigned = _r2_on(np.nan_to_num(vol).reshape(-1, 1), np.where(m, y, np.nan), cu, te, base)
+    rng = np.random.default_rng(seed + 6151)
+    null = []
+    for s in rng.integers(max(1, n // 10), n - max(1, n // 10), size=null_runs):
+        xx = np.roll(x, int(s))
+        cc = _fit(xx.reshape(-1, 1), y, tr)
+        mm = np.isfinite(xx) & np.isfinite(y)
+        null.append(_r2_on(np.nan_to_num(xx).reshape(-1, 1), np.where(mm, y, np.nan), cc, te,
+                           base) if cc is not None else -math.inf)
+    p = null_p(score, [v if np.isfinite(v) else -math.inf for v in null]) \
+        if np.isfinite(score) else 1.0
+    lam = float(cf[1])
+    hac = microstructure.ols_hac(x[tr], y[tr])
+    reasons = []
+    if not lam > 0:
+        reasons.append(f"lambda = {lam:.3g} <= 0 contradicts price impact")
+    if p > alpha:
+        reasons.append(f"does not beat the shifted-flow null (p={p:.3g})")
+    if not score > 0:
+        reasons.append(f"no out-of-sample skill (test R² {score:.3g})")
+    elif not score > unsigned:
+        reasons.append(f"test R² {score:.3g} is not above unsigned volume's {unsigned:.3g}")
+    status = "statistically_interesting" if not reasons else (
+        "rejected" if (p > alpha or lam <= 0) else "inconclusive")
+    return {"status": status, "reasons": reasons, "primary_p": float(p),
+            "statistic": {"test_r2": float(score), "unsigned_volume_test_r2": float(unsigned),
+                          "flow_unit": "median bar volume of the training rows",
+                          "hac_t_train": hac["t_slope"], "hac_lags": hac["hac_lags"]},
+            "parameters": {"intercept": float(cf[0]), "lambda": lam, "flow_scale": scale,
+                           "lambda_se_hac_train": hac["se_slope"]}}
+
+
+# ------------------------------------------------------------ breaks (M23)
+def block_signflip(r: np.ndarray, rng: np.random.Generator, block: int = BREAK_BLOCK
+                   ) -> np.ndarray:
+    signs = rng.choice((-1.0, 1.0), size=-(-r.size // block))
+    return r * np.repeat(signs, block)[: r.size]
+
+
+def drift_series(r: np.ndarray, phi: float | None = None) -> tuple[np.ndarray, float]:
+    """Returns divided by a causal EWMA volatility, demeaned, then
+    prewhitened with an AR(1) (``phi`` estimated here unless given), so
+    short-range autocorrelation is not read as drift regimes."""
+    z = regimes.ewma_standardised(np.nan_to_num(r))
+    z = z[np.isfinite(z)]
+    z = z - z.mean()
+    if phi is None:
+        phi = float(np.dot(z[1:], z[:-1]) / np.dot(z, z)) if z.size > 2 and z.any() else 0.0
+    e = z[1:] - phi * z[:-1]
+    return e - e.mean(), float(phi)
+
+
+def drift_gain(e: np.ndarray, penalty: float | None = None) -> tuple[float, float, int]:
+    """PELT's penalised gain in the mean of ``e``; the penalty used; the
+    number of change points."""
+    pen = 2.0 * math.log(max(e.size, 2)) if penalty is None else float(penalty)
+    out = regimes.pelt(e, cost="mean", penalty=pen, min_size=BREAK_MIN_SEGMENT)
+    return float(out["gain"]), pen, len(out["change_points"])
+
+
+def drift_split(r: np.ndarray, rng: np.random.Generator, runs: int,
+                penalty: float | None = None, phi: float | None = None) -> dict[str, Any]:
+    e, phi = drift_series(r[np.isfinite(r)], phi)
+    g, pen, k = drift_gain(e, penalty)
+    null = [drift_gain(block_signflip(e, rng), pen)[0] for _ in range(runs)]
+    return {"gain": g, "change_points": k, "penalty": pen, "ar1_phi": phi,
+            "p": float(null_p(g, null)), "null_median": float(np.median(null)),
+            "rows": int(e.size)}
+
+
+def _breaks(r: np.ndarray, *, alpha: float, null_runs: int, seed: int) -> dict[str, Any]:
+    runs = min(null_runs, BREAK_RUNS)
+    rng = np.random.default_rng(seed + 130_363)
+    x = r[np.isfinite(r)]
+    k = int(x.size * SPLIT)
+    tr, te = drift_split(x[:k], rng, runs), drift_split(x[k:], rng, runs)
+    reasons = [f"{name} gain {s['gain']:.4g} is within the block sign-flip null "
+               f"(p={s['p']:.3g})" for name, s in (("training", tr), ("test", te))
+               if s["p"] > alpha]
+    return {"status": _status(tr["p"] <= alpha, te["p"] <= alpha, False), "reasons": reasons,
+            "primary_p": tr["p"],
+            "statistic": {"train": tr, "test": te, "surrogates_per_null": runs,
+                          "block_bars": BREAK_BLOCK, "min_segment": BREAK_MIN_SEGMENT},
+            "parameters": {"gain_train": tr["gain"], "gain_test": te["gain"],
+                           "penalty_train": tr["penalty"], "ar1_phi_train": tr["ar1_phi"],
+                           "change_points_train": tr["change_points"],
+                           "change_points_test": te["change_points"]}}
+
+
 # ------------------------------------------------------------ physics (M21)
 def _physics(t: Template, r: np.ndarray, *, alpha: float, null_runs: int, seed: int
              ) -> dict[str, Any]:
@@ -973,6 +1163,8 @@ def _placebo_bars(t: Template, bars: Bars, seed: int) -> Bars:
     r = np.nan_to_num(_returns(bars), nan=0.0)
     if t.family == "physics":
         r = physics.iaaft(r, rng)
+    elif t.family == "breaks":
+        r = block_signflip(r, rng)
     elif t.family == "scaling":
         r = _signflip(r, rng)
     elif t.family == "events":
@@ -1038,6 +1230,8 @@ def run(
     elif t.family == "spread":
         res = _spread(bars, alpha=alpha, null_runs=null_runs, seed=seed,
                       shift=len(bars) // 3 if placebo else 0)
+    elif t.family == "flow":
+        res = _flow(bars, alpha=alpha, null_runs=null_runs, seed=seed, flip=placebo)
     elif t.family == "levels":
         b = bars
         if placebo:
@@ -1055,6 +1249,8 @@ def run(
             res = _scaling(r, alpha=alpha, null_runs=null_runs, seed=seed)
         elif t.family == "physics":
             res = _physics(t, r, alpha=alpha, null_runs=null_runs, seed=seed)
+        elif t.family == "breaks":
+            res = _breaks(r, alpha=alpha, null_runs=null_runs, seed=seed)
         elif t.family == "events":
             res = _events(r, alpha=alpha, null_runs=null_runs, seed=seed)
         else:
