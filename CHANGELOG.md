@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — phone APK run on an emulator; fixes (CP-031)
+
+- **First run of the embedded APK on Android** (an x86_64 emulator, API 30, software CPU emulation). The backend started inside the app; the setup screen showed it running; the owner was created through the screen.
+- **`backend/app/main.py`:** the module-level `app` is built on first access (module `__getattr__`) instead of at import. The phone imports `app.main` for `create_app` and was building a second, complete backend from empty settings, doubling its start time. `uvicorn app.main:app` and the tests are unchanged.
+- **`backend/app/embedded.py`:** `has_owner` and `create_owner` close the one-off security store they open (an unclosed SQLite connection was reported on the emulator).
+- **x86_64 for emulators:** `scripts/android/build_pydantic_core_wheel.sh OUT_DIR x86_64` and `-Pthanos.abis=arm64-v8a,x86_64`. Phones and CI keep arm64-v8a only.
+- **Android lint** ran for the first time since M11: no errors. Fixed the KTX `SharedPreferences.edit` hints and an always-true `SDK_INT` check.
+- **`:app:assembleRemoteRelease`** now completes (it was NOT RUN offline in Phase 14).
+
 ## Unreleased — THANOS Infinity M18
 
 THANOS on the phone alone, beyond the original master plan: the user has no server and no computer. `APP_VERSION` stays 0.14.0. No migration. One new build dependency: the Chaquopy Gradle plugin (17.2.0), used only by the `embedded` flavor.

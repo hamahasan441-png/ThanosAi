@@ -45,6 +45,7 @@ In priority order. Repository-wide actions remain in `NEXT_ACTIONS.md`. M16 is d
     - consider PostgreSQL `LISTEN/NOTIFY` if polling becomes a cost.
 11. **M18 follow-ups (THANOS on the phone alone, CP-030):**
     - install the `thanos-phone-debug-apk` artifact on the user's phone: start, create the owner, sign in, run one Infinity cycle and watch it in Live;
+    - on an x86_64 emulator (CP-031) the backend started and the owner was created; repeat sign-in, a cycle and Live there or on the phone;
     - measure start time, memory and battery during a cycle on a real phone;
     - a release-signed APK, with the keystore kept by the owner and never in the repository;
     - numpy 2 and cryptography 43+ for Android, when Chaquopy publishes them or by building them like pydantic-core.

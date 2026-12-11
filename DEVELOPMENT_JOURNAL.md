@@ -1,5 +1,12 @@
 # Development journal
 
+## 2026-12-11 — The phone APK on an emulator (CP-031)
+
+- **Why.** The user asked for every problem and gap to be fixed. The largest gap was that the embedded APK had never run on Android. There is no phone here and no KVM, so an x86_64 emulator ran with software CPU emulation (`ANDROID_I_WANT_MY_TCG=yes`). That needed an x86_64 pydantic-core wheel (the same script, with an ABI argument) and an x86_64 APK (`-Pthanos.abis`).
+- **What the run found.** `app.main` built an app at import time. On a server that is the app uvicorn serves; on the phone, which imports the module only for `create_app`, it was a second full backend built from empty settings, which doubled the start time and logged "no security database". It is now built lazily through module `__getattr__`. The emulator also reported an unclosed SQLite connection from the owner check, now closed.
+- **What it showed working.** Chaquopy started Python 3.13; the settings, key ring and SQLite stores were created in the app's private directory; uvicorn listened on 127.0.0.1:8765; the worker started in direct mode; `/health` answered through `adb forward`; the setup screen showed the backend running and created the owner, and refused mismatched passwords.
+- **What it did not show.** The emulator was stopped from outside the session before login was repeated (the first login attempt failed because the emulator dropped typed characters from the password, not because of the app). Login in the app, an Infinity cycle and the Live screen on Android are still not run. Timings under software emulation say nothing about a phone.
+
 ## 2026-12-11 — THANOS Infinity M18: THANOS on the phone alone
 
 - **Why this milestone.** The user has no server and no Windows computer, only a phone and provider keys, and does not want Termux. Of the options offered (a thin client to a hosted backend, Termux, or everything in the APK), they chose everything in the APK, accepting a larger APK and that it cannot be run on a phone here.
