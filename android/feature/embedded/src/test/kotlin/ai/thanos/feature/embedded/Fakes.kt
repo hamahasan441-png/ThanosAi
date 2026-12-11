@@ -1,0 +1,46 @@
+package ai.thanos.feature.embedded
+
+/** A reversible stand-in for the Keystore cipher; tests check what reaches the store. */
+class FakeBox : SecretBox {
+    var broken = false
+    override fun seal(plain: String) = "sealed:" + plain.reversed()
+    override fun open(sealed: String): String {
+        check(!broken) { "key invalidated" }
+        return sealed.removePrefix("sealed:").reversed()
+    }
+}
+
+class MapStore : SealedStore {
+    val map = mutableMapOf<String, String>()
+    override fun get(name: String) = map[name]
+    override fun put(name: String, value: String) { map[name] = value }
+    override fun remove(name: String) { map.remove(name) }
+}
+
+/** Replies are scripted; every call is recorded, with the keys JSON it received. */
+class FakeBridge : PythonBridge {
+    val calls = mutableListOf<String>()
+    var keysSeen = mutableListOf<String>()
+    var passwordsSeen = mutableListOf<String>()
+    var owner = false
+    var startReply: (Int) -> String = { port -> """{"state":"running","host":"127.0.0.1","port":$port,"error":"","threads":["thanos-api"]}""" }
+    var ownerReply: String? = null
+    private var running = false
+
+    override fun start(home: String, port: Int, providerKeysJson: String): String {
+        calls += "start"; keysSeen += providerKeysJson
+        val r = startReply(port)
+        running = r.contains("\"running\"")
+        return r
+    }
+    override fun stop(): String { calls += "stop"; running = false; return """{"state":"stopped"}""" }
+    override fun status(): String { calls += "status"; return if (running) """{"state":"running","port":8765}""" else """{"state":"stopped"}""" }
+    override fun hasOwner(home: String): String { calls += "hasOwner"; return """{"ok":true,"owner":$owner}""" }
+    override fun createOwner(home: String, username: String, password: String): String {
+        calls += "createOwner"; passwordsSeen += password
+        ownerReply?.let { return it }
+        if (owner) return """{"ok":false,"code":"already_bootstrapped","message":"users already exist"}"""
+        owner = true
+        return """{"ok":true,"username":"$username"}"""
+    }
+}

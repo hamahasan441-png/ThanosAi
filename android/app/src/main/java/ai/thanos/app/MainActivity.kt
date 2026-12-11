@@ -16,7 +16,9 @@ class MainActivity : ComponentActivity() {
         // screen recordings or the recent-apps thumbnail.
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         setContent {
-            ThanosApp()
+            // The remote flavor shows THANOS at once; the embedded flavor first
+            // starts its own backend and sets up the owner (src/<flavor>/RuntimeGate.kt).
+            RuntimeGate { ThanosApp() }
         }
     }
 }

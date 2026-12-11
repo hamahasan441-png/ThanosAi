@@ -1,0 +1,20 @@
+# The backend's runtime packages inside the embedded APK (Infinity M18), at
+# the versions its test suite ran with. numpy and cryptography are the newest
+# that Chaquopy publishes for Android (the server pins numpy 2 and
+# cryptography 43+); pydantic-core comes from build_pydantic_core_wheel.sh.
+# psycopg, redis and alembic are not needed: SQLite only, no Redis, and the
+# SQLite stores create their own tables.
+fastapi==0.167.0
+starlette==1.10.0
+uvicorn==0.56.0
+pydantic==2.14.4
+pydantic-core==2.50.5
+pydantic-settings==2.16.4
+sqlalchemy==2.1.10
+httpx==0.29.0
+httpcore==1.0.9
+anyio==4.16.0
+h11==0.16.0
+numpy==1.26.2
+cryptography==42.0.8
+tzdata==2026.6
