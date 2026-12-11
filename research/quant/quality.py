@@ -58,6 +58,7 @@ VOLUME_SEMANTICS = {
     "binance": "base-asset volume traded on Binance spot in the bar",
     "dukascopy": "Dukascopy candle volume field; units are not documented by the archive and it is "
     "not exchange traded volume",
+    "dukascopy_ticks": "number of Dukascopy quotes in the bar (tick count), not traded size",
     "mt5_export": "MT5 <TICKVOL>: number of price updates, not traded size",
 }
 

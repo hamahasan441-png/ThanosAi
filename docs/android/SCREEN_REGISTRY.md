@@ -9,7 +9,7 @@
 | Infinity Provider Intelligence | infinity/providers | Compiled in a local debug APK (CP-024). Not run on a device | Real `/ai/intelligence/*` | See `INFINITY_ANDROID.md` | `IdeaLabScreensTest` and JVM tests |
 | Agents | agents | Compiled in the f9e5ad0 debug APK. Not run on a device | GET /api/v1/agents, runs, approvals, health | Those four reads plus POST /api/v1/agents/runs | Actions run 48117730565 |
 | Research | research | Compiled in the 0e30bb4 debug APK. Not run on a device | GET /api/v1/web/health | That read | Actions run 48121352018 |
-| Quant Lab | quant | Pending | None | Dukascopy/MT5 contract only | None |
+| Quant Lab (Backtest, Data, Datasets, Acquire, Live, Experiments, Reports, AMQI X) | quant | Compiled in a local debug APK (CP-032 adds the Live section for M19 feeds). Not run on a device | Real `/api/v1/discovery`, `/quant` and `/amqi` APIs | See `docs/QUANT_LAB.md` §10 and §12 | `QuantApiTest` (JVM, with real `/quant/feeds` bodies) |
 | Models | models | Pending | Empty registry | Model list later | None |
 | Cognition | cognition | Pending | None | Experiment API later | None |
 | Coding | coding | Pending | None | Patch API later | None |

@@ -1356,3 +1356,58 @@ Phase 01 stops here.
   - CI on this branch, until GitHub runs it.
 - **Not changed:** the M13 test that expects a 128 MB child process to fail still fails with the phone's numpy 1.26 and passes with the server's numpy 2. The phone has no child processes; the test stays as it is.
 - **Recovery:** revert the CP-031 commits. No migration, no data change. `uvicorn app.main:app` and `import app.main` behave as before for servers.
+
+## CP-032 — THANOS Infinity M19: live market data (unreleased)
+
+- **Date:** 2026-12-11. **Parent:** `29e17b7` (main, CP-031 merged as PR #45). **Branch:** `claude/m19-market-data-1796975530`.
+- **Directive.** The user made the agent the autonomous engineering director: inspect what exists, close the remaining gaps, and do not ask for approval of routine engineering decisions; no live trading, no fabricated data, phone-compatible. M19 had been planned as live data starting with Dukascopy ticks. The registry's largest data gap was "no bid/ask or tick source".
+- **Changed** (three commits):
+  - M19a:
+    - `research/market_data/dukascopy.py`: hourly tick files (`decode_bi5_ticks`, `tick_path`).
+    - `research/quant/providers.py`: `DukascopyTicksProvider` (`dukascopy_ticks`): M1 bid bars, a measured spread per bar, quote-count volume, M1 only, 31 days, 1 s pacing.
+    - `research/quant/instruments.py`: tick mappings for XAUUSD, XAGUSD, EURUSD, GBPUSD and USDJPY.
+    - `research/quant/quality.py`: the `tick_execution_research` reason, and the tick volume meaning.
+  - M19b:
+    - `research/quant/feeds.py` (new).
+    - `research/quant/acquisition.py`: `register=False` and `segment()`.
+    - `research/quant/providers.py`: `followable`, `feed_align_s` and `feed_settle_s`.
+    - `research/quant/store.py`: four tables, three of them immutable.
+    - Alembic `0010_quant_feeds`.
+    - `backend/app/services/quant_runtime.py`: workflow `quant.follow`.
+    - `ai/workflows/adapters.py`: task `market_data.follow`.
+    - `ai/workflows/events.py`: `quant.feed.snapshot`.
+    - `backend/app/api/v1/quant.py`: 7 routes.
+    - `backend/app/security/route_policy.py`: 389 entries.
+    - `docs/PHASE14_API_SECURITY_MATRIX.md`.
+  - M19c:
+    - Android Quant Lab section Live: `QuantApi.kt` DTOs, routes and helpers; `QuantLabScreen.kt`; `QuantLabViewModel.kt`; `ThanosApp.kt`.
+    - Test resources `core/network/src/test/resources/quant/`.
+    - Docs: `docs/QUANT_LAB.md` §1, §7–§10 and §12; `CHANGELOG.md`; `DEVELOPMENT_JOURNAL.md`; `NEXT_ACTIONS.md`; `KNOWN_ISSUES.md`; `docs/MODULE_REGISTRY.md`; `docs/DEVELOPMENT_STATUS.md`; the Infinity master plan, execution status, changelog, next actions and known limitations; `docs/INFINITY_OBSERVATORY.md`; `docs/android/SCREEN_REGISTRY.md`.
+- **Real-data run** (2026-12-11, live HTTP client, real clock, SQLite; `FeedService` driven directly):
+  - Binance BTCUSDT M1, backfill 0.25 day:
+    - Poll 1 at 08:09 UTC: `recorded, up_to_date, snapshot`. 360 bars (open times 02:08–08:07), no gaps, snapshot 0 `accepted` 100.
+    - After 150 s, poll 2: `recorded, up_to_date`, 5 bars.
+    - A snapshot request: snapshot 1, 365 bars, with parent snapshot 0.
+  - Dukascopy EURUSD ticks to M1, backfill 0.25 day:
+    - Poll 1: chunk 01:00 had 4 attempts, each `timeout: ConnectTimeout`. The acquisition ended `partial`; the feed answered `retry_later` and its cursor stayed at 01:00.
+    - Poll 2: the same acquisition resumed, fetched only that chunk, and completed 6/6. 360 bars (01:00–06:59), no gaps, snapshot `accepted` 100, `spread_sensitive_research` eligible.
+    - Measured spread: median 0.00003, maximum 0.00006.
+  - Both providers ended `live_tested: true`.
+  - The API then served this data (auth disabled, loopback, a copy of the store). `GET /quant/feeds`, `GET /quant/feeds/{id}` and a refused `POST …/snapshot` (409 `nothing_new`) were saved unedited as the Android test resources.
+- **Backend tests** (local, Python 3.13, PostgreSQL 16): `THANOS_TEST_POSTGRES_URL=postgresql+psycopg://thanos@127.0.0.1:55432/wftest pytest -q` (in `backend/`): `700 passed, 1 skipped, 1 warning in 493.75s (0:08:13)`. The skip is the Docker sandbox test. `tests/test_quant_m19.py` and `tests/test_quant_m19_feeds.py`: 21 tests, including `0010_quant_feeds` upgrade and downgrade on PostgreSQL 16.
+- **Checks:** `ruff check backend ai scripts research` clean; module registry ok (15 modules); secret scan clean; Android structure present; bandit exit 0.
+- **Android** (local; Gradle 8.14.3):
+  - `:domain:test :core:network:test :data:test :feature:infinity:testDebugUnitTest :feature:embedded:testDebugUnitTest :app:assembleRemoteDebug :app:assembleEmbeddedDebug :app:lintRemoteDebug :app:lintEmbeddedDebug`: `BUILD SUCCESSFUL in 1m 18s`.
+    - Tests: domain 48, core:network 84 (3 new), data 23, feature:infinity 40, feature:embedded 14; 0 failures.
+    - APKs: `app-embedded-debug.apk` (arm64) 61,093,817 bytes; `app-remote-debug.apk` 13,926,681 bytes.
+  - Lint: no errors. The warnings are the same as CP-031 (dependency versions, ChromeOS ABI).
+  - `:feature:command:lintDebug :embedded:lintDebug :feature:embedded:lintDebug :feature:infinity:lintDebug`: no errors; `feature:command` has no issues.
+- **NOT RUN:**
+  - a feed on a phone or an emulator;
+  - a feed for longer than two polls;
+  - a feed through the Phase 10 worker against the real network (the worker path ran in tests with a mocked transport);
+  - CI on this branch, until GitHub runs it.
+- **Recovery:** revert the three M19 commits.
+  - `0010_quant_feeds` has been applied only to test databases. If a deployment applied it, `alembic downgrade 0009_security` drops the four feed tables and their rows.
+  - Snapshot datasets stay in the dataset store, with their provenance.
+  - No other table changes.

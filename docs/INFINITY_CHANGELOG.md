@@ -2,6 +2,14 @@
 
 The repository-wide changelog is `CHANGELOG.md`. This file lists Infinity changes only.
 
+## Infinity M19 — 2026-12-11 (CP-032)
+
+- **Tick bars with a measured spread:** the `dukascopy_ticks` provider builds M1 bars from Dukascopy's hourly tick files. Each bar keeps the spread of its minute's first quote.
+- **Live feeds** (`research/quant/feeds.py`): closed bars recorded on a Phase 10 schedule. A feed has leases, a cursor checkpoint, a gap ledger that is never filled, snapshots as dataset versions, and pause, resume and stop. It places no orders.
+- **API and policy:** seven `/quant/feeds` routes (389 policy entries). Alembic `0010_quant_feeds`.
+- **Android:** the Quant Lab **Live** section.
+- **Real data:** Binance BTCUSDT M1 and Dukascopy EURUSD ticks, including a real timeout and its resume. See `QUANT_LAB.md` §12.
+
 ## Infinity M18 — 2026-12-11 (CP-030)
 
 - **Embedded runtime** (`backend/app/embedded.py`): API, worker and self-healing in one process on loopback, SQLite, no Redis, production settings, allowlisted provider keys, a JSON bridge.

@@ -1,5 +1,18 @@
 # THANOS Infinity: execution status
 
+## Checkpoint CP-032 (M19: live market data)
+
+- **Branch.** `claude/m19-market-data-1796975530`, cut from `origin/main` at `29e17b7` (CP-031, PR #45).
+- **Scope.** See `QUANT_LAB.md` §1 and §12.
+  - Dukascopy tick bars with a measured spread.
+  - Feeds that record closed bars, with checkpoints, a gap ledger and snapshots.
+  - Seven API routes and Alembic `0010_quant_feeds`.
+  - The Android Live section in the Quant Lab.
+- **Beyond the master plan.** Started under the user's standing directive to close gaps without asking for routine approvals.
+- **Real data.** Binance BTCUSDT M1 and Dukascopy EURUSD ticks on 2026-12-11. The Dukascopy feed met a real ConnectTimeout and resumed on its next poll.
+- **Tests executed.** See `CHECKPOINTS.md` CP-032.
+- **NOT RUN.** A feed on a phone; a feed for longer than two polls; CI until GitHub runs it.
+
 ## Checkpoint CP-030 (M18: THANOS on the phone alone)
 
 - **Branch.** `claude/infinity-m18-1796940052`, cut from the M17 branch at `56c8c3f` (PR #42, open). Merge PR #42 first.

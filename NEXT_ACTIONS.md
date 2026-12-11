@@ -5,7 +5,12 @@ THANOS Infinity M1–M16 is merged (PRs #32–#41), with CI fixes in PR #40; all
 - Confirm CI on the M17 commit. The last main run (`f2a42f2`) failed only `android-assemble`, on HTTP 429 from Maven Central while downloading Robolectric, not on the code.
 - Observatory follow-ups: open the Live section on a device against a backend with a running worker, and run several clients at once. See `docs/INFINITY_NEXT_ACTIONS.md` item 10.
 - M18, THANOS on the phone alone (CP-030, merged as PR #43; emulator run CP-031): install the CI artifact `thanos-phone-debug-apk` on the phone and run it. On an x86_64 emulator the backend started inside the app and the owner was created; sign-in, a cycle and the Live screen on Android have not run yet. See `docs/INFINITY_PHONE.md` and `docs/INFINITY_NEXT_ACTIONS.md` item 11.
-- M19, live market data starting with Dukascopy tick bid/ask: confirm the scope with the user before starting.
+- M19, live market data (CP-032, branch `claude/m19-market-data-1796975530`): Dukascopy tick bars with a measured spread, and feeds that record closed bars with checkpoints, a gap ledger and snapshots. Next:
+  - follow a feed on the phone build for a day and record what Android allows while the app is in the background;
+  - re-fetch `no_data` hours that Dukascopy publishes late (today they stay gaps);
+  - Binance `bookTicker` quotes for crypto spreads;
+  - use a feed snapshot as the fresh holdout that M9 and the Phase 13 ladder are waiting for.
+  See `docs/QUANT_LAB.md` §12 and `docs/INFINITY_NEXT_ACTIONS.md` item 12.
 - Self-improvement follow-ups:
   - build `thanos-sandbox-research:0.16` where Docker runs, and run one real gate on a harmless proposal;
   - a second person approves it, and a person applies the patch and runs the full suite.

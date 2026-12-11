@@ -195,6 +195,8 @@ def test_acquisition_end_to_end_with_measured_spread(tmp_path: Path) -> None:
     spread_ok = qa["eligibility"]["spread_sensitive_research"]
     assert "no verified spread observations from the provider" not in spread_ok["reasons"]
     assert qa["eligibility"]["tick_execution_research"]["eligible"] is False
+    semantics = qa["eligibility"]["volume_research"]["volume_semantics"]
+    assert semantics.startswith("number of Dukascopy quotes") and "not traded size" in semantics
     summary = svc.store.provider_summary("dukascopy_ticks")
     assert summary["live_tested"] is False  # a mocked transport is never a live test
 

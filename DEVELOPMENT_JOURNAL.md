@@ -1,5 +1,17 @@
 # Development journal
 
+## 2026-12-11 — THANOS Infinity M19: live market data (CP-032)
+
+- **Why this milestone.** The user made the agent responsible for closing THANOS's remaining gaps without asking for routine approvals ("Do not ask the user to approve routine engineering decisions. Do not stop after auditing or planning."). The largest data gap in the registry was "no bid/ask or tick source", and M19 had been planned as live data starting with Dukascopy ticks. The scope chosen was the smallest one that is real: closed bars from public sources, recorded as fetched, on the phone as well as on a server.
+- **Reuse, not a second pipeline.** A feed is a cursor plus a ledger over the Phase 11 acquisition engine, not a new fetcher. Every byte still goes through the chunk ledger, the content-addressed raw store, the retries and the provider health record. The only change to acquisition is `register=False`, so a poll does not create a dataset version every minute; snapshots do that on their own schedule.
+- **Closed bars only.** A range ends on the provider's boundary, no later than now minus a settle time: 60 s for Binance klines, one hour for Dukascopy tick files, because the file for an hour is complete only after it. Nothing faster than the provider publishes is called live, and there is no WebSocket: it would need a long-lived connection the phone cannot hold in the background, and would add a dependency.
+- **Spread is measured, never derived.** Tick bars take the spread of each minute's first quote, the one a market order at the bar's open would meet. Candle providers still have no spread, and nothing converts candles to ticks.
+- **Concurrency.** The Phase 10 scheduler does not prevent overlapping runs, so each poll takes a lease on the feed. A poll that dies keeps its lease for 300 s, so a crashing poll is not retried in a tight loop.
+- **Bugs found in testing.**
+  - A poll with a zero time budget still finished its segment, because the step deadline was floored at 1 s. It is now floored at 0, and a step still fetches at least one chunk.
+  - The volume meaning of tick bars was reported as "unknown". It is now declared as the quote count.
+- **The real run met a real failure.** Dukascopy's first chunk timed out four times. The feed answered `retry_later` without moving its cursor, and the next poll resumed the same acquisition, fetching only that chunk. That is the path the tests simulate, here exercised against the real host.
+
 ## 2026-12-11 — The phone APK on an emulator (CP-031)
 
 - **Why.** The user asked for every problem and gap to be fixed. The largest gap was that the embedded APK had never run on Android. There is no phone here and no KVM, so an x86_64 emulator ran with software CPU emulation (`ANDROID_I_WANT_MY_TCG=yes`). That needed an x86_64 pydantic-core wheel (the same script, with an ABI argument) and an x86_64 APK (`-Pthanos.abis`).

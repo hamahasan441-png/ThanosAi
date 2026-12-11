@@ -26,9 +26,14 @@ import ai.thanos.core.network.backtestSpec
 import ai.thanos.core.network.acquisitionLine
 import ai.thanos.core.network.comparisonLines
 import ai.thanos.core.network.controlAcquisition
+import ai.thanos.core.network.controlFeed
 import ai.thanos.core.network.createExperimentFrom
 import ai.thanos.core.network.cycleStatus
 import ai.thanos.core.network.datasetLine
+import ai.thanos.core.network.feedActions
+import ai.thanos.core.network.feedDetailLines
+import ai.thanos.core.network.feedLine
+import ai.thanos.core.network.feedRequest
 import ai.thanos.core.network.instrumentLine
 import ai.thanos.core.network.lineageLines
 import ai.thanos.core.network.providerLine
@@ -42,8 +47,10 @@ import ai.thanos.feature.command.AcquisitionForm
 import ai.thanos.feature.command.AmqiProgramItem
 import ai.thanos.feature.command.AmqiRecordItem
 import ai.thanos.feature.command.AmqiState
+import ai.thanos.feature.command.FeedForm
 import ai.thanos.feature.command.QuantAcquisitionItem
 import ai.thanos.feature.command.QuantExperimentItem
+import ai.thanos.feature.command.QuantFeedItem
 import ai.thanos.feature.command.QuantCandle
 import ai.thanos.feature.command.QuantDataset
 import ai.thanos.feature.command.QuantLabUiState
@@ -214,6 +221,7 @@ class QuantLabViewModel @Inject constructor() : ViewModel() {
             val instruments = if (configured) attempt { quant.instruments().instruments } else null
             val datasets = if (configured) attempt { quant.datasets().datasets } else null
             val acquisitions = if (configured) attempt { quant.acquisitions().acquisitions } else null
+            val feeds = if (configured) attempt { quant.feeds().feeds } else null
             val experiments = if (configured) attempt { quant.experiments().experiments } else null
             val amqiStatus = attempt { amqi.status() }
             val amqiOn = amqiStatus?.status == "configured"
@@ -245,6 +253,8 @@ class QuantLabViewModel @Inject constructor() : ViewModel() {
                             resumable = it.status in setOf("partial", "failed", "cancelled"),
                         )
                     },
+                    followable = status?.followableProviders.orEmpty(),
+                    feeds = feeds.orEmpty().map { QuantFeedItem(it.feedId, feedLine(it), feedActions(it)) },
                     experiments = experiments.orEmpty().map {
                         QuantExperimentItem(
                             it.experimentId,
@@ -320,6 +330,51 @@ class QuantLabViewModel @Inject constructor() : ViewModel() {
                 loadWorkspace()
             } catch (error: Exception) {
                 ws { it.copy(message = describe(error)) }
+            }
+        }
+    }
+
+    fun onFeedForm(form: FeedForm) {
+        ws { it.copy(feedForm = form) }
+    }
+
+    fun follow() {
+        val f = _state.value.workspace.feedForm
+        viewModelScope.launch {
+            try {
+                val request = feedRequest(f.provider, f.instrument, f.timeframe, f.backfillDays, f.pollMinutes)
+                val created = quant.follow(request)
+                val verb = if (created.created) "Following" else "Already followed:"
+                ws { it.copy(message = "$verb ${feedLine(created.feed)}") }
+                loadWorkspace()
+            } catch (error: IllegalArgumentException) {
+                ws { it.copy(message = error.message.orEmpty()) }
+            } catch (error: Exception) {
+                ws { it.copy(message = describe(error)) }
+            }
+        }
+    }
+
+    fun controlFeed(id: String, action: String) {
+        viewModelScope.launch {
+            try {
+                val f = quant.controlFeed(id, action)
+                val verb = if (action == "snapshot") "Snapshot requested" else action.replaceFirstChar(Char::uppercase)
+                ws { it.copy(message = "$verb: ${feedLine(f)}") }
+                loadWorkspace()
+            } catch (error: Exception) {
+                ws { it.copy(message = describe(error)) }
+            }
+        }
+    }
+
+    fun openFeed(id: String) {
+        viewModelScope.launch {
+            try {
+                val f = quant.feed(id)
+                ws { it.copy(feedDetail = feedDetailLines(f)) }
+            } catch (error: Exception) {
+                ws { it.copy(feedDetail = listOf("Feed unavailable: ${describe(error)}")) }
             }
         }
     }

@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased — THANOS Infinity M19: live market data (CP-032)
+
+Beyond the original master plan; done under the user's standing directive to close the remaining gaps without asking for routine approval. `APP_VERSION` stays 0.14.0. One migration (`0010_quant_feeds`, new tables only). No new dependency. Nothing here places an order.
+
+- **`dukascopy_ticks` provider** (`research/market_data/dukascopy.py`, `research/quant/providers.py`): Dukascopy's hourly tick files built into M1 bars. Bars are bid; each bar keeps the measured spread of its minute's first quote (ask − bid), and volume is the quote count. Impossible records are dropped and counted. XAUUSD, XAGUSD, EURUSD, GBPUSD and USDJPY. Tick-derived datasets are eligible for `spread_sensitive_research`; `tick_execution_research` stays ineligible, with the reason stated.
+- **Live feeds** (`research/quant/feeds.py`): a feed follows one instrument and timeframe from a followable provider (`binance`, `dukascopy_ticks`) and records closed bars only.
+  - It is polled by a Phase 10 interval schedule (workflow `quant.follow`, task `market_data.follow`). Each range is fetched as an ordinary acquisition stepped without registration.
+  - Leases, a cursor that moves only on a recorded segment, and resume after a crash.
+  - A gap ledger: `no_data`, `invalid_file`, `unfetched` and `missing_bars`. Gaps are never filled.
+  - Snapshots: immutable dataset versions that extend the previous snapshot, with provenance and a quality assessment.
+  - Pause, resume, stop and snapshot requests.
+- **Acquisition:** `step(..., register=False)`, `finalize(..., register=False)` and `segment()`, so a feed can record a range without registering a dataset per poll.
+- **API:** seven `/api/v1/quant/feeds` routes. POST needs `data:acquire`, is audited and is rate-classed `heavy`; GET needs `research:read`. The route policy has 389 entries. `GET /quant/status` lists `followable_providers` and `max_feeds`.
+- **Quality:** the volume meaning of `dukascopy_ticks` bars is declared (quote count, not traded size).
+- **Android:** Quant Lab section **Live** (C2). It holds a follow form, the feeds with the controls their state allows, and a detail with segments, gaps by kind, snapshots and "Places no orders". Tests decode response bodies served from the real-data run, unedited.
+- **Real data** (2026-12-11): a Binance BTCUSDT M1 feed recorded 365 bars in two polls and two snapshots, with no gaps. A Dukascopy EURUSD tick feed hit a real ConnectTimeout, answered `retry_later`, then resumed the same acquisition and recorded 360 bars with a measured median spread of 0.3 pips. See `docs/QUANT_LAB.md` §12.
+
 ## Unreleased — phone APK run on an emulator; fixes (CP-031)
 
 - **First run of the embedded APK on Android** (an x86_64 emulator, API 30, software CPU emulation). The backend started inside the app; the setup screen showed it running; the owner was created through the screen.

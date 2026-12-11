@@ -47,6 +47,7 @@ data class QuantStatusDto(
     @SerialName("mt5_import") val mt5Import: String = "",
     val limits: QuantLimitsDto? = null,
     @SerialName("metadata_version") val metadataVersion: String = "",
+    @SerialName("followable_providers") val followableProviders: List<String> = emptyList(),
 )
 
 @Serializable
@@ -272,6 +273,82 @@ data class QuantAcquisitionRequestDto(
     val end: String,
 )
 
+// M19 live feeds: /quant/feeds. A feed records closed bars only and never places orders.
+@Serializable
+data class QuantFeedGapDto(
+    @SerialName("segment_seq") val segmentSeq: Int = 0,
+    val start: Long = 0,
+    val end: Long = 0,
+    val kind: String = "",
+    val reason: String = "",
+)
+
+@Serializable
+data class QuantGapCountDto(val count: Int = 0, val seconds: Long = 0)
+
+@Serializable
+data class QuantFeedSnapshotDto(
+    val seq: Int = 0,
+    @SerialName("dataset_id") val datasetId: String = "",
+    val version: String = "",
+    val rows: Long = 0,
+    val start: Long = 0,
+    val end: Long = 0,
+    val segments: Int = 0,
+    val gaps: Int = 0,
+    @SerialName("quality_state") val qualityState: String = "",
+    val parent: String? = null,
+)
+
+@Serializable
+data class QuantFeedInFlightDto(
+    @SerialName("acquisition_id") val acquisitionId: String = "",
+    val status: String = "",
+    @SerialName("chunks_done") val chunksDone: Int = 0,
+    @SerialName("chunks_total") val chunksTotal: Int = 0,
+)
+
+@Serializable
+data class QuantFeedDto(
+    @SerialName("feed_id") val feedId: String = "",
+    @SerialName("provider_id") val providerId: String = "",
+    val instrument: String = "",
+    val timeframe: String = "",
+    val status: String = "",
+    val start: Long = 0,
+    val cursor: Long = 0,
+    @SerialName("poll_s") val pollS: Double = 0.0,
+    @SerialName("settle_s") val settleS: Long = 0,
+    val segments: Int = 0,
+    val rows: Long = 0,
+    val gaps: Int = 0,
+    val snapshots: Int = 0,
+    @SerialName("rows_since_snapshot") val rowsSinceSnapshot: Long = 0,
+    @SerialName("last_snapshot") val lastSnapshot: String? = null,
+    @SerialName("last_poll_at") val lastPollAt: Double? = null,
+    @SerialName("last_note") val lastNote: String = "",
+    @SerialName("in_flight") val inFlight: QuantFeedInFlightDto? = null,
+    @SerialName("gap_log") val gapLog: List<QuantFeedGapDto> = emptyList(),
+    @SerialName("gap_summary") val gapSummary: Map<String, QuantGapCountDto> = emptyMap(),
+    @SerialName("snapshot_log") val snapshotLog: List<QuantFeedSnapshotDto> = emptyList(),
+    @SerialName("places_orders") val placesOrders: Boolean = false,
+)
+
+@Serializable
+data class QuantFeedListDto(val feeds: List<QuantFeedDto> = emptyList())
+
+@Serializable
+data class QuantFeedCreatedDto(val created: Boolean = false, val feed: QuantFeedDto)
+
+@Serializable
+data class QuantFeedRequestDto(
+    @SerialName("provider_id") val providerId: String,
+    val instrument: String,
+    val timeframe: String,
+    @SerialName("backfill_days") val backfillDays: Double,
+    @SerialName("poll_s") val pollS: Double,
+)
+
 @Serializable
 data class QuantComparisonRequestDto(@SerialName("experiment_ids") val experimentIds: List<String>)
 
@@ -294,6 +371,18 @@ interface QuantApi {
 
     @POST("quant/acquisitions/{id}/{action}")
     suspend fun acquisitionControl(@Path("id") id: String, @Path("action") action: String): QuantAcquisitionDto
+
+    @GET("quant/feeds")
+    suspend fun feeds(@Query("limit") limit: Int = 20): QuantFeedListDto
+
+    @GET("quant/feeds/{id}")
+    suspend fun feed(@Path("id") id: String): QuantFeedDto
+
+    @POST("quant/feeds")
+    suspend fun follow(@Body body: QuantFeedRequestDto): QuantFeedCreatedDto
+
+    @POST("quant/feeds/{id}/{action}")
+    suspend fun feedControl(@Path("id") id: String, @Path("action") action: String): QuantFeedDto
 
     @GET("quant/datasets")
     suspend fun datasets(): QuantDatasetListDto
@@ -331,13 +420,30 @@ val ExperimentKinds = listOf(
 )
 
 /** Workspace sections of the Quant Lab screen, in display order. */
-val QuantSections = listOf("Backtest", "Data", "Datasets", "Acquire", "Experiments", "Reports", "AMQI X")
+val QuantSections = listOf("Backtest", "Data", "Datasets", "Acquire", "Live", "Experiments", "Reports", "AMQI X")
+
+val FeedActions = setOf("pause", "resume", "stop", "snapshot")
 
 fun quantSectionOrDefault(name: String?): String = QuantSections.firstOrNull { it == name } ?: QuantSections.first()
 
 suspend fun QuantApi.controlAcquisition(id: String, action: String): QuantAcquisitionDto {
     require(action in AcquisitionActions) { "unknown acquisition action $action" }
     return acquisitionControl(id, action)
+}
+
+suspend fun QuantApi.controlFeed(id: String, action: String): QuantFeedDto {
+    require(action in FeedActions) { "unknown feed action $action" }
+    return feedControl(id, action)
+}
+
+/** Builds the follow request from what the user typed; minutes become seconds. */
+fun feedRequest(provider: String, instrument: String, timeframe: String, backfillDays: String, pollMinutes: String):
+    QuantFeedRequestDto {
+    val days = backfillDays.trim().toDoubleOrNull()
+    val minutes = pollMinutes.trim().toDoubleOrNull()
+    require(days != null && days >= 0) { "backfill days must be a number, 0 or more" }
+    require(minutes != null && minutes >= 1) { "poll minutes must be a number, 1 or more" }
+    return QuantFeedRequestDto(provider.trim(), instrument.trim().uppercase(), timeframe.trim().uppercase(), days, minutes * 60)
 }
 
 /**
@@ -412,6 +518,35 @@ fun acquisitionLine(a: QuantAcquisitionDto): String {
 
 /** Partial or failed data is never shown as usable. */
 fun acquisitionUsable(a: QuantAcquisitionDto): Boolean = a.status == "completed" && a.datasetVersion != null
+
+fun feedLine(f: QuantFeedDto): String =
+    "${f.instrument} ${f.timeframe} ${f.providerId} ${f.status}: ${f.rows} rows to ${utcText(f.cursor)}, " +
+        "${f.segments} segments, ${f.gaps} gaps, ${f.snapshots} snapshots"
+
+/** The controls a feed in this state accepts; a snapshot needs rows it has not registered yet. */
+fun feedActions(f: QuantFeedDto): List<String> = buildList {
+    when (f.status) {
+        "active" -> { add("pause"); add("stop") }
+        "paused" -> { add("resume"); add("stop") }
+    }
+    if (f.rowsSinceSnapshot > 0) add("snapshot")
+}
+
+fun feedDetailLines(f: QuantFeedDto): List<String> = buildList {
+    add(feedLine(f))
+    add("Closed bars only: a range is read ${f.settleS / 60} min after it closes; polled every ${(f.pollS / 60).toInt()} min")
+    add("Recorded ${utcText(f.start)} - ${utcText(f.cursor)}; ${f.rowsSinceSnapshot} rows since the last snapshot")
+    f.inFlight?.let { add("In flight: ${it.acquisitionId} ${it.status} ${it.chunksDone}/${it.chunksTotal} chunks") }
+    if (f.lastNote.isNotEmpty()) add("Last poll: ${f.lastNote}")
+    f.gapSummary.toSortedMap().forEach { (kind, n) ->
+        add("Gaps $kind: ${n.count}, ${n.seconds / 60} min in total; not filled")
+    }
+    f.gapLog.takeLast(10).forEach { add("  ${it.kind} ${utcText(it.start)} - ${utcText(it.end)}: ${it.reason}") }
+    f.snapshotLog.forEach {
+        add("Snapshot ${it.seq}: ${it.datasetId}@${it.version} ${it.rows} rows [${it.qualityState}]")
+    }
+    add(if (f.placesOrders) "WARNING: the server reports this feed places orders" else "Places no orders: market data only")
+}
 
 fun datasetLine(d: QuantDatasetDto): String =
     "${d.instrument} ${d.timeframe} ${d.rows} bars ${utcText(d.start)} - ${utcText(d.end)} " +
