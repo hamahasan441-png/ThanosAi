@@ -15,7 +15,7 @@
 ## THANOS Infinity M12 Idea Lab and providers (CP-024)
 
 - **No provider was live-tested.** The build environment has no provider credential. Every provider test (Anthropic, Gemini, OpenAI-compatible) uses an httpx MockTransport and is labelled MOCKED. Status there is `not_configured`; with a key and no probe, it is `configured_not_live_tested`.
-- **Android:** NOT RUN on a device or emulator, or against a live backend. Android lint: NOT RUN.
+- **Android:** NOT RUN on a device or emulator, or against a live backend. Android lint: run in CP-031 with no errors.
 - **Three candidate categories are not testable yet:** `liquidity`, `session` and `structural_break`. They are stored with the reason.
 - **Per-process provider health.** Telemetry, cooldown and circuit state reset when the API restarts, and are not shared across replicas.
 - **An approved proposal starts one ordinary `infinity.cycle`** on its datasets. The cycle chooses its own questions, so the proposal's exact relation may or may not be among them. The proposal links to the cycle report.
@@ -24,7 +24,7 @@
 ## THANOS Infinity M11 Android command center (CP-023)
 
 - **Not run on a device or emulator.** The screens passed 15 Compose UI tests under Robolectric. No instrumented test or manual walkthrough against a live backend was executed.
-- **Android lint:** NOT RUN.
+- **Android lint:** run in CP-031 with no errors.
 - **Pre-existing path defect (now fixed).** Six existing Retrofit interfaces (AMQI, discovery, intelligence, quant, trading, workflow) resolved to `/api/v1/api/v1/...`, so their screens could never have reached the backend. CP-023 fixed the paths. Those screens were not re-tested on a device either.
 - **Data the backend does not expose.**
   - Regime timelines, anomaly event lists and per-alignment missing-bar counts have no endpoint. The Android screens say so and draw nothing.
@@ -128,7 +128,7 @@ The red checks on the open Dependabot PRs were not compile failures in the Phase
    - Backups exclude sessions, so every user signs in again after a restore.
 6. **Keys.** Removing a key from `THANOS_SECRET_KEYS` makes every backup encrypted under it unreadable. Keep retired keys offline for as long as their backups are retained.
 7. **Android:**
-   - `:app:assembleRelease` was NOT RUN to completion offline, because `androidx.core:core:1.13.1` is missing from the cache. The merged release manifest was inspected instead.
+   - `:app:assembleRelease` was NOT RUN to completion offline, because `androidx.core:core:1.13.1` is missing from the cache. The merged release manifest was inspected instead. Since CP-031 `:app:assembleRemoteRelease` completes (unsigned; no keystore in the repository).
    - The Security Center was never exercised on a device or emulator.
    - The Keystore was not tested on hardware.
 8. **Compose and images.** `docker compose ... config` rendered here (exit 0), but no image was built and no stack was started, because there is no Docker daemon. CI builds the image.
@@ -284,8 +284,9 @@ The archive rate-limits. A 429 is returned to the client as `market_data_unavail
   - The M16 Android changes ran on the JVM and Robolectric only (NOT RUN on a device).
   See `docs/INFINITY_SELF_IMPROVEMENT.md`.
 - M18 THANOS on the phone alone (beyond the original master plan, at the user's request) is built, and has run only in tests here.
-  - NOT RUN on a phone: there is no phone here and no arm64 emulator (and no KVM). The APK was built and its contents checked; the Python side was run on Linux with the phone's package versions.
-  - arm64-v8a only; x86_64 emulators cannot run it.
+  - NOT RUN on a phone: there is no phone here and no KVM.
+  - Run on an x86_64 emulator with software CPU emulation (CP-031): the backend started inside the app, `/health` answered, and the setup screen created the owner. Sign-in in the app, an Infinity cycle, the Live screen and the Keystore-sealed provider keys: NOT RUN on Android (the emulator was stopped from outside the session first).
+  - The released APK is arm64-v8a only; an x86_64 build for emulators is optional (`-Pthanos.abis`).
   - Chaquopy's numpy 1.26.2 and cryptography 42.0.8 replace numpy 2 and cryptography 43+ on the phone. The backend suite passed with them except the M13 test that expects a 128 MB child process to fail, which does not apply: the phone has no child processes.
   - No process isolation, Docker sandbox or M16 gate on the phone; each says so.
   - The CI artifact is debug-signed.

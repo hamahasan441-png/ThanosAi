@@ -118,7 +118,7 @@ Repository-wide issues are kept in `KNOWN_ISSUES.md`. This file lists only what 
 
 ## M18: THANOS on the phone alone
 
-- **Not run on a phone.** The embedded APK was built and inspected here; no phone or arm64 emulator was available. *(environment)*
+- **Not run on a phone.** No phone or KVM here. On an x86_64 emulator with software CPU emulation the backend started inside the app and the owner was created (CP-031); sign-in, a cycle and the Live screen have not run on Android. *(environment)*
 - **Older numeric packages.** numpy 1.26.2 and cryptography 42.0.8 on the phone, numpy 2 and cryptography 43+ on a server. Results that depend on numpy's version could differ in the last digits; the backend suite passed with both. *(dependency)*
 - **No isolation, no Docker.** Cycles run in-process; `isolation=process`, the engineering sandbox and the M16 gate report themselves unavailable. *(platform)*
 - **One process.** Android may stop the app under memory pressure despite the foreground notification; work in progress resumes as the workflow engine allows after the next start. *(platform)*

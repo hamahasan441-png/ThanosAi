@@ -1323,3 +1323,36 @@ Phase 01 stops here.
   - the new `android-embedded` CI job, until it runs on GitHub;
   - Android lint.
 - **Recovery:** revert the M18 commits. There is no migration. On a phone, uninstalling `ai.thanos.app.phone` removes its database, key ring and sealed provider keys; the `remote` app is a different package and is not affected.
+
+## CP-031 — The phone APK on an emulator, lint, and fixes (unreleased)
+
+- **Date:** 2026-12-11. **Parent:** `99a95ff` (main, M18 merged as PR #43). **Branch:** `claude/phone-fixes-179697175918389`.
+- **Directive.** The user asked for the problems and gaps to be fixed. The largest gap after M18 was that the embedded APK had never run on Android.
+- **Changed:**
+  - `backend/app/main.py`: the module-level `app` is built on first access (module `__getattr__`), not at import. The phone imports `app.main` for `create_app` and was building a second, full backend from empty settings.
+  - `backend/app/embedded.py`: `has_owner` and `create_owner` dispose the one-off security store.
+  - `scripts/android/build_pydantic_core_wheel.sh` and `make_wheel.py`: an ABI argument (`arm64-v8a` default, `x86_64`), with the pinned SHA-256 of Chaquopy's x86_64 Python target (`77a6a332…bfb6`, checked against Maven Central's SHA-1 `f8989dcf…e30c2e`).
+  - `android/embedded` and `android/app`: `-Pthanos.abis` (default `arm64-v8a`).
+  - Android lint fixes: KTX `SharedPreferences.edit` in `KeystoreTokenStore` and `PrefsSealedStore`; an always-true `SDK_INT` check in `EmbeddedService`.
+  - Docs: `INFINITY_PHONE.md` (emulator build, what has run on Android), `KNOWN_ISSUES.md`, `INFINITY_KNOWN_LIMITATIONS.md`, `CHANGELOG.md`, `DEVELOPMENT_JOURNAL.md`, `NEXT_ACTIONS.md`, `INFINITY_NEXT_ACTIONS.md`.
+- **Emulator run** (x86_64, API 30 `default` image, emulator 37.3.10, no KVM: `ANDROID_I_WANT_MY_TCG=yes -accel off`, 3 cores, 4 GB):
+  - `scripts/android/build_pydantic_core_wheel.sh android/build/android-wheels x86_64` built `pydantic_core-2.50.5-0-cp313-cp313-android_24_x86_64.whl`.
+  - `:app:assembleEmbeddedDebug -Pthanos.abis=x86_64` built a 61.6 MB APK with `lib/x86_64` only; `adb install -r -g` succeeded.
+  - First launch (with the double app): Python ran and created the settings, key ring and directories; the extra app logged "no security database". After the fix, the backend listened on 127.0.0.1:8765 about 8 minutes after launch, and 409 s after launch with cleared data. These times are software CPU emulation and say nothing about a phone.
+  - Worker log: `worker localhost-…  started in direct mode`.
+  - `GET /api/v1/health` through `adb forward tcp:18765 tcp:8765`: `{"status":"ok","service":"thanos-ai","version":"0.14.0",…}`.
+  - Setup screen (read with `uiautomator dump`): **Backend: running**, address `127.0.0.1:8765 (this phone only)`; mismatched passwords refused with "The passwords differ"; the owner was created ("Owner emuowner created. Sign in with it.") and the form was replaced by "An owner exists".
+  - Login through the API with the intended password answered 401 `invalid_credentials`: the masked field held 19 characters for a 23-character password, because `adb shell input text` dropped characters on the slow emulator. Data were cleared and the backend restarted for a second attempt; the emulator was then stopped from outside the session before it finished.
+- **Backend tests** (local, Python 3.13, PostgreSQL 16): `THANOS_TEST_POSTGRES_URL=postgresql+psycopg://thanos@127.0.0.1:55432/wftest pytest -q` (in `backend/`): `679 passed, 1 skipped, 1 warning in 455.62s (0:07:35)`. The skip is the Docker sandbox test. `tests/test_embedded_m18.py`: `10 passed`.
+- **Checks:** `ruff check backend ai scripts research` clean; module registry ok (15 modules); secret scan clean; Android structure present; bandit exit 0; `bash -n` on the wheel script ok.
+- **Android** (local; Gradle 8.14.3):
+  - `:app:lintRemoteDebug :app:lintEmbeddedDebug :embedded:lintDebug :feature:embedded:lintDebug :feature:infinity:lintDebug`: no errors. Remaining warnings are newer dependency versions (not upgraded here) and the missing x86_64 ABI for ChromeOS (arm64 only by design).
+  - `:domain:test :core:network:test :data:test :feature:infinity:testDebugUnitTest :feature:embedded:testDebugUnitTest :app:assembleRemoteDebug :app:assembleEmbeddedDebug`: `BUILD SUCCESSFUL in 22s`; domain 48, core:network 81, data 23, feature:infinity 40, feature:embedded 14 tests, 0 failures. `app-embedded-debug.apk` (arm64) 58.9 MB; `app-remote-debug.apk` 13.0 MB.
+  - `:app:assembleRemoteRelease`: completes, unsigned (it was NOT RUN offline in Phase 14).
+- **NOT RUN:**
+  - sign-in in the app, an Infinity cycle, the Live screen, and provider keys through the Keystore, on any Android device;
+  - anything on a real phone (no phone here); start time, memory and battery there;
+  - an arm64 emulator (no KVM, and arm64 images do not run on an x86_64 host);
+  - CI on this branch, until GitHub runs it.
+- **Not changed:** the M13 test that expects a 128 MB child process to fail still fails with the phone's numpy 1.26 and passes with the server's numpy 2. The phone has no child processes; the test stays as it is.
+- **Recovery:** revert the CP-031 commits. No migration, no data change. `uvicorn app.main:app` and `import app.main` behave as before for servers.

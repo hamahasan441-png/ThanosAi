@@ -36,7 +36,7 @@ The app excludes all of its data from cloud backup and device transfer (`data_ex
 - **Process isolation (M13).** Android apps cannot start a Python interpreter as a child process. `isolation.available()` reports this, so `isolation=process` is refused with `isolation_unavailable` instead of failing job by job. Cycles run in-process.
 - **Docker gates.** The engineering sandbox and the M16 regression gate are `not_configured` (`sandbox_runtime=disabled`).
 - **Package versions.** Chaquopy publishes numpy 1.26.2 and cryptography 42.0.8 for Android; the server uses numpy 2 and cryptography 43+. The backend suite was run with the phone versions (see CP-030). The only difference was the M13 test that expects a 128 MB child process to fail: with numpy 1.26 a job fits in 128 MB. That test covers child processes, which the phone does not have.
-- **Emulators.** The APK is arm64 only. An x86_64 emulator cannot run it.
+- **Emulators.** The released APK is arm64 only. For an x86_64 emulator, build it with the x86_64 wheel and `-Pthanos.abis=x86_64` (below). Without KVM the emulator emulates the CPU in software: the backend took about 7–8 minutes to start there (CP-031), which says nothing about a phone.
 - **Battery and memory.** Long research cycles use the CPU. A foreground notification keeps the process alive while the backend runs; Android may still stop it under memory pressure. The app then shows the setup screen again with the reason.
 
 ## Getting the APK without a computer
@@ -57,3 +57,20 @@ cd android && gradle :app:assembleEmbeddedDebug -Pthanos.buildPython=$(which pyt
 ```
 
 Needs Python 3.13, the NDK and Rust with the `aarch64-linux-android` target.
+
+For an x86_64 emulator (Rust target `x86_64-linux-android`):
+
+```bash
+ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018 scripts/android/build_pydantic_core_wheel.sh android/build/android-wheels x86_64
+cd android && gradle :app:assembleEmbeddedDebug -Pthanos.buildPython=$(which python3.13) -Pthanos.abis=x86_64
+```
+
+## What has run on Android
+
+On an x86_64 emulator, API 30, with software CPU emulation (CP-031):
+- Chaquopy started Python 3.13 and the backend inside the app;
+- uvicorn listened on 127.0.0.1:8765 and the worker started in direct mode;
+- `/health` answered through `adb forward`;
+- the setup screen showed **Backend: running**, refused mismatched passwords, and created the owner.
+
+Not yet run on Android: sign-in in the app, an Infinity cycle, the Live screen, provider keys through the Keystore, and anything on a real phone.
