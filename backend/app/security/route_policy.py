@@ -442,6 +442,23 @@ POLICY: dict[tuple[str, str], R] = {
     ("POST", "/quant/acquisitions/{acquisition_id}/resume"): R(
         "authenticated", "data:acquire", "write", "heavy", True
     ),
+    ("POST", "/quant/feeds"): R("authenticated", "data:acquire", "write", "heavy", True),
+    ("GET", "/quant/feeds"): R("authenticated", "research:read", "read", "default", False),
+    ("GET", "/quant/feeds/{feed_id}"): R(
+        "authenticated", "research:read", "read", "default", False
+    ),
+    ("POST", "/quant/feeds/{feed_id}/pause"): R(
+        "authenticated", "data:acquire", "write", "heavy", True
+    ),
+    ("POST", "/quant/feeds/{feed_id}/resume"): R(
+        "authenticated", "data:acquire", "write", "heavy", True
+    ),
+    ("POST", "/quant/feeds/{feed_id}/stop"): R(
+        "authenticated", "data:acquire", "write", "heavy", True
+    ),
+    ("POST", "/quant/feeds/{feed_id}/snapshot"): R(
+        "authenticated", "data:acquire", "write", "heavy", True
+    ),
     ("GET", "/quant/datasets"): R("authenticated", "research:read", "read", "default", False),
     ("GET", "/quant/datasets/{dataset_id}/{version}"): R(
         "authenticated", "research:read", "read", "default", False

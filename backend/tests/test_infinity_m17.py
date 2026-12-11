@@ -295,7 +295,7 @@ def test_policy_has_three_read_routes_and_the_exact_count() -> None:
                         ("GET", "/observatory/stream")}
     assert all((p.auth, p.permission, p.mutation) == ("authenticated", "research:read", "read")
                for p in m17.values())
-    assert len(POLICY) == 382
+    assert len(POLICY) >= 382  # M19 adds seven; its test holds the exact count
 
 
 def test_api_needs_authentication_and_reads_for_an_observer(tmp_path: Path) -> None:

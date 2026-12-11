@@ -1,14 +1,14 @@
 # Phase 14 API security matrix
 
-Updated for THANOS Infinity M17: the twenty `/infinity` routes of M1–M9 are included (M10 and M11 added none), plus the 25 M12 routes: 17 for the Idea Lab (`/infinity/ideas`, `/infinity/proposals`, `/infinity/suggestions`, `/infinity/agents`) and 8 for provider intelligence (`/ai/intelligence`), the M13 route `GET /infinity/compute`, the M14 route `GET /infinity/templates`, and the four M15 Strategy DNA routes (`POST` and `GET /infinity/strategies`, `GET /infinity/strategies/{dna_id}`, `GET /infinity/strategies/{dna_id}/package`), the six M16 self-improvement routes under `/infinity/improvements` (list, propose, detail, `evaluate`, `decision`, `patch`), and the three read-only M17 observatory routes (`GET /observatory/snapshot`, `/observatory/feed` and `/observatory/stream`).
+Updated for THANOS Infinity M19: the twenty `/infinity` routes of M1–M9 are included (M10 and M11 added none), plus the 25 M12 routes: 17 for the Idea Lab (`/infinity/ideas`, `/infinity/proposals`, `/infinity/suggestions`, `/infinity/agents`) and 8 for provider intelligence (`/ai/intelligence`), the M13 route `GET /infinity/compute`, the M14 route `GET /infinity/templates`, and the four M15 Strategy DNA routes (`POST` and `GET /infinity/strategies`, `GET /infinity/strategies/{dna_id}`, `GET /infinity/strategies/{dna_id}/package`), the six M16 self-improvement routes under `/infinity/improvements` (list, propose, detail, `evaluate`, `decision`, `patch`), the three read-only M17 observatory routes (`GET /observatory/snapshot`, `/observatory/feed` and `/observatory/stream`), and the seven M19 live-feed routes under `/quant/feeds` (create, list, detail, `pause`, `resume`, `stop`, `snapshot`).
 
 This file is generated from `backend/app/security/route_policy.py`, the table the server enforces. A test (`test_route_inventory_equals_the_policy_table` in `backend/tests/test_phase14_api.py`) fails when a served route has no entry, or when an entry names no served route. Regenerate this file whenever the table changes.
 
 ## Totals
 
-- **382 policy entries:** 381 served routes under `/api/v1` plus `/docs/oauth2-redirect`.
-  - By auth: 375 `authenticated`, 6 `public`, 1 `bridge`.
-  - By kind: 215 `read`, 31 `compute`, 87 `write`, 49 `admin`.
+- **389 policy entries:** 388 served routes under `/api/v1` plus `/docs/oauth2-redirect`.
+  - By auth: 382 `authenticated`, 6 `public`, 1 `bridge`.
+  - By kind: 217 `read`, 31 `compute`, 92 `write`, 49 `admin`.
 - **Public routes:**
   - `GET /health` and `GET /ready`;
   - `POST /identity/login`, which is rate-limited in the `auth` bucket;
@@ -61,7 +61,7 @@ This file is generated from `backend/app/security/route_policy.py`, the table th
 | `/workflow-events` | 3 | 1 | 0 |
 | `/workflow-subscriptions` | 3 | 2 | 2 |
 | `/workflow-dead-letters` | 1 | 0 | 0 |
-| `/quant` | 29 | 8 | 0 |
+| `/quant` | 36 | 13 | 0 |
 | `/amqi` | 24 | 8 | 0 |
 | `/infinity` | 20 | 5 | 0 |
 | `/trading` | 46 | 14 | 9 |
@@ -259,6 +259,13 @@ This file is generated from `backend/app/security/route_policy.py`, the table th
 | GET | `/quant/acquisitions/{acquisition_id}` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | POST | `/quant/acquisitions/{acquisition_id}/cancel` | authenticated | data:acquire | write | heavy | yes | Res Adm Own, svc |
 | POST | `/quant/acquisitions/{acquisition_id}/resume` | authenticated | data:acquire | write | heavy | yes | Res Adm Own, svc |
+| POST | `/quant/feeds` | authenticated | data:acquire | write | heavy | yes | Res Adm Own, svc |
+| GET | `/quant/feeds` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| GET | `/quant/feeds/{feed_id}` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| POST | `/quant/feeds/{feed_id}/pause` | authenticated | data:acquire | write | heavy | yes | Res Adm Own, svc |
+| POST | `/quant/feeds/{feed_id}/resume` | authenticated | data:acquire | write | heavy | yes | Res Adm Own, svc |
+| POST | `/quant/feeds/{feed_id}/stop` | authenticated | data:acquire | write | heavy | yes | Res Adm Own, svc |
+| POST | `/quant/feeds/{feed_id}/snapshot` | authenticated | data:acquire | write | heavy | yes | Res Adm Own, svc |
 | GET | `/quant/datasets` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | GET | `/quant/datasets/{dataset_id}/{version}` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | GET | `/quant/datasets/{dataset_id}/{version}/quality` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |

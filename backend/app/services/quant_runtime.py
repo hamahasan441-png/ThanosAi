@@ -4,6 +4,8 @@ The lab needs THANOS_RESEARCH_DATA_PATH (the Phase 08 dataset store) and
 uses the research database. Acquisitions and experiment runs are executed
 by the Phase 10 worker through the built-in workflows ``quant.acquire`` and
 ``quant.experiment``; the API only creates records and starts workflows.
+Live feeds (M19) are polled by ``quant.follow``, fired by one interval
+schedule per feed.
 """
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ from app.services.discovery_runtime import DiscoveryRuntime
 from research.discovery.datasets import DatasetStore
 from research.quant.acquisition import AcquisitionLimits, AcquisitionService
 from research.quant.experiments import ExperimentLimits, ExperimentService
+from research.quant.feeds import FeedService
 from research.quant.providers import Provider, default_providers
 from research.quant.store import QuantStore
 
@@ -69,6 +72,32 @@ EXPERIMENT_WORKFLOW: dict[str, Any] = {
 }
 
 
+FOLLOW_WORKFLOW: dict[str, Any] = {
+    "id": "quant.follow",
+    "name": "Quant live feed poll",
+    "description": (
+        "Built in (M19). Records a feed's newest closed bars as a checkpointed segment, "
+        "writes its gaps, and registers a snapshot when one is due."
+    ),
+    "input_schema": {"feed_id": {"type": "string", "max_length": 40}},
+    "steps": [
+        {
+            "id": "follow",
+            "type": "task",
+            "task": "market_data.follow",
+            "inputs": {"feed_id": "$input.feed_id"},
+            "timeout_s": STEP_TIMEOUT_S,
+            "retry": {
+                "max_attempts": 3,
+                "retry_on": ["connection", "timeout", "unavailable", "database", "worker_lost"],
+            },
+        }
+    ],
+    "outputs": {"feed": "$steps.follow.output"},
+    "timeout_s": STEP_TIMEOUT_S,
+}
+
+
 @dataclass
 class QuantRuntime:
     store: QuantStore
@@ -78,6 +107,7 @@ class QuantRuntime:
     experiments: ExperimentService
     batch_seconds: float
     import_configured: bool
+    feeds: FeedService
 
 
 def build_quant(settings: Settings, discovery: DiscoveryRuntime | None) -> QuantRuntime | None:
@@ -119,6 +149,7 @@ def build_quant(settings: Settings, discovery: DiscoveryRuntime | None) -> Quant
         exp,
         settings.quant_batch_seconds,
         bool(settings.quant_import_path),
+        FeedService(store, discovery.datasets, acq),
     )
 
 
@@ -126,7 +157,7 @@ def ensure_workflows(engine: Any) -> None:
     """Create or update the built-in definitions; an unchanged one is left alone."""
     from ai.workflows.engine import EngineError
 
-    for spec in (ACQUIRE_WORKFLOW, EXPERIMENT_WORKFLOW):
+    for spec in (ACQUIRE_WORKFLOW, EXPERIMENT_WORKFLOW, FOLLOW_WORKFLOW):
         try:
             engine.get_workflow(spec["id"])
         except EngineError:

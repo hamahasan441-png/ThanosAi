@@ -500,6 +500,39 @@ def _quant_acquire(caps: Capabilities) -> Callable[..., Any]:
     return step
 
 
+def _quant_follow(caps: Capabilities) -> Callable[..., Any]:
+    def step(ctx: ExecutionContext, inputs: dict[str, Any], ref: Any = None) -> Any:
+        rt = caps.quant
+        assert rt is not None
+        from research.quant.feeds import FeedError
+
+        feed_id = str(inputs["feed_id"])
+        try:
+            out = rt.feeds.follow(feed_id, f"wf:{ctx.execution_id}", rt.batch_seconds)
+        except FeedError as exc:
+            raise TaskError("rejected", str(exc), code=exc.code) from exc
+        feed = out["feed"]
+        summary = {
+            "feed_id": feed_id,
+            "status": feed["status"],
+            "actions": out["actions"],
+            "cursor": feed["cursor"],
+            "segments": feed["segments"],
+            "rows": feed["rows"],
+            "gaps": feed["gaps"],
+            "last_snapshot": feed["last_snapshot"],
+        }
+        if not out["done"]:
+            return Pending(summary, 1.0)
+        events: tuple[tuple[str, dict[str, Any]], ...] = ()
+        if "snapshot" in out["actions"]:
+            events = (("quant.feed.snapshot", {"feed_id": feed_id,
+                                               "dataset": feed["last_snapshot"]}),)
+        return Completed(summary, events)
+
+    return step
+
+
 def _quant_validate(caps: Capabilities) -> Callable[..., Completed]:
     def run(ctx: ExecutionContext, inputs: dict[str, Any]) -> Completed:
         rt = caps.quant
@@ -1077,6 +1110,31 @@ def build_registry(caps: Capabilities) -> TaskRegistry:
             external_access=("data-api.binance.vision", "datafeed.dukascopy.com"),
             run=acquire,
             poll=acquire,
+        ),
+        quant,
+    )
+    follow = _quant_follow(caps)
+    add(
+        TaskSpec(
+            id="market_data.follow",
+            name="Follow a live feed",
+            description=(
+                "Record a feed's newest closed bars as a checkpointed acquisition segment, "
+                "write what was not received to its gap ledger, and register a snapshot "
+                "dataset version when one is due. Never places orders."
+            ),
+            version="1",
+            capability="quant",
+            input_schema={"feed_id": _f("string", max_length=40)},
+            output_schema={"feed_id": _f("string"), "status": _f("string")},
+            permissions=("network_read", "research_compute"),
+            timeout_s=6 * 3600,
+            retryable=True,
+            idempotent=True,
+            approval_required=False,
+            external_access=("data-api.binance.vision", "datafeed.dukascopy.com"),
+            run=follow,
+            poll=follow,
         ),
         quant,
     )

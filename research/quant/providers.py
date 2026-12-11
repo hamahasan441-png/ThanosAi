@@ -137,6 +137,12 @@ class Provider(ABC):
     coverage = ""
     rate_limit = ""
     notes = ""
+    # Live feeds (M19). A followable provider fetches only ranges that end on
+    # ``feed_align_s`` (0: the timeframe) at least ``feed_settle_s`` ago, so a
+    # file or bar that is still being written is never read as final.
+    followable = False
+    feed_align_s = 0
+    feed_settle_s = 60
 
     def configured(self) -> tuple[bool, str]:
         return True, ""
@@ -157,6 +163,7 @@ class Provider(ABC):
             "configuration_note": why,
             "parser_version": PARSER_VERSION,
             "notes": self.notes,
+            "followable": self.followable,
         }
 
     @abstractmethod
@@ -333,6 +340,11 @@ class DukascopyTicksProvider(Provider):
     pace_s = 1.0
     # 24 requests a day at one per second: a month is about 12 minutes of fetching.
     max_days = 31
+    # One file per UTC hour. An hour is read one hour after it ends, so a file
+    # the archive has not published yet is not recorded as an empty hour.
+    followable = True
+    feed_align_s = 3600
+    feed_settle_s = 3600
     coverage = "multi-year tick history per allowlisted symbol; one file per UTC hour"
     rate_limit = (
         "undocumented; answers HTTP 429 or 503 under load. One request per second by default."
@@ -402,6 +414,10 @@ class BinanceProvider(Provider):
     network_hosts = ("data-api.binance.vision",)
     pace_s = 0.3
     max_days = 3 * 366
+    # A kline is final when its interval ends; the minute of settle time also
+    # covers clock skew between this device and Binance.
+    followable = True
+    feed_settle_s = 60
     coverage = "from each symbol's listing (BTCUSDT and ETHUSDT: August 2017)"
     rate_limit = (
         "request weight per minute (header x-mbx-used-weight-1m); HTTP 429 with Retry-After, "

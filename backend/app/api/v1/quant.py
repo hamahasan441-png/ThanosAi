@@ -6,7 +6,8 @@ cancel/resume) are accepted only from loopback or
 THANOS_WORKFLOW_TRUSTED_NETWORKS until authentication exists (Module 13).
 Acquisitions and experiment runs are executed by the Phase 10 worker through
 the built-in workflows ``quant.acquire`` and ``quant.experiment``; no
-unbounded work runs inside a request. Without a workflow database they are
+unbounded work runs inside a request. Live feeds (M19, ``/quant/feeds``) are
+polled by ``quant.follow`` on one interval schedule per feed. Without a workflow database they are
 refused with 503 rather than run here.
 """
 
@@ -29,6 +30,7 @@ from research.discovery.datasets import DatasetError
 from research.quant import compare, instruments, multimarket
 from research.quant.acquisition import AcquisitionError, provider_state
 from research.quant.experiments import ExperimentError
+from research.quant.feeds import FeedError
 
 router = APIRouter(prefix="/quant")
 
@@ -40,7 +42,7 @@ CONTROL = "quant acquisitions and experiment runs are"
 def _guard() -> Iterator[None]:
     try:
         yield
-    except (AcquisitionError, ExperimentError, compare.CompareError) as exc:
+    except (AcquisitionError, ExperimentError, FeedError, compare.CompareError) as exc:
         details = getattr(exc, "details", None)
         raise AppError(
             exc.code,
@@ -130,6 +132,16 @@ class MultiMarketIn(BaseModel):
     timeframe: str | None = Field(default=None, max_length=4)
 
 
+class FeedIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    provider_id: str = Field(min_length=1, max_length=32)
+    instrument: str = Field(min_length=1, max_length=32)
+    timeframe: str = Field(min_length=2, max_length=4)
+    backfill_days: float = Field(default=1.0, ge=0, le=366)
+    poll_s: float = Field(default=900.0, ge=60, le=86_400)
+    snapshot_every_s: float = Field(default=86_400.0, ge=3_600, le=30 * 86_400)
+
+
 class ControlIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     actor: str = Field(default="api", min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_.@-]+$")
@@ -154,7 +166,9 @@ def status(request: Request) -> dict[str, Any]:
             "max_concurrent_runs": rt.experiments.limits.max_concurrent_runs,
             "max_units_per_run": rt.experiments.limits.max_units,
             "batch_seconds": rt.batch_seconds,
+            "max_feeds": rt.feeds.limits.max_feeds,
         },
+        "followable_providers": sorted(k for k, p in rt.providers.items() if p.followable),
         "metadata_version": instruments.metadata_version(),
     }
 
@@ -340,6 +354,112 @@ def resume_acquisition(request: Request, acquisition_id: str) -> dict[str, Any]:
     )
     rt.acquisitions.attach_workflow(acquisition_id, run_id)
     return rt.acquisitions.get(acquisition_id)
+
+
+# ------------------------------------------------------------------- feeds
+def _follow_now(wf: Any, feed_id: str, key: str, actor: str) -> str:
+    return _start(wf, "quant.follow", {"feed_id": feed_id}, f"quant-follow:{feed_id}:{key}", actor)
+
+
+def _schedule(wf: Any, schedule_id: str | None, enabled: bool) -> None:
+    if schedule_id:
+        with _guard():
+            wf.scheduler.set_enabled(schedule_id, enabled)
+
+
+@router.post("/feeds", status_code=201)
+def create_feed(request: Request, body: FeedIn) -> dict[str, Any]:
+    """Follow an instrument from a provider that publishes closed bars; polls run in
+    the worker on an interval schedule. Never places orders."""
+    actor = _trusted(request, CONTROL)
+    rt = _rt(request)
+    wf = _workflows(request)
+    with _guard():
+        feed, created = rt.feeds.create(
+            provider_id=body.provider_id,
+            instrument=body.instrument,
+            timeframe=body.timeframe,
+            backfill_days=body.backfill_days,
+            poll_s=body.poll_s,
+            snapshot_every_s=body.snapshot_every_s,
+            requested_by=actor,
+        )
+    if created:
+        with _guard():
+            sch = wf.scheduler.create(
+                name=f"quant feed {feed['feed_id']} {feed['instrument']} {feed['timeframe']}",
+                workflow_id="quant.follow",
+                kind="interval",
+                interval_s=feed["poll_s"],
+                missed_policy="skip",
+                inputs={"feed_id": feed["feed_id"]},
+            )
+        feed = rt.feeds.attach_schedule(feed["feed_id"], sch["id"])
+        _follow_now(wf, feed["feed_id"], "start", f"quant@{actor}")
+    return {"created": created, "feed": feed}
+
+
+@router.get("/feeds")
+def list_feeds(
+    request: Request,
+    status: str | None = Query(default=None, max_length=16),
+    limit: int = Query(default=50, ge=1, le=200),
+) -> dict[str, Any]:
+    rt = _rt(request)
+    return {"feeds": rt.feeds.list(status=status, limit=limit)}
+
+
+@router.get("/feeds/{feed_id}")
+def get_feed(request: Request, feed_id: str) -> dict[str, Any]:
+    rt = _rt(request)
+    with _guard():
+        return rt.feeds.detail(feed_id)
+
+
+@router.post("/feeds/{feed_id}/pause")
+def pause_feed(request: Request, feed_id: str) -> dict[str, Any]:
+    _trusted(request, CONTROL)
+    rt = _rt(request)
+    wf = _workflows(request)
+    with _guard():
+        feed = rt.feeds.pause(feed_id)
+    _schedule(wf, feed["schedule_id"], False)
+    return feed
+
+
+@router.post("/feeds/{feed_id}/resume", status_code=202)
+def resume_feed(request: Request, feed_id: str) -> dict[str, Any]:
+    actor = _trusted(request, CONTROL)
+    rt = _rt(request)
+    wf = _workflows(request)
+    with _guard():
+        feed = rt.feeds.resume(feed_id)
+    _schedule(wf, feed["schedule_id"], True)
+    _follow_now(wf, feed_id, f"resume:{int(feed['updated_at'] * 1000)}", f"quant@{actor}")
+    return feed
+
+
+@router.post("/feeds/{feed_id}/stop")
+def stop_feed(request: Request, feed_id: str) -> dict[str, Any]:
+    _trusted(request, CONTROL)
+    rt = _rt(request)
+    wf = _workflows(request)
+    with _guard():
+        feed = rt.feeds.stop(feed_id)
+    _schedule(wf, feed["schedule_id"], False)
+    return feed
+
+
+@router.post("/feeds/{feed_id}/snapshot", status_code=202)
+def snapshot_feed(request: Request, feed_id: str) -> dict[str, Any]:
+    """Register the rows up to the cursor as a dataset version, in the worker."""
+    actor = _trusted(request, CONTROL)
+    rt = _rt(request)
+    wf = _workflows(request)
+    with _guard():
+        feed = rt.feeds.request_snapshot(feed_id)
+    _follow_now(wf, feed_id, f"snapshot:{feed['rows']}", f"quant@{actor}")
+    return feed
 
 
 # ---------------------------------------------------------------- datasets
