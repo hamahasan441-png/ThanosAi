@@ -8,7 +8,9 @@ Acquisitions and experiment runs are executed by the Phase 10 worker through
 the built-in workflows ``quant.acquire`` and ``quant.experiment``; no
 unbounded work runs inside a request. Live feeds (M19, ``/quant/feeds``) are
 polled by ``quant.follow`` on one interval schedule per feed. Without a workflow database they are
-refused with 503 rather than run here.
+refused with 503 rather than run here. An extension feed with ``until`` (M20)
+is a bounded historical fetch: it gets one follow execution and no schedule.
+``/quant/catalogue`` and ``/quant/resolve`` (M20) read every source together.
 """
 
 from __future__ import annotations
@@ -29,6 +31,8 @@ from research.discovery.bars import BarsError
 from research.discovery.datasets import DatasetError
 from research.quant import compare, instruments, multimarket
 from research.quant.acquisition import AcquisitionError, provider_state
+from research.quant.engine import NEEDS, MarketDataEngine
+from research.quant.engine import EngineError as DataEngineError
 from research.quant.experiments import ExperimentError
 from research.quant.feeds import FeedError
 
@@ -42,7 +46,9 @@ CONTROL = "quant acquisitions and experiment runs are"
 def _guard() -> Iterator[None]:
     try:
         yield
-    except (AcquisitionError, ExperimentError, FeedError, compare.CompareError) as exc:
+    except (
+        AcquisitionError, ExperimentError, FeedError, DataEngineError, compare.CompareError
+    ) as exc:
         details = getattr(exc, "details", None)
         raise AppError(
             exc.code,
@@ -140,6 +146,11 @@ class FeedIn(BaseModel):
     backfill_days: float = Field(default=1.0, ge=0, le=366)
     poll_s: float = Field(default=900.0, ge=60, le=86_400)
     snapshot_every_s: float = Field(default=86_400.0, ge=3_600, le=30 * 86_400)
+    # M20: continue this dataset version ("dataset_id@version"), and stop at ``until``.
+    extends: str | None = Field(
+        default=None, min_length=3, max_length=200, pattern=r"^[A-Za-z0-9_.-]+@[A-Za-z0-9_.-]+$"
+    )
+    until: int | None = Field(default=None, ge=0, le=4_102_444_800)
 
 
 class ControlIn(BaseModel):
@@ -383,8 +394,13 @@ def create_feed(request: Request, body: FeedIn) -> dict[str, Any]:
             poll_s=body.poll_s,
             snapshot_every_s=body.snapshot_every_s,
             requested_by=actor,
+            extends=body.extends,
+            until=body.until,
         )
-    if created:
+    if created and feed["until"] is not None:
+        # Bounded history: one follow execution runs it to ``until``; nothing repeats.
+        _follow_now(wf, feed["feed_id"], "bounded", f"quant@{actor}")
+    elif created:
         with _guard():
             sch = wf.scheduler.create(
                 name=f"quant feed {feed['feed_id']} {feed['instrument']} {feed['timeframe']}",
@@ -460,6 +476,37 @@ def snapshot_feed(request: Request, feed_id: str) -> dict[str, Any]:
         feed = rt.feeds.request_snapshot(feed_id)
     _follow_now(wf, feed_id, f"snapshot:{feed['rows']}", f"quant@{actor}")
     return feed
+
+
+# ----------------------------------------------------------- data engine
+def _engine(rt: QuantRuntime) -> MarketDataEngine:
+    return MarketDataEngine(rt.store, rt.datasets, rt.providers, rt.feeds)
+
+
+@router.get("/catalogue")
+def catalogue(
+    request: Request, instrument: str | None = Query(default=None, max_length=32)
+) -> dict[str, Any]:
+    """Every source, stored version and feed per instrument and timeframe."""
+    rt = _rt(request)
+    with _guard():
+        return _engine(rt).catalogue(instrument)
+
+
+@router.get("/resolve")
+def resolve(
+    request: Request,
+    instrument: str = Query(min_length=1, max_length=32),
+    timeframe: str = Query(min_length=2, max_length=4),
+    needs: str = Query(default="", max_length=64, description=f"comma list of {list(NEEDS)}"),
+    start: int | None = Query(default=None, ge=0),
+    end: int | None = Query(default=None, ge=0),
+) -> dict[str, Any]:
+    """Which source serves this instrument and timeframe with these properties, and why."""
+    rt = _rt(request)
+    wanted = [n.strip() for n in needs.split(",") if n.strip()]
+    with _guard():
+        return _engine(rt).resolve(instrument, timeframe, wanted, start, end)
 
 
 # ---------------------------------------------------------------- datasets

@@ -100,6 +100,8 @@ fun QuantLabRoute(
             onFollow = viewModel::follow,
             onFeed = viewModel::controlFeed,
             onFeedDetail = viewModel::openFeed,
+            onResolveForm = viewModel::onResolveForm,
+            onResolve = viewModel::resolve,
             onChoose = viewModel::choose,
             onKind = viewModel::onKind,
             onSpread = viewModel::onSpread,

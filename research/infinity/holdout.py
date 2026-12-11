@@ -20,6 +20,13 @@ it that way and makes every use of it visible:
   with a different configuration (tuning after looking), invalidates it.
   An ``holdout_invalidation`` record is written and every later use is
   refused. The holdout is never silently reused.
+* **retirement** (M20): a person may retire an active holdout, with a
+  reason, once a newer holdout has taken its place (for example a forward
+  holdout on bars that did not exist when it was registered). It is written
+  as a ``holdout_invalidation`` with ``retired: true``; the holdout is then
+  ``retired``, is never evaluated again, and its rows may be read as research
+  data. Earlier accesses and their results stay as recorded. Nothing retires
+  a holdout automatically.
 
 Records are append-only and hash-verified; nothing is updated in place.
 """
@@ -170,11 +177,21 @@ class HoldoutRegistry:
         distinct = sorted(
             {a["payload"]["query_hash"] for a in accesses if a["payload"]["evaluated"]}
         )
+        retired = [r for r in inval if r["payload"].get("retired")]
+        status = "active"
+        if inval:
+            # The first end wins: a holdout retired after it was invalidated stays invalidated.
+            first = min(inval, key=lambda r: r["created_at"])
+            status = "retired" if first["payload"].get("retired") else "invalidated"
         return {
             **reg,
-            "status": "invalidated" if inval else "active",
+            "status": status,
+            "retired_at": retired[0]["created_at"] if retired else None,
             "invalidations": [
-                {"record_id": r["record_id"], "reason": r["payload"]["reason"]} for r in inval
+                {"record_id": r["record_id"], "reason": r["payload"]["reason"],
+                 "retired": bool(r["payload"].get("retired")), "actor": r["payload"]["actor"],
+                 "at": r["created_at"]}
+                for r in sorted(inval, key=lambda r: r["created_at"])
             ],
             "accesses": [
                 {
@@ -222,6 +239,37 @@ class HoldoutRegistry:
             parents=[(holdout_id, "challenges")],
             **self._base(reg),
         )
+
+    def retire(self, holdout_id: str, reason: str, actor: str) -> dict[str, Any]:
+        """End an active holdout on purpose; its rows become research data."""
+        reason = reason.strip()
+        if len(reason) < 10:
+            raise HoldoutError("a retirement needs a reason of at least 10 characters",
+                               code="holdout_reason_required")
+        h = self.get(holdout_id)
+        if h["status"] != "active":
+            raise HoldoutError(f"the holdout is {h['status']}, not active",
+                               code="holdout_not_active")
+        reg = self.store.get(holdout_id)
+        assert reg is not None
+        self.store.add(
+            kind="holdout_invalidation",
+            config={"holdout": holdout_id, "n": len(h["invalidations"]), "retired": True},
+            evidence_grade="not_graded",
+            confidence={"basis": "protocol"},
+            limitations=[
+                "a retired holdout is never evaluated again; its rows may be read as research "
+                "data, so a finding tuned on them needs a newer holdout"
+            ],
+            title=f"holdout {holdout_id} retired",
+            payload={"epistemic": "observation", "holdout": holdout_id, "reason": reason[:500],
+                     "actor": actor[:120], "retired": True,
+                     "distinct_configurations_used": h["distinct_configurations"],
+                     "budget": reg["payload"]["budget"]},
+            parents=[(holdout_id, "supersedes")],
+            **self._base(reg),
+        )
+        return self.get(holdout_id)
 
     def scan(self, holdout_id: str) -> dict[str, Any]:
         """Invalidate the holdout if any reader reached into it after it was
@@ -300,9 +348,9 @@ class HoldoutRegistry:
         qhash = digest(config)
         common = {"query_hash": qhash, "actor": actor, "parent": parent, "config": config}
         if h["status"] != "active":
-            self._access(reg, outcome="refused_invalidated", evaluated=False, repeat=False,
+            self._access(reg, outcome=f"refused_{h['status']}", evaluated=False, repeat=False,
                          result=None, seq=seq, **common)
-            raise HoldoutError("the holdout is invalidated", code="holdout_invalidated")
+            raise HoldoutError(f"the holdout is {h['status']}", code=f"holdout_{h['status']}")
         if bars.content_hash() != reg["payload"]["content_hash"]:
             self._access(reg, outcome="refused_version_mismatch", evaluated=False, repeat=False,
                          result=None, seq=seq, **common)
@@ -370,9 +418,10 @@ class HoldoutRegistry:
         qhash = digest(config)
         common = {"query_hash": qhash, "actor": actor, "parent": parent, "config": config}
         if p["status"] != "active":
-            self._access(preg, outcome="refused_invalidated", evaluated=False, repeat=False,
+            self._access(preg, outcome=f"refused_{p['status']}", evaluated=False, repeat=False,
                          result=None, seq=seq, **common)
-            raise HoldoutError("the partner holdout is invalidated", code="holdout_invalidated")
+            raise HoldoutError(f"the partner holdout is {p['status']}",
+                               code=f"holdout_{p['status']}")
         if partner_bars.content_hash() != preg["payload"]["content_hash"]:
             self._access(preg, outcome="refused_version_mismatch", evaluated=False,
                          repeat=False, result=None, seq=seq, **common)

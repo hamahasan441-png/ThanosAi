@@ -53,5 +53,10 @@ In priority order. Repository-wide actions remain in `NEXT_ACTIONS.md`. M16 is d
     - follow one feed on the phone build for a day; record how Android treats the app's process in the background and what the feed did;
     - re-fetch `no_data` Dukascopy hours once they are published, instead of leaving them as gaps;
     - Binance `bookTicker` quotes, so crypto feeds carry a spread;
-    - take a feed snapshot newer than every dataset M9 read and use it as the independent holdout for M9 and the Phase 13 ladder (see item 8c);
+    - take a feed snapshot newer than every dataset M9 read and use it as the independent holdout for M9 and the Phase 13 ladder (see item 8c). **Done for M9 in CP-033** (BTC and ETH H1, 2025-01 to 2026-11); the Phase 13 ladder still has to use it;
     - make Dukascopy candles and MT5 exports followable, if a closed-bar boundary can be defined for them.
+13. **M20 follow-ups (forward validation, CP-033):**
+    - the Phase 13 ladder and M15 invention on the extended versions. The forward holdouts have 12 of 20 configurations left each; spend them only on pre-declared configurations;
+    - the M14 P-feedback equation on the EURUSD extension, once the template verifier with a forward-holdout stage exists (M22);
+    - back-fill taker-buy volume for the 2023–2024 rows by re-fetching them, as a new version, not by editing the stored one;
+    - M21–M26 as planned: market physics, symbolic regression and law validation, liquidity and regimes, tick replay, the research programme, and the signed release APK.

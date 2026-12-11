@@ -308,6 +308,17 @@ data class QuantFeedInFlightDto(
     @SerialName("chunks_total") val chunksTotal: Int = 0,
 )
 
+/** The stored version an extension feed continues (M20); [error] when it cannot be read. */
+@Serializable
+data class QuantFeedBaseDto(
+    val dataset: String = "",
+    val rows: Long = 0,
+    val start: Long? = null,
+    val end: Long? = null,
+    val accepted: Boolean = false,
+    val error: String? = null,
+)
+
 @Serializable
 data class QuantFeedDto(
     @SerialName("feed_id") val feedId: String = "",
@@ -332,6 +343,9 @@ data class QuantFeedDto(
     @SerialName("gap_summary") val gapSummary: Map<String, QuantGapCountDto> = emptyMap(),
     @SerialName("snapshot_log") val snapshotLog: List<QuantFeedSnapshotDto> = emptyList(),
     @SerialName("places_orders") val placesOrders: Boolean = false,
+    val extends: String? = null,
+    val until: Long? = null,
+    val base: QuantFeedBaseDto? = null,
 )
 
 @Serializable
@@ -347,6 +361,98 @@ data class QuantFeedRequestDto(
     val timeframe: String,
     @SerialName("backfill_days") val backfillDays: Double,
     @SerialName("poll_s") val pollS: Double,
+    val extends: String? = null,
+    val until: Long? = null,
+)
+
+// M20 data catalogue: /quant/catalogue and /quant/resolve read every source together.
+@Serializable
+data class QuantCapabilitiesDto(
+    val spread: Boolean = false,
+    val flow: Boolean = false,
+    val ticks: Boolean = false,
+    val follow: Boolean = false,
+)
+
+@Serializable
+data class QuantSourceDto(
+    @SerialName("provider_id") val providerId: String = "",
+    @SerialName("provider_symbol") val providerSymbol: String = "",
+    @SerialName("price_side") val priceSide: String = "",
+    val capabilities: QuantCapabilitiesDto = QuantCapabilitiesDto(),
+    val installed: Boolean = false,
+    val configured: Boolean = false,
+    @SerialName("live_tested") val liveTested: Boolean = false,
+    @SerialName("historical_coverage") val historicalCoverage: String = "",
+)
+
+@Serializable
+data class QuantCatalogueDatasetDto(
+    val dataset: String = "",
+    val rows: Long = 0,
+    val start: Long? = null,
+    val end: Long? = null,
+    val series: String = "",
+    val parent: String? = null,
+    val accepted: Boolean = false,
+    @SerialName("quality_state") val qualityState: String = "",
+    val provider: String? = null,
+    @SerialName("has_provenance") val hasProvenance: Boolean = false,
+    val spread: Boolean = false,
+    val flow: Boolean = false,
+)
+
+@Serializable
+data class QuantCatalogueFeedDto(
+    @SerialName("feed_id") val feedId: String = "",
+    @SerialName("provider_id") val providerId: String = "",
+    val status: String = "",
+    val cursor: Long = 0,
+    val extends: String? = null,
+    val until: Long? = null,
+    @SerialName("last_snapshot") val lastSnapshot: String? = null,
+    val rows: Long = 0,
+)
+
+@Serializable
+data class QuantCatalogueEntryDto(
+    val instrument: String = "",
+    @SerialName("asset_class") val assetClass: String? = null,
+    val registered: Boolean = false,
+    val timeframe: String = "",
+    val sources: List<QuantSourceDto> = emptyList(),
+    val datasets: List<QuantCatalogueDatasetDto> = emptyList(),
+    val feeds: List<QuantCatalogueFeedDto> = emptyList(),
+    val freshest: String? = null,
+    @SerialName("freshest_end") val freshestEnd: Long? = null,
+)
+
+@Serializable
+data class QuantCatalogueDto(
+    @SerialName("metadata_version") val metadataVersion: String = "",
+    val entries: List<QuantCatalogueEntryDto> = emptyList(),
+    val note: String = "",
+)
+
+@Serializable
+data class QuantResolveCandidateDto(
+    @SerialName("provider_id") val providerId: String = "",
+    val ok: Boolean = false,
+    val missing: List<String> = emptyList(),
+    val capabilities: QuantCapabilitiesDto = QuantCapabilitiesDto(),
+    @SerialName("live_tested") val liveTested: Boolean = false,
+    @SerialName("price_side") val priceSide: String = "",
+)
+
+@Serializable
+data class QuantResolveDto(
+    val instrument: String = "",
+    val timeframe: String = "",
+    val needs: List<String> = emptyList(),
+    val chosen: String? = null,
+    val reason: String = "",
+    val candidates: List<QuantResolveCandidateDto> = emptyList(),
+    @SerialName("stored_versions_covering") val storedVersionsCovering: List<String> = emptyList(),
 )
 
 @Serializable
@@ -383,6 +489,18 @@ interface QuantApi {
 
     @POST("quant/feeds/{id}/{action}")
     suspend fun feedControl(@Path("id") id: String, @Path("action") action: String): QuantFeedDto
+
+    @GET("quant/catalogue")
+    suspend fun catalogue(@Query("instrument") instrument: String? = null): QuantCatalogueDto
+
+    @GET("quant/resolve")
+    suspend fun resolve(
+        @Query("instrument") instrument: String,
+        @Query("timeframe") timeframe: String,
+        @Query("needs") needs: String = "",
+        @Query("start") start: Long? = null,
+        @Query("end") end: Long? = null,
+    ): QuantResolveDto
 
     @GET("quant/datasets")
     suspend fun datasets(): QuantDatasetListDto
@@ -436,14 +554,50 @@ suspend fun QuantApi.controlFeed(id: String, action: String): QuantFeedDto {
     return feedControl(id, action)
 }
 
-/** Builds the follow request from what the user typed; minutes become seconds. */
-fun feedRequest(provider: String, instrument: String, timeframe: String, backfillDays: String, pollMinutes: String):
-    QuantFeedRequestDto {
+/** What a catalogue or resolve request may ask a source to publish. */
+val ResolveNeeds = listOf("spread", "flow", "ticks", "follow")
+
+private val EXTENDS_LABEL = Regex("^[A-Za-z0-9_.-]+@[A-Za-z0-9_.-]+$")
+private val utcInput = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneOffset.UTC)
+
+/** Reads "yyyy-MM-dd" or "yyyy-MM-dd HH:mm" as UTC; blank is null. */
+fun utcEpochOrNull(text: String): Long? {
+    val t = text.trim()
+    if (t.isEmpty()) return null
+    val full = if (t.length == 10) "$t 00:00" else t
+    return runCatching { Instant.from(utcInput.parse(full)).epochSecond }.getOrNull()
+        ?: throw IllegalArgumentException("dates are yyyy-MM-dd or yyyy-MM-dd HH:mm, in UTC")
+}
+
+/**
+ * Builds the follow request from what the user typed; minutes become seconds.
+ * [extendsLabel] continues a stored version (id@version) exactly; [untilText] bounds the feed,
+ * which then records history once and stops instead of following.
+ */
+fun feedRequest(
+    provider: String,
+    instrument: String,
+    timeframe: String,
+    backfillDays: String,
+    pollMinutes: String,
+    extendsLabel: String = "",
+    untilText: String = "",
+): QuantFeedRequestDto {
     val days = backfillDays.trim().toDoubleOrNull()
     val minutes = pollMinutes.trim().toDoubleOrNull()
     require(days != null && days >= 0) { "backfill days must be a number, 0 or more" }
     require(minutes != null && minutes >= 1) { "poll minutes must be a number, 1 or more" }
-    return QuantFeedRequestDto(provider.trim(), instrument.trim().uppercase(), timeframe.trim().uppercase(), days, minutes * 60)
+    val base = extendsLabel.trim().ifEmpty { null }
+    require(base == null || EXTENDS_LABEL.matches(base)) { "extends is a stored version: dataset_id@version" }
+    return QuantFeedRequestDto(
+        provider.trim(),
+        instrument.trim().uppercase(),
+        timeframe.trim().uppercase(),
+        days,
+        minutes * 60,
+        extends = base,
+        until = utcEpochOrNull(untilText),
+    )
 }
 
 /**
@@ -534,6 +688,18 @@ fun feedActions(f: QuantFeedDto): List<String> = buildList {
 
 fun feedDetailLines(f: QuantFeedDto): List<String> = buildList {
     add(feedLine(f))
+    f.extends?.let { label ->
+        val b = f.base
+        add(
+            when {
+                b == null -> "Extends $label"
+                b.error != null -> "Extends $label: the base cannot be read (${b.error})"
+                else -> "Extends $label: ${b.rows} rows ${utcText(b.start)} - ${utcText(b.end)}; " +
+                    "snapshots keep those rows unchanged and add only later bars"
+            },
+        )
+    }
+    f.until?.let { add("Bounded: records history to ${utcText(it)} once, then stops; no schedule") }
     add("Closed bars only: a range is read ${f.settleS / 60} min after it closes; polled every ${(f.pollS / 60).toInt()} min")
     add("Recorded ${utcText(f.start)} - ${utcText(f.cursor)}; ${f.rowsSinceSnapshot} rows since the last snapshot")
     f.inFlight?.let { add("In flight: ${it.acquisitionId} ${it.status} ${it.chunksDone}/${it.chunksTotal} chunks") }
@@ -546,6 +712,57 @@ fun feedDetailLines(f: QuantFeedDto): List<String> = buildList {
         add("Snapshot ${it.seq}: ${it.datasetId}@${it.version} ${it.rows} rows [${it.qualityState}]")
     }
     add(if (f.placesOrders) "WARNING: the server reports this feed places orders" else "Places no orders: market data only")
+}
+
+fun capabilityText(c: QuantCapabilitiesDto): String = buildList {
+    if (c.spread) add("spread")
+    if (c.flow) add("taker flow")
+    if (c.ticks) add("ticks")
+    if (c.follow) add("follow")
+}.ifEmpty { listOf("bars only") }.joinToString("/")
+
+fun sourceLine(s: QuantSourceDto): String {
+    val state = when {
+        !s.installed -> "not installed"
+        !s.configured -> "not configured"
+        s.liveTested -> "live-tested"
+        else -> "not live-tested"
+    }
+    return "${s.providerId} ${s.providerSymbol} (${s.priceSide}) ${capabilityText(s.capabilities)} [$state]"
+}
+
+/** Catalogue entries worth a row: something is stored or followed there. */
+fun catalogueHoldings(c: QuantCatalogueDto): List<QuantCatalogueEntryDto> =
+    c.entries.filter { it.datasets.isNotEmpty() || it.feeds.isNotEmpty() }
+
+fun catalogueLines(e: QuantCatalogueEntryDto): List<String> = buildList {
+    add(
+        "${e.instrument} ${e.timeframe}: ${e.datasets.size} stored versions, ${e.feeds.size} feeds; " +
+            "freshest ${e.freshest ?: "none accepted"}" + (e.freshestEnd?.let { " to ${utcText(it)}" } ?: ""),
+    )
+    e.sources.forEach { add("  source ${sourceLine(it)}") }
+    e.datasets.takeLast(5).forEach {
+        val carries = buildList { if (it.spread) add("spread"); if (it.flow) add("flow") }
+        add(
+            "  ${it.dataset} ${it.rows} bars ${utcText(it.start)} - ${utcText(it.end)} [${it.qualityState}]" +
+                (if (carries.isEmpty()) "" else " carries ${carries.joinToString("/")}") +
+                (it.parent?.let { p -> " from $p" } ?: ""),
+        )
+    }
+    e.feeds.forEach {
+        add("  feed ${it.feedId} ${it.providerId} ${it.status} to ${utcText(it.cursor)}" + (it.extends?.let { x -> " extends $x" } ?: ""))
+    }
+}
+
+fun resolveLines(r: QuantResolveDto): List<String> = buildList {
+    add(if (r.chosen != null) "Use ${r.chosen}: ${r.reason}" else "No source: ${r.reason}")
+    r.candidates.forEach {
+        add("  ${it.providerId}: " + if (it.ok) "serves it" else it.missing.joinToString("; "))
+    }
+    add(
+        if (r.storedVersionsCovering.isEmpty()) "No stored version covers this yet"
+        else "Stored versions covering it: ${r.storedVersionsCovering.joinToString()}",
+    )
 }
 
 fun datasetLine(d: QuantDatasetDto): String =

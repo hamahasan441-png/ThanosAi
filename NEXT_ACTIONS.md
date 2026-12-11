@@ -11,6 +11,11 @@ THANOS Infinity M1–M16 is merged (PRs #32–#41), with CI fixes in PR #40; all
   - Binance `bookTicker` quotes for crypto spreads;
   - use a feed snapshot as the fresh holdout that M9 and the Phase 13 ladder are waiting for.
   See `docs/QUANT_LAB.md` §12 and `docs/INFINITY_NEXT_ACTIONS.md` item 12.
+- M20–M26, the approved plan for the thirteen-item request (branch `claude/m20-forward-holdouts-1796978364`, one commit and one checkpoint per milestone):
+  - M20 (CP-033) is done: extension feeds, signed flow, the catalogue and resolver, holdout retirement, and a real forward holdout.
+  - Next is M21, market physics: surrogates, DFA and MF-DFA, Lyapunov, correlation dimension, entropy, BDS, and their templates.
+  - M26 ends with a signed release APK, sent to the user only.
+  See `docs/INFINITY_MASTER_PLAN.md` and `docs/INFINITY_NEXT_ACTIONS.md` item 13.
 - Self-improvement follow-ups:
   - build `thanos-sandbox-research:0.16` where Docker runs, and run one real gate on a harmless proposal;
   - a second person approves it, and a person applies the patch and runs the full suite.

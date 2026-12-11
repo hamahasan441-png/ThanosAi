@@ -470,7 +470,8 @@ class AcquisitionService:
         opts = RequestOptions(**acq["options"])
         merged = Parsed()
         spreads: list[float] = []
-        has_spread = False
+        buys: list[float] = []
+        has_spread = has_buy = False
         for c in chunks:
             if c["status"] != "done" or not c["raw_sha256"]:
                 continue
@@ -488,9 +489,15 @@ class AcquisitionService:
                 spreads.extend(part.spread)
             else:
                 spreads.extend([float("nan")] * len(part.t))
+            if part.buy_volume is not None:
+                has_buy = True
+                buys.extend(part.buy_volume)
+            else:
+                buys.extend([float("nan")] * len(part.t))
             merged.invalid += part.invalid
             merged.out_of_range += part.out_of_range
         merged.spread = spreads if has_spread else None
+        merged.buy_volume = buys if has_buy else None
         t = np.asarray(merged.t, dtype=np.int64)
         stats = {
             "out_of_order": int((np.diff(t) < 0).sum()) if len(t) > 1 else 0,
@@ -527,6 +534,8 @@ class AcquisitionService:
                     setattr(merged, name, [vals[i] for i in keep])
                 if merged.spread is not None:
                     merged.spread = [merged.spread[i] for i in keep]
+                if merged.buy_volume is not None:
+                    merged.buy_volume = [merged.buy_volume[i] for i in keep]
         return merged, stats
 
     def _raw_manifest(self, acq: dict[str, Any], chunks: list[dict[str, Any]]) -> tuple[str, str]:
@@ -640,6 +649,7 @@ class AcquisitionService:
             close=merged.close,
             volume=merged.volume,
             spread=merged.spread,
+            buy_volume=merged.buy_volume,
             source=p_id,
             series="historical",
             meta={

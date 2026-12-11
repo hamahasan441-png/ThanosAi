@@ -121,6 +121,8 @@ flowchart LR
 | M17 | Live Cognition Observatory: workflow work, agents, experiments, evidence and decisions on Android while they happen (read-only) | beyond the plan (user request after M16) | **done** (CP-029; see "M17" below; read-only SSE over existing tables; not run on a device) |
 | M18 | THANOS on the phone alone: the backend and engines embedded in the APK (Chaquopy), with SQLite, in-app owner setup and provider keys | beyond the plan (user request after M17: no server, no PC, no Termux) | **done** (CP-030; see "M18" below; builds and tests here; NOT RUN on a phone) |
 | M19 | Live market data, starting with Dukascopy tick bid/ask | beyond the plan (user request after M16) | **done** (CP-032; see "M19" below; closed bars only; not run on a phone) |
+| M20 | Universal market data engine I and forward validation: extension feeds, signed flow, a catalogue and resolver, holdout retirement, a verifier guard, and a real forward holdout | beyond the plan (13-item request, 2026-12-11) | **done** (CP-033; see "M20" below; every CP-021 candidate re-verified on 2025-01 to 2026-11) |
+| M21–M26 | Market physics; symbolic regression and law validation; liquidity, order flow and regimes; tick replay and strategy intelligence; an autonomous research programme with live views; Android integration and a signed release APK | beyond the plan (13-item request, 2026-12-11) | **planned** (approved plan; one checkpoint each, CP-034 to CP-039) |
 | — | The rest of section 12 and anything after it (was numbered M17 until CP-029) | 12+ | **blocked: text not received** |
 
 ## History of this plan
@@ -136,6 +138,7 @@ flowchart LR
 - CP-029: M17 is not in the original plan. After M16 merged (PR #41, `e4cf5e0`) the user asked for five capability areas to be assessed, then asked that what THANOS does be seen and monitored live on Android and that the plan be started ("ئەمەوێت ئەوی سانۆس ئەیکات بە لایڤ ببینرێت و چاودێری بکرێت و دەست پێ بکە پلانەکانت"). The user was told that `AGENTS.md` advises a new session; continuing in the same session was the user's decision. The recommended order was the observatory (M17), then live market data from Dukascopy ticks (now M19; M18 became THANOS on the phone alone after the user said they have no server or PC). The blocked row for the rest of section 12 lost its number M17 to avoid two meanings. Built on branch `claude/infinity-m17-1796936655`.
 - CP-030: M18 is not in the original plan. The user said they have no server and no Windows computer and want everything in the app ("من سێرڤەرم هەیە نە کۆمپیوتە ویندۆس هەموشتێکم لە ناو ئەم ئەپەیا دەوێت"), then "mobile only, no Termux, everything in the Android app", and chose embedding all of THANOS in the APK from the options offered, accepting a larger APK and no test on a phone here. Built on branch `claude/infinity-m18-1796940052` from the M17 branch (PR #42, not yet merged).
 - CP-032: M19 was started under the user's standing directive to act as the autonomous engineering director, close the remaining gaps, and not ask for approval of routine engineering decisions. It replaces the earlier note that its scope would be confirmed first. The scope is closed bars from public sources only: tick bars with a measured spread, and feeds. Built on branch `claude/m19-market-data-1796975530` from `29e17b7`.
+- CP-033: M20–M26 follow a request in Sorani for thirteen capabilities, a search of GitHub sources to make them simpler, and a release APK at the end. The user approved the plan and chose that the agent creates the signing key and that the APK goes to the user only. GitHub libraries are used as algorithm references and are not runtime dependencies: the phone has numpy 1.26 and no scipy. M20 continues the approved forward-holdout milestone. Built on branch `claude/m20-forward-holdouts-1796978364` from `7b355b6`.
 - CP-022: M10 was planned from this file at the user's request after M9 merged (PR #33, `3466995`), and built on branch `claude/infinity-m10-1796880103` (draft PR #34).
 
 ## M10 (CP-022)
@@ -251,6 +254,17 @@ It reuses the app's networking, auth, Hilt and navigation, and adds no runtime d
 | Android Improvements tab: diff, gates, approve and reject behind a reason and a confirmation; no apply button | IMPLEMENTED AND VERIFIED on the JVM; not run on a device | `docs/android/INFINITY_ANDROID.md` |
 | Agent-drafted proposals (needs a configured provider) | NOT BUILT; agent principals are refused | `INFINITY_SELF_IMPROVEMENT.md` |
 | A proposal that passed a real sandbox gate, or an applied patch | NOT PRODUCED | CP-028 |
+
+## M20 (CP-033)
+
+| Item | Status | Where |
+| --- | --- | --- |
+| Extension feeds: `extends` a stored version exactly, `until` records history once and stops; exact-prefix check on every snapshot; Dukascopy candles usable with `until` | IMPLEMENTED AND VERIFIED (tests; real BTC and ETH H1 to 2026-12-01; real API capture) | `research/quant/feeds.py`, Alembic `0011_feed_extends`, SQLite column upgrade in `store.py` |
+| Signed order flow: Binance taker-buy volume in `Bars.buy_volume`, quality rules, `order_flow_research` eligibility | IMPLEMENTED AND VERIFIED (tests; 16,776 real bars each for BTC and ETH, all observed) | `research/discovery/bars.py`, `research/quant/providers.py`, `quality.py` |
+| Catalogue and resolver over every source, version and feed | IMPLEMENTED AND VERIFIED (tests; real API bodies) | `research/quant/engine.py`, `GET /quant/catalogue`, `GET /quant/resolve` |
+| Holdout retirement; verifier guard against reading an earlier active holdout; version substitution on carried columns | IMPLEMENTED AND VERIFIED (tests; real run) | `research/infinity/holdout.py`, `verification.py`, `POST /infinity/holdouts/{id}/retire` (392 policy entries) |
+| Forward holdout: CP-021 holdouts retired with a reason; 16 pre-declared candidates verified on 2025-01-01 to 2026-11-30 | DONE (real data; see CHECKPOINTS CP-033) | evidence `m20_evidence.json` (scratchpad; summarised in CP-033) |
+| Android: Extends and Until, base detail, Data catalogue and resolve | IMPLEMENTED AND VERIFIED on the JVM (real bodies); not run on a device | `QuantApi.kt`, `QuantLabScreen.kt`, `QuantLabViewModel.kt` |
 
 ## M19 (CP-032)
 

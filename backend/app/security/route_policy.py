@@ -459,6 +459,8 @@ POLICY: dict[tuple[str, str], R] = {
     ("POST", "/quant/feeds/{feed_id}/snapshot"): R(
         "authenticated", "data:acquire", "write", "heavy", True
     ),
+    ("GET", "/quant/catalogue"): R("authenticated", "research:read", "read", "default", False),
+    ("GET", "/quant/resolve"): R("authenticated", "research:read", "read", "default", False),
     ("GET", "/quant/datasets"): R("authenticated", "research:read", "read", "default", False),
     ("GET", "/quant/datasets/{dataset_id}/{version}"): R(
         "authenticated", "research:read", "read", "default", False
@@ -582,6 +584,9 @@ POLICY: dict[tuple[str, str], R] = {
         "authenticated", "research:read", "read", "default", False
     ),
     ("POST", "/infinity/holdouts"): R("authenticated", "research:write", "write", "default", True),
+    ("POST", "/infinity/holdouts/{holdout_id}/retire"): R(
+        "authenticated", "research:write", "write", "default", True
+    ),
     ("GET", "/infinity/holdouts"): R("authenticated", "research:read", "read", "default", False),
     ("GET", "/infinity/holdouts/{holdout_id}"): R(
         "authenticated", "research:read", "read", "default", False

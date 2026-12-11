@@ -1411,3 +1411,86 @@ Phase 01 stops here.
   - `0010_quant_feeds` has been applied only to test databases. If a deployment applied it, `alembic downgrade 0009_security` drops the four feed tables and their rows.
   - Snapshot datasets stay in the dataset store, with their provenance.
   - No other table changes.
+
+## CP-033 — THANOS Infinity M20: universal data engine I and forward validation (unreleased)
+
+- **Date:** 2026-12-11. **Parent:** `7b355b6` (main, CP-032 merged as PR #46). **Branch:** `claude/m20-forward-holdouts-1796978364`.
+- **Directive.** The user asked, in Sorani, for thirteen capabilities, from a universal market data engine to a production release APK, plus a search of GitHub sources to make them simpler. The user approved the plan M20–M26: the agent makes the signing key, and the APK goes to the user only. M20 is the first milestone. GitHub libraries (nolds, ruptures and changepy, BOCPD ports, PySR) are algorithm references only; none is a dependency.
+- **Changed:**
+  - `research/quant/feeds.py`:
+    - extension feeds (`extends`, `until`), checking the base on provider, instrument, timeframe, price side and provider symbol;
+    - 31-day history segments; `reached_until`;
+    - an exact-prefix check on every snapshot (`snapshot_prefix_broken`);
+    - `base` in the detail.
+  - `research/quant/store.py`: `extends` and `until` columns, and `add_missing_columns`, an additive SQLite upgrade. Alembic `0011_feed_extends`.
+  - `research/discovery/bars.py` and `datasets.py`: optional `buy_volume`. The hash changes only when it is present; `slice` and `resample` carry it.
+  - `research/quant/providers.py`, `instruments.py`, `acquisition.py`, `quality.py`:
+    - Binance taker-buy volume (`taker_buy_volume`);
+    - Dukascopy `feed_align_s` and `feed_settle_s`;
+    - the merge;
+    - `Q.buy_volume_out_of_range`, `Q.buy_volume_unobserved` and `order_flow_research`.
+  - `research/quant/engine.py` (new): `MarketDataEngine.catalogue` and `resolve`.
+  - `research/infinity/holdout.py`: `retire()` and the status `retired`; refusals named `holdout_<status>`.
+  - `research/infinity/verification.py`:
+    - research rows cut at the named holdout as well;
+    - `not_run_earlier_holdout_active`; later holdouts bound the test rows;
+    - the version-prefix check uses the columns the candidate's version carried;
+    - the integrity reason names its cause;
+    - `version_substitution` in the evidence.
+  - `backend/app/api/v1/quant.py` (`FeedIn.extends` and `until`; a bounded feed runs once with no schedule; `GET /quant/catalogue`, `GET /quant/resolve`) and `infinity.py` (`POST /infinity/holdouts/{id}/retire`). `route_policy.py`: 392 entries.
+  - Tests: `backend/tests/test_infinity_m20.py` (new, 13 tests). Counts updated in `test_migrations.py`, `test_phase14_postgres.py`, `test_quant_m19_feeds.py` and `test_infinity_m10.py`; the M10 test now excludes M20's three routes from its count of earlier routes.
+  - Android:
+    - `QuantApi.kt`: feed base, catalogue and resolve DTOs, routes and helpers;
+    - `QuantLabScreen.kt`: the Extends and Until fields, the catalogue and the resolve form;
+    - `QuantLabViewModel.kt` and `ThanosApp.kt`;
+    - `QuantCatalogueTest.kt` and seven `quant/m20_*.json` resources.
+  - Docs:
+    - `docs/QUANT_LAB.md` §13 and `docs/INFINITY_VALIDATION_STANDARD.md`;
+    - `docs/PHASE14_API_SECURITY_MATRIX.md` and `docs/MODULE_REGISTRY.md`;
+    - the Infinity master plan, execution status, changelog, next actions and known limitations;
+    - `docs/android/SCREEN_REGISTRY.md`;
+    - `CHANGELOG.md`, `DEVELOPMENT_JOURNAL.md`, `NEXT_ACTIONS.md` and `KNOWN_ISSUES.md`.
+- **Real-data run** (2026-12-11, live HTTP client, real clock, SQLite; on a copy `m20real` of the CP-021 evidence folder; the CP-021 files are unchanged):
+  1. **Extend.**
+     - `binance_btcusdt_h1@6c553938382664886415` was extended until 2026-12-01 00:00 UTC to `@4ae0df5a69d75452c9b7`: 16,776 new bars (2025-01-01 00:00 to 2026-11-30 23:00), 34,319 in all. The base rows are identical, no bar is missing in the new part, and taker-buy volume is observed on 100% of new bars. 37 s.
+     - ETH was extended the same way to `binance_ethusdt_h1@05d5bae0d3cb50816d6f`, in 36 s.
+     - Both are `accepted_with_warnings`, with provenance `extends`.
+  2. **Retire.** The CP-021 holdouts `kr_49c3a8e1…` (BTC) and `kr_14d92254…` (ETH) were each read by 8 configurations. Both were retired with the recorded reason.
+  3. **Register** forward holdouts from 2025-01-01 (16,776 rows each, budget 20): BTC `kr_2437a19e…`, ETH `kr_599b3de0…`.
+  4. **Pre-declare** every CP-021 candidate (16), with no selection, at 11:49:12 UTC. The file `m20_predeclared.json` has sha256 `ed70ad41…984998c`, checked again before pass 2.
+  5. **Verify, pass 1.** All 16 were `rejected`: "data integrity failed: gaps". The holdout supported all 16.
+     - The cause was a verifier bug: the extension's taker-buy column (NaN on the base rows) changed the prefix hash.
+     - It was fixed and covered by a regression test.
+  6. **Verify, pass 2.** The identical configurations were re-run. Each holdout result was served from its record (`repeat_served_from_record`), and distinct configurations stayed at 8 per holdout. Every holdout result was `supported`, p ≤ 4e-6.
+     - **`robust_under_stress` (7), unchanged from CP-021:**
+       - BTC `dlog_range` equation (holdout R² 0.218), MI `absret→next_absret` (0.027 nats), MI `rv20→next_range` (0.127 nats), `next_range = absret + rv20` (R² 0.261);
+       - ETH MI `absret→next_absret` (0.021 nats), MI `rv20→next_range` (0.131 nats), `next_range = absret + rv20` (R² 0.240).
+     - **`supported_not_robust` (5), unchanged:**
+       - BTC and ETH MI `logret→next_ret` and `logret→next_up`: the bid–ask bounce flag, negative lag-1;
+       - ETH `dlog_range` equation: purged CV.
+     - **`rejected_directional` (3):** BTC and ETH TE `logret→next_ret` (CP-021 `inconclusive`), and BTC TE `logret→next_up` (CP-021 `rejected`). The dependence is in magnitude only; the signed association was not established.
+     - **`rejected` (1):** ETH TE `logret→next_up`. The base test fails on the research region.
+     - Reproduction of the first report: `reproduced`.
+  7. **EURUSD M1.** `dukascopy_eurusd_m1@e2a59b6d24136254879b` was extended through `dukascopy` candles until 2024-03-23 to `@46db180e7f93ca2532f5`.
+     - Poll 1: a real `retry_later`. Poll 2 recorded the range.
+     - 10,080 new bars, 27,360 in all, base rows identical, `accepted_with_warnings`.
+     - The M14 P-feedback equation was not verified on it. That needs the template verifier planned for M22.
+  8. **API capture** for the Android fixtures (auth disabled, loopback, real Binance):
+     - a one-week BTC H1 base (168 bars) was extended by a bounded feed through the worker to 720 bars, with no schedule created;
+     - an ETH extension of that base was refused with `extension_mismatch`;
+     - the catalogue and three resolve bodies were saved unedited.
+- **Backend tests** (local, Python 3.13, PostgreSQL 16): `THANOS_TEST_POSTGRES_URL=postgresql+psycopg://thanos@127.0.0.1:55432/wftest pytest -q` (in `backend/`): `713 passed, 1 skipped, 1 warning in 530.16s (0:08:50)`
+  - The first full run (before the last two fixes) had 6 failures in the M14 and M15 tests: a holdout on another dataset with the same start was counted as "later" and bounded the test rows to zero. Fixed (strictly later only), and those files pass.
+- **Checks:** `ruff check backend ai scripts research` clean; module registry ok (15 modules); secret scan clean; Android structure present; bandit exit 0.
+- **Android** (local; Gradle 8.14.3, offline):
+  - Tests: domain 48, core:network 88 (4 new), data 23, feature:infinity 40, feature:embedded 14; 0 failures.
+  - `:app:assembleRemoteDebug :app:assembleEmbeddedDebug`: `app-embedded-debug.apk` 61,114,477 bytes, `app-remote-debug.apk` 13,955,186 bytes.
+  - `:app:lintRemoteDebug :app:lintEmbeddedDebug :feature:command:lintDebug`: 0 errors. The app has 11 warnings, the same kinds as CP-031 (dependency versions, ChromeOS ABI); `feature:command` has no issues.
+- **NOT RUN:**
+  - an extension feed on a phone;
+  - `0011_feed_extends` on a deployment (it ran on the local PostgreSQL 16 in tests: upgrade, downgrade to `0010_quant_feeds`, upgrade);
+  - CI on this branch, until GitHub runs it.
+- **Recovery:** revert the M20 commit.
+  - `0011_feed_extends` has been applied only to test databases. If a deployment applied it, `alembic downgrade 0010_quant_feeds` drops the two columns.
+  - SQLite databases keep the two added nullable columns, which M19 code ignores.
+  - Retirement records are immutable knowledge records. A reverted build reads a retired holdout as invalidated, which is stricter.

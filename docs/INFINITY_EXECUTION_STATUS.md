@@ -1,5 +1,18 @@
 # THANOS Infinity: execution status
 
+## Checkpoint CP-033 (M20: universal data engine I and forward validation)
+
+- **Branch.** `claude/m20-forward-holdouts-1796978364`, cut from `origin/main` at `7b355b6` (CP-032, PR #46).
+- **Scope.** See `QUANT_LAB.md` §13 and `INFINITY_VALIDATION_STANDARD.md` (holdout protocol).
+  - Extension feeds, signed flow, the catalogue and resolver.
+  - Holdout retirement and the verifier guard.
+  - Three API routes and Alembic `0011_feed_extends`.
+  - Android Quant Lab: Extends and Until, the catalogue and the resolve form.
+- **Beyond the master plan.** The first milestone of the approved plan for the user's thirteen-item request.
+- **Real data.** BTC and ETH H1 extended to 2026-11-30; forward holdouts from 2025-01-01; 16 pre-declared candidates verified (CHECKPOINTS CP-033).
+- **Tests executed.** See `CHECKPOINTS.md` CP-033.
+- **NOT RUN.** A feed or an extension on a phone; CI until GitHub runs it.
+
 ## Checkpoint CP-032 (M19: live market data)
 
 - **Branch.** `claude/m19-market-data-1796975530`, cut from `origin/main` at `29e17b7` (CP-031, PR #45).
