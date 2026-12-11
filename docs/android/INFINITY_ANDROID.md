@@ -338,3 +338,17 @@ Not run:
   - `ObservatoryControllerTest` (8), `ObservatoryMappingTest` (6) and `LiveScreenTest` (5, Robolectric).
 - **Not run.** A device or emulator against a running backend; Android lint.
 
+## M18: THANOS on the phone alone (CP-030)
+
+- **Flavors.** `remote` is the previous app (API base URL for an emulator host). `embedded` (`ai.thanos.app.phone`, `-phone`) carries the backend and talks to `http://127.0.0.1:8765/api/v1/`. Its network config allows cleartext to `127.0.0.1` only. `MainActivity` wraps the app in `RuntimeGate`: a no-op in `remote`, the setup screen in `embedded`.
+- **`:feature:embedded`** (no Python, JVM-testable):
+  - `PythonBridge`, the JSON surface of `app.embedded.Bridge`. An unreadable reply decodes as `failed`.
+  - `EmbeddedController`. Bridge calls run one at a time on the IO dispatcher. The app is `ready` only when the backend reports `running` and an owner exists. Passwords are wiped from their arrays, and a changed key restarts a running backend.
+  - `ProviderKeyVault`. The six allowlisted settings, sealed at rest. The UI sees names only. A key that no longer opens is removed and named.
+  - `EmbeddedSetupScreen`. Backend status and error, owner form, provider keys, and "Open THANOS".
+- **`:embedded`** (Chaquopy):
+  - `ChaquopyBridge` and `thanos_phone.py`;
+  - `KeystoreSecretBox` (AES-256-GCM, alias `thanos_provider_keys`) and `PrefsSealedStore`;
+  - `EmbeddedService`, a foreground service of type `specialUse` while the backend runs;
+  - `EmbeddedRuntime`, one controller per process with data in `files/thanos`.
+- **Tests:** `ProviderKeyVaultTest` (4), `EmbeddedControllerTest` (7) and `EmbeddedSetupScreenTest` (3, Robolectric). `:embedded` itself has no JVM tests: its classes are thin wrappers over Chaquopy, the Keystore and the service, which need a device. NOT RUN on a device.

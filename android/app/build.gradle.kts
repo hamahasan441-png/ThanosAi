@@ -15,8 +15,26 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
-        // Emulator loopback only. Release builds do not allow cleartext; see the debug manifest.
-        buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8000/api/v1/\"")
+    }
+    // Infinity M18. "remote" talks to a THANOS backend elsewhere (unchanged).
+    // "embedded" carries the backend inside the APK and talks to it on this
+    // phone's loopback; it is the build for a user with no server or computer.
+    flavorDimensions += "runtime"
+    productFlavors {
+        create("remote") {
+            dimension = "runtime"
+            // Emulator loopback only. Release builds do not allow cleartext; see the debug manifest.
+            buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8000/api/v1/\"")
+        }
+        create("embedded") {
+            dimension = "runtime"
+            applicationIdSuffix = ".phone"
+            versionNameSuffix = "-phone"
+            // The app's own backend (ai.thanos.embedded.EmbeddedRuntime.PORT); cleartext to
+            // 127.0.0.1 only, see src/embedded/res/xml/network_security_config.xml.
+            buildConfigField("String", "API_BASE_URL", "\"http://127.0.0.1:8765/api/v1/\"")
+            ndk { abiFilters += listOf("arm64-v8a") }
+        }
     }
     buildFeatures {
         compose = true
@@ -56,4 +74,6 @@ dependencies {
     implementation(libs.hilt.navigation.compose)
     ksp(libs.hilt.compiler)
     debugImplementation(libs.androidx.ui.tooling)
+    "embeddedImplementation"(project(":embedded"))
+    "embeddedImplementation"(project(":feature:embedded"))
 }

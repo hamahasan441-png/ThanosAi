@@ -43,5 +43,9 @@ In priority order. Repository-wide actions remain in `NEXT_ACTIONS.md`. M16 is d
     - open the Live section on a device against a backend with a running worker, start a cycle and watch it move;
     - run several clients at once and check the stream limits;
     - consider PostgreSQL `LISTEN/NOTIFY` if polling becomes a cost.
-11. **M18: THANOS on the phone alone.** The user has no server, no Windows PC and does not want Termux. The chosen path embeds the backend and engines in the APK with Chaquopy, runs it on 127.0.0.1 inside the app with SQLite, and adds in-app owner setup and provider keys. First a spike: build pydantic-core for Android and check the backend against the package versions available there.
+11. **M18 follow-ups (THANOS on the phone alone, CP-030):**
+    - install the `thanos-phone-debug-apk` artifact on the user's phone: start, create the owner, sign in, run one Infinity cycle and watch it in Live;
+    - measure start time, memory and battery during a cycle on a real phone;
+    - a release-signed APK, with the keystore kept by the owner and never in the repository;
+    - numpy 2 and cryptography 43+ for Android, when Chaquopy publishes them or by building them like pydantic-core.
 12. **M19: live market data**, starting with Dukascopy tick bid/ask, recorded as fetched and never invented. Confirm the scope with the user before starting.

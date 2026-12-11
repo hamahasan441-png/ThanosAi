@@ -283,6 +283,13 @@ The archive rate-limits. A 429 is returned to the client as `market_data_unavail
   - No agent drafts proposals; agent principals are refused.
   - The M16 Android changes ran on the JVM and Robolectric only (NOT RUN on a device).
   See `docs/INFINITY_SELF_IMPROVEMENT.md`.
+- M18 THANOS on the phone alone (beyond the original master plan, at the user's request) is built, and has run only in tests here.
+  - NOT RUN on a phone: there is no phone here and no arm64 emulator (and no KVM). The APK was built and its contents checked; the Python side was run on Linux with the phone's package versions.
+  - arm64-v8a only; x86_64 emulators cannot run it.
+  - Chaquopy's numpy 1.26.2 and cryptography 42.0.8 replace numpy 2 and cryptography 43+ on the phone. The backend suite passed with them except the M13 test that expects a 128 MB child process to fail, which does not apply: the phone has no child processes.
+  - No process isolation, Docker sandbox or M16 gate on the phone; each says so.
+  - The CI artifact is debug-signed.
+  See `docs/INFINITY_PHONE.md`.
 - M17 live observatory (beyond the original master plan, at the user's request) is read-only and has run in tests only.
   - The Android Live section ran on the JVM and Robolectric only (NOT RUN on a device or emulator).
   - The stream has not run against a real worker under load, with many clients or with several API replicas; its limits are per process.

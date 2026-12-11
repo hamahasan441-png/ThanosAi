@@ -2,6 +2,14 @@
 
 The repository-wide changelog is `CHANGELOG.md`. This file lists Infinity changes only.
 
+## Infinity M18 — 2026-12-11 (CP-030)
+
+- **Embedded runtime** (`backend/app/embedded.py`): API, worker and self-healing in one process on loopback, SQLite, no Redis, production settings, allowlisted provider keys, a JSON bridge.
+- **APK:** the `embedded` flavor with Chaquopy (Python 3.13), pinned packages and a pydantic-core wheel built from source (`scripts/android`). The APK is about 59 MB, arm64 only.
+- **Phone setup:** backend status, owner creation and Keystore-sealed provider keys (`android/feature/embedded`).
+- **Isolation:** reports itself unavailable on Android.
+- **Not run on a phone.** See `INFINITY_PHONE.md`.
+
 ## Infinity M17 — 2026-12-10 (CP-029)
 
 - **Observatory** (`backend/app/services/observatory.py`): workflow events, transitions and knowledge records as one feed in five lanes.

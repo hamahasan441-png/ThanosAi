@@ -1252,3 +1252,74 @@ Phase 01 stops here.
   - several clients at once against the stream limits, and any load test;
   - Android lint.
 - **Recovery:** revert the two M17 commits. There is no migration and nothing is written by the observatory; the three settings fall back to unknown environment variables, which are ignored.
+
+## CP-030 — THANOS Infinity M18: THANOS on the phone alone (unreleased)
+
+- **Date:** 2026-12-11. **Parent:** `56c8c3f` (M17 branch, PR #42, open). **Branch:** `claude/infinity-m18-1796940052`.
+- **Directive.**
+  - The user wrote "وە من سێرڤەرم هەیە نە کۆمپیوتە ویندۆس هەموشتێکم لە ناو ئەم ئەپەیا دەوێت" (no server and no Windows computer; everything inside the app). Then they wrote "مۆبایل ئۆنلای و بەبێ تێرمۆکسیش بەس ئەپی ئەندرۆید هەموی تیابێت" (mobile only, no Termux, everything in the Android app).
+  - Asked to choose, they chose to embed all of THANOS in the APK. They accepted an APK about 50–80 MB larger and that it cannot be run on a phone here.
+  - M18 is beyond the original master plan. Live market data moved to M19.
+- **Spike** (before any app change):
+  - pydantic-core 2.50.5 was cross-compiled for `aarch64-linux-android` with NDK 27.2 against Chaquopy's Python 3.13.16 (cargo with a PyO3 config file);
+  - a throwaway Chaquopy APK with every backend package built (44 MB);
+  - Chaquopy in an Android library module was checked.
+- **Scope.**
+  - `backend/app/embedded.py`:
+    - `build_settings`: production, enforced auth, SQLite under the app's directory, AES key ring generated once (0600) and never replaced, `sandbox_runtime=disabled`, provider keys only from `PROVIDER_KEYS`;
+    - `create_owner` and `has_owner`;
+    - `EmbeddedServer`: uvicorn on loopback only, the worker and self-healing as threads; a failed bind is reported as `failed`;
+    - `Bridge`: JSON for the app.
+  - `ai/compute/isolation.py`: `available()` is false on Android.
+  - Android:
+    - flavors `remote` (unchanged) and `embedded`;
+    - `:embedded` (Chaquopy 17.2.0, `requirements.txt` pinned to the versions tested, sources copied at build time, `ChaquopyBridge`, `KeystoreSecretBox`, `EmbeddedService`, `EmbeddedRuntime`);
+    - `:feature:embedded` (controller, vault, setup screen);
+    - `RuntimeGate` per flavor;
+    - an embedded network config with cleartext to `127.0.0.1` only.
+  - `scripts/android/build_pydantic_core_wheel.sh` and `make_wheel.py`: the sdist and the Chaquopy target are both pinned by SHA-256.
+  - CI:
+    - `android-assemble` builds `assembleRemoteDebug` and runs `:feature:embedded` UI tests too;
+    - the new `android-embedded` job builds the wheel and the phone APK, and uploads the `thanos-phone-debug-apk` artifact.
+- **No migration.** One new build dependency: the Chaquopy Gradle plugin, which is used only by `:embedded` and therefore by the embedded flavor. On the phone, numpy 1.26.2 and cryptography 42.0.8 (Chaquopy's builds) replace the server's numpy 2 and cryptography 43+; the backend's own pins are unchanged.
+- **Static checks** (local): `ruff check backend ai scripts research`: `All checks passed!`; `module registry ok: 15 modules`; `secret scan clean`; `android structure present (12 paths)`; bandit exited 0; `bash -n` on the wheel script.
+- **Backend tests** (local, Python 3.13, PostgreSQL 16):
+
+  | Command | Result |
+  | --- | --- |
+  | `THANOS_TEST_POSTGRES_URL=postgresql+psycopg://thanos@127.0.0.1:55432/wftest pytest -q` (in `backend/`) | `679 passed, 1 skipped, 1 warning in 431.22s (0:07:11)` |
+  | `pytest -q tests/test_embedded_m18.py` with the phone's versions (Python 3.12, numpy 1.26.2, cryptography 42.0.8, pydantic-core 2.50.5) | `10 passed in 11.75s` |
+  | `pytest -q` (whole suite, SQLite) with the phone's versions, before the M18 code | `1 failed, 658 passed, 11 skipped, 1 warning in 435.68s (0:07:15)` |
+
+  - The skip in the first run is the Docker sandbox test (no daemon).
+  - The one failure with the phone's versions is `test_infinity_m13.py::test_failed_jobs_are_reported_and_their_questions_stay_open`. It expects a child process limited to 128 MB to fail, and with numpy 1.26 one fits. The phone has no child processes: isolation now reports itself unavailable there.
+  - The new file is `test_embedded_m18.py` (10 tests):
+    - production settings;
+    - the key ring is created once, is private, and is never replaced (empty and malformed files refused);
+    - only allowlisted keys are accepted, blank keys are ignored, and secrets stay out of `repr`;
+    - live trading is still refused;
+    - loopback only, and isolation is refused on Android;
+    - a real start with API, worker and healer, `/health`, 401 without a session, owner creation, login, a snapshot showing a live worker, then stop and the port closed;
+    - a restart keeps the owner and refuses a second one;
+    - a busy port is reported as `failed`;
+    - the bridge's JSON never echoes a key.
+- **Wheel script.** `scripts/android/build_pydantic_core_wheel.sh android/build/android-wheels` ran end to end: `Finished release profile in 1m 50s`, producing `pydantic_core-2.50.5-0-cp313-cp313-android_24_arm64_v8a.whl` (2.0 MB).
+- **Android** (local; Gradle 8.14.3; SDK platform 35; NDK 27.2). `gradle --rerun-tasks -Pthanos.buildPython=/usr/local/bin/python3.13 :domain:test :core:network:test :data:test :feature:infinity:testDebugUnitTest :feature:embedded:testDebugUnitTest :app:assembleRemoteDebug :app:assembleEmbeddedDebug` gave `BUILD SUCCESSFUL in 1m 23s` (252 tasks executed):
+
+  | Module | Tests | Failures |
+  | --- | --- | --- |
+  | `:domain` | 48 | 0 |
+  | `:core:network` | 81 | 0 |
+  | `:data` | 23 | 0 |
+  | `:feature:infinity` | 40 (Compose UI, Robolectric) | 0 |
+  | `:feature:embedded` | 14 (4 vault, 7 controller, 3 Compose UI under Robolectric) | 0 |
+
+  - `app-remote-debug.apk` is 12.8 MB, the same as before M18.
+  - `app-embedded-debug.apk` is 58.9 MB. Checked inside it: `libpython3.13.so`; `pydantic_core/_pydantic_core.so`; numpy, cryptography and the other pinned packages; 266 compiled modules of `app`, `ai`, `research` and `thanos_phone`; and the stdlib extension modules the backend needs (`_sqlite3`, `_ssl`, `_asyncio`, `_socket`, `select`, `resource`, `_zoneinfo`).
+  - JVM-only tests with no Android SDK in the environment (as the `android-jvm` CI job runs) still pass with the new modules configured.
+- **NOT RUN:**
+  - the embedded APK on a phone or an arm64 emulator: no phone here and no KVM. Nothing on the Android side of Python (Chaquopy start, the Keystore box, the foreground service, the setup screen against the real bridge) has run;
+  - start time, memory and battery on a phone;
+  - the new `android-embedded` CI job, until it runs on GitHub;
+  - Android lint.
+- **Recovery:** revert the M18 commits. There is no migration. On a phone, uninstalling `ai.thanos.app.phone` removes its database, key ring and sealed provider keys; the `remote` app is a different package and is not affected.

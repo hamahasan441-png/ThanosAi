@@ -116,3 +116,9 @@ Repository-wide issues are kept in `KNOWN_ISSUES.md`. This file lists only what 
 - **Per-process limits.** The stream limits are kept in memory, so each API replica has its own. *(design)*
 - **Only what is recorded.** Record payloads, token streams of model calls, market data and orders are not in the feed. Live market data is M19. *(design)*
 
+## M18: THANOS on the phone alone
+
+- **Not run on a phone.** The embedded APK was built and inspected here; no phone or arm64 emulator was available. *(environment)*
+- **Older numeric packages.** numpy 1.26.2 and cryptography 42.0.8 on the phone, numpy 2 and cryptography 43+ on a server. Results that depend on numpy's version could differ in the last digits; the backend suite passed with both. *(dependency)*
+- **No isolation, no Docker.** Cycles run in-process; `isolation=process`, the engineering sandbox and the M16 gate report themselves unavailable. *(platform)*
+- **One process.** Android may stop the app under memory pressure despite the foreground notification; work in progress resumes as the workflow engine allows after the next start. *(platform)*

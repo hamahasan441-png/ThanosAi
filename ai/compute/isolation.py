@@ -85,6 +85,9 @@ def registered() -> dict[str, str]:
 
 
 def available() -> tuple[bool, str]:
+    if sys.platform == "android":
+        # An Android app has no Python executable it may start as a child.
+        return False, "Android apps cannot start Python child processes"
     if os.name != "posix":
         return False, "process isolation needs POSIX resource limits"
     if importlib.util.find_spec("resource") is None or not hasattr(os, "killpg"):

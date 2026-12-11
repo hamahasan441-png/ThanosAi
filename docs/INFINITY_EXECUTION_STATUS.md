@@ -1,5 +1,17 @@
 # THANOS Infinity: execution status
 
+## Checkpoint CP-030 (M18: THANOS on the phone alone)
+
+- **Branch.** `claude/infinity-m18-1796940052`, cut from the M17 branch at `56c8c3f` (PR #42, open). Merge PR #42 first.
+- **Scope.** See `INFINITY_PHONE.md`.
+  - `backend/app/embedded.py`: the backend in one process with SQLite, for the app.
+  - The `embedded` APK flavor with Chaquopy, and a pydantic-core wheel built from source.
+  - The phone setup screen and Keystore-sealed provider keys.
+- **Beyond the master plan.** The user has no server, no Windows computer and no Termux, and chose to embed all of THANOS in the APK.
+- **Spike first.** pydantic-core was cross-compiled and a test APK with every backend package was built before any app change. The backend suite was then run with the phone's package versions.
+- **Tests executed.** See `CHECKPOINTS.md` CP-030.
+- **NOT RUN.** The APK on a phone or an arm64 emulator; Android lint; battery and memory on a phone.
+
 ## Checkpoint CP-029 (M17: Live Cognition Observatory)
 
 - **Branch.** `claude/infinity-m17-1796936655`, cut from `origin/main` at `e4cf5e0` (M16, merged as PR #41).

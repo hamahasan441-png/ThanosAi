@@ -18,6 +18,8 @@ rootProject.name = "ThanosAi"
 include(
     ":feature:command",
     ":feature:infinity",
+    ":feature:embedded",
+    ":embedded",
     ":app",
     ":domain",
     ":data",

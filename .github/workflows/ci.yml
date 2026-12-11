@@ -118,9 +118,58 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "8.11.1"
-      - name: Assemble debug APK
+      - name: Assemble debug APK (remote flavor)
         working-directory: android
-        run: gradle :app:assembleDebug --no-daemon
-      - name: Infinity Compose UI tests (Robolectric, JVM)
+        run: gradle :app:assembleRemoteDebug --no-daemon
+      - name: Infinity and phone-setup Compose UI tests (Robolectric, JVM)
         working-directory: android
-        run: gradle :feature:infinity:testDebugUnitTest --no-daemon
+        run: gradle :feature:infinity:testDebugUnitTest :feature:embedded:testDebugUnitTest --no-daemon
+
+  # Infinity M18: THANOS inside the APK for a phone with no server. Builds
+  # pydantic-core for Android from its pinned source release, then the
+  # embedded flavor, and keeps the APK as a downloadable artifact. Nothing
+  # here runs on a device.
+  android-embedded:
+    name: android-embedded
+    runs-on: ubuntu-latest
+    env:
+      NDK_VERSION: "27.2.12479018"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install compile SDK and NDK
+        run: |
+          set -euo pipefail
+          sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          manager="$(find "$sdk_root/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+          test -n "$manager"
+          yes | "$manager" --sdk_root="$sdk_root" --licenses >/dev/null || true
+          "$manager" --sdk_root="$sdk_root" "platforms;android-35" "build-tools;35.0.0" "ndk;$NDK_VERSION"
+          echo "ANDROID_NDK_HOME=$sdk_root/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+      - name: Rust target for Android arm64
+        run: rustup target add aarch64-linux-android
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            android/build/android-wheels
+          key: android-wheels-${{ hashFiles('scripts/android/*') }}
+      - name: Build pydantic-core for Android
+        run: scripts/android/build_pydantic_core_wheel.sh android/build/android-wheels
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "8.11.1"
+      - name: Assemble the phone APK (embedded flavor)
+        working-directory: android
+        run: gradle :app:assembleEmbeddedDebug -Pthanos.buildPython="$(which python3.13)" --no-daemon
+      - uses: actions/upload-artifact@v7
+        with:
+          name: thanos-phone-debug-apk
+          path: android/app/build/outputs/apk/embedded/debug/app-embedded-debug.apk
+          retention-days: 14
