@@ -375,3 +375,56 @@ Both providers were then `live_tested`.
 The snapshots of this run were assessed before the `dukascopy_ticks` volume meaning was added to the quality rules, so their stored assessment reads `volume_semantics: unknown`. Later assessments name it as the quote count.
 
 This run was on a cloud container, not a phone. On a phone, the embedded backend runs the same worker and scheduler, but only while the app's process lives.
+
+## 13. Extension feeds, signed flow and the data catalogue (M20)
+
+**Extension feeds.** A feed created with `extends: "<dataset_id>@<version>"` continues that stored version exactly, instead of starting a new dataset. With `until: <epoch>` it records history to that bound once and stops; it gets no schedule.
+
+- The base must be a historical, accepted, non-empty version.
+  - Its provider, instrument, timeframe, price side and provider symbol must match the request, or the request is refused with 409 `extension_mismatch`. The provider comes from its provenance or, when it has none (data imported before provenance existed), from its manifest.
+  - A base that is not accepted is refused with 409 `base_rejected`; an unknown base with 404 `unknown_dataset`.
+- The feed starts at the base's last bar plus one timeframe.
+- `until` must be on the timeframe grid, after the start, and no later than now minus the provider's settle time.
+  - Without `until`, the provider must be followable.
+  - With `until`, any provider whose chunks plan without request options may be used. That includes `dukascopy` candles, whose day files are read only after the day is over (`feed_align_s` and `feed_settle_s` are 86 400 s). `mt5_export` is refused (`provider_not_followable`).
+- The base rows plus the new rows must stay within `max_bars` (`range_too_large`).
+- An until-feed takes segments of up to 31 days and one snapshot when it reaches `until`. Its status is then `stopped`, with the note `reached_until`.
+- The snapshot is saved under the base's dataset id, with the base as its parent (provenance relation `extends`).
+- Every snapshot is checked to be an exact prefix-extension of its parent: the parent's rows must come back unchanged, NaN for NaN. Otherwise it is refused with 409 `snapshot_prefix_broken` and nothing is registered.
+- The same request again returns the existing feed (`created: false`), so a finished extension is not fetched twice. A different `until` is a different feed.
+
+**Storage.** `quant_feeds` gains two nullable columns, `extends` and `until`: Alembic `0011_feed_extends` on PostgreSQL. On SQLite (the phone), `QuantStore` adds a missing nullable column at start-up with `ALTER TABLE … ADD COLUMN`. A missing non-nullable column stops the start with an error instead of guessing.
+
+**Signed order flow.**
+- Binance klines carry taker-buy base volume (field 9). It is now kept as `Bars.buy_volume`; a missing or unreadable value is NaN, never zero.
+- The column is optional, like `spread`. A version's content hash includes it only when present, so every earlier version keeps its hash.
+- Quality rules:
+  - `Q.buy_volume_out_of_range` (critical): taker-buy volume below 0 or above the bar's volume.
+  - `Q.buy_volume_unobserved` (info): a count of unobserved bars.
+- Eligibility: the task `order_flow_research` needs an accepted, non-synthetic series from a source that publishes taker-buy volume, with at least 95% of bars observed.
+- An extension of an older Binance version keeps NaN on the base rows: that history was stored before the field was kept, and it is not back-filled.
+
+**Catalogue and resolver** (`research/quant/engine.py`, read-only):
+- `GET /quant/catalogue?instrument=` lists, per instrument and timeframe:
+  - every source that serves it, with what it publishes (spread, flow, ticks, follow), whether it is configured, and whether it is live-tested;
+  - every stored version, with its quality state and whether it carries spread or flow;
+  - the feeds;
+  - the freshest accepted historical version.
+- `GET /quant/resolve?instrument=&timeframe=&needs=spread,flow,ticks,follow&start=&end=` chooses one source and says why, or names what each candidate lacks. Sources are ordered live-tested first, then followable, then in the instrument registry's order; that order is documented, not a quality score. The answer also lists the stored versions that already cover the range.
+- Both need `research:read`. The route policy has 392 entries.
+
+**Android.** The Quant Lab **Live** section has Extends and Until fields, and a feed's detail shows the base it continues and the bound. **Data** adds the catalogue (only what is stored or followed) and a resolve form. Tests decode unedited bodies from the capture run below.
+
+### Real-data run (2026-12-11)
+
+Live HTTP client, real clock, SQLite; `FeedService` driven directly over a copy of the CP-021 evidence folder (the CP-021 originals are unchanged).
+
+| Base | Extension | Result |
+| --- | --- | --- |
+| `binance_btcusdt_h1@6c553938382664886415` (17,543 bars, 2023-01-01 to 2024-12-31) | until 2026-12-01 00:00 UTC | `stopped` (`reached_until`) in 37 s: 16,776 new bars, 2025-01-01 00:00 to 2026-11-30 23:00, no missing bar, taker-buy volume observed on all new bars. Version `4ae0df5a69d75452c9b7`, 34,319 bars; the base rows are identical (checked column by column). |
+| `binance_ethusdt_h1@d7ed9c6d23c83405187d` | until 2026-12-01 00:00 UTC | `stopped` in 36 s: 16,776 new bars, no missing bar; 34,319 bars; the base rows are identical. |
+| `dukascopy_eurusd_m1@e2a59b6d24136254879b` (17,280 bars, 2024-03-04 to 2024-03-15; no provenance record, so the provider came from its manifest) | until 2024-03-23 00:00 UTC, through `dukascopy` candles (not followable, so bounded only) | Poll 1 answered `retry_later` (a real transient failure); poll 2 `recorded, up_to_date, snapshot, reached_until`, 121 s in all. 10,080 new bars (2024-03-16 00:00 to 2024-03-22 23:59), no gaps in the ledger; 27,360 bars, `accepted_with_warnings`; the base rows are identical; provenance `extends`, provider `dukascopy`. |
+
+A separate capture run served the Android fixtures through the API and the workflow worker. A one-week BTCUSDT H1 base (168 bars) was extended by a bounded feed to 2026-12-01, giving 720 bars: one snapshot, parent = the base, `accepted`, and no schedule created. An extension request for ETHUSDT on that base was refused with `extension_mismatch`.
+
+These versions are the fresh data the CP-021 holdout lacked. See `INFINITY_VALIDATION_STANDARD.md` ("Retirement and forward holdouts") and CHECKPOINTS CP-033 for the forward-holdout verification.

@@ -154,6 +154,11 @@ class HoldoutIn(BaseModel):
     purpose: str = Field(default="", max_length=300)
 
 
+class RetireIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=10, max_length=500)
+
+
 class AllocationIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     budget_seconds: float = Field(gt=0, le=24 * 3600)
@@ -542,6 +547,16 @@ def register_holdout(request: Request, body: HoldoutIn) -> dict[str, Any]:
             dataset_id=ds.dataset_id, version=ds.version, bars=bars, holdout_start=start,
             budget=body.budget, purpose=body.purpose, actor=f"infinity@{actor}",
         )
+
+
+@router.post("/holdouts/{holdout_id}/retire")
+def retire_holdout(request: Request, holdout_id: str, body: RetireIn) -> dict[str, Any]:
+    """End an active holdout on purpose (M20), with a recorded reason. It is never
+    evaluated again and its rows become research data; nothing is deleted."""
+    actor = _trusted(request, CONTROL)
+    rt = _rt(request)
+    with _guard():
+        return rt.holdouts().retire(holdout_id, body.reason, actor=f"infinity@{actor}")
 
 
 @router.get("/holdouts")

@@ -55,6 +55,9 @@ class Bars:
     # "historical" for archived files, "synthetic" for generated test series.
     series: str = "historical"
     meta: dict[str, object] = field(default_factory=dict)
+    # Taker-buy base volume per bar (signed order flow, M20). Only providers that
+    # publish it fill it; NaN marks bars without an observation.
+    buy_volume: np.ndarray | None = None
 
     def __post_init__(self) -> None:
         self.t = np.asarray(self.t, dtype=np.int64)
@@ -62,10 +65,14 @@ class Bars:
             setattr(self, name, np.asarray(getattr(self, name), dtype=np.float64))
         if self.spread is not None:
             self.spread = np.asarray(self.spread, dtype=np.float64)
+        if self.buy_volume is not None:
+            self.buy_volume = np.asarray(self.buy_volume, dtype=np.float64)
         n = len(self.t)
         lengths = {len(self.open), len(self.high), len(self.low), len(self.close), len(self.volume)}
         if self.spread is not None:
             lengths.add(len(self.spread))
+        if self.buy_volume is not None:
+            lengths.add(len(self.buy_volume))
         if lengths != {n}:
             raise BarsError("all columns must have the same length")
         timeframe_seconds(self.timeframe)
@@ -91,6 +98,7 @@ class Bars:
             source=self.source,
             series=self.series,
             meta=dict(self.meta),
+            buy_volume=None if self.buy_volume is None else self.buy_volume[start:stop],
         )
 
     def content_hash(self) -> str:
@@ -100,6 +108,10 @@ class Bars:
             digest.update(np.ascontiguousarray(column).tobytes())
         if self.spread is not None:
             digest.update(np.ascontiguousarray(self.spread).tobytes())
+        if self.buy_volume is not None:
+            # Tagged, and only when present, so every earlier version keeps its hash.
+            digest.update(b"|buy_volume|")
+            digest.update(np.ascontiguousarray(self.buy_volume).tobytes())
         return digest.hexdigest()
 
 
@@ -125,6 +137,10 @@ def resample(bars: Bars, timeframe: str) -> Bars:
     spread = None
     if bars.spread is not None:
         spread = np.array([bars.spread[s:e].mean() for s, e in zip(starts, ends, strict=True)])
+    buy = None
+    if bars.buy_volume is not None:
+        # A bucket with any unobserved bar has no observed total: NaN, not a partial sum.
+        buy = np.add.reduceat(bars.buy_volume, starts)
     return Bars(
         instrument=bars.instrument,
         timeframe=timeframe.upper(),
@@ -138,6 +154,7 @@ def resample(bars: Bars, timeframe: str) -> Bars:
         source=bars.source,
         series=bars.series,
         meta={**bars.meta, "resampled_from": bars.timeframe},
+        buy_volume=buy,
     )
 
 

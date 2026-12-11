@@ -78,7 +78,7 @@ class Instrument:
 _DUKA_TF = ("M1",)
 _DUKA_TYPES = ("ohlcv_candles",)
 _BINANCE_TF = ("M1", "M5", "M15", "M30", "H1", "H4", "D1")
-_BINANCE_TYPES = ("ohlcv_candles", "trade_count")
+_BINANCE_TYPES = ("ohlcv_candles", "trade_count", "taker_buy_volume")
 _MT5_TF = ("M1", "M5", "M15", "M30", "H1", "H4", "D1")
 _MT5_TYPES = ("ohlcv_candles", "spread_observations")
 

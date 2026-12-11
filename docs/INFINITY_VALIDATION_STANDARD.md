@@ -86,6 +86,16 @@ binning (uniform vs quantile), bins (4/6/8/10), lag (1/2/3/5), rolling window (1
 - Every evaluation is an immutable `holdout_access` record and a row in the AMQI X holdout register. An identical query is served from its stored record; a configuration beyond the budget, a version mismatch, or an invalidated holdout is refused.
 - A finding re-evaluated with a changed configuration after it saw the holdout invalidates the holdout (adaptive reuse). A later record that reads into an active holdout invalidates it at the next scan. Invalidation is permanent.
 - Discovery cycles stop every dataset at the earliest active holdout start (`CycleConfig.respect_holdouts`).
+- **Retirement (M20).** A holdout can be ended on purpose: `POST /infinity/holdouts/{id}/retire` (`research:write`, audited) with a reason of 10 characters or more.
+  - It writes a `holdout_invalidation` record marked `retired`, which keeps the access count and budget the holdout had.
+  - A retired holdout is no longer a cut for research, and any later evaluation is refused with `holdout_retired`.
+  - Only an active holdout can be retired. An invalidated one stays invalidated.
+  - Retirement exists so that a holdout read by many configurations can be replaced by a fresh one on data no run has seen. It is not a way to clean a contaminated holdout.
+- **Several holdouts on one series (M20).**
+  - The research stages stop before the named holdout and before the earliest active holdout, whichever is earlier.
+  - If an active holdout starts earlier than the named one, the holdout stage does not run (`not_run_earlier_holdout_active`) and neither registry is touched: the named holdout's rows run to the end of its version, so it would read the earlier one. Verify against the earlier holdout, or retire it with a recorded reason first.
+  - Active holdouts that start later bound the test rows (`stops_before_later_holdouts`). A holdout with the same start, on another dataset of the instrument, bounds nothing.
+- **Version substitution (M20).** The candidate's own version must be an exact prefix of the version verified on. It is compared on the columns the candidate's version carried: a later version that adds observed spread or taker-buy volume is still a substitution, and the added columns are listed in the evidence (`version_substitution.columns_added_by_later_version`). A rejection at integrity now names its cause; gaps are reported but never fail the stage.
 
 ### Calibration
 

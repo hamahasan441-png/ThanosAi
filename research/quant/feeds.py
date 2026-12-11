@@ -21,6 +21,12 @@ health as any other acquisition. Nothing here fetches on its own.
   previous one and names it as its parent.
 - Pause, resume and stop change the feed; the API also switches its
   schedule. A stopped feed keeps its segments, gaps and snapshots.
+- Extension feeds (M20): ``extends="id@version"`` continues an existing
+  dataset version from the bar after its last one, from the same provider,
+  instrument, timeframe and price side. Its snapshots are new versions of
+  that dataset whose first rows are the base, exactly (checked on every
+  snapshot). With ``until`` the feed is a bounded historical fetch: it stops
+  itself once the cursor reaches the bound, after a final snapshot.
 
 A feed has no path to a broker and places no orders.
 """
@@ -38,7 +44,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.exc import StaleDataError
 
 from research.discovery.bars import Bars, timeframe_seconds
-from research.discovery.datasets import DatasetStore
+from research.discovery.datasets import DatasetError, DatasetStore
 from research.discovery.store import code_version
 from research.quant import instruments, quality
 from research.quant.acquisition import (
@@ -47,7 +53,7 @@ from research.quant.acquisition import (
     AcquisitionError,
     AcquisitionService,
 )
-from research.quant.providers import PARSER_VERSION, Provider
+from research.quant.providers import PARSER_VERSION, Provider, ProviderError, RequestOptions
 from research.quant.store import (
     FeedGapRow,
     FeedRow,
@@ -65,6 +71,8 @@ MIN_SNAPSHOT_EVERY_S = 3_600.0
 MAX_SNAPSHOT_EVERY_S = 30 * 86_400.0
 MAX_BACKFILL_DAYS = 366
 MAX_SEGMENT_DAYS = 7
+# A bounded (``until``) feed reads settled history, so its segments may be longer.
+MAX_HISTORY_SEGMENT_DAYS = 31
 MAX_SEGMENT_ATTEMPTS = 3
 # A poll that dies keeps its lease this long; then another poll may take over.
 LEASE_S = 300.0
@@ -161,6 +169,8 @@ class FeedService:
             "created_at": r.created_at,
             "updated_at": r.updated_at,
             "stopped_at": r.stopped_at,
+            "extends": r.extends,
+            "until": r.until,
         }
 
     def get(self, feed_id: str) -> dict[str, Any]:
@@ -286,8 +296,18 @@ class FeedService:
                         "chunks_total", "rows", "error",
                     )
                 }
+        base = None
+        if feed["extends"]:
+            did, ver = str(feed["extends"]).split("@", 1)
+            try:
+                m = self.datasets.get(did, ver).manifest
+                base = {"dataset": feed["extends"], "rows": m["rows"], "start": m["start"],
+                        "end": m["end"], "accepted": m["accepted"]}
+            except DatasetError as exc:
+                base = {"dataset": feed["extends"], "error": str(exc)}
         return {
             **feed,
+            "base": base,
             "in_flight": acq,
             "next_range": self.next_range(feed, self.clock()),
             "segment_log": self.segments(feed_id, limit=50),
@@ -298,18 +318,61 @@ class FeedService:
         }
 
     # -------------------------------------------------------------- create
-    def _provider(self, provider_id: str) -> Provider:
+    def _provider(self, provider_id: str, *, live: bool = True) -> Provider:
         try:
             p = self.acquisitions.provider(provider_id)
         except AcquisitionError as exc:
             raise FeedError(exc.code, str(exc), exc.status_code) from exc
-        if not p.followable:
+        if live and not p.followable:
             raise FeedError(
                 "provider_not_followable",
                 f"{provider_id} cannot be followed: only providers that publish closed "
                 "bars or complete files on a fixed boundary can feed live data",
             )
         return p
+
+    def _base(
+        self, extends: str, provider_id: str, symbol: str, tf: str, mapping: Any
+    ) -> dict[str, Any]:
+        """The dataset version an extension feed continues, checked against the feed."""
+        did, sep, ver = extends.partition("@")
+        if not sep or not did or not ver:
+            raise FeedError("invalid_request", "extends must be dataset_id@version")
+        try:
+            m = self.datasets.get(did, ver).manifest
+        except DatasetError as exc:
+            raise FeedError("unknown_dataset", str(exc), 404) from exc
+        prov = self.store.provenance(did, ver)
+        meta = dict(m.get("meta") or {})
+        base_provider = prov["provider_id"] if prov else m.get("source")
+        problems = []
+        if base_provider != provider_id:
+            problems.append(f"the base came from {base_provider}, not {provider_id}")
+        if m.get("instrument") != symbol:
+            problems.append(f"the base is {m.get('instrument')}, not {symbol}")
+        if m.get("timeframe") != tf:
+            problems.append(f"the base is {m.get('timeframe')}, not {tf}")
+        side = meta.get("price_side")
+        if side != mapping.price_side:
+            problems.append(
+                f"the base price side is {side or 'not recorded'}, the feed's is "
+                f"{mapping.price_side}"
+            )
+        psym = meta.get("provider_symbol")
+        if psym is not None and psym != mapping.symbol:
+            problems.append(f"the base provider symbol is {psym}, not {mapping.symbol}")
+        if m.get("series") != "historical":
+            problems.append("only historical market datasets can be extended")
+        if not m.get("rows"):
+            problems.append("the base has no rows")
+        if problems:
+            raise FeedError("extension_mismatch", "; ".join(problems), 409)
+        if not m.get("accepted"):
+            raise FeedError(
+                "base_rejected", f"{extends} was rejected by its quality gate", 409
+            )
+        return {"dataset_id": did, "version": ver, "rows": int(m["rows"]),
+                "start": int(m["start"]), "end": int(m["end"])}
 
     def create(
         self,
@@ -321,8 +384,10 @@ class FeedService:
         poll_s: float = 900.0,
         snapshot_every_s: float = 86_400.0,
         requested_by: str = "api",
+        extends: str | None = None,
+        until: int | None = None,
     ) -> tuple[dict[str, Any], bool]:
-        p = self._provider(provider_id)
+        p = self._provider(provider_id, live=until is None)
         ok, why = p.configured()
         if not ok:
             raise FeedError("provider_not_configured", why, 409)
@@ -350,21 +415,64 @@ class FeedService:
         align = max(tf_s, p.feed_align_s or tf_s)
         if align % tf_s:
             raise FeedError("unsupported_timeframe", f"{tf} does not divide {align}s")
-        max_segment = _floor(min(p.max_days, MAX_SEGMENT_DAYS) * 86_400, align)
+        segment_days = MAX_SEGMENT_DAYS if until is None else MAX_HISTORY_SEGMENT_DAYS
+        max_segment = _floor(min(p.max_days, segment_days) * 86_400, align)
         now = self.clock()
         safe_end = _floor(int(now) - p.feed_settle_s, align)
-        start = _floor(safe_end - int(backfill_days * 86_400), align)
-        with self.store.tx() as s:
-            existing = s.scalars(
-                select(FeedRow).where(
-                    FeedRow.provider_id == provider_id,
-                    FeedRow.instrument == inst.symbol,
-                    FeedRow.timeframe == tf,
-                    FeedRow.status != "stopped",
+        base_rows = 0
+        if extends:
+            base = self._base(extends, provider_id, inst.symbol, tf, mapping)
+            # Exactly the bar after the base's last one; no boundary rounding.
+            start = base["end"] + tf_s
+            base_rows = base["rows"]
+        else:
+            start = _floor(safe_end - int(backfill_days * 86_400), align)
+        horizon = safe_end
+        if until is not None:
+            until = int(until)
+            if until % tf_s:
+                raise FeedError("invalid_request", f"until must be a multiple of {tf_s}s ({tf})")
+            if until > safe_end:
+                raise FeedError(
+                    "invalid_request",
+                    f"until must be at or before {safe_end}: {provider_id} data is final only "
+                    f"{p.feed_settle_s}s after its {align}s boundary",
                 )
-            ).first()
-            if existing is not None:
-                return self._dict(existing), False
+            if until <= start:
+                raise FeedError("invalid_request", f"until must be after the feed start {start}")
+            horizon = until
+            try:
+                p.chunks(mapping, tf, start, min(until, start + max_segment), RequestOptions())
+            except ProviderError as exc:
+                raise FeedError(
+                    "provider_not_followable",
+                    f"{provider_id} cannot fetch a range without request options: {exc}",
+                ) from exc
+        new_rows = max(0, (horizon - start) // tf_s)
+        if base_rows + new_rows > self.acquisitions.limits.max_bars:
+            raise FeedError(
+                "range_too_large",
+                f"{base_rows} base rows and up to {new_rows} new rows exceed the limit of "
+                f"{self.acquisitions.limits.max_bars} bars",
+            )
+        with self.store.tx() as s:
+            same = [
+                r
+                for r in s.scalars(
+                    select(FeedRow).where(
+                        FeedRow.provider_id == provider_id,
+                        FeedRow.instrument == inst.symbol,
+                        FeedRow.timeframe == tf,
+                        FeedRow.extends.is_(None) if extends is None
+                        else FeedRow.extends == extends,
+                        FeedRow.until.is_(None) if until is None else FeedRow.until == until,
+                    )
+                )
+            ]
+            for r in same:
+                # The same request again returns the feed doing (or that did) that work.
+                if r.status != "stopped" or (r.until is not None and r.cursor >= r.until):
+                    return self._dict(r), False
             open_feeds = s.scalar(
                 select(func.count()).select_from(FeedRow).where(FeedRow.status != "stopped")
             )
@@ -399,6 +507,8 @@ class FeedService:
                 requested_by=requested_by[:80],
                 created_at=now,
                 updated_at=now,
+                extends=extends,
+                until=until,
             )
             s.add(row)
             s.flush()
@@ -453,7 +563,15 @@ class FeedService:
         align = int(feed["align_s"])
         safe_end = _floor(int(now) - int(feed["settle_s"]), align)
         cursor = int(feed["cursor"])
-        if feed["status"] != "active" or safe_end - cursor < align:
+        if feed["status"] != "active":
+            return None
+        if feed.get("until") is not None:
+            # A bounded feed: ``until`` was settled history when the feed was created.
+            until = int(feed["until"])
+            if cursor >= until:
+                return None
+            return [cursor, min(until, cursor + int(feed["max_segment_s"]))]
+        if safe_end - cursor < align:
             return None
         return [cursor, min(safe_end, cursor + int(feed["max_segment_s"]))]
 
@@ -528,6 +646,15 @@ class FeedService:
         if self._snapshot_due(feed, "up_to_date" in actions):
             snap = self.snapshot(feed_id, requested_by=f"feed:{feed_id}")
             actions.append("snapshot" if snap.get("created") else "snapshot_unchanged")
+            feed = self.get(feed_id)
+        if (
+            feed["until"] is not None
+            and feed["status"] == "active"
+            and not feed["acquisition_id"]
+            and int(feed["cursor"]) >= int(feed["until"])
+        ):
+            self._update(feed_id, status="stopped", stopped_at=self.clock())
+            actions.append("reached_until" if feed["rows"] else "reached_until_without_rows")
         note = ", ".join(actions) or "nothing to do"
         return {"done": True, "actions": actions, "feed": self._release(feed_id, owner, note)}
 
@@ -677,12 +804,19 @@ class FeedService:
             return True
         if feed["status"] != "active" or feed["acquisition_id"]:
             return False
+        if feed["until"] is not None:
+            # A bounded feed takes one snapshot, at its bound, unless asked earlier.
+            return int(feed["cursor"]) >= int(feed["until"])
         if feed["last_snapshot_at"] is None:
             return caught_up  # the first snapshot as soon as the backfill is recorded
         return self.clock() - feed["last_snapshot_at"] >= feed["snapshot_every_s"]
 
     def snapshot(self, feed_id: str, requested_by: str) -> dict[str, Any]:
-        """Register the rows up to the cursor as a dataset version extending the last one."""
+        """Register the rows up to the cursor as a dataset version extending the last one.
+
+        The first snapshot of an extension feed extends its base instead. Every
+        snapshot must begin with the version it extends, row for row.
+        """
         feed = self.get(feed_id)
         segs = self.segments(feed_id, limit=1_000_000)
         prev = (self.snapshots(feed_id, limit=1) or [None])[0]
@@ -692,18 +826,27 @@ class FeedService:
             self._update(feed_id, snapshot_requested=False)
             return {"created": False, "snapshot": prev}
         cols: dict[str, list[np.ndarray]] = {
-            k: [] for k in ("t", "open", "high", "low", "close", "volume", "spread")
+            k: [] for k in ("t", "open", "high", "low", "close", "volume", "spread", "buy_volume")
         }
-        has_spread = False
+        has_spread = has_buy = False
         parent = None
+        base: Bars | None = None
         if prev is not None:
-            base = self.datasets.load(prev["dataset_id"], prev["version"], allow_rejected=True)
             parent = f"{prev['dataset_id']}@{prev['version']}"
+        elif feed["extends"]:
+            parent = str(feed["extends"])
+        if parent is not None:
+            pid, _, pver = parent.partition("@")
+            base = self.datasets.load(pid, pver, allow_rejected=True)
             for k in ("t", "open", "high", "low", "close", "volume"):
                 cols[k].append(getattr(base, k))
             has_spread = base.spread is not None
+            has_buy = base.buy_volume is not None
             cols["spread"].append(
                 base.spread if base.spread is not None else np.full(len(base), np.nan)
+            )
+            cols["buy_volume"].append(
+                base.buy_volume if base.buy_volume is not None else np.full(len(base), np.nan)
             )
         for g in new:
             if not g["rows"]:
@@ -716,9 +859,27 @@ class FeedService:
                 cols["spread"].append(np.asarray(part.spread, dtype=np.float64))
             else:
                 cols["spread"].append(np.full(len(part.t), np.nan))
+            if part.buy_volume is not None:
+                has_buy = True
+                cols["buy_volume"].append(np.asarray(part.buy_volume, dtype=np.float64))
+            else:
+                cols["buy_volume"].append(np.full(len(part.t), np.nan))
         arr = {k: (np.concatenate(v) if v else np.array([])) for k, v in cols.items()}
         order = np.argsort(arr["t"], kind="stable")
         arr = {k: v[order] for k, v in arr.items()}
+        if base is not None:
+            n0 = len(base)
+            prefix_ok = len(arr["t"]) >= n0 and all(
+                np.array_equal(arr[k][:n0], getattr(base, k), equal_nan=k != "t")
+                for k in ("t", "open", "high", "low", "close", "volume")
+            )
+            if not prefix_ok:
+                raise FeedError(
+                    "snapshot_prefix_broken",
+                    f"the new rows would change the first {n0} rows of {parent}; "
+                    "a snapshot must extend the version before it exactly",
+                    409,
+                )
         # Segments do not overlap; a repeated timestamp is reported, not merged.
         repeated = int((np.diff(arr["t"]) == 0).sum()) if len(arr["t"]) > 1 else 0
         inst = instruments.get(feed["instrument"])
@@ -731,6 +892,8 @@ class FeedService:
             "timeframe": feed["timeframe"],
             "range": [feed["start"], end],
             "parent": parent,
+            "extends": feed["extends"],
+            "until": feed["until"],
             "segments": [
                 [g["seq"], g["acquisition_id"], g["start"], g["end"], g["status"], g["raw_hash"]]
                 for g in new
@@ -754,6 +917,7 @@ class FeedService:
             close=arr["close"],
             volume=arr["volume"],
             spread=arr["spread"] if has_spread else None,
+            buy_volume=arr["buy_volume"] if has_buy else None,
             source=feed["provider_id"],
             series="historical",
             meta={
@@ -763,6 +927,7 @@ class FeedService:
                 "feed_manifest_hash": raw_hash,
                 "normalization_version": NORMALIZATION_VERSION,
                 "repeated_timestamps": repeated,
+                **({"extends": feed["extends"]} if feed["extends"] else {}),
             },
         )
         chunk_gaps = self._chunk_gap_count(feed_id)
@@ -771,17 +936,21 @@ class FeedService:
             bars,
             instrument=inst,
             mapping=mapping,
-            requested=(int(feed["start"]), end),
+            requested=(min(int(feed["start"]), int(bars.t[0])), end),
             acquisition={
                 "failed_chunks": chunk_gaps,
                 "invalid_records": sum(g["invalid"] for g in segs),
             },
             provider_live_tested=summary["live_tested"] or self.acquisitions.live,
         ).to_dict()
-        dataset_id = (
-            f"feed_{feed['provider_id']}_{inst.symbol.lower()}_{feed['timeframe'].lower()}"
-            f"_{feed_id[3:11]}"
-        )
+        if feed["extends"]:
+            # A new version in the base's own lineage.
+            dataset_id = str(feed["extends"]).partition("@")[0]
+        else:
+            dataset_id = (
+                f"feed_{feed['provider_id']}_{inst.symbol.lower()}_{feed['timeframe'].lower()}"
+                f"_{feed_id[3:11]}"
+            )
         seq = int(prev["seq"]) + 1 if prev else 0
         info = self.datasets.save(
             dataset_id,
@@ -813,6 +982,8 @@ class FeedService:
                     "acquisitions": [g["acquisition_id"] for g in new],
                     "gaps": feed["gaps"],
                     "repeated_timestamps": repeated,
+                    "extends": feed["extends"],
+                    "until": feed["until"],
                 },
                 "normalization_version": NORMALIZATION_VERSION,
                 "validation_version": quality.VALIDATION_VERSION,
@@ -845,8 +1016,14 @@ class FeedService:
             created_at=now,
         )
         snap = self._snap(row)
-        with self.store.tx() as s:
-            s.add(row)
+        try:
+            with self.store.tx() as s:
+                s.add(row)
+        except IntegrityError:
+            # Another feed registered this exact version already; point at it.
+            with self.store.tx() as s:
+                other = s.get(FeedSnapshotRow, row.id)
+                snap = self._snap(other) if other is not None else snap
         self._update(
             feed_id,
             snapshots=feed["snapshots"] + 1,

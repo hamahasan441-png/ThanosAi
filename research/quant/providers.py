@@ -63,6 +63,7 @@ DATA_TYPES = (
     "spread_observations",
     "tick_data",
     "trade_count",
+    "taker_buy_volume",
     "instrument_metadata",
     "session_metadata",
 )
@@ -101,6 +102,8 @@ class Parsed:
     close: list[float] = field(default_factory=list)
     volume: list[float] = field(default_factory=list)
     spread: list[float] | None = None
+    # Taker-buy base volume (Binance kline field 9); None when the source has none.
+    buy_volume: list[float] | None = None
     invalid: int = 0
     invalid_samples: list[str] = field(default_factory=list)
     out_of_range: int = 0
@@ -256,6 +259,10 @@ class DukascopyProvider(Provider):
         "second by default."
     )
     notes = "BID side only. No ask, no spread, no ticks are acquired here."
+    # Not followable (day files), but a bounded extension feed may read settled
+    # history: a day file is final only once that UTC day has ended.
+    feed_align_s = 86_400
+    feed_settle_s = 86_400
 
     def chunks(self, mapping, timeframe, start, end, opts):  # type: ignore[no-untyped-def]
         if mapping.symbol not in DUKA:
@@ -409,7 +416,7 @@ class BinanceProvider(Provider):
     id = "binance"
     name = "Binance public spot klines"
     asset_classes = ("crypto",)
-    data_types = ("ohlcv_candles", "trade_count")
+    data_types = ("ohlcv_candles", "trade_count", "taker_buy_volume")
     timeframes = tuple(_BINANCE_INTERVAL)
     network_hosts = ("data-api.binance.vision",)
     pace_s = 0.3
@@ -459,6 +466,7 @@ class BinanceProvider(Provider):
         if not isinstance(rows, list):
             raise ProviderError("kline response is not a list")
         trades = 0
+        buys: list[float] = []
         for row in rows:
             try:
                 t = int(row[0]) // 1000
@@ -476,6 +484,14 @@ class BinanceProvider(Provider):
             out.t.append(t)
             for name, v in zip(("open", "high", "low", "close", "volume"), vals, strict=True):
                 getattr(out, name).append(v)
+            # Field 9 is the taker-buy base volume. A missing or unreadable value is
+            # NaN (unobserved), never zero; quality flags values outside [0, volume].
+            try:
+                buy = float(row[9])
+            except (TypeError, ValueError, IndexError):
+                buy = float("nan")
+            buys.append(buy if math.isfinite(buy) else float("nan"))
+        out.buy_volume = buys
         out.notes.append(f"trades={trades}")
         return out
 

@@ -1,7 +1,8 @@
 """Quant lab persistence: provenance, acquisitions, quality and experiments.
 
 Tables live in the research database next to the Phase 08/09 tables
-(Alembic ``0006_quant``; the M19 feed tables come from ``0010_quant_feeds``).
+(Alembic ``0006_quant``; the M19 feed tables come from ``0010_quant_feeds``
+and the M20 extension columns from ``0011_feed_extends``).
 Evidence rows (provider events, instrument versions, raw objects,
 provenance, assessments, experiments, dependencies, results, comparisons,
 feed segments, feed gaps, feed snapshots) refuse update and delete.
@@ -29,7 +30,9 @@ from sqlalchemy import (
     create_engine,
     event,
     func,
+    inspect,
     select,
+    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, declared_attr, mapped_column
 from sqlalchemy.orm.exc import StaleDataError
@@ -270,6 +273,10 @@ class FeedRow(_Versioned, QuantBase):
     created_at: Mapped[float] = mapped_column(Float, index=True)
     updated_at: Mapped[float] = mapped_column(Float)
     stopped_at: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # M20: an extension feed continues an existing dataset version ("id@version")
+    # and, with ``until``, stops at a fixed historical bound.
+    extends: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    until: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class FeedSegmentRow(QuantBase):
@@ -378,12 +385,48 @@ def digest(value: Any) -> str:
     return hashlib.sha256(dumps(value).encode()).hexdigest()
 
 
+def add_missing_columns(engine: Any, metadata: Any) -> list[str]:
+    """Add nullable columns that the models have and an existing SQLite table lacks.
+
+    ``create_all`` creates missing tables but never alters an existing one, so a
+    phone database written by an earlier release would fail on the first query
+    of a new column. Only additive, nullable columns are added; anything else
+    is refused with the column named. PostgreSQL deployments are migrated by
+    Alembic and are not touched here.
+    """
+    if engine.dialect.name != "sqlite":
+        return []
+    insp = inspect(engine)
+    added: list[str] = []
+    existing_tables = set(insp.get_table_names())
+    for table in metadata.sorted_tables:
+        if table.name not in existing_tables:
+            continue
+        have = {c["name"] for c in insp.get_columns(table.name)}
+        for col in table.columns:
+            if col.name in have:
+                continue
+            if not col.nullable or col.primary_key:
+                raise QuantStoreError(
+                    f"table {table.name} lacks the required column {col.name}; "
+                    "this database needs a migration, not an additive upgrade"
+                )
+            ddl = col.type.compile(dialect=engine.dialect)
+            with engine.begin() as conn:
+                # Names and type come from the ORM metadata in this module, never from input.
+                stmt = f'ALTER TABLE "{table.name}" ADD COLUMN "{col.name}" {ddl}'  # nosec B608
+                conn.execute(text(stmt))
+            added.append(f"{table.name}.{col.name}")
+    return added
+
+
 class QuantStore:
     def __init__(self, url: str, *, create: bool = True) -> None:
         connect = {"check_same_thread": False} if url.startswith("sqlite") else {}
         self.engine = create_engine(url, connect_args=connect, pool_pre_ping=True)
         if create:
             QuantBase.metadata.create_all(self.engine)
+            add_missing_columns(self.engine, QuantBase.metadata)
 
     @contextmanager
     def tx(self) -> Iterator[Session]:

@@ -1,5 +1,22 @@
 # Development journal
 
+## 2026-12-11 — THANOS Infinity M20: universal data engine I and forward validation (CP-033)
+
+- **Why this milestone first.** The user asked, in Sorani, for thirteen capabilities, a search of GitHub sources to make them simpler, and a release APK. The user approved a seven-milestone plan, M20–M26. M20 comes first because every later result (physics, laws, flow, strategies) needs data no run has read: the CP-021 holdout had been read by eight configurations per instrument.
+- **GitHub sources.** These are algorithm references only: nolds, ruptures and changepy, BOCPD ports, PySR. The phone runtime has numpy 1.26 and no scipy, so nothing found becomes a dependency. AGPL and Commons Clause code is not used.
+- **Extension instead of a new dataset.** A feed can continue a stored version, so a forward holdout sits on the same series as the research rows. The verifier's version-substitution rule then holds: the candidate's own version is a prefix.
+  - Every snapshot is checked against its parent column by column, NaN for NaN.
+  - A source that returns a row inside the base is refused (`snapshot_prefix_broken`) instead of silently changing history.
+- **Holdouts can now be retired, on purpose and on the record.** Before M20, a holdout could only be invalidated (contaminated) or kept. Retirement keeps the access history and frees the rows for research.
+  - The verifier now refuses a holdout when an earlier active one exists. The named holdout runs to the end of its version, so it would read the earlier one.
+  - The first design trimmed fit rows instead. It was changed when that read was found during review.
+- **Bug found in the real run.** The first verification pass rejected all 16 candidates with "data integrity failed: gaps". The holdout itself supported all 16.
+  - The cause was the version-prefix check: the extension carries taker-buy volume (NaN on the base rows), and that column changed the prefix's content hash.
+  - Gaps never fail the stage; the message listed flags, not the cause.
+  - Fixed: the comparison uses the columns the candidate's version carried, the evidence records the added columns, and the reason names the cause. A regression test reproduces the case.
+  - Pass 2 re-ran the identical pre-declared configurations. The registry served each holdout result from its record, so no new configuration was spent.
+- **Results.** The 7 CP-021 findings that were `robust_under_stress` stayed so on 23 months no run had read: volatility clustering, range persistence and the range equations, on both coins. The 5 `supported_not_robust` stayed as they were. The transfer-entropy relations are magnitude-only and now read `rejected_directional`.
+
 ## 2026-12-11 — THANOS Infinity M19: live market data (CP-032)
 
 - **Why this milestone.** The user made the agent responsible for closing THANOS's remaining gaps without asking for routine approvals ("Do not ask the user to approve routine engineering decisions. Do not stop after auditing or planning."). The largest data gap in the registry was "no bid/ask or tick source", and M19 had been planned as live data starting with Dukascopy ticks. The scope chosen was the smallest one that is real: closed bars from public sources, recorded as fetched, on the phone as well as on a server.

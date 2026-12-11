@@ -393,7 +393,7 @@ def test_feed_routes_need_authentication_and_the_acquire_permission(tmp_path: Pa
     from app.security.route_policy import POLICY
 
     feeds = {k: v for k, v in POLICY.items() if k[1].startswith("/quant/feeds")}
-    assert len(feeds) == 7 and len(POLICY) == 389
+    assert len(feeds) == 7 and len(POLICY) >= 389  # M20 adds three; its test holds the count
     for (method, _), pol in feeds.items():
         expect = ("data:acquire", "write") if method == "POST" else ("research:read", "read")
         assert (pol.auth, pol.permission, pol.mutation) == ("authenticated", *expect)

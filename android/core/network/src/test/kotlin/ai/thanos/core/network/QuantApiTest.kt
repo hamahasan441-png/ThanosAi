@@ -311,6 +311,9 @@ private class CapturingQuantApi : QuantApi {
     override suspend fun feed(id: String) = error("unused")
     override suspend fun follow(body: QuantFeedRequestDto) = error("unused")
     override suspend fun feedControl(id: String, action: String) = error("unused")
+    override suspend fun catalogue(instrument: String?) = error("unused")
+    override suspend fun resolve(instrument: String, timeframe: String, needs: String, start: Long?, end: Long?) =
+        error("unused")
     override suspend fun datasets() = error("unused")
     override suspend fun quality(datasetId: String, version: String) = error("unused")
     override suspend fun lineage(datasetId: String, version: String) = error("unused")

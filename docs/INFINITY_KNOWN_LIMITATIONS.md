@@ -130,3 +130,10 @@ Repository-wide issues are kept in `KNOWN_ISSUES.md`. This file lists only what 
 - **Spread only from ticks.** Binance feeds have no spread; only `dukascopy_ticks` datasets are spread-eligible. No dataset is eligible for tick execution research. *(data)*
 - **Not run on a phone.** The real-data run used a cloud container. On the phone the feeds poll only while the app's process lives. *(NOT RUN)*
 - **Two polls.** The real-data run followed each feed for two polls, not for days. *(NOT RUN)*
+
+## M20: extension feeds and forward validation
+
+- **Old rows carry no flow.** Taker-buy volume is kept from M20 on. The 2023–2024 rows of the extended BTC and ETH versions are NaN in that column, and `order_flow_research` eligibility is computed on the whole version. *(data)*
+- **One forward window.** The forward holdouts cover 2025-01-01 to 2026-11-30 on two instruments, at H1. A finding that held there has held on one more period, not on every market. *(design)*
+- **The resolver orders sources by a documented rule** (live-tested, followable, then the registry order). It does not measure data quality between providers. *(design)*
+- **Retirement keeps history.** A retired holdout's earlier accesses stay in the record. Its rows become research rows for every later run, and the report says so through the record. *(design)*

@@ -214,7 +214,15 @@ THANOS Infinity M19 (CP-032) adds live market data to this module (`docs/QUANT_L
 - seven `/api/v1/quant/feeds` routes and Alembic `0010_quant_feeds` (4 tables);
 - the Android Quant Lab Live section.
 
-Real feeds ran on 2026-12-11. Status stays IMPLEMENTED, not VERIFIED:
+Real feeds ran on 2026-12-11.
+
+THANOS Infinity M20 (CP-033) adds to this module (`docs/QUANT_LAB.md` §13):
+- extension feeds (`extends`, `until`) with an exact-prefix check on every snapshot, and Dukascopy candles for bounded extensions;
+- Binance taker-buy volume as optional signed flow, with quality rules and `order_flow_research` eligibility;
+- a read-only catalogue and resolver (`research/quant/engine.py`, `GET /quant/catalogue`, `GET /quant/resolve`);
+- Alembic `0011_feed_extends` and an additive SQLite column upgrade.
+
+Status stays IMPLEMENTED, not VERIFIED:
 - authentication exists since Phase 14, but no deployment has been tested;
 - bid/ask comes only from Dukascopy tick files (FX and metals); crypto has no spread, and no dataset supports tick execution research;
 - the MT5 export import was tested only on fixture files;
@@ -265,7 +273,7 @@ THANOS Infinity extends this module (`research/infinity/`, `/api/v1/infinity`, w
 
 It writes to the same knowledge store, and no migration was added. Real-data cycles on BTCUSDT and ETHUSDT H1, replicated on EURUSD M1, are recorded in CHECKPOINTS CP-020.
 
-Infinity M9 (CHECKPOINTS CP-021) adds a verification suite for those candidates: sign and bid–ask bounce tests, a sensitivity grid, purged and embargoed CV with a leakage audit, a hash-bound holdout registry, an adversarial calibration battery, block-bootstrap reliability, and an evidence package per finding (workflows `infinity.verify` and `infinity.calibrate`). It was run on real BTCUSDT and ETHUSDT H1 data with an untouched second-half-2024 holdout. Infinity M10 (CP-022) adds cross-asset, regime and anomaly question kinds (`research/infinity/features.py`), verified by the same stages plus the gates `cross_asset_beyond_own` and `regime_specific`. The module remains IMPLEMENTED, not VERIFIED:
+Infinity M9 (CHECKPOINTS CP-021) adds a verification suite for those candidates: sign and bid–ask bounce tests, a sensitivity grid, purged and embargoed CV with a leakage audit, a hash-bound holdout registry, an adversarial calibration battery, block-bootstrap reliability, and an evidence package per finding (workflows `infinity.verify` and `infinity.calibrate`). It was run on real BTCUSDT and ETHUSDT H1 data with an untouched second-half-2024 holdout. Infinity M10 (CP-022) adds cross-asset, regime and anomaly question kinds (`research/infinity/features.py`), verified by the same stages plus the gates `cross_asset_beyond_own` and `regime_specific`. Infinity M20 (CP-033) adds holdout retirement with a recorded reason (`POST /infinity/holdouts/{id}/retire`), a guard that never reads an earlier active holdout through a later one, and a real forward holdout: the CP-021 holdouts were retired, BTCUSDT and ETHUSDT H1 were extended to 2026-11-30, and every CP-021 candidate was verified once on 2025-01-01 to 2026-11-30. The module remains IMPLEMENTED, not VERIFIED:
 
 - the directive was truncated in section 12, so evidence levels stop at 2;
 - calibration uses 10 seeds per scenario, so its error rates have wide intervals;

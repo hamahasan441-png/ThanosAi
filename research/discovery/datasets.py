@@ -77,6 +77,8 @@ class DatasetStore:
         }
         if bars.spread is not None:
             arrays["spread"] = bars.spread
+        if bars.buy_volume is not None:
+            arrays["buy_volume"] = bars.buy_volume
         np.savez(target / "bars.npz", **arrays)
         manifest = {
             "dataset_id": dataset_id,
@@ -121,6 +123,7 @@ class DatasetStore:
                 close=data["close"],
                 volume=data["volume"],
                 spread=data["spread"] if "spread" in data.files else None,
+                buy_volume=data["buy_volume"] if "buy_volume" in data.files else None,
                 source=str(info.manifest["source"]),
                 series=str(info.manifest["series"]),
                 meta=dict(info.manifest.get("meta") or {}),

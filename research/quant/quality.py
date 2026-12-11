@@ -52,6 +52,7 @@ TASKS = (
     "tick_execution_research",
     "volume_research",
     "multi_market_research",
+    "order_flow_research",
 )
 MAX_INTERVALS = 200
 VOLUME_SEMANTICS = {
@@ -515,6 +516,7 @@ def assess(
                 )
             )
     findings.extend(_statistical(bars, session))
+    findings.extend(_flow(bars))
     failed = int(acq.get("failed_chunks", 0)) + int(acq.get("rate_limited_chunks", 0))
     pending = int(acq.get("pending_chunks", 0))
     if failed or pending:
@@ -662,6 +664,50 @@ def assess(
     )
 
 
+def _flow(bars: Bars) -> list[Finding]:
+    """Taker-buy volume must lie in [0, volume] where it was observed."""
+    if bars.buy_volume is None:
+        return []
+    buy = bars.buy_volume
+    seen = np.isfinite(buy)
+    tol = 1e-9 * np.maximum(1.0, np.abs(bars.volume))
+    bad = seen & ((buy < -tol) | (buy > bars.volume + tol))
+    out: list[Finding] = []
+    if bad.any():
+        idx = np.flatnonzero(bad)
+        out.append(
+            Finding(
+                "Q.buy_volume_out_of_range",
+                "structural_validity",
+                "0 <= taker-buy volume <= volume",
+                "critical",
+                int(bad.sum()),
+                int(bars.t[idx[0]]),
+                int(bars.t[idx[-1]]),
+                f"{int(bad.sum())} bars report taker-buy volume outside [0, volume]",
+                _IMPACT["structural_validity"],
+                _ADVICE["structural_validity"],
+            )
+        )
+    missing = int((~seen).sum())
+    if missing:
+        out.append(
+            Finding(
+                "Q.buy_volume_unobserved",
+                "completeness",
+                "taker-buy volume column",
+                "info",
+                missing,
+                None,
+                None,
+                f"{missing} bars have no taker-buy observation (stored as NaN, never zero)",
+                "order-flow statistics use only the observed bars",
+                "acquire the range again from a provider that reports taker volume",
+            )
+        )
+    return out
+
+
 def eligibility(
     state: str, dims: dict[str, dict[str, Any]], bars: Bars, mapping: ProviderSymbol | None
 ) -> dict[str, dict[str, Any]]:
@@ -715,5 +761,27 @@ def eligibility(
         "eligible": ok_state and ts_ok,
         "reasons": r,
         "requires": "candle eligibility and timestamp integrity",
+    }
+    observed = 0.0
+    if bars.buy_volume is not None and len(bars):
+        observed = float(np.isfinite(bars.buy_volume).mean())
+    flow_real = (
+        bars.series != "synthetic"
+        and mapping is not None
+        and "taker_buy_volume" in mapping.data_types
+        and observed >= 0.95
+    )
+    r = list(base_reasons)
+    if not flow_real:
+        r.append(
+            "no taker-buy volume from the provider"
+            if observed == 0.0
+            else f"taker-buy volume observed on {observed:.1%} of bars (95% required)"
+        )
+    out["order_flow_research"] = {
+        "eligible": ok_state and flow_real,
+        "reasons": r,
+        "requires": "provider taker-buy volume on at least 95% of bars",
+        "observed_share": round(observed, 4),
     }
     return out

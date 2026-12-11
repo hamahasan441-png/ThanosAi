@@ -2,6 +2,14 @@
 
 The repository-wide changelog is `CHANGELOG.md`. This file lists Infinity changes only.
 
+## Infinity M20 — 2026-12-11 (CP-033)
+
+- **Extension feeds and signed flow:** stored versions continued exactly, `until` bounds, taker-buy volume kept from Binance, an exact-prefix check on every snapshot.
+- **Catalogue and resolver** over every source (`GET /quant/catalogue`, `GET /quant/resolve`).
+- **Holdouts:** retirement with a recorded reason; the verifier never reads an earlier active holdout through a later one; version substitution compared on carried columns.
+- **API and policy:** three routes (392 policy entries). Alembic `0011_feed_extends`.
+- **Real data:** forward holdouts on 2025-01 to 2026-11 for BTC and ETH H1; 16 pre-declared candidates verified. See `INFINITY_VALIDATION_STANDARD.md` and CHECKPOINTS CP-033.
+
 ## Infinity M19 — 2026-12-11 (CP-032)
 
 - **Tick bars with a measured spread:** the `dukascopy_ticks` provider builds M1 bars from Dukascopy's hourly tick files. Each bar keeps the spread of its minute's first quote.

@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased — THANOS Infinity M20: universal data engine I and forward validation (CP-033)
+
+The first milestone of the approved plan for the thirteen-item request (M20–M26). `APP_VERSION` stays 0.14.0. One migration (`0011_feed_extends`: two nullable columns). No new dependency. Nothing here places an order.
+
+- **Extension feeds** (`research/quant/feeds.py`): `extends` continues a stored version exactly; `until` records history once and stops, with no schedule.
+  - The base must match on provider, instrument, timeframe, price side and provider symbol (`extension_mismatch`).
+  - Every snapshot must reproduce its parent's rows unchanged (`snapshot_prefix_broken`).
+  - Dukascopy candles can be used with `until`; their day files are read after the day ends.
+- **SQLite upgrade path:** `QuantStore` adds missing nullable columns at start-up, so phone databases from M19 keep working.
+- **Signed order flow:** Binance taker-buy volume is kept as `Bars.buy_volume` (NaN when unobserved).
+  - Earlier versions keep their content hash.
+  - New quality rules `Q.buy_volume_out_of_range` and `Q.buy_volume_unobserved`; eligibility `order_flow_research`.
+- **Catalogue and resolver** (`research/quant/engine.py`): `GET /quant/catalogue` and `GET /quant/resolve` read every source, stored version and feed together, and say which source serves a need and why.
+- **Holdouts:**
+  - `POST /infinity/holdouts/{id}/retire` (`research:write`, audited) ends a holdout with a recorded reason.
+  - The verifier refuses to evaluate a holdout when an earlier active one exists, and stops test rows before later ones.
+  - A version that only adds observed columns still counts as a prefix of the candidate's own version.
+  - An integrity rejection now names its cause.
+- **API and policy:** three routes, 392 policy entries.
+- **Android:** Quant Lab Live has Extends and Until fields and shows the base a feed continues; Data shows the catalogue and a resolve form. Tests use unedited bodies from a real capture run.
+- **Real data** (2026-12-11):
+  - BTC and ETH H1 extended from 2025-01-01 to 2026-11-30: 16,776 new bars each, base rows identical.
+  - The CP-021 holdouts were retired with a reason, and forward holdouts were registered from 2025-01-01.
+  - All 16 CP-021 candidates were pre-declared and verified once against the new holdout. The 7 robust findings stayed `robust_under_stress`. See CHECKPOINTS CP-033.
+
 ## Unreleased — THANOS Infinity M19: live market data (CP-032)
 
 Beyond the original master plan; done under the user's standing directive to close the remaining gaps without asking for routine approval. `APP_VERSION` stays 0.14.0. One migration (`0010_quant_feeds`, new tables only). No new dependency. Nothing here places an order.

@@ -34,6 +34,10 @@ import ai.thanos.core.network.feedActions
 import ai.thanos.core.network.feedDetailLines
 import ai.thanos.core.network.feedLine
 import ai.thanos.core.network.feedRequest
+import ai.thanos.core.network.ResolveNeeds
+import ai.thanos.core.network.catalogueHoldings
+import ai.thanos.core.network.catalogueLines
+import ai.thanos.core.network.resolveLines
 import ai.thanos.core.network.instrumentLine
 import ai.thanos.core.network.lineageLines
 import ai.thanos.core.network.providerLine
@@ -56,6 +60,7 @@ import ai.thanos.feature.command.QuantDataset
 import ai.thanos.feature.command.QuantLabUiState
 import ai.thanos.feature.command.QuantTrade
 import ai.thanos.feature.command.QuantWorkspaceState
+import ai.thanos.feature.command.ResolveForm
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -222,6 +227,7 @@ class QuantLabViewModel @Inject constructor() : ViewModel() {
             val datasets = if (configured) attempt { quant.datasets().datasets } else null
             val acquisitions = if (configured) attempt { quant.acquisitions().acquisitions } else null
             val feeds = if (configured) attempt { quant.feeds().feeds } else null
+            val catalogue = if (configured) attempt { quant.catalogue() } else null
             val experiments = if (configured) attempt { quant.experiments().experiments } else null
             val amqiStatus = attempt { amqi.status() }
             val amqiOn = amqiStatus?.status == "configured"
@@ -255,6 +261,9 @@ class QuantLabViewModel @Inject constructor() : ViewModel() {
                     },
                     followable = status?.followableProviders.orEmpty(),
                     feeds = feeds.orEmpty().map { QuantFeedItem(it.feedId, feedLine(it), feedActions(it)) },
+                    catalogue = catalogue?.let(::catalogueHoldings).orEmpty().map(::catalogueLines),
+                    catalogueSources = catalogue?.entries.orEmpty().count { it.sources.isNotEmpty() },
+                    resolveNeeds = ResolveNeeds,
                     experiments = experiments.orEmpty().map {
                         QuantExperimentItem(
                             it.experimentId,
@@ -342,7 +351,9 @@ class QuantLabViewModel @Inject constructor() : ViewModel() {
         val f = _state.value.workspace.feedForm
         viewModelScope.launch {
             try {
-                val request = feedRequest(f.provider, f.instrument, f.timeframe, f.backfillDays, f.pollMinutes)
+                val request = feedRequest(
+                    f.provider, f.instrument, f.timeframe, f.backfillDays, f.pollMinutes, f.extendsLabel, f.until,
+                )
                 val created = quant.follow(request)
                 val verb = if (created.created) "Following" else "Already followed:"
                 ws { it.copy(message = "$verb ${feedLine(created.feed)}") }
@@ -351,6 +362,23 @@ class QuantLabViewModel @Inject constructor() : ViewModel() {
                 ws { it.copy(message = error.message.orEmpty()) }
             } catch (error: Exception) {
                 ws { it.copy(message = describe(error)) }
+            }
+        }
+    }
+
+    fun onResolveForm(form: ResolveForm) {
+        ws { it.copy(resolveForm = form) }
+    }
+
+    fun resolve() {
+        val r = _state.value.workspace.resolveForm
+        viewModelScope.launch {
+            try {
+                val needs = ResolveNeeds.filter { it in r.needs }.joinToString(",")
+                val res = quant.resolve(r.instrument.trim().uppercase(), r.timeframe.trim().uppercase(), needs)
+                ws { it.copy(resolve = resolveLines(res)) }
+            } catch (error: Exception) {
+                ws { it.copy(resolve = listOf("Resolve failed: ${describe(error)}")) }
             }
         }
     }

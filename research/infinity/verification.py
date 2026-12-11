@@ -49,7 +49,7 @@ import subprocess
 import time
 import uuid
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -235,11 +235,13 @@ class Verifier:
 
     def _research_bars(self, bars: Bars, cfg: VerifyConfig) -> tuple[Bars, dict[str, Any] | None]:
         holdout = None
+        cut = self.holdouts.active_cut(bars.instrument, bars.timeframe)
         if cfg.holdout_id:
             holdout = self.holdouts.get(cfg.holdout_id)
-            cut = holdout["payload"]["holdout_start"]
-        else:
-            cut = self.holdouts.active_cut(bars.instrument, bars.timeframe)
+            # M20 guard: research stops before the chosen holdout and before every other
+            # active one, so naming a later holdout never opens an earlier one.
+            start = int(holdout["payload"]["holdout_start"])
+            cut = start if cut is None else min(cut, start)
         if cut is not None:
             bars = bars.slice(0, int(np.searchsorted(bars.t, cut)))
         if cfg.max_rows and len(bars) > cfg.max_rows:
@@ -341,9 +343,18 @@ class Verifier:
             a, b = self._split(c.record["dataset"])
             own = self.load(a, b)
             k = int(np.searchsorted(c.bars_full.t, own.t[-1], side="right"))
-            same = k == len(own) and c.bars_full.slice(0, k).content_hash() == own.content_hash()
+            prefix = c.bars_full.slice(0, k)
+            # A later version may carry a column the candidate's own version did not
+            # (an observed spread, M20 taker-buy volume). The candidate was never
+            # tested on it, so the prefix is compared on the columns it did carry.
+            added = [name for name in ("spread", "buy_volume")
+                     if getattr(own, name) is None and getattr(prefix, name) is not None]
+            if added:
+                prefix = replace(prefix, **dict.fromkeys(added))
+            same = k == len(own) and prefix.content_hash() == own.content_hash()
             version_check = {"candidate_version": c.record["dataset"], "verified_on": c.label,
-                             "candidate_version_is_prefix": bool(same)}
+                             "candidate_version_is_prefix": bool(same),
+                             "columns_added_by_later_version": added}
         passed = integ["passed"] and (version_check is None
                                       or version_check["candidate_version_is_prefix"])
         return {
@@ -603,19 +614,47 @@ class Verifier:
             return {"passed": None, "status": "not_available",
                     "reason": f"holdout {h['record_id']} is on {h['dataset']}, not {c.label}"}
         w = temporal.purge_width(f, c.st)
+        chosen_start = int(h["payload"]["holdout_start"])
+        # M20 guard. Other active holdouts on this instrument and timeframe, on any
+        # dataset version. One that starts earlier covers rows this evaluation would read
+        # (its fit rows, the lags of its first test rows, or the test rows themselves,
+        # since a holdout runs to the end of its version): the evaluation is refused and
+        # the earlier holdout keeps its budget. One that starts later bounds the test rows.
+        others = [
+            x for x in self.holdouts.list(instrument=c.bars.instrument)
+            if x["timeframe"] == c.bars.timeframe.upper() and x["status"] == "active"
+            and x["record_id"] != h["record_id"]
+        ]
+        earlier = [x for x in others if int(x["payload"]["holdout_start"]) < chosen_start]
+        if earlier:
+            x = min(earlier, key=lambda r: r["payload"]["holdout_start"])
+            return {"passed": None, "status": "not_run_earlier_holdout_active",
+                    "holdout": h["record_id"],
+                    "reason": f"holdout {x['record_id']} on {x['dataset']} starts earlier and "
+                              "is still active; evaluating this one would read its rows. "
+                              "Verify against it, or retire it with a recorded reason first"}
+        # A holdout with the same start (another dataset of the same instrument) is
+        # neither earlier nor later: it bounds nothing.
+        later = sorted(s for s in (int(x["payload"]["holdout_start"]) for x in others)
+                       if s > chosen_start)
 
         def evaluate(bars: Bars, start: int) -> dict[str, Any]:
             st = c.build_full(bars, window=cfg.window)
             n = int(st["rows"])
             fit = np.zeros(n, dtype=bool)
             lo = max(0, start - (cfg.max_rows or start))
+            test_hi = n
+            for s in later:
+                idx = int(np.searchsorted(bars.t, s))
+                test_hi = min(test_hi, max(start, idx - w["width"]))
             fit[lo : max(lo, start - w["width"])] = True
-            res = retest(f, st, fit=fit, test=slice(start, n), permutations=cfg.permutations,
-                         alpha=cfg.alpha, seed=cfg.seed)
+            res = retest(f, st, fit=fit, test=slice(start, test_hi),
+                         permutations=cfg.permutations, alpha=cfg.alpha, seed=cfg.seed)
             return _clean({k: v for k, v in res.items() if k != "reasons"} | {
                 "reasons": res.get("reasons", []),
                 "fit_rows": int(fit.sum()),
-                "holdout_rows": n - start,
+                "holdout_rows": test_hi - start,
+                **({"stops_before_later_holdouts": len(later)} if later else {}),
             })
 
         query = {
@@ -778,8 +817,12 @@ class Verifier:
     def verdict(f: Finding, done: dict[str, dict[str, Any]]) -> tuple[str, list[str]]:
         reasons: list[str] = []
         if not done["integrity"]["passed"]:
-            return "rejected", ["data integrity failed: " + ", ".join(
-                done["integrity"]["integrity"]["flags"])]
+            # Gaps are reported but never fail the stage, so they are not a reason.
+            why = [x for x in done["integrity"]["integrity"]["flags"] if x != "gaps"]
+            vc = done["integrity"].get("version_substitution")
+            if vc and not vc["candidate_version_is_prefix"]:
+                why.append(f"{vc['candidate_version']} is not a prefix of {vc['verified_on']}")
+            return "rejected", ["data integrity failed: " + ", ".join(why)]
         if not done["leakage"]["passed"]:
             return "rejected", ["leakage audit failed"]
         sens = done["sensitivity"]
@@ -841,6 +884,7 @@ class Verifier:
             "finding": f.as_dict() | {"spec": f.spec},
             "hypothesis": hyp,
             "dataset_lineage": done["integrity"]["lineage"],
+            "version_substitution": done["integrity"].get("version_substitution"),
             "feature_definitions": {
                 **{v.name: v.definition for v in c.st["variables"]
                    if v.name in temporal.inputs_of(f)},

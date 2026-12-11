@@ -12,6 +12,13 @@
 10. `THANOS_LIVE_TRADING_ENABLED=true` still fails process startup. There is no MT5 order path.
 11. CI check names confirmed on `3779ed8` are `backend-tests`, `secret-scan`, `compose-config`, `android-jvm`, and `android-assemble`. Action majors were updated after that commit. Run https://github.com/hamahasan441-png/ThanosAi/actions/runs/48101282376 on `228710e` succeeded for the same five checks.
 
+## THANOS Infinity M20 extension feeds and forward validation (CP-033)
+
+1. **No flow on old rows.** Taker-buy volume is kept from M20 on. Extended versions carry NaN on the rows stored before it, so `order_flow_research` eligibility fails for them as a whole (observed share below 0.95).
+2. **The forward holdouts have been read once.** Each has 8 of 20 configurations used, by the 16 pre-declared candidates. Later configurations must be pre-declared too.
+3. **The first verification pass** rejected every candidate because of a verifier bug (CP-033), fixed in the same milestone. Its 16 reports stay in the knowledge store as records of that run; pass 2's reports are the ones to read.
+4. **Not run:** an extension feed on a phone; `0011_feed_extends` on a deployment (it ran on a local PostgreSQL 16 in tests); CI on this branch, until GitHub runs it.
+
 ## THANOS Infinity M19 live market data (CP-032)
 
 1. **Late Dukascopy hours stay gaps.** A tick file is read one hour after its hour closes. If Dukascopy has not published it by then, the hour is recorded as a `no_data` gap and is not fetched again.

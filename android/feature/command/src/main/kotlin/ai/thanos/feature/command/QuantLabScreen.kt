@@ -94,6 +94,16 @@ data class FeedForm(
     val timeframe: String = "M1",
     val backfillDays: String = "1",
     val pollMinutes: String = "15",
+    // M20: continue a stored version (id@version) and, with an end date, record history once.
+    val extendsLabel: String = "",
+    val until: String = "",
+)
+
+/** M20: which source serves an instrument and timeframe with the properties asked for. */
+data class ResolveForm(
+    val instrument: String = "BTCUSDT",
+    val timeframe: String = "H1",
+    val needs: Set<String> = emptySet(),
 )
 
 data class AcquisitionForm(
@@ -121,6 +131,11 @@ data class QuantWorkspaceState(
     val feeds: List<QuantFeedItem> = emptyList(),
     val feedForm: FeedForm = FeedForm(),
     val feedDetail: List<String> = emptyList(),
+    val catalogue: List<List<String>> = emptyList(),
+    val catalogueSources: Int = 0,
+    val resolveNeeds: List<String> = emptyList(),
+    val resolveForm: ResolveForm = ResolveForm(),
+    val resolve: List<String> = emptyList(),
     val experimentKinds: List<String> = emptyList(),
     val experimentKind: String = "single",
     val spread: String = "",
@@ -160,6 +175,8 @@ class QuantWorkspaceActions(
     val onFollow: () -> Unit = {},
     val onFeed: (String, String) -> Unit = { _, _ -> },
     val onFeedDetail: (String) -> Unit = {},
+    val onResolveForm: (ResolveForm) -> Unit = {},
+    val onResolve: () -> Unit = {},
     val onChoose: (String) -> Unit = {},
     val onKind: (String) -> Unit = {},
     val onSpread: (String) -> Unit = {},
@@ -380,6 +397,37 @@ private fun QuantWorkspace(ws: QuantWorkspaceState, actions: QuantWorkspaceActio
                 style = MaterialTheme.typography.bodySmall)
             Heading("Instruments")
             Lines(ws.instruments)
+            Heading("Catalogue")
+            Text(
+                "Every stored version and feed per instrument and timeframe, with the sources that serve it. " +
+                    "A source's capabilities are what it publishes; a version's own flags say what it carries.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            if (ws.catalogue.isEmpty()) {
+                Text("Nothing stored or followed yet; ${ws.catalogueSources} instrument and timeframe pairs have a source.",
+                    style = MaterialTheme.typography.bodySmall)
+            }
+            ws.catalogue.forEach { Lines(it) }
+            Heading("Find a source")
+            val r = ws.resolveForm
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(r.instrument, { actions.onResolveForm(r.copy(instrument = it.trim())) },
+                    label = { Text("Instrument") }, singleLine = true)
+                OutlinedTextField(r.timeframe, { actions.onResolveForm(r.copy(timeframe = it.trim())) },
+                    label = { Text("Timeframe") }, singleLine = true)
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                ws.resolveNeeds.forEach { n ->
+                    Row {
+                        Checkbox(checked = n in r.needs, onCheckedChange = {
+                            actions.onResolveForm(r.copy(needs = if (n in r.needs) r.needs - n else r.needs + n))
+                        })
+                        Text(n, modifier = Modifier.padding(top = 12.dp))
+                    }
+                }
+            }
+            Button(onClick = actions.onResolve) { Text("Resolve") }
+            Lines(ws.resolve)
         }
         "Datasets" -> {
             Heading("B. Dataset explorer")
@@ -439,7 +487,16 @@ private fun QuantWorkspace(ws: QuantWorkspaceState, actions: QuantWorkspaceActio
                     label = { Text("Backfill (days)") }, singleLine = true)
                 OutlinedTextField(f.pollMinutes, { actions.onFeedForm(f.copy(pollMinutes = it.trim())) },
                     label = { Text("Poll every (minutes)") }, singleLine = true)
+                OutlinedTextField(f.extendsLabel, { actions.onFeedForm(f.copy(extendsLabel = it.trim())) },
+                    label = { Text("Extends (dataset@version, optional)") }, singleLine = true)
+                OutlinedTextField(f.until, { actions.onFeedForm(f.copy(until = it)) },
+                    label = { Text("Until (UTC, optional)") }, singleLine = true)
             }
+            Text(
+                "Extends continues a stored version exactly: its rows are kept and only later bars are added. " +
+                    "With Until, the feed records history to that date once and stops; it is not scheduled.",
+                style = MaterialTheme.typography.bodySmall,
+            )
             Button(onClick = actions.onFollow) { Text("Follow") }
             ViewNotice(if (ws.view == "ready" && ws.feeds.isEmpty()) "empty" else ws.view, "feeds")
             ws.feeds.forEach { feed ->
