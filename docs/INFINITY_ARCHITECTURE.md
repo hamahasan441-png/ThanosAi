@@ -42,11 +42,12 @@ flowchart TB
 | --- | --- | --- |
 | `research/infinity/hypothesis.py` | The 18-field hypothesis contract, evidence levels 0–2, the ten discovery classifications, priority scoring, budgeted selection, question generation, and the Sellke–Bayarri–Berger bound on belief | standard library |
 | `research/infinity/information.py` | Mutual information and transfer entropy (plug-in estimator with the Miller–Madow correction), circular-shift nulls, Benjamini–Hochberg control, and one re-test on a later split | `research.discovery.stats` |
-| `research/infinity/mathlab.py` | Physical dimensions, sparse model discovery (STLSQ), genetic programming, the pipeline-level null control, coefficient stability, and fixed-structure replication | NumPy |
+| `research/infinity/mathlab.py` | Physical dimensions, sparse model discovery (STLSQ), genetic programming (M22: Pareto front, PySR-score selection, constant refinement), the pipeline-level null control, coefficient stability, and fixed-structure replication | NumPy |
 | `research/infinity/novelty.py` | Canonical forms, operator skeletons, behavioural similarity, and an archive of previous results | `mathlab` |
 | `research/infinity/graph.py` | The knowledge graph over the AMQI X store: epistemic statuses, claim keys, contradiction records, neighbourhood, search, as-of views | `research.amqi_x.knowledge` |
 | `research/infinity/meta.py` | Method registry, run records, performance posteriors, the allocation recommendation, meta-experiments with protected parameters, and rollback | `research.amqi_x.knowledge` |
 | `research/infinity/engine.py` | One bounded discovery cycle, from questions to records | all of the above, `research.discovery.features` |
+| `research/infinity/template_verify.py` | M22: verification of template `model_test` records (integrity, reproduction, placebo, forward holdout) with M9's step protocol and holdout registry | `templates`, `physics`, `holdout`, `verification`, `graph`, `meta` |
 | `backend/app/services/infinity_runtime.py` | Wiring and the `infinity.cycle` workflow | AMQI X runtime |
 | `backend/app/api/v1/infinity.py` | HTTP API | runtime, graph, meta |
 | `ai/workflows/adapters.py` (`infinity.cycle.run`) | Runs a cycle in the worker | runtime |

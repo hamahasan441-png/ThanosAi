@@ -1556,6 +1556,68 @@ Phase 01 stops here.
   - `:app:lintRemoteDebug :app:lintEmbeddedDebug :feature:command:lintDebug`: 0 errors. The app has the same 11 warnings as CP-033; `feature:command` has none.
 - **NOT RUN:**
   - the profile or a physics cycle on a phone;
-  - forward-holdout verification of the physics records (M22);
-  - CI on this commit, until GitHub runs it (new draft PR from this branch).
+  - forward-holdout verification of the physics records (done later in CP-035).
+- **CI:** draft PR #48 from this branch; all 7 checks passed on `f53e0aa`.
 - **Recovery:** revert the M21 commit. There is no migration. Physics records in a knowledge store stay as immutable records, and a reverted build lists them but cannot re-run them.
+
+## CP-035 — THANOS Infinity M22: symbolic regression and law validation (unreleased)
+
+- **Date:** 2026-12-11. **Parent:** `f53e0aa` (M21, CP-034). **Branch:** `claude/m21-market-physics-179700660320631`, committed on top of M21 while PR #48 is open.
+- **Directive.** The third milestone of the approved plan for the thirteen-item request: symbolic regression and mathematical validation of laws. PySR and SymbolicRegression.jl (Apache-2.0) were algorithm references only. No code was copied and no dependency was added.
+- **Changed:**
+  - `research/infinity/mathlab.py` (`infinity-gp-2`):
+    - `pareto_front`, `select_by_score` (PySR score on the validation split, 1.5× tolerance), `refine_constants` (Levenberg–Marquardt with the linear scaling refitted, training split only), `_mse`;
+    - operators `exp` (dimensionless argument, clipped at e^50), `square`, `abs`;
+    - `MIN_RELATIVE_GAIN` = 1e-6 for front members and refinements;
+    - `discover` with GP records `pareto_front`, `refinement` and `selection`.
+  - `research/infinity/template_verify.py` (new, `infinity-template-verify-1`):
+    - stages integrity, reproduction, placebo, holdout in M9's step protocol, and `holdout_test` per template family;
+    - verdicts `out_of_sample_supported`, `rejected`, `inconclusive`; refusals for linear templates, placebos and results that are not interesting;
+    - reports, `validation_evidence`, the meta-research method `template_test`, and `reproduce`. A served holdout query hashes as the original evaluation.
+  - `backend/app/services/infinity_runtime.py`: `template_verifier`, `verifier_for` and `verifier_of_run`; `verify_step` dispatches on the record.
+  - `backend/app/api/v1/infinity.py`:
+    - `POST /infinity/verifications` accepts `model_test`;
+    - the list takes the union of verdicts and adds `method`, `template_stages` and `template_verdicts`;
+    - the detail and reproduce routes dispatch by run and by report method.
+    - No new route: 393 policy entries, and the security matrix is unchanged.
+  - `research/infinity/finding.py` and `strategy_dna.py`: messages name the M22 verifier; the M15 gate still refuses `model_test` records.
+  - Tests: `backend/tests/test_infinity_m22.py` (new, 14 tests).
+    - GP-2: the operators and dimension rules, the front with a noise-size gain, the score, a refined exponent, a non-identifiable constant refused (seed 6 is accepted without the threshold), and a planted square law.
+    - The verifier: a persistent fGn supported on its holdout (one stage per call, reproduction with no budget spent), a flipped H rejected, no holdout, a substituted dataset, an earlier holdout, the refusals, the holdout-test edge cases, and the API through the worker.
+  - Android:
+    - `InfinityApi.kt`: `method` on rows, progress and payloads; `template_stages` and `template_verdicts`; template evidence fields.
+    - `InfinityVocabulary.kt`: `out_of_sample_supported` (Info tone) and `verificationMethod`.
+    - `InfinityMapping.kt`, `FindingSections.kt`, `InfinityModels.kt`, `EvidenceScreen.kt`: template rows with their own stages; a Template test section; the Pareto front facts and chart; `templateVerifiable`.
+    - Tests: `TemplateVerificationDtoTest.kt` (3) and `TemplateVerificationMappingTest.kt` (5), on four unedited `infinity/m22/*.json` bodies.
+  - Docs:
+    - `docs/INFINITY_TEMPLATES.md` ("M22") and `INFINITY_DISCOVERY_ENGINE.md` ("GP-2");
+    - `INFINITY_VALIDATION_STANDARD.md`, `INFINITY_ARCHITECTURE.md`, and the Infinity master plan, execution status, changelog, next actions and known limitations;
+    - `docs/android/INFINITY_ANDROID.md`, `docs/MODULE_REGISTRY.md` and `docs/DEVELOPMENT_STATUS.md`;
+    - `CHANGELOG.md`, `DEVELOPMENT_JOURNAL.md`, `NEXT_ACTIONS.md` and `KNOWN_ISSUES.md`.
+- **Real-data run** (2026-12-11, SQLite, on a copy `m22real` of the CP-034 folder):
+  - **Pre-declared** in `m22_predeclared.json` before any holdout was read: the four statistically interesting M21 records (BTC and ETH H1, multifractality and nonlinear dependence), the verifier version and the configuration (seed 22). The rule: each is verified once and every verdict is reported.
+  - **All four `out_of_sample_supported`** on the CP-033 forward holdouts (16,776 rows, 2025-01-01 to 2026-12-01). Every stage passed.
+    - BTC multifractality: holdout width 0.172 against a shuffled median 0.061 (z 7.7).
+    - BTC BDS: 11.29 against an IAAFT median 0.57 (z 22.0).
+    - ETH BDS: 11.21 (z 18.1).
+    - ETH multifractality: 0.199 against 0.058 (z 8.6).
+    - Every p is 1e-6: no surrogate reached the value, and `null_p` floors its Gaussian-tail refinement at 1e-6.
+  - **Reproduction** of the first report: `reproduced`, the same result hash, no budget spent. Each holdout now has 10 of 20 configurations used.
+  - **Reading.** These are known stylised facts, so they are positive controls for the templates and the verifier, not discoveries.
+  - **GP-2** (fresh store through the API, BTC research rows before 2025-01-01, seed 22, 20 s per GP question):
+    - `next_range = 0.00252 + 0.530·(rv20 + absret)`: front complexities 1, 2, 3, 4 and 8, c = 3 selected; test R² 0.234; pipeline-null p 1e-6. This is the structure GP found in CP-021.
+    - `next_absret = 0.00133 + 0.222·(absret + rv20)`: test R² 0.091, p 1e-6.
+    - `next_ret`: rejected (p 0.85).
+  - **Bug found and fixed.** In the first GP-2 run the `next_ret` front held `(c − logret)`. Levenberg–Marquardt moved the non-identifiable constant c from −0.502 to −1988.9 for a training-MSE gain of 3e-19, and the score selected that member. `MIN_RELATIVE_GAIN` was added with a test, and the capture was repeated. The first capture is kept as `m22fixtures_pre_fix`.
+  - **API capture** (auth disabled, loopback, fresh store with forward holdouts on BTC and ETH): the BTC multifractality record verified through `POST /infinity/verifications` and the worker (`out_of_sample_supported`, grade `out_of_sample_validated`), the list, the record, and the GP-2 `next_range` record. Bodies saved unedited.
+- **Backend tests** (local, Python 3.13, PostgreSQL 16): `THANOS_TEST_POSTGRES_URL=postgresql+psycopg://thanos@127.0.0.1:55432/wftest pytest -q` (in `backend/`): `745 passed, 1 skipped, 1 warning in 440.15s (0:07:20)`. The skip is the Docker sandbox test (no daemon). 14 tests are new (`test_infinity_m22.py`).
+- **Checks:** `ruff check backend ai scripts research` clean; module registry ok (15 modules); secret scan clean; Android structure present; bandit exit 0; `git diff --check` clean.
+- **Android** (local; Gradle 8.14.3, offline):
+  - Tests: domain 48, core:network 94 (3 new), data 28 (5 new), feature:infinity 40, feature:embedded 14; 0 failures.
+  - `:app:assembleRemoteDebug :app:assembleEmbeddedDebug`: `app-embedded-debug.apk` 61,171,186 bytes, `app-remote-debug.apk` 13,973,743 bytes.
+  - `:app:lintRemoteDebug :app:lintEmbeddedDebug :feature:command:lintDebug`: 0 errors. The app has the same 11 warnings as CP-034; `feature:command` has none.
+- **NOT RUN:**
+  - a template verification or a GP-2 cycle on a phone;
+  - the scaling, events, tail, levels and spread holdout tests on real data;
+  - CI on this commit, until GitHub runs it (PR #48).
+- **Recovery:** revert the M22 commit. There is no migration. Template verification reports and stage records stay as immutable records; a reverted build lists them but cannot reproduce them. The holdout accesses stay counted.

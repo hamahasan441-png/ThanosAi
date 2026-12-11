@@ -1,5 +1,16 @@
 # THANOS Infinity: execution status
 
+## Checkpoint CP-035 (M22: symbolic regression and law validation)
+
+- **Branch.** `claude/m21-market-physics-179700660320631`, on top of the M21 commit `f53e0aa`, while PR #48 is open.
+- **Scope.** GP-2 in `mathlab.py` (`INFINITY_DISCOVERY_ENGINE.md`, "GP-2") and the template verifier (`INFINITY_TEMPLATES.md`, "M22").
+  - The verification routes accept `model_test` records; no new route.
+  - Android: template verdicts and stages, a Template test section, and the Pareto front.
+- **Beyond the master plan.** The third milestone of the approved plan for the user's thirteen-item request.
+- **Real data.** The four M21 physics records, pre-declared, are `out_of_sample_supported` on the BTC and ETH H1 forward holdouts. GP-2 on BTC research rows found `next_range = a + b·(rv20 + absret)` again; `next_ret` rejected. A GP-2 bug found by this run (a non-identifiable constant moved for a floating-point gain) was fixed and the run repeated (CHECKPOINTS CP-035).
+- **Tests executed.** See `CHECKPOINTS.md` CP-035.
+- **NOT RUN.** A template verification or a GP-2 cycle on a phone; the non-physics template families on real holdouts; CI until GitHub runs it.
+
 ## Checkpoint CP-034 (M21: market physics)
 
 - **Branch.** `claude/m21-market-physics-179700660320631`, cut from main at `78c4060` (M20 squash-merged as PR #47).
@@ -11,7 +22,7 @@
 - **Beyond the master plan.** The second milestone of the approved plan for the user's thirteen-item request.
 - **Real data.** BTC and ETH H1 research regions: two templates statistically interesting and reproduced, two rejected; EURUSD M1 refused for flat bars (CHECKPOINTS CP-034).
 - **Tests executed.** See `CHECKPOINTS.md` CP-034.
-- **NOT RUN.** The profile on a phone; forward-holdout verification of physics records (needs the M22 template verifier); CI until GitHub runs it.
+- **NOT RUN.** The profile on a phone. Forward-holdout verification of the physics records was done in CP-035. CI passed 7/7 on `f53e0aa`.
 
 ## Checkpoint CP-033 (M20: universal data engine I and forward validation)
 

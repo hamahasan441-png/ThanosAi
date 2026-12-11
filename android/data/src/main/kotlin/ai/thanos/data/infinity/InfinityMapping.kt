@@ -199,10 +199,18 @@ fun verificationRow(v: VerificationSummaryDto, names: List<String>) = Verificati
     grade = v.evidenceGrade,
     stages = stageCells(names.ifEmpty { v.stages.keys.toList() }, v.stages),
     at = v.createdAt,
+    method = v.method,
 )
 
+/** M22: a template verification has its own four stages and verdicts; M9 rows keep theirs. */
 fun verificationRows(list: VerificationListDto): Pair<List<VerificationRow>, EvidenceOverview> =
-    list.verifications.map { verificationRow(it, list.stages) } to EvidenceOverview(list.stages, list.verdicts)
+    list.verifications.map {
+        verificationRow(it, if (it.method == "template") list.templateStages else list.stages)
+    } to EvidenceOverview(
+        list.stages,
+        list.verdicts + list.templateVerdicts.filterNot { it in list.verdicts },
+        list.templateStages,
+    )
 
 fun executionView(runId: String, status: String) = ExecutionView(
     runId = runId,
@@ -227,6 +235,7 @@ fun verificationDetail(d: VerificationDetailDto): VerificationDetail {
         recordId = rep?.payload?.recordId,
         execution = d.execution?.let { executionView(it.workflowRunId, it.status) },
         sections = if (rep != null) reportSections(rep, d.verified) else emptyList(),
+        method = rep?.payload?.method ?: d.progress.method,
     )
 }
 

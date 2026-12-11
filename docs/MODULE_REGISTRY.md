@@ -286,7 +286,10 @@ Infinity M9 (CHECKPOINTS CP-021) adds a verification suite for those candidates:
 - market physics (M21, CP-034; `research/infinity/physics.py`) adds four more templates (multifractality, nonlinear dependence, entropy deficit, low-dimensional chaos) and the descriptive `POST /infinity/physics/profile`.
   - Each is tested against surrogate data and calibrated over ten seeds.
   - On real BTC and ETH H1 they confirmed known stylised facts and rejected chaos.
-  - Their records have not been verified on the forward holdout: the template verifier is M22.
+  - Their four statistically interesting records were verified on the forward holdout in M22 (CP-035): all `out_of_sample_supported`.
+- symbolic regression and law validation (M22, CP-035): GP-2 in `research/infinity/mathlab.py` (Pareto front, PySR-score selection, constant refinement, `exp`/`square`/`abs`) and the template verifier `research/infinity/template_verify.py`.
+  - The verifier tests `model_test` records with integrity, reproduction, placebo and a forward-holdout stage, through the existing verification routes.
+  - Its best verdict is `out_of_sample_supported`; it never assigns `robust_under_stress`, so template records cannot reach M15.
 
 Infinity M12 (CP-024) adds the Idea & Hypothesis Lab and a governed council (`research/infinity/ideas.py`, `ideabuilder.py`, `agents.py`; `docs/INFINITY_IDEA_LAB.md`):
 - human, AI-suggested and imported ideas with versions and decisions;

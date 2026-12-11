@@ -328,6 +328,8 @@ data class VerificationSummaryDto(
     @SerialName("evidence_grade") val evidenceGrade: String = "",
     val stages: Map<String, StageResultDto> = emptyMap(),
     @SerialName("created_at") val createdAt: Double = 0.0,
+    /** "m9" for equations and relations; "template" for the M22 template verifier. */
+    val method: String = "m9",
 )
 
 @Serializable
@@ -335,6 +337,8 @@ data class VerificationListDto(
     val verifications: List<VerificationSummaryDto> = emptyList(),
     val stages: List<String> = emptyList(),
     val verdicts: List<String> = emptyList(),
+    @SerialName("template_stages") val templateStages: List<String> = emptyList(),
+    @SerialName("template_verdicts") val templateVerdicts: List<String> = emptyList(),
 )
 
 @Serializable
@@ -352,6 +356,7 @@ data class ProgressDto(
     val done: Boolean = false,
     @SerialName("report_id") val reportId: String? = null,
     val verdict: String? = null,
+    val method: String = "m9",
 )
 
 @Serializable
@@ -507,6 +512,10 @@ data class InfinityEvidenceDto(
     val replication: List<ReplicationDto> = emptyList(),
     val holdout: HoldoutStageDto? = null,
     @SerialName("stage_records") val stageRecords: Map<String, String> = emptyMap(),
+    /** M22 template verifier: the template's description, its research result and the cycle's seed. */
+    val template: JsonObject? = null,
+    @SerialName("research_result") val researchResult: JsonObject? = null,
+    val cycle: JsonObject? = null,
 )
 
 @Serializable
@@ -523,6 +532,8 @@ data class VerificationPayloadDto(
     @SerialName("result_hash") val resultHash: String = "",
     val actor: String = "",
     val trading: String = "",
+    /** "template" for the M22 template verifier; M9 reports carry no method. */
+    val method: String = "m9",
 )
 
 @Serializable

@@ -13,10 +13,11 @@ THANOS Infinity M1–M16 is merged (PRs #32–#41), with CI fixes in PR #40; all
   See `docs/QUANT_LAB.md` §12 and `docs/INFINITY_NEXT_ACTIONS.md` item 12.
 - M20–M26, the approved plan for the thirteen-item request (one commit and one checkpoint per milestone; a new branch from main whenever the previous pull request was merged):
   - M20 (CP-033) is done and merged (PR #47, `78c4060`): extension feeds, signed flow, the catalogue and resolver, holdout retirement, and a real forward holdout.
-  - M21 (CP-034) is done: market physics estimators, four physics templates and the profile route.
-  - Next is M22: the symbolic-regression Pareto front and a template verifier with a forward-holdout stage, which will also verify the M21 physics records.
+  - M21 (CP-034) is done: market physics estimators, four physics templates and the profile route. CI passed 7/7 on `f53e0aa` (draft PR #48).
+  - M22 (CP-035) is done on the same branch: GP-2 (Pareto front, PySR score, constant refinement) and the template verifier. The four M21 physics records are `out_of_sample_supported` on the forward holdout.
+  - Next is M23: order-flow measures (flow imbalance, Kyle λ, Amihud, Roll and Corwin–Schultz against the measured spread, VPIN), PELT and BOCPD change points, a `structural_break` question kind and a regime timeline.
   - M26 ends with a signed release APK, sent to the user only.
-  See `docs/INFINITY_MASTER_PLAN.md` and `docs/INFINITY_NEXT_ACTIONS.md` items 13 and 14.
+  See `docs/INFINITY_MASTER_PLAN.md` and `docs/INFINITY_NEXT_ACTIONS.md` items 13 to 15.
 - Self-improvement follow-ups:
   - build `thanos-sandbox-research:0.16` where Docker runs, and run one real gate on a harmless proposal;
   - a second person approves it, and a person applies the patch and runs the full suite.
@@ -27,7 +28,7 @@ THANOS Infinity M1–M16 is merged (PRs #32–#41), with CI fixes in PR #40; all
   - measured costs;
   - causal M10 features in a `finding` condition.
   See `docs/INFINITY_NEXT_ACTIONS.md` item 8c.
-- Template follow-ups: a verifier for `model_test` records; M9 on the real-data OU volatility and EURUSD P-feedback equations once a fresh holdout exists; spread and signed-flow data for Glosten–Milgrom and Kyle lambda. See `docs/INFINITY_NEXT_ACTIONS.md` item 8b.
+- Template follow-ups: the template verifier exists (M22, CP-035); it still needs a stress suite and a cost model before any template record could be `robust_under_stress`. M9 on the real-data OU volatility and EURUSD P-feedback equations once a fresh holdout exists; spread and signed-flow data for Glosten–Milgrom and Kyle lambda (M23). See `docs/INFINITY_NEXT_ACTIONS.md` items 8b and 15.
 - Run an isolated parallel cycle on the Compose worker (`docker compose up`) and compare the reported host with the API's. Neither the worker container nor Docker was run for M13 (no Docker daemon).
 - Compute hardening: a separate user and a cgroup or container per job, kernel-measured usage, and cross-worker scheduling. See `docs/INFINITY_NEXT_ACTIONS.md` item 8a.
 - Live provider tests (M12): configure one provider key on a backend (environment only), run `POST /api/v1/ai/intelligence/probes`, and record the result as live only if a real request succeeded. No provider has been called for real.

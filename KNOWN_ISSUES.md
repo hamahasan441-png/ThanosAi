@@ -12,12 +12,20 @@
 10. `THANOS_LIVE_TRADING_ENABLED=true` still fails process startup. There is no MT5 order path.
 11. CI check names confirmed on `3779ed8` are `backend-tests`, `secret-scan`, `compose-config`, `android-jvm`, and `android-assemble`. Action majors were updated after that commit. Run https://github.com/hamahasan441-png/ThanosAi/actions/runs/48101282376 on `228710e` succeeded for the same five checks.
 
+## THANOS Infinity M22 symbolic regression and law validation (CP-035)
+
+1. **Template records cannot reach `robust_under_stress`.** The template verifier has no stress suite and no cost model, so its best verdict is `out_of_sample_supported`, and the M15 strategy gate stays closed to template records. This is by design until both exist.
+2. **Only the physics family has met real data in the verifier.** The scaling, events, tail, levels and spread holdout tests are tested on synthetic series only.
+3. **GP is bounded by wall-clock time.** The Pareto front, and with it the selected equation, can differ on slower hardware such as a phone.
+4. **The forward holdouts have been read again.** BTC and ETH H1 each have 10 of 20 configurations used (8 in CP-033, 2 in CP-035).
+5. **Not run:** a template verification or a GP-2 cycle on a phone.
+
 ## THANOS Infinity M21 market physics (CP-034)
 
 1. **Dukascopy candle datasets carry flat filler bars.** EURUSD M1 has 5,760 zero-volume flat bars over weekends, and 31.1% of its returns are exactly zero. The physics templates refuse it. The CP-026 EURUSD M1 template results were computed with those bars in the series and should be re-run on a cleaned version.
-2. **Physics records are not yet verified on the forward holdout.** They are evidence level 2 until the M22 template verifier exists.
+2. **Physics records were verified on the forward holdout in M22 (CP-035).** All four statistically interesting records are `out_of_sample_supported`.
 3. **Multifractality power is 0.8** at 20,000 bars (ten seeds); the template refuses fewer than 10,000 bars.
-4. **Not run:** the profile or a physics cycle on a phone; CI on this commit, until GitHub runs it.
+4. **Not run:** the profile or a physics cycle on a phone. CI passed 7/7 on the M21 commit `f53e0aa`.
 
 ## THANOS Infinity M20 extension feeds and forward validation (CP-033)
 

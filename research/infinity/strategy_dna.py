@@ -175,7 +175,8 @@ def gate(store: KnowledgeStore, record_id: str) -> dict[str, Any]:
             "set a direction or a threshold"
         )
     elif kind == "model_test":
-        reasons.append("a model_test record is not verifiable by M9, so it cannot pass the gate")
+        reasons.append("a model_test record is not verifiable by M9, and the M22 template "
+                       "verifier never assigns robust_under_stress, so it cannot pass the gate")
     else:
         reasons.append(f"a {kind} record is not a finding")
     reps = reports_for(store, record_id)

@@ -148,6 +148,7 @@ data class VerificationRow(
     val grade: String,
     val stages: List<StageCell>,
     val at: Double,
+    val method: String = "m9",
 )
 
 data class ExecutionView(val runId: String, val status: String, val state: HealthState, val canPause: Boolean, val canResume: Boolean, val canCancel: Boolean)
@@ -163,6 +164,7 @@ data class VerificationDetail(
     val recordId: String?,
     val execution: ExecutionView?,
     val sections: List<DetailSection>,
+    val method: String = "m9",
 )
 
 enum class HoldoutState { Untouched, Accessed, Exhausted, Invalid }
@@ -215,7 +217,12 @@ data class MethodRow(
     val verdicts: List<CountBar>,
 )
 
-data class EvidenceOverview(val stageNames: List<String>, val verdictNames: List<String>)
+data class EvidenceOverview(
+    val stageNames: List<String>,
+    val verdictNames: List<String>,
+    /** M22 template verifier stages (model_test records); empty from an older backend. */
+    val templateStageNames: List<String> = emptyList(),
+)
 
 // ------------------------------------------------------------------ graph and activity
 data class GraphNode(val id: String, val kind: String, val title: String, val grade: String, val epistemic: String, val distance: Int)

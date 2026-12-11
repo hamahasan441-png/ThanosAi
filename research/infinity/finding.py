@@ -103,7 +103,8 @@ def from_record(rec: dict[str, Any]) -> Finding:
     if rec["kind"] == "model_test":
         raise FindingError(
             "a model_test record (an M14 template whose claim is not one linear equation) "
-            "is not verifiable by M9 yet; only templates stored as equations are"
+            "is not verifiable by M9; only templates stored as equations are. The M22 "
+            "template verifier (research.infinity.template_verify) tests it instead"
         )
     raise FindingError(f"a {rec['kind']} record is not a testable finding")
 

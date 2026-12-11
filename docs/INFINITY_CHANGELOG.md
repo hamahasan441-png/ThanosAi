@@ -2,6 +2,14 @@
 
 The repository-wide changelog is `CHANGELOG.md`. This file lists Infinity changes only.
 
+## Infinity M22 — 2026-12-11 (CP-035)
+
+- **GP-2** (`mathlab.py`, `infinity-gp-2`): the Pareto front in the record, PySR-score selection on the validation split, Levenberg–Marquardt constant refinement on the training split, `exp`, `square` and `abs`, and a 1e-6 minimum relative gain for front members and refinements.
+- **Template verifier** (`template_verify.py`, `infinity-template-verify-1`): integrity, reproduction, placebo and a forward-holdout stage for `model_test` records; verdicts `out_of_sample_supported`, `rejected`, `inconclusive`; never `robust_under_stress`.
+- **API:** the verification routes accept `model_test` records (no new route; 393 policy entries).
+- **Android:** template verdicts and stages, a Template test section, the Pareto front with a chart.
+- **Real data:** the four M21 physics records are `out_of_sample_supported` on the BTC and ETH H1 forward holdouts; GP-2 found `next_range = a + b·(rv20 + absret)` on BTC again. See `INFINITY_TEMPLATES.md`, `INFINITY_DISCOVERY_ENGINE.md` and CHECKPOINTS CP-035.
+
 ## Infinity M21 — 2026-12-11 (CP-034)
 
 - **Market physics estimators** (`research/infinity/physics.py`): surrogates (shuffle, phase, IAAFT), DFA and MF-DFA, Lyapunov, correlation dimension with saturation, permutation and sample entropy, BDS, time reversal.

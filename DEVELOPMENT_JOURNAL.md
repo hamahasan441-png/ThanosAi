@@ -1,5 +1,15 @@
 # Development journal
 
+## 2026-12-11 — THANOS Infinity M22: symbolic regression and law validation (CP-035)
+
+- **Why a second verifier.** M9 rebuilds an equation and refits it; a template's claim (multifractality, BDS dependence, an Omori decay, a tail exponent) is not one equation, so M9 cannot replay it. The template verifier reuses M9's step protocol, holdout registry, version substitution and report shape, so nothing is duplicated except the stages that have to differ.
+- **The holdout test fixes everything first.** Thresholds, the level step, the side of H and the coefficients come from the research result. Only the statistic and its null are computed on the holdout. Otherwise the holdout would refit the claim, and a pass would mean little.
+- **Honest ceiling.** There is no stress suite and no cost model for template records, so the best verdict is `out_of_sample_supported`, never `robust_under_stress`. The M15 gate stays closed to them.
+- **Bug caught while testing reproduction.** A reproduced run gave `not_reproduced`, because the holdout stage of the second run was served from its access record and had another status string. The result hash now treats a served query as the original evaluation, as M9's `_hashable` already did.
+- **Bug caught by the first real GP-2 run.** In `a + b·(c − logret)` the constant c is not identifiable: the intercept absorbs it. Levenberg–Marquardt moved c from −0.502 to −1988.9 for a training-MSE gain of 3e-19, and the score then preferred that member to the plain `logret`. A minimum relative gain of 1e-6 now applies to the front and to refinements. A test reproduces the drift (seed 6 is accepted without the threshold). The run was repeated, and the equation is now `logret`, rejected by its null as before.
+- **Pre-declared, then read.** The four M21 physics records were listed with the verifier version and configuration before any holdout was read. All four held on 23 months of later data. They are known stylised facts, so they count as positive controls for the templates and the verifier, not as discoveries.
+- **GitHub sources.** PySR and SymbolicRegression.jl (Apache-2.0) for the front and the score. Nothing was copied, and no dependency was added; the phone has numpy and no scipy.
+
 ## 2026-12-11 — THANOS Infinity M21: market physics (CP-034)
 
 - **Estimators against known answers first.** Each estimator was run on a system whose answer is known before it was used on market data: the logistic map, the Hénon map, white noise, a random walk, fractional Gaussian noise and ARCH. The Lyapunov step reproduced ln 2 to three decimals. A white-noise check showed that Rosenstein's λ₁ is positive on noise too (0.52, more than Hénon's 0.41). So λ₁ became a necessary condition only, and the chaos test moved to D2 saturation and an IAAFT null.

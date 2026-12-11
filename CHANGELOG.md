@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased — THANOS Infinity M22: symbolic regression and law validation (CP-035)
+
+The third milestone of the approved plan for the thirteen-item request. `APP_VERSION` stays 0.14.0. No migration, no new route, no new dependency. Nothing here places an order.
+
+- **GP-2** (`research/infinity/mathlab.py`, `infinity-gp-2`). PySR and SymbolicRegression.jl were algorithm references only.
+  - The complexity/loss Pareto front is kept in the record.
+  - Selection uses PySR's score −Δlog(loss)/Δcomplexity on the validation split, among members within 1.5 times the lowest validation loss.
+  - Levenberg–Marquardt refines constants on the training split only.
+  - New operators `exp` (dimensionless arguments only), `square` and `abs`.
+  - **Minimum gain.** A loss that falls by less than 1e-6 of itself does not add a front member and does not accept a refinement. The first real run showed why: a constant the intercept absorbs was moved from −0.502 to −1988.9 for a floating-point gain.
+- **Template verifier** (`research/infinity/template_verify.py`, `infinity-template-verify-1`) for M14/M21 `model_test` records.
+  - Stages: integrity, reproduction, placebo, and a forward-holdout stage read through `HoldoutRegistry`. Thresholds, sides and coefficients are fixed from the research result.
+  - Verdicts: `out_of_sample_supported` (grade `out_of_sample_validated`), `rejected`, `inconclusive`. Never `robust_under_stress`, so the M15 gate stays closed to template records.
+  - Linear templates, placebo results and results that are not interesting are refused.
+- **API:** the existing verification routes accept `model_test` records, list both kinds with `method`, and reproduce either kind. 393 policy entries, unchanged.
+- **Android:** template stages and verdicts, a Template test section, the GP-2 Pareto front with a chart, and Verify for template records the backend would take. Tested on unedited bodies from the real run.
+- **Real data** (2026-12-11, pre-declared):
+  - The four M21 physics records (multifractality and nonlinear dependence, BTC and ETH H1) are `out_of_sample_supported` on 16,776 forward-holdout rows (2025-01 to 2026-11). These are positive controls, not discoveries.
+  - GP-2 on the BTC research rows again found `next_range = a + b·(rv20 + absret)` (test R² 0.234). Its `next_ret` equation was rejected.
+
+  See CHECKPOINTS CP-035.
+
 ## Unreleased — THANOS Infinity M21: market physics (CP-034)
 
 The second milestone of the approved plan for the thirteen-item request. `APP_VERSION` stays 0.14.0. No migration. No new dependency: the estimators are numpy only. Nothing here places an order.

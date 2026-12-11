@@ -7,14 +7,24 @@ Two searches look for a compact equation ``target = f(variables)``:
   products and ratios) is regressed on the target; small coefficients are
   removed and the rest refitted. With a target that is a forward difference,
   this is discrete-time dynamical-system identification.
-* **Genetic programming.** Expression trees over + - * / log sqrt tanh,
-  evolved with tournament selection, subtree crossover and mutation, and a
-  parsimony penalty. Each tree's output is linearly scaled (a + b*f) by least
-  squares, so constants do not have to be evolved.
+* **Genetic programming** (``GP_VERSION``). Expression trees over + - * /
+  log sqrt tanh exp square abs, evolved with tournament selection, subtree
+  crossover and mutation, and a parsimony penalty. Each tree's output is
+  linearly scaled (a + b*f) by least squares. M22 adds, after PySR (Cranmer
+  2023; used as an algorithm reference, not a dependency):
+
+  - a **Pareto front** of complexity against training loss, kept across
+    generations (the best tree of each size that beats every simpler one);
+  - **selection by score** ``-d log(loss) / d complexity`` on the validation
+    split, among front members whose validation loss is within 1.5 times the
+    best one;
+  - **constant refinement** of the selected tree by damped Gauss-Newton
+    (Levenberg-Marquardt) on the training split, kept only when the
+    validation loss does not get worse.
 
 Every variable carries physical dimensions (exponents of price, volume and
 time). A term or tree is admissible only when every sum adds like dimensions,
-log/tanh take dimensionless arguments, and the result has the target's
+log/tanh/exp take dimensionless arguments, and the result has the target's
 dimensions; coefficients are dimensionless. Inadmissible models are rejected
 before fitting.
 
@@ -203,8 +213,10 @@ def _sparse_formula(terms: list[Term], fit: dict[str, Any], target: str) -> str:
 
 
 # ------------------------------------------------------ genetic programming
+GP_VERSION = "infinity-gp-2"
 BINARY = ("add", "sub", "mul", "div")
-UNARY = ("log", "sqrt", "tanh", "neg")
+UNARY = ("log", "sqrt", "tanh", "neg", "exp", "square", "abs")
+EXP_CLIP = 50.0
 Tree = tuple
 
 
@@ -230,10 +242,12 @@ def tree_dim(t: Tree, dims: dict[str, Dim]) -> Dim | None:
         d = tree_dim(t[1], dims)
         if d is None:
             return None
-        if kind in ("log", "tanh"):
+        if kind in ("log", "tanh", "exp"):
             return DIMENSIONLESS if d == DIMENSIONLESS else None
         if kind == "sqrt":
             return (d[0] / 2, d[1] / 2, d[2] / 2)
+        if kind == "square":
+            return _add(d, d)
         return d
     a, b = tree_dim(t[1], dims), tree_dim(t[2], dims)
     if a is None or b is None:
@@ -259,6 +273,12 @@ def evaluate(t: Tree, env: dict[str, np.ndarray]) -> np.ndarray:
                 return np.sqrt(np.abs(x))
             if kind == "tanh":
                 return np.tanh(x)
+            if kind == "exp":
+                return np.exp(np.clip(x, -EXP_CLIP, EXP_CLIP))
+            if kind == "square":
+                return x * x
+            if kind == "abs":
+                return np.abs(x)
             return -x
         a, b = evaluate(t[1], env), evaluate(t[2], env)
         if kind == "add":
@@ -334,6 +354,8 @@ class GPConfig:
     tournament: int = 3
     seed: int = 0
     max_seconds: float = 20.0
+    optimize_share: float = 0.1
+    optimize_iterations: int = 5
 
 
 def gp_search(
@@ -347,6 +369,7 @@ def gp_search(
     ytr, yva = y[tr], y[va]
     yvar = float(np.nanvar(ytr)) or 1.0
     cache: dict[str, tuple[float, Any]] = {}
+    hall: dict[int, tuple[float, Tree]] = {}
     rejected_dims = 0
     started = time.monotonic()
 
@@ -363,8 +386,13 @@ def gp_search(
         if fit is None:
             cache[key] = (math.inf, None)
             return cache[key]
-        score = fit[2] / yvar + cfg.parsimony * size(t)
+        loss = fit[2] / yvar
+        score = loss + cfg.parsimony * size(t)
         cache[key] = (score, fit)
+        # Hall of fame by complexity: the lowest training loss of each size.
+        c = size(t)
+        if c not in hall or loss < hall[c][0]:
+            hall[c] = (loss, t)
         return cache[key]
 
     pop = [_rand_tree(rng, names, cfg.max_depth) for _ in range(cfg.population)]
@@ -374,6 +402,13 @@ def gp_search(
     for _ in range(cfg.generations):
         if time.monotonic() - started > cfg.max_seconds:
             break
+        # Constant optimisation during the search (as in PySR): a random share
+        # of the members with constants is refitted on the training split.
+        for i, t in enumerate(pop):
+            if rng.random() < cfg.optimize_share and _constant_paths(t):
+                lm = _lm(t, env_tr, ytr, cfg.optimize_iterations)
+                if lm is not None and lm["sse"] < lm["sse0"]:
+                    pop[i] = lm["tree"]
         scored = sorted(((fitness(t)[0], i) for i, t in enumerate(pop)))
         elite = [pop[i] for _, i in scored[: max(2, cfg.population // 20)]]
         nxt = list(elite)
@@ -390,32 +425,233 @@ def gp_search(
                 pa = _subtrees(a)[int(rng.integers(len(_subtrees(a))))]
                 pb = _subtrees(b)[int(rng.integers(len(_subtrees(b))))]
                 child = _put(a, pa, _get(b, pb))
-            elif r < 0.9:
+            elif r < 0.8:
                 pa = _subtrees(a)[int(rng.integers(len(_subtrees(a))))]
                 child = _put(a, pa, _rand_tree(rng, names, 2))
+            elif r < 0.9 and (cp := _constant_paths(a)):
+                # Constant perturbation (as in PySR): scale or shift one constant.
+                p = cp[int(rng.integers(len(cp)))]
+                v = float(_get(a, p)[1])
+                v = v * math.exp(rng.normal(0.0, 0.5)) if rng.random() < 0.5 \
+                    else v + rng.normal(0.0, 1.0)
+                child = _put(a, p, ("const", float(np.round(v, 4))))
             else:
                 child = a
             nxt.append(child if depth(child) <= cfg.max_depth else a)
         pop = nxt
-    ranked = sorted({to_str(t): t for t in pop}.values(), key=lambda t: fitness(t)[0])
-    best = None
-    for t in ranked[:10]:
-        score, fit = fitness(t)
-        if fit is None:
-            continue
-        a, b, _ = fit
-        pred = a + b * evaluate(t, env_va)
-        m = np.isfinite(pred) & np.isfinite(yva)
-        if m.sum() < 20:
-            continue
-        mse = float(np.mean((yva[m] - pred[m]) ** 2))
-        if best is None or mse < best["validation_mse"]:
-            best = {"tree": t, "a": a, "b": b, "validation_mse": mse, "train_score": score}
-    if best is None:
+    for t in pop:
+        fitness(t)
+    # Every front member gets its constants refined (as PySR optimises the
+    # constants of its candidates); the front is then rebuilt on the refined
+    # training losses.
+    refined_hall: dict[int, tuple[float, Tree]] = {}
+    fits: dict[str, tuple[float, float, dict[str, Any] | None]] = {}
+    for c, loss, t in pareto_front(hall):
+        _, fit = fitness(t)
+        a, b = fit[0], fit[1]
+        ref = refine_constants(t, env_tr, ytr, env_va, yva)
+        if ref is not None and ref["accepted"]:
+            t, a, b = ref["tree"], ref["a"], ref["b"]
+            loss = ref["train_loss_after"] / yvar
+        refined_hall[c] = (loss, t)
+        fits[to_str(t)] = (a, b, None if ref is None else {
+            k: v for k, v in ref.items() if k not in ("tree", "a", "b", "train_loss_after")})
+    front = pareto_front(refined_hall)
+    if not front:
         return None
+    rows = []
+    for c, loss, t in front:
+        a, b, ref = fits[to_str(t)]
+        rows.append({"complexity": c, "tree": t, "a": a, "b": b, "train_loss": loss,
+                     "validation_mse": _mse(a + b * evaluate(t, env_va), yva),
+                     "refinement": ref})
+    pick = select_by_score(rows, yvar)
+    if pick is None:
+        return None
+    best = dict(rows[pick])
+    best["train_score"] = best["train_loss"] + cfg.parsimony * best["complexity"]
+    best["pareto_front"] = [
+        {"complexity": r["complexity"], "structure": to_str(r["tree"]),
+         "train_loss": r["train_loss"], "validation_loss": r["validation_loss"],
+         "score": r["score"], "constants_refined": bool(r["refinement"]
+                                                        and r["refinement"]["accepted"]),
+         "selected": i == pick}
+        for i, r in enumerate(rows)
+    ]
     best["evaluated"] = len(cache)
     best["rejected_dimension"] = rejected_dims
     return best
+
+
+def _mse(pred: np.ndarray, y: np.ndarray) -> float:
+    m = np.isfinite(pred) & np.isfinite(y)
+    if m.sum() < 20:
+        return math.inf
+    return float(np.mean((y[m] - pred[m]) ** 2))
+
+
+# A loss that falls by less than this share is the same loss: floating-point
+# noise must not add a front member or accept a constant refinement. (CP-035
+# real run: an additive constant inside a + b*f is not identifiable, and
+# Levenberg-Marquardt moved it from -0.502 to -1988.9 for a 1e-14 "gain".)
+MIN_RELATIVE_GAIN = 1e-6
+
+
+def pareto_front(hall: dict[int, tuple[float, Tree]]) -> list[tuple[int, float, Tree]]:
+    """The members of the hall of fame that beat every simpler member by more
+    than ``MIN_RELATIVE_GAIN``: the complexity/loss Pareto front, in order of
+    complexity."""
+    out: list[tuple[int, float, Tree]] = []
+    for c in sorted(hall):
+        loss, t = hall[c]
+        if np.isfinite(loss) and (not out or loss < out[-1][1] * (1 - MIN_RELATIVE_GAIN)):
+            out.append((c, loss, t))
+    return out
+
+
+def select_by_score(rows: list[dict[str, Any]], scale: float, tolerance: float = 1.5
+                    ) -> int | None:
+    """PySR's "best" rule on the validation split. Each front member's score is
+    ``-d log(loss) / d complexity`` against the previous member (0 for the
+    first); among members whose validation loss is within ``tolerance`` times
+    the lowest, the highest score wins (ties: the simpler one). Adds
+    ``validation_loss`` and ``score`` to every row."""
+    prev = None
+    for r in rows:
+        r["validation_loss"] = r["validation_mse"] / scale if np.isfinite(
+            r["validation_mse"]) else math.inf
+        if prev is None or not (np.isfinite(r["validation_loss"])
+                                and np.isfinite(prev["validation_loss"])
+                                and r["validation_loss"] > 0 and prev["validation_loss"] > 0):
+            r["score"] = 0.0
+        else:
+            r["score"] = float(-(math.log(r["validation_loss"]) - math.log(
+                prev["validation_loss"])) / (r["complexity"] - prev["complexity"]))
+        prev = r
+    finite = [r["validation_loss"] for r in rows if np.isfinite(r["validation_loss"])]
+    if not finite:
+        return None
+    limit = tolerance * min(finite)
+    ok = [i for i, r in enumerate(rows) if r["validation_loss"] <= limit]
+    return max(ok, key=lambda i: (rows[i]["score"], -rows[i]["complexity"]))
+
+
+def _constant_paths(t: Tree) -> list[tuple[int, ...]]:
+    return [p for p in _subtrees(t) if _get(t, p)[0] == "const"]
+
+
+def _with_constants(t: Tree, paths: list[tuple[int, ...]], theta: np.ndarray) -> Tree:
+    for p, v in zip(paths, theta, strict=True):
+        t = _put(t, p, ("const", float(v)))
+    return t
+
+
+def _lm(t: Tree, env: dict[str, np.ndarray], y_all: np.ndarray, iterations: int
+        ) -> dict[str, Any] | None:
+    """Levenberg-Marquardt on the constants of ``t`` with the scaling a + b*f
+    refitted at every step. None when there is nothing to fit."""
+    paths = _constant_paths(t)
+    if not paths:
+        return None
+    theta0 = np.array([_get(t, p)[1] for p in paths], dtype=np.float64)
+    f0 = evaluate(t, env)
+    rows = np.isfinite(f0) & np.isfinite(y_all)
+    if rows.sum() < 50:
+        return None
+    y = y_all[rows]
+
+    def residual(theta: np.ndarray) -> np.ndarray | None:
+        f = evaluate(_with_constants(t, paths, theta), env)[rows]
+        if not np.all(np.isfinite(f)) or float(f.var()) < EPS:
+            return None
+        b = float(((f - f.mean()) * (y - y.mean())).mean() / f.var())
+        return y - (float(y.mean()) - b * float(f.mean())) - b * f
+
+    r = residual(theta0)
+    if r is None:
+        return None
+    theta, sse0 = theta0.copy(), float(r @ r)
+    sse, lam, steps = sse0, 1e-3, 0
+    for _ in range(iterations):
+        jac = np.empty((r.size, theta.size))
+        for j in range(theta.size):
+            h = 1e-6 * max(1.0, abs(theta[j]))
+            tj = theta.copy()
+            tj[j] += h
+            rj = residual(tj)
+            if rj is None:
+                return None
+            jac[:, j] = (rj - r) / h
+        g = jac.T @ jac
+        improved = False
+        for _ in range(8):
+            try:
+                step = np.linalg.solve(g + lam * np.diag(np.diag(g) + 1e-12), -(jac.T @ r))
+            except np.linalg.LinAlgError:
+                lam *= 10.0
+                continue
+            cand = theta + step
+            rc = residual(cand)
+            if rc is not None and float(rc @ rc) < sse:
+                theta, r, improved = cand, rc, True
+                lam = max(lam / 3.0, 1e-12)
+                break
+            lam *= 4.0
+        if not improved:
+            break
+        steps += 1
+        new = float(r @ r)
+        done = sse - new <= 1e-12 * max(sse, EPS)
+        sse = new
+        if done:
+            break
+    return {"tree": _with_constants(t, paths, theta), "theta0": theta0, "theta": theta,
+            "sse0": sse0, "sse": sse, "steps": steps}
+
+
+def refine_constants(
+    t: Tree,
+    env_tr: dict[str, np.ndarray],
+    ytr: np.ndarray,
+    env_va: dict[str, np.ndarray],
+    yva: np.ndarray,
+    *,
+    iterations: int = 30,
+) -> dict[str, Any] | None:
+    """Damped Gauss-Newton (Levenberg-Marquardt) on the tree's constants, with
+    the linear scaling a + b*f refitted at every step, on the training split
+    only. Kept when the training loss falls by more than
+    ``MIN_RELATIVE_GAIN`` and the validation loss does not get worse. None
+    when the tree has no constant."""
+    lm = _lm(t, env_tr, ytr, iterations)
+    if lm is None:
+        return None
+    refined = lm["tree"]
+    fit0, fit1 = _scaled_fit(evaluate(t, env_tr), ytr), _scaled_fit(
+        evaluate(refined, env_tr), ytr)
+    if fit0 is None or fit1 is None:
+        return None
+    va0 = _mse(fit0[0] + fit0[1] * evaluate(t, env_va), yva)
+    va1 = _mse(fit1[0] + fit1[1] * evaluate(refined, env_va), yva)
+    accepted = bool(np.isfinite(va1) and va1 <= va0
+                    and fit1[2] < fit0[2] * (1 - MIN_RELATIVE_GAIN))
+    return {
+        "method": "levenberg_marquardt",
+        "min_relative_gain": MIN_RELATIVE_GAIN,
+        "constants_before": [float(v) for v in lm["theta0"]],
+        "constants_after": [float(v) for v in lm["theta"]],
+        "iterations": lm["steps"],
+        "train_mse_before": fit0[2],
+        "train_mse_after": fit1[2],
+        "validation_mse_before": va0,
+        "validation_mse_after": va1,
+        "accepted": accepted,
+        "train_loss_after": fit1[2] if accepted else fit0[2],
+        "tree": refined if accepted else t,
+        "a": fit1[0] if accepted else fit0[0],
+        "b": fit1[1] if accepted else fit0[1],
+        "validation_mse": va1 if accepted else va0,
+    }
 
 
 # ------------------------------------------------------------- validation
@@ -637,12 +873,18 @@ def discover(
         reasons=reasons,
         structure=structure,
     )
+    equation = eq.as_dict()
+    if method == "gp":
+        equation["pareto_front"] = found["pareto_front"]
+        equation["refinement"] = found["refinement"]
+        equation["selection"] = ("PySR score -dlog(loss)/dcomplexity on the validation split, "
+                                 "among front members within 1.5x the lowest validation loss")
     return {
         **base,
         "status": status,
         "reasons": reasons,
         "seconds": round(time.monotonic() - started, 3),
-        "equation": eq.as_dict(),
+        "equation": equation,
         "structure_spec": (
             {
                 "kind": "sparse",
@@ -658,6 +900,9 @@ def discover(
             else {
                 "evaluated_trees": found["evaluated"],
                 "rejected_dimensionally_inconsistent": found["rejected_dimension"],
+                "gp_version": GP_VERSION,
+                "operators": [*BINARY, *UNARY],
+                "pareto_front_size": len(found["pareto_front"]),
             }
         ),
     }

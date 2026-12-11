@@ -66,7 +66,14 @@ fun EvidenceScreen(state: InfinityState, c: InfinityController, nav: InfinityNav
                 }
                 sectionItems("ver", state.verifications, "Requesting verification reports…", "No verification report",
                     "Start a verification from a finding's detail page.", { it.isEmpty() }, { c.loadVerifications() }) { rows ->
-                    state.evidenceVocabulary?.let { v -> item("stage-legend") { Muted("Stages, in backend order: ${v.stageNames.joinToString(" → ")}") } }
+                    state.evidenceVocabulary?.let { v ->
+                        item("stage-legend") {
+                            Muted("Stages, in backend order: ${v.stageNames.joinToString(" → ")}")
+                            if (v.templateStageNames.isNotEmpty()) {
+                                Muted("Template verifier (model_test records): ${v.templateStageNames.joinToString(" → ")}")
+                            }
+                        }
+                    }
                     items(rows, key = { "ver-${it.reportId}" }) { VerificationRowView(it, nav) }
                 }
             }
@@ -152,6 +159,7 @@ private fun VerificationRowView(r: VerificationRow, nav: InfinityNav) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 BadgeChip(r.verdict)
                 Muted(r.grade)
+                if (r.method == "template") Muted(InfinityVocabulary.verificationMethod(r.method))
             }
             Body(r.subject)
             StageStrip(r.stages)

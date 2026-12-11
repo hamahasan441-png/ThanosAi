@@ -19,12 +19,20 @@ object InfinityVocabulary {
         "rejected_directional" to "Only magnitude dependence holds; no direction can be claimed.",
         "rejected" to "Integrity or leakage failed, the base test fails on the research region, " +
             "or the untouched holdout rejected it.",
+        "out_of_sample_supported" to "M22 template verifier: integrity, reproduction and the placebo passed, " +
+            "and the template's statistic, with thresholds and coefficients fixed from the research rows, " +
+            "held on the forward holdout. No stress suite and no costs, so never robust_under_stress; " +
+            "not a trading signal.",
     )
+
+    /** "template" when a verification was run by the M22 template verifier (model_test records). */
+    fun verificationMethod(m: String): String = if (m == "template") "M22 template verifier" else "M9 verifier"
 
     fun verdict(v: String): Badge = Badge(
         v,
         when (v) {
             "robust_under_stress" -> Tone.Verified
+            "out_of_sample_supported" -> Tone.Info
             "supported_not_robust", "fragile", "inconclusive" -> Tone.Uncertain
             "rejected", "rejected_directional" -> Tone.Failure
             else -> Tone.Neutral

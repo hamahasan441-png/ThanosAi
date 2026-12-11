@@ -57,12 +57,17 @@ In priority order. Repository-wide actions remain in `NEXT_ACTIONS.md`. M16 is d
     - make Dukascopy candles and MT5 exports followable, if a closed-bar boundary can be defined for them.
 13. **M20 follow-ups (forward validation, CP-033):**
     - the Phase 13 ladder and M15 invention on the extended versions. The forward holdouts have 12 of 20 configurations left each; spend them only on pre-declared configurations;
-    - the M14 P-feedback equation on the EURUSD extension, once the template verifier with a forward-holdout stage exists (M22);
+    - the M14 P-feedback equation on the EURUSD extension. It is an equation record, so M9 verifies it, not the M22 template verifier; it waits for a EURUSD version without the weekend flat bars (item 14);
     - back-fill taker-buy volume for the 2023–2024 rows by re-fetching them, as a new version, not by editing the stored one;
     - M21–M26 as planned: market physics (done in CP-034), symbolic regression and law validation, liquidity and regimes, tick replay, the research programme, and the signed release APK.
 14. **M21 follow-ups (market physics, CP-034):**
-    - verify the physics `model_test` records (multifractality and nonlinear dependence on BTC and ETH H1) on the forward holdout with the M22 template verifier;
+    - verify the physics `model_test` records (multifractality and nonlinear dependence on BTC and ETH H1) on the forward holdout with the M22 template verifier. **Done in CP-035:** all four `out_of_sample_supported`; each holdout has 10 of 20 configurations left;
     - drop or mark closed-session zero-volume bars in Dukascopy candle datasets (as a new version), then run the physics templates on EURUSD M1;
     - re-run the CP-026 EURUSD M1 template results on that cleaned version: they were computed with the weekend flat bars in the series;
     - a physics condition for M15 invention (M24), only for a template that passed verification;
     - the Physics screen on Android (M26).
+15. **M22 follow-ups (symbolic regression and law validation, CP-035):**
+    - a stress suite and a cost model for template records, before any of them could be `robust_under_stress`. Until then the M15 gate stays closed to them, by design;
+    - verify the other template families (scaling, events, tails, levels, spread) on real forward holdouts. Only the physics family has met real data in the verifier so far; the others are tested on synthetic series;
+    - propose features from GP subtrees (discovery-engine item 16), and run GP-2 on EURUSD once the flat bars are handled;
+    - GP is still bounded by wall-clock time, so its front can differ on the phone; record the generations reached in each result.

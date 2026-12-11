@@ -1,6 +1,6 @@
 # THANOS Infinity M14: cross-disciplinary model templates
 
-**Status:** built (CP-026); four physics templates added in M21 (CP-034, see [M21](#m21-market-physics-templates-cp-034)). The master plan defines M14 in one line: "Cross-disciplinary adapter (physics, control and game-theory models as hypothesis templates)", directive §9. **The text of §9 was not received.** This milestone implements that one line, nothing more.
+**Status:** built (CP-026); four physics templates added in M21 (CP-034, see [M21](#m21-market-physics-templates-cp-034)); `model_test` records verified on a forward holdout by the M22 template verifier (CP-035, see [M22](#m22-the-template-verifier-cp-035)). The master plan defines M14 in one line: "Cross-disciplinary adapter (physics, control and game-theory models as hypothesis templates)", directive §9. **The text of §9 was not received.** This milestone implements that one line, nothing more.
 
 ## Idea
 
@@ -221,7 +221,7 @@ Each cycle tested four IAAFT placebos, and none passed.
 What this shows:
 - **Positive controls, not discoveries.** Multifractality and BDS nonlinear dependence are known properties of financial returns: volatility clustering and heavy tails, Mandelbrot and later work. Their detection shows the templates work on real data; it is not a new law.
 - **Chaos and entropy.** No sign of low-dimensional chaos was found: D2 keeps growing with the embedding dimension, as noise does. The ordinal patterns of hourly returns are as random as a linear process allows.
-- **Not yet verified.** These are `model_test` records at evidence level 2. Forward-holdout verification of template records needs the template verifier planned for M22.
+- **Verified in M22.** The four statistically interesting records were verified on the forward holdout in CP-035 (next section): all four `out_of_sample_supported`.
 
 The descriptive profile agrees (BTC, 19 surrogates):
 - MF-DFA width 0.209 against 0.073;
@@ -234,3 +234,66 @@ The descriptive profile agrees (BTC, 19 surrogates):
 ETH is similar. EURUSD M1 is marked unreliable throughout.
 
 **Earlier EURUSD M1 results.** The CP-026 M14 runs on Dukascopy EURUSD M1 were computed with the flat weekend bars in the series. They should be re-run once the data engine drops or marks closed-session zero-volume bars; see `INFINITY_NEXT_ACTIONS.md`.
+
+## M22: the template verifier (CP-035)
+
+M9 verifies equations and information relations. It cannot replay a `model_test` record, because the template's claim is not one linear equation. `research/infinity/template_verify.py` (`infinity-template-verify-1`) verifies those records with M9's step protocol and its own four stages. Each stage is a `verification_stage` record under `verification-run:{run_id}`, and one stage runs per call, so a run can pause and resume like M9.
+
+| Stage | What it checks |
+| --- | --- |
+| `integrity` | `controls.integrity` on the rows the cycle read; the rows match the record (count and last bar); the record hash; with `config.dataset`, the substituted version holds the same rows (a column the later version adds, such as `spread` or `buy_volume`, is ignored) |
+| `reproduction` | the template test again on the same rows, with the cycle's seed and null runs (from the hypothesis's `reproducibility`), must give the same status and the same fitted parameters |
+| `placebo` | the template's own placebo on the same rows must not be statistically interesting |
+| `holdout` | the claim once on an active holdout of the same instrument and timeframe, through `HoldoutRegistry.evaluate` |
+
+**The holdout test fixes everything from the research result.** Only the statistic and its null are computed on the holdout rows:
+- **physics:** `physics.split_test` on the holdout returns; it passes when p ≤ alpha and the value is on the claimed side of the surrogates (chaos also needs a saturated D2 and λ₁ > 0);
+- **scaling:** the scaling test with its null, and the holdout Hurst exponent on the same side of 0.5 as the research one;
+- **events:** the Omori test with the research main-shock and aftershock thresholds, and a positive decay exponent;
+- **tail:** the research threshold u, tail exponent α and Gaussian σ, a Vuong test against the Gaussian, and at least 30 exceedances;
+- **levels:** the level test with the research step;
+- **spread:** the research coefficients, scored against the research-rows mean spread, with a null of circular shifts.
+
+The holdout is never read when an earlier stage failed: it gets status `not_run`. The M20 guard applies: the holdout must start after every row the cycle read, and a holdout that starts earlier than another active one is not used (`not_run_earlier_holdout_active`).
+
+**Verdicts** (`VERDICTS`):
+- `out_of_sample_supported`: every stage passed. Grade `out_of_sample_validated`; a synthetic series is capped at `experimental` by the store.
+- `rejected`: integrity, reproduction or the placebo failed, or the holdout rejected the claim. The report is a `rejected_claim`.
+- `inconclusive`: no usable holdout (none registered, too few rows, or the budget is spent).
+
+The verifier never assigns `robust_under_stress` or `economically_relevant`: it has no stress suite and no cost model. A template result therefore cannot pass the M15 strategy gate.
+
+**Refused** with a reason, before any work:
+- a record that is not a template `model_test`;
+- a linear template (it is an equation record, verified by M9);
+- a placebo result;
+- a result that is not statistically interesting;
+- an instrument or timeframe mismatch, or a dataset that does not hold the rows the cycle read.
+
+**Records.** Each run writes a `verification_report` (`method: "template"`), a `validation_evidence` node in the knowledge graph, and a `template_test` entry in the meta-research method record. `reproduce()` runs the verification again and compares result hashes. The holdout query is served from its access record, so a reproduction spends no budget. A served query counts as the original evaluation in the hash, as in M9.
+
+**API.** No new route.
+- `POST /infinity/verifications` accepts `model_test` records and sends them to the template verifier.
+- `GET /infinity/verifications` lists both kinds, with `method` per row, and adds `template_stages` and `template_verdicts`.
+- `GET /infinity/verifications/{run_id}` shows the template progress.
+- `POST /infinity/verifications/{report_id}/reproduce` dispatches on the report's method.
+
+**Android.**
+- The Evidence list shows the template stages and verdicts and marks template rows.
+- A template report has its own "Template test" section, instead of empty reliability and effect sections.
+- The finding page offers Verify only for records the backend would take.
+
+### Real data (CP-035)
+
+Four records were pre-declared in `m22_predeclared.json` before any holdout was read: the four statistically interesting M21 records (multifractality and nonlinear dependence, BTCUSDT and ETHUSDT H1). The rule: every candidate is verified once on its forward holdout and every verdict is reported. The holdouts are the CP-033 forward holdouts: 16,776 rows from 2025-01-01 to 2026-12-01. The run used a copy (`m22real`) of the CP-034 folder.
+
+| Record | Template | Verdict | Research value | Holdout value | Holdout null |
+| --- | --- | --- | --- | --- | --- |
+| BTCUSDT H1 | multifractality | `out_of_sample_supported` | width 0.199 | 0.172 on 16,384 rows | shuffled median 0.061, z 7.7 |
+| BTCUSDT H1 | nonlinear dependence | `out_of_sample_supported` | BDS 11.87 | 11.29 on 1,500 rows | IAAFT median 0.57, z 22.0 |
+| ETHUSDT H1 | nonlinear dependence | `out_of_sample_supported` | BDS 8.07 | 11.21 | IAAFT median 0.57, z 18.1 |
+| ETHUSDT H1 | multifractality | `out_of_sample_supported` | width 0.170 | 0.199 | shuffled median 0.058, z 8.6 |
+
+Every stage passed. Every holdout p is 1e-6: no surrogate reached the observed value, and `null_p` refines the permutation floor with the Gaussian tail of the null, floored at 1e-6. A reproduction of the first report gave `reproduced` with the same result hash and no budget spent. Each holdout now has 10 of 20 configurations left.
+
+**Reading.** These are positive controls, as in M21. Multifractality and nonlinear dependence of hourly crypto returns hold on 23 months of later data. That supports the templates and the verifier; it is not a new law, and it says nothing about direction or profit.

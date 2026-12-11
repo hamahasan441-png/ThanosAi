@@ -134,7 +134,7 @@ Repository-wide issues are kept in `KNOWN_ISSUES.md`. This file lists only what 
 ## M21: market physics
 
 - **Positive controls only.** On real BTC and ETH H1 the physics templates found what the literature already reports: multifractality and nonlinear dependence (volatility clustering). They have not found a new law. Low-dimensional chaos and an ordinal entropy deficit were rejected. *(data)*
-- **Not verified on the forward holdout.** Physics results are `model_test` records at evidence level 2. The M9 verifier cannot replay them; the template verifier with a forward-holdout stage is M22. *(design)*
+- **Verified on the forward holdout in M22.** The four statistically interesting physics records are `out_of_sample_supported` (CP-035). The M9 verifier cannot replay them; the template verifier does. *(resolved in M22)*
 - **Multifractality needs long series.** The template refuses fewer than 10,000 bars. Its calibrated power is 0.8 at 20,000 bars: a real multifractal cascade is missed about one time in five. *(design)*
 - **Lyapunov exponents do not separate chaos from noise.** Rosenstein's λ₁ is positive on white noise, so it is a necessary condition only. The chaos test rests on D2 saturation and the IAAFT null. Embedding dimensions stop at 6, the Eckmann–Ruelle limit for 1,000 points. *(method)*
 - **Flat bars are refused, not repaired.** A series with more than 1% exactly-zero returns is refused by every physics template. Dukascopy EURUSD M1 candles fail this because of their weekend filler bars, so no physics result exists for EURUSD M1 until the data engine drops or marks closed-session bars. *(data)*
@@ -147,3 +147,11 @@ Repository-wide issues are kept in `KNOWN_ISSUES.md`. This file lists only what 
 - **One forward window.** The forward holdouts cover 2025-01-01 to 2026-11-30 on two instruments, at H1. A finding that held there has held on one more period, not on every market. *(design)*
 - **The resolver orders sources by a documented rule** (live-tested, followable, then the registry order). It does not measure data quality between providers. *(design)*
 - **Retirement keeps history.** A retired holdout's earlier accesses stay in the record. Its rows become research rows for every later run, and the report says so through the record. *(design)*
+
+## M22: symbolic regression and law validation
+
+- **No stress suite for template records.** The template verifier's best verdict is `out_of_sample_supported`. Without a stress suite and a cost model, no template record can be `robust_under_stress`, so none can feed M15 strategy invention. *(design)*
+- **One holdout test per family.** Each family's holdout test is fixed in code. Only the physics family has been run on real holdout data; scaling, events, tails, levels and spread are tested on synthetic series. *(data)*
+- **GP depends on time.** The front, and the selected equation, depend on how many generations fit in `gp_seconds`; a phone reaches fewer. *(design)*
+- **Refinement is local.** Levenberg–Marquardt starts from the GP constants and finds a nearby optimum only. A constant the intercept absorbs is left as it was (the 1e-6 minimum gain), not removed from the tree. *(method)*
+- **Not run on a phone.** *(NOT RUN)*

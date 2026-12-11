@@ -38,6 +38,7 @@ from research.amqi_x.knowledge import KnowledgeError
 from research.infinity import hypothesis as hy
 from research.infinity import physics
 from research.infinity import strategy_dna as sd
+from research.infinity import template_verify as tv
 from research.infinity import templates as tp
 from research.infinity.calibration import CalibrationError
 from research.infinity.engine import before_holdout
@@ -263,7 +264,9 @@ def templates() -> dict[str, Any]:
     return {"version": tp.VERSION, "templates": tp.catalogue(),
             "note": "Each template is one pre-specified, falsifiable claim; the data only "
                     "refits its coefficients. Templates verifiable_by_m9 are stored as "
-                    "equations; the others as model_test records, which M9 does not verify."}
+                    "equations; the others as model_test records, which M9 does not verify and the "
+                    "M22 template verifier tests on a forward holdout (never "
+                    "robust_under_stress)."}
 
 
 class PhysicsProfileIn(BaseModel):
@@ -445,11 +448,12 @@ def start_verification(request: Request, body: VerificationIn) -> dict[str, Any]
         rec = rt.store.get(body.record_id)
         if rec is None:
             raise AppError("unknown_record", f"no record {body.record_id}", 404)
-        if rec["kind"] not in ("equation", "information_relation"):
-            raise AppError("invalid_request", "only equation and information_relation "
-                           "records can be verified", 400)
+        if rec["kind"] not in ("equation", "information_relation", "model_test"):
+            raise AppError("invalid_request", "only equation, information_relation and "
+                           "template model_test records can be verified", 400)
         cfg = rt.verify_config(raw)
-        rt.verifier().context(body.record_id, cfg)  # refuse an unloadable finding now
+        # Refuse an unloadable finding now (M22: a model_test goes to the template verifier).
+        rt.verifier_for(body.record_id).context(body.record_id, cfg)
     run_id = _run_id("vr", {"record": body.record_id, **cfg.as_dict()})
     wf = _wf(request)
     with _guard():
@@ -473,8 +477,9 @@ def verifications(
     limit: int = Query(default=50, ge=1, le=200),
 ) -> dict[str, Any]:
     rt = _rt(request)
-    if verdict and verdict not in VERDICTS:
-        raise AppError("invalid_request", f"use one of {list(VERDICTS)}", 400)
+    all_verdicts = list(VERDICTS) + [v for v in tv.VERDICTS if v not in VERDICTS]
+    if verdict and verdict not in all_verdicts:
+        raise AppError("invalid_request", f"use one of {all_verdicts}", 400)
     out = []
     for r in rt.verifier().reports(record_id=record_id, limit=500):
         p = r["payload"]
@@ -483,10 +488,12 @@ def verifications(
         out.append({"report_id": r["record_id"], "run_id": p["run_id"],
                     "record_id": p["record_id"], "subject": p["subject"],
                     "verdict": p["verdict"], "evidence_grade": r["evidence_grade"],
-                    "stages": p["stages"], "created_at": r["created_at"]})
+                    "stages": p["stages"], "created_at": r["created_at"],
+                    "method": p.get("method", "m9")})
         if len(out) >= limit:
             break
-    return {"verifications": out, "stages": list(STAGES), "verdicts": list(VERDICTS)}
+    return {"verifications": out, "stages": list(STAGES), "verdicts": list(VERDICTS),
+            "template_stages": list(tv.STAGES), "template_verdicts": list(tv.VERDICTS)}
 
 
 @router.get("/verifications/{run_id}")
@@ -494,7 +501,7 @@ def verification(request: Request, run_id: str) -> dict[str, Any]:
     rt = _rt(request)
     if len(run_id) > 64:
         raise AppError("invalid_request", "run_id is too long", 400)
-    v = rt.verifier()
+    v = rt.verifier_of_run(run_id)
     prog = v.progress(run_id)
     rep = v.report(run_id)
     wf = getattr(request.app.state, "workflows", None)
@@ -515,8 +522,11 @@ def reproduce_verification(request: Request, report_id: str) -> dict[str, Any]:
     actor = _trusted(request, CONTROL)
     rt = _rt(request)
     with _guard():
+        rep = rt.store.get(report_id)
+        v = (rt.template_verifier() if rep and rep["payload"].get("method") == tv.METHOD
+             else rt.verifier())
         try:
-            return rt.verifier().reproduce(report_id, actor=f"infinity@{actor}")
+            return v.reproduce(report_id, actor=f"infinity@{actor}")
         except VerificationError as exc:
             raise AppError("unknown_report", str(exc), 404) from exc
 
