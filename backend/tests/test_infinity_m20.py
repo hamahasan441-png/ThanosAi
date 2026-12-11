@@ -387,7 +387,14 @@ def test_m20_routes_are_in_the_policy_and_retire_needs_research_write(tmp_path: 
 
     from app.security.route_policy import POLICY
 
-    assert len(POLICY) == 392  # M19 389 + catalogue, resolve, retire
+    # M19 had 389 entries; M20 added catalogue, resolve and retire (M21's count
+    # is checked in test_infinity_m21).
+    m20 = {("GET", "/quant/catalogue"), ("GET", "/quant/resolve"),
+           ("POST", "/infinity/holdouts/{holdout_id}/retire")}
+    assert m20 <= set(POLICY)
+    later = ("/infinity/physics", "/intelligence/regimes/timeline", "/quant/microstructure",
+             "/quant/replays", "/quant/costs")
+    assert len(POLICY) - len([k for k in POLICY if k[1].startswith(later)]) == 392
     pol = POLICY[("POST", "/infinity/holdouts/{holdout_id}/retire")]
     assert (pol.permission, pol.mutation, pol.audit) == ("research:write", "write", True)
     for path in ("/quant/catalogue", "/quant/resolve"):

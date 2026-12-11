@@ -12,12 +12,47 @@
 10. `THANOS_LIVE_TRADING_ENABLED=true` still fails process startup. There is no MT5 order path.
 11. CI check names confirmed on `3779ed8` are `backend-tests`, `secret-scan`, `compose-config`, `android-jvm`, and `android-assemble`. Action majors were updated after that commit. Run https://github.com/hamahasan441-png/ThanosAi/actions/runs/48101282376 on `228710e` succeeded for the same five checks.
 
+## THANOS Infinity M24 tick replay, measured costs and strategy conditions (CP-037)
+
+1. **The replay has no order book.** Fills are at Dukascopy's top-of-book bid or ask after a latency. There is no queue position, partial fill, market impact or broker rejection, and a target fills at its price whenever a quote crosses it.
+2. **Dukascopy's spread is one venue's.** Another broker's spread differs; commission and swap are not in the data. Latency drift is mid movement during the latency, not broker slippage.
+3. **Only Dukascopy tick datasets can be replayed or carry measured costs.** Binance and Dukascopy candle datasets are refused (`not_tick_data`, `no_measured_spread`). A window with a missing hour is refused rather than filled.
+4. **The real replay used an illustrative rule.** It was not pre-declared and is not a finding. A replay computes no statistic.
+5. **Strategy DNA with measured costs or a context filter was not run on real data.** No real record passes the M15 gate, and the robust M9 findings are on Binance datasets without a spread column.
+6. **One cached quote set.** The API keeps the quotes of the last replayed window in memory (one entry), so frames for another replay re-read and re-decode the raw files (0.4 s for five days of EURUSD here; slower on a phone).
+7. **Not run:** the Replay player on a phone; the emulator.
+
+## THANOS Infinity M23 liquidity, order flow and regimes (CP-036)
+
+1. **Kyle's λ is contemporaneous.** Taker flow and the return are measured over the same bar, so the `out_of_sample_supported` verdicts confirm price impact, not a forecast. They cannot be traded.
+2. **Flow exists only where the exchange publishes it.** Binance bars carry taker-buy volume. Dukascopy volume counts quotes, so Amihud and VPIN are refused there. Bulk-volume classification is used only without flow and is labelled as an estimate.
+3. **The spread estimators are unvalidated on Binance.** Binance bars carry no measured spread, so Roll and Corwin–Schultz are shown with that warning. On H1 bars they also measure noise. The check against a measured spread needs a Dukascopy tick dataset; the EURUSD acquisition had not finished at the M23 commit. It ran with M24 (CP-037): Corwin–Schultz median ratio 0.98, Roll 1.35, both negatively correlated with the measured spread over four windows.
+4. **Dukascopy is slow and returns HTTP 503 often.** One hourly tick file per request took 13 to 90 seconds and sometimes much longer, so a multi-day tick range takes hours.
+5. **The forward holdouts were read again.** BTC and ETH H1 in the `m23real` folder each have one more configuration used (Kyle). That folder is separate from the CP-033 folder.
+6. **PELT lanes are retrospective, and BOCPD's changes come late** (median 99 to 199 bars on real H1). Both are labelled.
+7. **Not run:** the Liquidity and Regimes sections on a phone; Glosten–Milgrom on a real tick dataset with a forward holdout.
+
+## THANOS Infinity M22 symbolic regression and law validation (CP-035)
+
+1. **Template records cannot reach `robust_under_stress`.** The template verifier has no stress suite and no cost model, so its best verdict is `out_of_sample_supported`, and the M15 strategy gate stays closed to template records. This is by design until both exist.
+2. **Only the physics family has met real data in the verifier.** The scaling, events, tail, levels and spread holdout tests are tested on synthetic series only.
+3. **GP is bounded by wall-clock time.** The Pareto front, and with it the selected equation, can differ on slower hardware such as a phone.
+4. **The forward holdouts have been read again.** BTC and ETH H1 each have 10 of 20 configurations used (8 in CP-033, 2 in CP-035).
+5. **Not run:** a template verification or a GP-2 cycle on a phone.
+
+## THANOS Infinity M21 market physics (CP-034)
+
+1. **Dukascopy candle datasets carry flat filler bars.** EURUSD M1 has 5,760 zero-volume flat bars over weekends, and 31.1% of its returns are exactly zero. The physics templates refuse it. The CP-026 EURUSD M1 template results were computed with those bars in the series and should be re-run on a cleaned version.
+2. **Physics records were verified on the forward holdout in M22 (CP-035).** All four statistically interesting records are `out_of_sample_supported`.
+3. **Multifractality power is 0.8** at 20,000 bars (ten seeds); the template refuses fewer than 10,000 bars.
+4. **Not run:** the profile or a physics cycle on a phone. CI passed 7/7 on the M21 commit `f53e0aa`.
+
 ## THANOS Infinity M20 extension feeds and forward validation (CP-033)
 
 1. **No flow on old rows.** Taker-buy volume is kept from M20 on. Extended versions carry NaN on the rows stored before it, so `order_flow_research` eligibility fails for them as a whole (observed share below 0.95).
 2. **The forward holdouts have been read once.** Each has 8 of 20 configurations used, by the 16 pre-declared candidates. Later configurations must be pre-declared too.
 3. **The first verification pass** rejected every candidate because of a verifier bug (CP-033), fixed in the same milestone. Its 16 reports stay in the knowledge store as records of that run; pass 2's reports are the ones to read.
-4. **Not run:** an extension feed on a phone; `0011_feed_extends` on a deployment (it ran on a local PostgreSQL 16 in tests); CI on this branch, until GitHub runs it.
+4. **Not run:** an extension feed on a phone; `0011_feed_extends` on a deployment (it ran on a local PostgreSQL 16 in tests). CI passed on the M20 commit `166c714` (seven checks).
 
 ## THANOS Infinity M19 live market data (CP-032)
 

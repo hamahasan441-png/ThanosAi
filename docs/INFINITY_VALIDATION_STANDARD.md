@@ -80,6 +80,20 @@ binning (uniform vs quantile), bins (4/6/8/10), lag (1/2/3/5), rolling window (1
 
 `economically_relevant` is never assigned; Phase 13 eligibility owns it. Ranking uses evidence only: `reliability.evidence_score` refuses profit, PnL, Sharpe or return inputs.
 
+### Template records (M22)
+
+M9 verifies equations and information relations only. A template `model_test` record (M14, M21) goes to the template verifier (`research/infinity/template_verify.py`). It has four stages: integrity, reproduction, placebo, and the claim once on a forward holdout through the same registry, with thresholds, sides and coefficients fixed from the research result. The holdout is not read when an earlier stage failed.
+
+| Verdict | When | Evidence grade |
+| --- | --- | --- |
+| `out_of_sample_supported` | every stage passed | `out_of_sample_validated` (synthetic: `experimental`) |
+| `rejected` | integrity, reproduction or the placebo failed, or the holdout rejected the claim | `rejected` |
+| `inconclusive` | no usable holdout: none active, too few rows, or the budget spent | `inconclusive` |
+
+It never assigns `robust_under_stress` or `economically_relevant`: there is no stress suite and no cost model for template records. See `INFINITY_TEMPLATES.md` ("M22").
+
+M23 adds two holdout tests. **Flow** (Kyle's λ): the research intercept, λ and flow scale are applied to the holdout flow, and the R² is scored against circular shifts of that flow. **Breaks** (drift regimes): the research PELT penalty and AR(1) coefficient are applied to the holdout's standardised returns against block sign-flips. In both, nothing is refitted on the holdout. See `INFINITY_TEMPLATES.md` ("M23").
+
 ### Holdout protocol
 
 - Registration binds dataset id, version and content hash, the start time and a configuration budget (1–25, default 5). It is refused when any Infinity record on that instrument and timeframe already read bars at or after the start.

@@ -341,6 +341,9 @@ POLICY: dict[tuple[str, str], R] = {
         "authenticated", "research:read", "compute", "heavy", True
     ),
     ("POST", "/intelligence/replay"): R("authenticated", "research:read", "compute", "heavy", True),
+    ("POST", "/intelligence/regimes/timeline"): R(
+        "authenticated", "research:read", "compute", "heavy", True
+    ),
     ("POST", "/intelligence/challenge"): R(
         "authenticated", "research:write", "write", "heavy", True
     ),
@@ -460,7 +463,20 @@ POLICY: dict[tuple[str, str], R] = {
         "authenticated", "data:acquire", "write", "heavy", True
     ),
     ("GET", "/quant/catalogue"): R("authenticated", "research:read", "read", "default", False),
+    ("POST", "/quant/microstructure"): R(
+        "authenticated", "research:read", "compute", "heavy", True
+    ),
     ("GET", "/quant/resolve"): R("authenticated", "research:read", "read", "default", False),
+    # M24: tick replay (paper only) and measured costs on research rows.
+    ("POST", "/quant/replays"): R("authenticated", "research:write", "write", "heavy", True),
+    ("GET", "/quant/replays"): R("authenticated", "research:read", "read", "default", False),
+    ("GET", "/quant/replays/{replay_id}"): R(
+        "authenticated", "research:read", "read", "default", False
+    ),
+    ("GET", "/quant/replays/{replay_id}/frames"): R(
+        "authenticated", "research:read", "read", "heavy", False
+    ),
+    ("POST", "/quant/costs"): R("authenticated", "research:read", "compute", "heavy", True),
     ("GET", "/quant/datasets"): R("authenticated", "research:read", "read", "default", False),
     ("GET", "/quant/datasets/{dataset_id}/{version}"): R(
         "authenticated", "research:read", "read", "default", False
@@ -549,6 +565,9 @@ POLICY: dict[tuple[str, str], R] = {
     ("GET", "/infinity/compute"): R("authenticated", "research:read", "read", "default", False),
     # Infinity M14: the static catalogue of model templates.
     ("GET", "/infinity/templates"): R("authenticated", "research:read", "read", "default", False),
+    ("POST", "/infinity/physics/profile"): R(
+        "authenticated", "research:read", "compute", "heavy", True
+    ),
     ("GET", "/infinity/questions"): R("authenticated", "research:read", "read", "default", False),
     ("GET", "/infinity/hypotheses"): R("authenticated", "research:read", "read", "default", False),
     ("GET", "/infinity/records/{record_id}"): R(

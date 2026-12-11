@@ -40,6 +40,22 @@ import ai.thanos.core.network.catalogueLines
 import ai.thanos.core.network.resolveLines
 import ai.thanos.core.network.instrumentLine
 import ai.thanos.core.network.lineageLines
+import ai.thanos.core.network.CostsRequestDto
+import ai.thanos.core.network.MicrostructureRequestDto
+import ai.thanos.core.network.ReplayFramesDto
+import ai.thanos.core.network.costsLines
+import ai.thanos.core.network.eventLines
+import ai.thanos.core.network.frameText
+import ai.thanos.core.network.nextSpeed
+import ai.thanos.core.network.replayChart
+import ai.thanos.core.network.replayRequest
+import ai.thanos.core.network.replayLines
+import ai.thanos.core.network.utcMsText
+import ai.thanos.core.network.TimelineRequestDto
+import ai.thanos.core.network.microstructureLines
+import ai.thanos.core.network.timelineBands
+import ai.thanos.core.network.timelineLines
+import ai.thanos.core.network.vpinSeries
 import ai.thanos.core.network.providerLine
 import ai.thanos.core.network.qualityLines
 import ai.thanos.core.network.quantSectionOrDefault
@@ -60,12 +76,19 @@ import ai.thanos.feature.command.QuantDataset
 import ai.thanos.feature.command.QuantLabUiState
 import ai.thanos.feature.command.QuantTrade
 import ai.thanos.feature.command.QuantWorkspaceState
+import ai.thanos.feature.command.RegimeBand
+import ai.thanos.feature.command.RegimeSpan
+import ai.thanos.feature.command.ReplayMarkView
+import ai.thanos.feature.command.ReplayPlayerState
+import ai.thanos.feature.command.ReplayPoint
 import ai.thanos.feature.command.ResolveForm
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -76,6 +99,14 @@ import kotlinx.coroutines.launch
 class QuantLabViewModel @Inject constructor() : ViewModel() {
     private val api = RetrofitDiscoveryApiFactory().create(BuildConfig.API_BASE_URL)
     private val quant = RetrofitQuantApiFactory().create(BuildConfig.API_BASE_URL)
+    // M23 analyses run synchronously on the backend; on a phone they can take minutes.
+    private val analysis = RetrofitQuantApiFactory().create(BuildConfig.API_BASE_URL, callTimeoutSeconds = 300)
+    private var liquidityJob: Job? = null
+    private var regimesJob: Job? = null
+    private var replayJob: Job? = null
+    private var playJob: Job? = null
+    private var replayId: String? = null
+    private var page: ReplayFramesDto? = null
     private val amqi = RetrofitAmqiApiFactory().create(BuildConfig.API_BASE_URL)
     private val _state = MutableStateFlow(
         QuantLabUiState(workspace = QuantWorkspaceState(sections = QuantSections, experimentKinds = ExperimentKinds)),
@@ -308,6 +339,153 @@ class QuantLabViewModel @Inject constructor() : ViewModel() {
                 lines += "Lineage unavailable: ${describe(error)}"
             }
             ws { it.copy(datasetDetail = lines) }
+        }
+    }
+
+    // ------------------------------------------------- M23: liquidity and regimes
+    /** A later choice cancels an earlier one, so an old result never replaces a newer one. */
+    fun liquidity(dataset: QuantDataset) {
+        liquidityJob?.cancel()
+        liquidityJob = viewModelScope.launch {
+            ws { it.copy(liquidity = listOf("Computing on ${dataset.label}; this can take a minute."), vpin = emptyList()) }
+            val (lines, series) = try {
+                val m = analysis.microstructure(MicrostructureRequestDto(dataset.datasetId, dataset.version))
+                microstructureLines(m) to vpinSeries(m)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                listOf("Liquidity unavailable: ${describe(error)}") to emptyList()
+            }
+            ws { it.copy(liquidity = lines, vpin = series) }
+        }
+    }
+
+    fun regimes(dataset: QuantDataset) {
+        regimesJob?.cancel()
+        regimesJob = viewModelScope.launch {
+            ws { it.copy(regimes = listOf("Computing on ${dataset.label}; this can take a minute."), regimeBands = emptyList()) }
+            val (lines, bands) = try {
+                val t = analysis.regimeTimeline(TimelineRequestDto(dataset.datasetId, dataset.version))
+                timelineLines(t) to timelineBands(t).map { b ->
+                    RegimeBand(b.name, b.causal, b.spans.map { (from, to, st) -> RegimeSpan(from, to, st) }, b.marks)
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                listOf("Regime timeline unavailable: ${describe(error)}") to emptyList()
+            }
+            ws { it.copy(regimes = lines, regimeBands = bands) }
+        }
+    }
+
+    // ------------------------------------------------------ M24: tick replay
+    fun replayLatency(text: String) {
+        ws { it.copy(replayLatency = text.filter(Char::isDigit).take(5)) }
+    }
+
+    /** Replays the Backtest rule on the dataset's stored quotes, then loads its first page and costs. */
+    fun replay(dataset: QuantDataset) {
+        replayJob?.cancel()
+        playJob?.cancel()
+        replayJob = viewModelScope.launch {
+            ws { it.copy(replay = listOf("Replaying on ${dataset.label}; this can take a minute."),
+                player = ReplayPlayerState()) }
+            val latency = _state.value.workspace.replayLatency.toIntOrNull() ?: 250
+            val lines = mutableListOf<String>()
+            try {
+                val r = analysis.createReplay(
+                    replayRequest(dataset.datasetId, dataset.version, _state.value.spec, latency),
+                )
+                replayId = r.replayId
+                lines += replayLines(r)
+                val first = r.trades.firstOrNull()?.entryMs?.let { it - it % 3_600_000 }
+                showPage(analysis.replayFrames(r.replayId, fromMs = first))
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                lines += "Replay unavailable: ${describe(error)}"
+            }
+            try {
+                lines += costsLines(analysis.costs(CostsRequestDto(dataset.datasetId, dataset.version)))
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                lines += "Measured costs unavailable: ${describe(error)}"
+            }
+            ws { it.copy(replay = lines) }
+        }
+    }
+
+    private fun showPage(p: ReplayFramesDto, cursor: Int = 0) {
+        page = p
+        drawCursor(cursor, playing = false)
+    }
+
+    private fun drawCursor(cursor: Int, playing: Boolean) {
+        val p = page ?: return
+        val at = cursor.coerceIn(0, (p.frames.size - 1).coerceAtLeast(0))
+        val chart = replayChart(p, at)
+        ws {
+            it.copy(player = it.player.copy(
+                ready = true,
+                frames = p.frames.size,
+                cursor = at,
+                playing = playing,
+                bid = chart.bid.map { (x, y) -> ReplayPoint(x, y) },
+                ask = chart.ask.map { (x, y) -> ReplayPoint(x, y) },
+                marks = chart.marks.map { m -> ReplayMarkView(m.x, m.y, m.entry, m.direction > 0) },
+                now = frameText(p, at),
+                page = "${utcMsText(p.fromMs)} - ${utcMsText(p.toMs)}: ${p.quotes} quotes; " +
+                    "prices %.5f - %.5f".format(chart.low, chart.high),
+                events = eventLines(p),
+                canPrev = p.prevFromMs != null,
+                canNext = p.nextFromMs != null,
+            ))
+        }
+    }
+
+    fun play() {
+        val p = page ?: return
+        if (playJob?.isActive == true) {
+            playJob?.cancel()
+            drawCursor(_state.value.workspace.player.cursor, playing = false)
+            return
+        }
+        playJob = viewModelScope.launch {
+            var at = _state.value.workspace.player.cursor
+            if (at >= p.frames.size - 1) at = 0
+            while (at < p.frames.size - 1) {
+                at = (at + _state.value.workspace.player.speed).coerceAtMost(p.frames.size - 1)
+                drawCursor(at, playing = true)
+                delay(250)
+            }
+            drawCursor(at, playing = false)
+        }
+    }
+
+    fun speed() {
+        ws { it.copy(player = it.player.copy(speed = nextSpeed(it.player.speed))) }
+    }
+
+    fun scrub(fraction: Float) {
+        val p = page ?: return
+        playJob?.cancel()
+        drawCursor((fraction * (p.frames.size - 1)).toInt(), playing = false)
+    }
+
+    /** -1: the previous hour, +1: the next hour of the replay. */
+    fun replayPage(step: Int) {
+        val id = replayId ?: return
+        val from = (if (step < 0) page?.prevFromMs else page?.nextFromMs) ?: return
+        playJob?.cancel()
+        viewModelScope.launch {
+            try {
+                showPage(analysis.replayFrames(id, fromMs = from))
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                ws { it.copy(player = it.player.copy(now = "Page unavailable: ${describe(error)}")) }
+            }
         }
     }
 

@@ -1,5 +1,51 @@
 # THANOS Infinity: execution status
 
+## Checkpoint CP-037 (M24: tick replay, measured costs and strategy conditions)
+
+- **Branch.** `claude/m21-market-physics-179700660320631`, on top of the M23 commit `71bb9b3`, while PR #48 is open.
+- **Scope.** `research/trading/replay.py` (tick replay, measured costs, replay store), `research/discovery/series.py` and the Phase 08 `series` condition, Strategy DNA 15.1 (measured costs and context filters) (`QUANT_LAB.md` §15; `INFINITY_STRATEGY_DNA.md`, "M24").
+  - Five routes: `POST/GET /quant/replays`, `GET /quant/replays/{id}`, `GET /quant/replays/{id}/frames`, `POST /quant/costs`.
+  - Android: the Quant Lab Replay player.
+- **Beyond the master plan.** The fifth milestone of the approved plan for the user's thirteen-item request.
+- **Real data.** EURUSD M1 ticks (5 days): the M23 spread estimators against the measured spread, a replay with an illustrative rule (not a finding), its latency sensitivity and the measured costs.
+- **Tests executed.** See `CHECKPOINTS.md` CP-037.
+- **NOT RUN.** Strategy DNA with measured costs or a context filter on real data (no real record passes the M15 gate); a replay on a phone; CI until GitHub runs it.
+
+## Checkpoint CP-036 (M23: liquidity, order flow and regimes)
+
+- **Branch.** `claude/m21-market-physics-179700660320631`, on top of the M22 commit `29b60b8`, while PR #48 is open.
+- **Scope.** `research/quant/microstructure.py`, PELT, BOCPD and the regime timeline in `regimes.py`, the Kyle and drift-regime templates with their verifier tests, and the `structural_break` question kind (`INFINITY_TEMPLATES.md`, "M23"; `QUANT_LAB.md` §14).
+  - Two compute routes: `POST /quant/microstructure` and `POST /intelligence/regimes/timeline`.
+  - Android: Quant Lab Liquidity and Regimes sections.
+- **Beyond the master plan.** The fourth milestone of the approved plan for the user's thirteen-item request.
+- **Real data.** Fresh Binance BTC and ETH H1 with taker flow on every bar. Pre-declared per round: Kyle's λ `out_of_sample_supported` on both forward holdouts; drift regimes rejected on both research splits.
+- **Tests executed.** See `CHECKPOINTS.md` CP-036.
+- **NOT RUN.** The timeline, microstructure or a flow cycle on a phone; Glosten–Milgrom on a real tick dataset with a forward holdout; the spread estimators against the measured EURUSD spread (the Dukascopy acquisition had not finished; done in M24, CP-037). CI passed 7/7 on `71bb9b3`.
+
+## Checkpoint CP-035 (M22: symbolic regression and law validation)
+
+- **Branch.** `claude/m21-market-physics-179700660320631`, on top of the M21 commit `f53e0aa`, while PR #48 is open.
+- **Scope.** GP-2 in `mathlab.py` (`INFINITY_DISCOVERY_ENGINE.md`, "GP-2") and the template verifier (`INFINITY_TEMPLATES.md`, "M22").
+  - The verification routes accept `model_test` records; no new route.
+  - Android: template verdicts and stages, a Template test section, and the Pareto front.
+- **Beyond the master plan.** The third milestone of the approved plan for the user's thirteen-item request.
+- **Real data.** The four M21 physics records, pre-declared, are `out_of_sample_supported` on the BTC and ETH H1 forward holdouts. GP-2 on BTC research rows found `next_range = a + b·(rv20 + absret)` again; `next_ret` rejected. A GP-2 bug found by this run (a non-identifiable constant moved for a floating-point gain) was fixed and the run repeated (CHECKPOINTS CP-035).
+- **Tests executed.** See `CHECKPOINTS.md` CP-035.
+- **NOT RUN.** A template verification or a GP-2 cycle on a phone; the non-physics template families on real holdouts (M23 ran the flow and breaks families). CI passed 7/7 on `29b60b8`.
+
+## Checkpoint CP-034 (M21: market physics)
+
+- **Branch.** `claude/m21-market-physics-179700660320631`, cut from main at `78c4060` (M20 squash-merged as PR #47).
+- **Scope.** See `INFINITY_TEMPLATES.md` ("M21: market physics templates").
+  - `research/infinity/physics.py` and four physics templates.
+  - Calibration scenarios in `controls.py`.
+  - `POST /infinity/physics/profile`.
+  - Android profile DTOs and the API method.
+- **Beyond the master plan.** The second milestone of the approved plan for the user's thirteen-item request.
+- **Real data.** BTC and ETH H1 research regions: two templates statistically interesting and reproduced, two rejected; EURUSD M1 refused for flat bars (CHECKPOINTS CP-034).
+- **Tests executed.** See `CHECKPOINTS.md` CP-034.
+- **NOT RUN.** The profile on a phone. Forward-holdout verification of the physics records was done in CP-035. CI passed 7/7 on `f53e0aa`.
+
 ## Checkpoint CP-033 (M20: universal data engine I and forward validation)
 
 - **Branch.** `claude/m20-forward-holdouts-1796978364`, cut from `origin/main` at `7b355b6` (CP-032, PR #46).
@@ -11,7 +57,7 @@
 - **Beyond the master plan.** The first milestone of the approved plan for the user's thirteen-item request.
 - **Real data.** BTC and ETH H1 extended to 2026-11-30; forward holdouts from 2025-01-01; 16 pre-declared candidates verified (CHECKPOINTS CP-033).
 - **Tests executed.** See `CHECKPOINTS.md` CP-033.
-- **NOT RUN.** A feed or an extension on a phone; CI until GitHub runs it.
+- **NOT RUN.** A feed or an extension on a phone. CI passed on `166c714` (seven checks).
 
 ## Checkpoint CP-032 (M19: live market data)
 

@@ -122,7 +122,11 @@ flowchart LR
 | M18 | THANOS on the phone alone: the backend and engines embedded in the APK (Chaquopy), with SQLite, in-app owner setup and provider keys | beyond the plan (user request after M17: no server, no PC, no Termux) | **done** (CP-030; see "M18" below; builds and tests here; NOT RUN on a phone) |
 | M19 | Live market data, starting with Dukascopy tick bid/ask | beyond the plan (user request after M16) | **done** (CP-032; see "M19" below; closed bars only; not run on a phone) |
 | M20 | Universal market data engine I and forward validation: extension feeds, signed flow, a catalogue and resolver, holdout retirement, a verifier guard, and a real forward holdout | beyond the plan (13-item request, 2026-12-11) | **done** (CP-033; see "M20" below; every CP-021 candidate re-verified on 2025-01 to 2026-11) |
-| M21–M26 | Market physics; symbolic regression and law validation; liquidity, order flow and regimes; tick replay and strategy intelligence; an autonomous research programme with live views; Android integration and a signed release APK | beyond the plan (13-item request, 2026-12-11) | **planned** (approved plan; one checkpoint each, CP-034 to CP-039) |
+| M21 | Market physics: surrogates, fractal scaling, chaos, entropy and nonlinearity estimators as templates and a descriptive profile | beyond the plan (13-item request, 2026-12-11) | **done** (CP-034; see "M21" below; calibrated over ten seeds; forward-holdout verification of physics records waits for M22) |
+| M22 | Symbolic regression and law validation: GP-2 (Pareto front, PySR score, constant refinement, more operators) and a template verifier with a forward-holdout stage | beyond the plan (13-item request, 2026-12-11) | **done** (CP-035; see "M22" below; the four M21 physics records verified on the forward holdout: all `out_of_sample_supported`) |
+| M23 | Liquidity, order flow and regimes: microstructure measures, PELT and BOCPD, the regime timeline, the Kyle and drift-regime templates and the `structural_break` question kind | beyond the plan (13-item request, 2026-12-11) | **done** (CP-036; Kyle's λ `out_of_sample_supported` on the BTC and ETH H1 forward holdouts; drift regimes rejected) |
+| M24 | Tick replay, measured costs and strategy conditions: quote-by-quote replay of a Phase 08 rule on stored Dukascopy quotes, measured spread and latency drift, Strategy DNA measured costs and context filters | beyond the plan (13-item request, 2026-12-11) | **done** (CP-037; real EURUSD replay with a full rebuild match; DNA on real data not run: no record passes the M15 gate) |
+| M25–M26 | An autonomous research programme with live views; Android integration and a signed release APK | beyond the plan (13-item request, 2026-12-11) | **planned** (approved plan; CP-038 and CP-039) |
 | — | The rest of section 12 and anything after it (was numbered M17 until CP-029) | 12+ | **blocked: text not received** |
 
 ## History of this plan
@@ -139,6 +143,10 @@ flowchart LR
 - CP-030: M18 is not in the original plan. The user said they have no server and no Windows computer and want everything in the app ("من سێرڤەرم هەیە نە کۆمپیوتە ویندۆس هەموشتێکم لە ناو ئەم ئەپەیا دەوێت"), then "mobile only, no Termux, everything in the Android app", and chose embedding all of THANOS in the APK from the options offered, accepting a larger APK and no test on a phone here. Built on branch `claude/infinity-m18-1796940052` from the M17 branch (PR #42, not yet merged).
 - CP-032: M19 was started under the user's standing directive to act as the autonomous engineering director, close the remaining gaps, and not ask for approval of routine engineering decisions. It replaces the earlier note that its scope would be confirmed first. The scope is closed bars from public sources only: tick bars with a measured spread, and feeds. Built on branch `claude/m19-market-data-1796975530` from `29e17b7`.
 - CP-033: M20–M26 follow a request in Sorani for thirteen capabilities, a search of GitHub sources to make them simpler, and a release APK at the end. The user approved the plan and chose that the agent creates the signing key and that the APK goes to the user only. GitHub libraries are used as algorithm references and are not runtime dependencies: the phone has numpy 1.26 and no scipy. M20 continues the approved forward-holdout milestone. Built on branch `claude/m20-forward-holdouts-1796978364` from `7b355b6`.
+- CP-034: M21 continues the approved plan on a new branch, `claude/m21-market-physics-179700660320631`, from main after the user squash-merged PR #47 (M20) as `78c4060`.
+- CP-035: M22 is committed on the same branch while its PR (#48, M21) is still open.
+- CP-036: M23 is committed on the same branch, after CI passed 7/7 on the M22 commit `29b60b8`.
+- CP-037: M24 is committed on the same branch, after CI passed 7/7 on the M23 commit `71bb9b3`.
 - CP-022: M10 was planned from this file at the user's request after M9 merged (PR #33, `3466995`), and built on branch `claude/infinity-m10-1796880103` (draft PR #34).
 
 ## M10 (CP-022)
@@ -254,6 +262,51 @@ It reuses the app's networking, auth, Hilt and navigation, and adds no runtime d
 | Android Improvements tab: diff, gates, approve and reject behind a reason and a confirmation; no apply button | IMPLEMENTED AND VERIFIED on the JVM; not run on a device | `docs/android/INFINITY_ANDROID.md` |
 | Agent-drafted proposals (needs a configured provider) | NOT BUILT; agent principals are refused | `INFINITY_SELF_IMPROVEMENT.md` |
 | A proposal that passed a real sandbox gate, or an applied patch | NOT PRODUCED | CP-028 |
+
+## M24 (CP-037)
+
+| Item | Status | Where |
+| --- | --- | --- |
+| Quotes from the stored raw `.bi5` objects through the acquisition ledger and the content-addressed store (SHA-256 checked), with a field-for-field rebuild check of the bars | IMPLEMENTED AND VERIFIED (synthetic quotes; real EURUSD: 358,169 quotes, all 7,053 bars rebuilt) | `research/trading/replay.py`, `research/quant/acquisition.py` (`raw`) |
+| Quote-by-quote replay of a Phase 08 rule: entry by `simulator.fill_quote` after a latency, stops at the crossing quote, targets as limits, time exits; a comparison with the bar backtester; deterministic result hash | IMPLEMENTED AND VERIFIED (hand-built quotes for every exit kind, gaps, slippage and latency; real EURUSD replay with an illustrative rule) | `replay.run`, `replay._compare` |
+| Paged frames for a player; replay store | IMPLEMENTED AND VERIFIED | `replay.frames`, `ReplayStore`, `GET /quant/replays/{id}/frames` |
+| Measured costs: quoted spread and latency drift from quotes; a bar dataset's spread column | IMPLEMENTED AND VERIFIED (synthetic; real EURUSD) | `replay.measured_costs`, `replay.bar_costs`, `POST /quant/costs` |
+| Phase 08 `series` condition (flow imbalance, rolling permutation entropy, rolling DFA exponent), causal by truncation | IMPLEMENTED AND VERIFIED | `research/discovery/series.py`, `research/discovery/strategy.py` |
+| Strategy DNA 15.1: measured costs (observed spread, 95% coverage) and a context filter from a template record `out_of_sample_supported` | IMPLEMENTED AND VERIFIED (synthetic invention with measured costs; each refusal) | `research/infinity/strategy_dna.py` |
+| Android Quant Lab Replay player | IMPLEMENTED AND VERIFIED on the JVM (real bodies); not run on a device | `Replay.kt`, `QuantLabScreen.kt`, `QuantLabViewModel.kt` |
+| Strategy DNA with measured costs or a context filter on real data | NOT RUN (no real record passes the M15 gate; the robust M9 findings are on datasets without a spread column) | CP-037 |
+| Order book, queue position, partial fills, broker rejections, commission and swap in the replay | NOT BUILT (not in the stored data) | `QUANT_LAB.md` §15 |
+
+## M23 (CP-036)
+
+| Item | Status | Where |
+| --- | --- | --- |
+| Microstructure: signed flow, Kyle's λ with HAC errors, Amihud, Roll and Corwin–Schultz against the measured spread, VPIN with taker flow or a labelled bulk-volume estimate | IMPLEMENTED AND VERIFIED (known answers: λ 0.00202 against 0.002, Roll and Corwin–Schultz against a planted 0.001 spread, VPIN 1.0 and 0.0; real BTC and ETH H1). The check against a real measured spread (EURUSD ticks) ran in CP-037: Corwin–Schultz median ratio 0.98, Roll 1.35, both negatively correlated with the measured spread over four windows | `research/quant/microstructure.py`, `POST /quant/microstructure` |
+| PELT (mean, mean-variance) and BOCPD (absorbing bin, posterior-median run length, confirmed changes with their detection bar) | IMPLEMENTED AND VERIFIED (PELT equals exhaustive optimal partitioning on 9 cases; BOCPD causal by prefix; timeline false changes 1 in 90,000 bars over ten seeds) | `research/intelligence/regimes.py` 9.3 |
+| Regime timeline with causal and retrospective lanes, cut at the active holdout | IMPLEMENTED AND VERIFIED (planted-regime test; real BTC and ETH H1 research rows; real API capture) | `POST /intelligence/regimes/timeline` |
+| `game_theory.kyle_lambda` on taker flow; `statistics.drift_regimes` and the `structural_break` question kind; their holdout tests | IMPLEMENTED AND VERIFIED (20-seed calibration: power 20/20 each; false positives 1/20, 0/20, 0/20); real data: Kyle `out_of_sample_supported` on BTC and ETH, drift rejected | `research/infinity/templates.py` (`infinity-templates-3`), `template_verify.py` |
+| Android: Quant Lab Liquidity and Regimes sections with a VPIN chart and a regime band | IMPLEMENTED AND VERIFIED on the JVM (real bodies); not run on a device | `Microstructure.kt`, `QuantLabScreen.kt`, `QuantLabViewModel.kt` |
+| Glosten–Milgrom on a real tick dataset with a forward holdout | NOT RUN | `INFINITY_NEXT_ACTIONS.md` item 16 |
+
+## M22 (CP-035)
+
+| Item | Status | Where |
+| --- | --- | --- |
+| GP-2: Pareto front, PySR-score selection, Levenberg–Marquardt constant refinement with a minimum gain, `exp`/`square`/`abs` with dimension rules | IMPLEMENTED AND VERIFIED (tests: a planted square law, the front, the score, a refined exponent, a non-identifiable constant refused; real BTC H1 research rows) | `research/infinity/mathlab.py` (`infinity-gp-2`) |
+| Template verifier: integrity, reproduction, placebo and a forward-holdout stage; verdicts `out_of_sample_supported`, `rejected`, `inconclusive`; never `robust_under_stress` | IMPLEMENTED AND VERIFIED (tests: persistent and flipped fGn, no holdout, a substituted dataset, an earlier holdout, refusals; worker API test; real BTC and ETH H1) | `research/infinity/template_verify.py` |
+| API: `model_test` accepted by the existing verification routes; no new route (393 policy entries) | IMPLEMENTED AND VERIFIED (API test through the worker; real API capture) | `backend/app/api/v1/infinity.py`, `infinity_runtime.py` |
+| Android: template verdicts and stages, a Template test section, the Pareto front with a chart, Verify for verifiable template records | IMPLEMENTED AND VERIFIED on the JVM (real bodies); not run on a device | `InfinityApi.kt`, `FindingSections.kt`, `InfinityMapping.kt`, `EvidenceScreen.kt` |
+| Stress suite and cost model for template records (`robust_under_stress`) | NOT BUILT (by design: the verifier never assigns it) | `INFINITY_TEMPLATES.md` |
+
+## M21 (CP-034)
+
+| Item | Status | Where |
+| --- | --- | --- |
+| Surrogates (shuffle, phase, IAAFT), DFA and MF-DFA, Lyapunov, correlation dimension with saturation, permutation and sample entropy, BDS, time reversal | IMPLEMENTED AND VERIFIED (known systems: logistic λ₁ = ln 2, Hénon D2 = 1.25, noise and fGn exponents; IAAFT null size on 40 AR(1) series) | `research/infinity/physics.py` |
+| Four physics templates with IAAFT placebos and a flat-bar refusal | IMPLEMENTED AND VERIFIED (ten-seed calibration: power 0.8–1.0, 0 false positives on AR(1) and a random walk; real BTC and ETH H1) | `research/infinity/templates.py`, `controls.py` |
+| Descriptive profile on research rows only | IMPLEMENTED AND VERIFIED (tests; real API capture) | `POST /infinity/physics/profile` (393 policy entries) |
+| Forward-holdout verification of physics `model_test` records | IMPLEMENTED AND VERIFIED in M22 (CP-035): the four records are `out_of_sample_supported` | `INFINITY_TEMPLATES.md` |
+| Android profile DTOs and API method | IMPLEMENTED AND VERIFIED on the JVM (real bodies); the screen comes in M26 | `InfinityApi.kt` |
 
 ## M20 (CP-033)
 

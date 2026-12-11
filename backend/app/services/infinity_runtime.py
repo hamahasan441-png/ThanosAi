@@ -52,6 +52,7 @@ from research.infinity import templates as tp
 from research.infinity.calibration import Calibration, CalibrationConfig
 from research.infinity.engine import KINDS, CycleCompute, CycleConfig, Dataset, run_cycle
 from research.infinity.holdout import HoldoutRegistry
+from research.infinity.template_verify import TemplateVerifier, is_template_record
 from research.infinity.verification import Verifier, VerifyConfig
 
 STEP_TIMEOUT_S = 120.0
@@ -242,6 +243,21 @@ class InfinityRuntime:
     def verifier(self) -> Verifier:
         return Verifier(self.store, self.load, experiments=getattr(self.store, "negative", None))
 
+    def template_verifier(self) -> TemplateVerifier:
+        """M22: the verifier of template ``model_test`` records."""
+        return TemplateVerifier(self.store, self.load)
+
+    def verifier_for(self, record_id: str) -> Verifier | TemplateVerifier:
+        """The verifier of one candidate record: M22 for a template
+        ``model_test``, M9 for everything else (which M9 accepts or refuses)."""
+        if is_template_record(self.store.get(record_id)):
+            return self.template_verifier()
+        return self.verifier()
+
+    def verifier_of_run(self, run_id: str) -> Verifier | TemplateVerifier:
+        tv = self.template_verifier()
+        return tv if tv.owns(run_id) else self.verifier()
+
     def holdouts(self) -> HoldoutRegistry:
         return HoldoutRegistry(self.store)
 
@@ -271,8 +287,8 @@ class InfinityRuntime:
 
     def verify_step(self, run_id: str, record_id: str, raw: dict[str, Any],
                     actor: str = "system:infinity") -> dict[str, Any]:
-        return self.verifier().step(run_id, record_id, self.verify_config(raw),
-                                    budget_seconds=self.stage_seconds, actor=actor)
+        return self.verifier_for(record_id).step(run_id, record_id, self.verify_config(raw),
+                                                 budget_seconds=self.stage_seconds, actor=actor)
 
     def calibration_step(self, run_id: str, raw: dict[str, Any],
                          actor: str = "system:infinity") -> dict[str, Any]:
@@ -365,16 +381,19 @@ class InfinityRuntime:
 
     @staticmethod
     def check_templates(kinds: list[str] | None, templates: list[str] | None) -> None:
-        """M14: a template list needs the template kind, names known templates
-        once each, and at most all of them."""
+        """M14: a template list names known templates once each, and at most
+        all of them; each needs its question kind (template, or M23
+        structural_break for break templates)."""
         templates = list(templates or [])
         if not templates:
             return
-        if "template" not in (kinds or []):
-            raise ValueError("templates need the template question kind")
         unknown = [t for t in templates if t not in tp.TEMPLATES]
         if unknown:
             raise ValueError(f"unknown templates {unknown}")
+        for t in templates:
+            kind = tp.get(t).question_kind
+            if kind not in (kinds or []):
+                raise ValueError(f"{t} needs the {kind} question kind")
         if len(templates) > len(tp.TEMPLATES) or len(set(templates)) != len(templates):
             raise ValueError("each template at most once")
 

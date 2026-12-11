@@ -239,6 +239,9 @@ TEMPLATES = {
         "Does the {model} model from {discipline} ({reference}) describe {instrument} "
         "{timeframe}? Prediction: {prediction}."
     ),
+    "structural_break": (
+        "Does {instrument} {timeframe} show {model} ({reference})? Prediction: {prediction}."
+    ),
     "transfer": (
         "Does a relation found on {source_instrument} reappear, with the same sign, "
         "on {instrument} {timeframe} without refitting its structure?"
@@ -330,16 +333,18 @@ def generate_questions(
                         "question": TEMPLATES[kind].format(target=target, **fmt),
                     }
                 )
-        # M14: one confirmatory question per runnable model template.
+        # M14: one confirmatory question per runnable model template; M23:
+        # break templates are asked under the structural_break kind.
         for tpl in ds.get("templates", []):
+            kind = tpl.get("kind", "template")
             out.append(
                 {
-                    "key": f"template|{key}|{tpl['id']}",
-                    "kind": "template",
+                    "key": f"{kind}|{key}|{tpl['id']}",
+                    "kind": kind,
                     "dataset": key,
                     "target": tpl.get("target"),
                     "template": tpl["id"],
-                    "question": TEMPLATES["template"].format(
+                    "question": TEMPLATES[kind].format(
                         model=tpl["model"], discipline=tpl["discipline"].replace("_", " "),
                         reference=tpl["reference"], prediction=tpl["prediction"], **fmt
                     ),

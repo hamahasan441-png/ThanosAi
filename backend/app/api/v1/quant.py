@@ -11,6 +11,11 @@ polled by ``quant.follow`` on one interval schedule per feed. Without a workflow
 refused with 503 rather than run here. An extension feed with ``until`` (M20)
 is a bounded historical fetch: it gets one follow execution and no schedule.
 ``/quant/catalogue`` and ``/quant/resolve`` (M20) read every source together.
+``/quant/microstructure`` (M23) measures flow, impact, illiquidity, spread
+estimators and VPIN on one dataset's research rows. ``/quant/replays`` (M24)
+replays a Phase 08 rule on the stored Dukascopy quotes of a tick dataset's
+research rows, in paper only; ``/quant/costs`` measures its spread and the
+price drift during an order's latency.
 """
 
 from __future__ import annotations
@@ -26,15 +31,19 @@ from pydantic import BaseModel, ConfigDict, Field
 from ai.workflows.engine import EngineError
 from app.api.v1.workflows import _trusted
 from app.core.errors import AppError
+from app.services.holdout_view import research_rows
 from app.services.quant_runtime import QuantRuntime, ensure_workflows
 from research.discovery.bars import BarsError
 from research.discovery.datasets import DatasetError
-from research.quant import compare, instruments, multimarket
+from research.discovery.engine import jsonable
+from research.discovery.strategy import StrategyError
+from research.quant import compare, instruments, microstructure, multimarket
 from research.quant.acquisition import AcquisitionError, provider_state
 from research.quant.engine import NEEDS, MarketDataEngine
 from research.quant.engine import EngineError as DataEngineError
 from research.quant.experiments import ExperimentError
 from research.quant.feeds import FeedError
+from research.trading import replay as rp
 
 router = APIRouter(prefix="/quant")
 
@@ -60,8 +69,12 @@ def _guard() -> Iterator[None]:
         raise AppError("unknown_instrument", str(exc), 404) from exc
     except DatasetError as exc:
         raise AppError("unknown_dataset", str(exc), 404) from exc
-    except (multimarket.MultiMarketError, BarsError) as exc:
+    except (multimarket.MultiMarketError, microstructure.MicrostructureError, BarsError) as exc:
         raise AppError("invalid_request", str(exc), 400) from exc
+    except rp.ReplayError as exc:
+        raise AppError(exc.code, str(exc), exc.status_code) from exc
+    except StrategyError as exc:
+        raise AppError("invalid_strategy", str(exc), 400) from exc
     except EngineError as exc:
         raise AppError(exc.code, exc.message, exc.status_code, exc.details or None) from exc
 
@@ -151,6 +164,42 @@ class FeedIn(BaseModel):
         default=None, min_length=3, max_length=200, pattern=r"^[A-Za-z0-9_.-]+@[A-Za-z0-9_.-]+$"
     )
     until: int | None = Field(default=None, ge=0, le=4_102_444_800)
+
+
+class MicrostructureIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    dataset_id: str = Field(min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_.-]+$")
+    version: str = Field(min_length=1, max_length=40, pattern=r"^[A-Za-z0-9]+$")
+    # Omitted: the last MAX_MICROSTRUCTURE_BARS research rows.
+    start: int | None = Field(default=None, ge=0)
+    end: int | None = Field(default=None, ge=1)
+
+
+MAX_MICROSTRUCTURE_BARS = 200_000
+
+
+class ReplayIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    dataset_id: str = Field(min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_.-]+$")
+    version: str = Field(min_length=1, max_length=40, pattern=r"^[A-Za-z0-9]+$")
+    strategy: dict[str, Any] = Field(description="a Phase 08 rule (validated)")
+    # Omitted: the last MAX_REPLAY_BARS research rows. Indices count research rows.
+    start: int | None = Field(default=None, ge=0)
+    end: int | None = Field(default=None, ge=1)
+    latency_ms: int = Field(default=250, ge=0, le=10_000)
+    slippage_points: float = Field(default=0.0, ge=0, le=1_000)
+    commission_rate: float = Field(default=0.0, ge=0, le=0.01)
+    risk_per_trade: float = Field(default=0.01, gt=0, le=0.05)
+    initial_equity: float = Field(default=10_000.0, ge=100, le=1e9)
+    max_quote_age_ms: int = Field(default=5_000, ge=100, le=600_000)
+
+
+class CostsIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    dataset_id: str = Field(min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_.-]+$")
+    version: str = Field(min_length=1, max_length=40, pattern=r"^[A-Za-z0-9]+$")
+    start: int | None = Field(default=None, ge=0)
+    end: int | None = Field(default=None, ge=1)
 
 
 class ControlIn(BaseModel):
@@ -701,6 +750,191 @@ def get_comparison(request: Request, comparison_id: str) -> dict[str, Any]:
     if out is None:
         raise AppError("unknown_comparison", f"no comparison {comparison_id}", 404)
     return out
+
+
+# ------------------------------------------------------------ microstructure (M23)
+@router.post("/microstructure")
+def dataset_microstructure(request: Request, body: MicrostructureIn) -> dict[str, Any]:
+    """Signed flow, Kyle's lambda, Amihud, Roll and Corwin-Schultz against the
+    measured spread, and VPIN, on one window of the dataset's research rows
+    (before any active Infinity holdout). Each measure names its input or
+    why it was not computed. Bounded: at most 200,000 bars."""
+    rt = _rt(request)
+    _dataset(rt, body.dataset_id, body.version)
+    with _guard():
+        bars = rt.datasets.load(body.dataset_id, body.version)
+        rows, cut = research_rows(request.app.state, bars)
+        end = len(rows) if body.end is None else min(body.end, len(rows))
+        start = max(0, end - MAX_MICROSTRUCTURE_BARS) if body.start is None else body.start
+        if end - start > MAX_MICROSTRUCTURE_BARS:
+            raise AppError("range_too_large",
+                           f"a window holds at most {MAX_MICROSTRUCTURE_BARS} bars", 413)
+        if end - start < microstructure.MIN_ROWS:
+            raise AppError("invalid_request", f"the window holds fewer than "
+                           f"{microstructure.MIN_ROWS} research rows", 400)
+        out = microstructure.analyze(rows.slice(start, end))
+    return jsonable({"dataset": f"{body.dataset_id}@{body.version}", "holdout_cut": cut,
+                     "research_rows": len(rows), "range": [start, end], **out})
+
+
+# ------------------------------------------------------------------ replay (M24)
+def _replays(rt: QuantRuntime) -> rp.ReplayStore:
+    return rp.ReplayStore(rt.acquisitions.root / "replays")
+
+
+def _window(rows: Any, start: int | None, end: int | None, limit: int) -> tuple[int, int]:
+    end = len(rows) if end is None else min(end, len(rows))
+    start = max(0, end - limit) if start is None else start
+    if end - start > limit:
+        raise AppError("range_too_large", f"a window holds at most {limit} bars", 413)
+    if end - start < 2:
+        raise AppError("invalid_request", "the window holds fewer than two research rows", 400)
+    return start, end
+
+
+def _quotes(request: Request, rt: QuantRuntime, dataset_id: str, version: str, instrument: str,
+            a_s: int, b_s: int) -> tuple[rp.Quotes, dict[str, Any]]:
+    """Quotes for ``[a_s, b_s)`` from the raw files; the last window is kept in
+    memory, so paging through one replay does not decode its files again."""
+    key = (dataset_id, version, a_s, b_s)
+    cached = getattr(request.app.state, "replay_quotes", None)
+    if cached is not None and cached[0] == key:
+        return cached[1], cached[2]
+    q, info = rp.load_quotes(rt.store, lambda sha: rt.acquisitions.raw(rp.PROVIDER, sha),
+                             dataset_id, version, instrument, a_s, b_s)
+    request.app.state.replay_quotes = (key, q, info)
+    return q, info
+
+
+def _holdout_overlap(request: Request, doc: dict[str, Any]) -> int | None:
+    """The active holdout cut when it now covers part of a stored replay."""
+    inf = getattr(request.app.state, "infinity", None)
+    if inf is None or not doc.get("instrument"):
+        return None
+    from research.infinity.holdout import HoldoutRegistry
+
+    cut = HoldoutRegistry(inf.store).active_cut(doc["instrument"], doc["timeframe"])
+    last = (doc.get("data") or {}).get("last_bar")
+    return int(cut) if cut is not None and last is not None and last >= cut else None
+
+
+@router.post("/replays", status_code=201)
+def create_replay(request: Request, body: ReplayIn) -> dict[str, Any]:
+    """Replay a Phase 08 rule on the stored quotes of a Dukascopy tick dataset's
+    research rows (before any active Infinity holdout): signals at bar close,
+    fills on the first quote after the latency, exits on the quotes. Paper
+    only. Refused unless every hour's raw file is stored and the quotes rebuild
+    the stored bars exactly. Bounded: at most 50,000 bars per replay."""
+    rt = _rt(request)
+    _dataset(rt, body.dataset_id, body.version)
+    with _guard():
+        bars = rt.datasets.load(body.dataset_id, body.version)
+        rows, cut = research_rows(request.app.state, bars)
+        start, end = _window(rows, body.start, body.end, rp.MAX_REPLAY_BARS)
+        a_s, b_s = int(rows.t[start]), int(rows.t[end - 1]) + int(rows.step)
+        q, info = _quotes(request, rt, body.dataset_id, body.version, rows.instrument, a_s, b_s)
+        if info["missing_hours"]:
+            raise AppError("quotes_incomplete", f"{len(info['missing_hours'])} hours of the "
+                           "window have no stored raw file", 409,
+                           {"items": info["missing_hours"][:20]})
+        check = rp.rebuild_check(q, rows.slice(start, end), info["digits"])
+        if not check["matched"]:
+            raise AppError("quotes_do_not_rebuild", "the stored quotes do not rebuild the "
+                           f"stored bars (first difference in {check['field']})", 409, check)
+        cfg = rp.ReplayConfig(**body.model_dump(exclude={"dataset_id", "version", "strategy",
+                                                         "start", "end"}))
+        res = rp.run(body.strategy, rows, q, start=start, end=end, point=info["point"],
+                     digits=info["digits"], cfg=cfg)
+        doc, created = _replays(rt).save(res, {
+            "dataset": f"{body.dataset_id}@{body.version}", "instrument": rows.instrument,
+            "timeframe": rows.timeframe, "step_s": int(rows.step), "holdout_cut": cut,
+            "research_rows": len(rows),
+            "quotes_info": info, "rebuild": check})
+    return jsonable({**doc, "created": created})
+
+
+@router.get("/replays")
+def list_replays(request: Request, limit: int = Query(50, ge=1, le=200)) -> dict[str, Any]:
+    rt = _rt(request)
+    out = []
+    for d in _replays(rt).list(limit):
+        cut = _holdout_overlap(request, d)
+        if cut is not None:
+            d = {**d, "summary": None, "withheld": f"an active holdout from {cut} now covers "
+                 "part of this replay"}
+        out.append(d)
+    return {"replays": out}
+
+
+def _replay(request: Request, rt: QuantRuntime, replay_id: str) -> dict[str, Any]:
+    with _guard():
+        doc = _replays(rt).get(replay_id)
+    cut = _holdout_overlap(request, doc)
+    if cut is not None:
+        raise AppError("holdout_overlap", f"an active holdout from {cut} now covers part of "
+                       "this replay; it is withheld until the holdout is retired", 409)
+    return doc
+
+
+@router.get("/replays/{replay_id}")
+def get_replay(request: Request, replay_id: str) -> dict[str, Any]:
+    return _replay(request, _rt(request), replay_id)
+
+
+@router.get("/replays/{replay_id}/frames")
+def replay_frames(
+    request: Request,
+    replay_id: str,
+    from_ms: int | None = Query(None, ge=0),
+    span_ms: int = Query(3_600_000, ge=1, le=rp.MAX_PAGE_SPAN_MS),
+    max_frames: int = Query(600, ge=1, le=rp.MAX_PAGE_FRAMES),
+) -> dict[str, Any]:
+    """One page of the replay's quote stream for the player: thinned frames,
+    the trade events in the page and the cursors of the next and previous
+    pages. The quotes are read again from the raw files and must hash to the
+    replay's recorded quotes."""
+    rt = _rt(request)
+    doc = _replay(request, rt, replay_id)
+    ds, ver = doc["dataset"].split("@", 1)
+    d = doc["data"]
+    a_s, b_s = int(d["first_bar"]), int(d["last_bar"]) + int(doc["step_s"])
+    with _guard():
+        q, _ = _quotes(request, rt, ds, ver, doc["instrument"], a_s, b_s)
+        if q.digest() != d["quotes_hash"]:
+            raise AppError("quotes_changed", "the stored quotes no longer match this replay",
+                           409)
+        page = rp.frames(q, doc["trades"], a_s * 1000 if from_ms is None else from_ms,
+                         span_ms, max_frames)
+    return jsonable({"replay_id": replay_id, **page})
+
+
+@router.post("/costs")
+def measured_costs(request: Request, body: CostsIn) -> dict[str, Any]:
+    """Measured trading costs on a window of a dataset's research rows: from
+    the stored quotes of a Dukascopy tick dataset (spread, spread by UTC hour,
+    mid drift during 0 to 1000 ms of latency), otherwise from a bar spread
+    column; refused when the data hold no measured spread."""
+    rt = _rt(request)
+    _dataset(rt, body.dataset_id, body.version)
+    with _guard():
+        bars = rt.datasets.load(body.dataset_id, body.version)
+        rows, cut = research_rows(request.app.state, bars)
+        start, end = _window(rows, body.start, body.end, rp.MAX_REPLAY_BARS)
+        win = rows.slice(start, end)
+        try:
+            rp.tick_acquisitions(rt.store, body.dataset_id, body.version)
+        except rp.ReplayError as exc:
+            if exc.code not in ("not_tick_data", "no_provenance", "no_raw_files"):
+                raise
+            out = {"kind": "bars", **rp.bar_costs(win)}
+        else:
+            a_s, b_s = int(win.t[0]), int(win.t[-1]) + int(win.step)
+            q, info = _quotes(request, rt, body.dataset_id, body.version, rows.instrument,
+                              a_s, b_s)
+            out = {"kind": "quotes", "quotes_info": info,
+                   **rp.measured_costs(q, win, info["point"])}
+    return jsonable({"dataset": f"{body.dataset_id}@{body.version}", "holdout_cut": cut,
+                     "research_rows": len(rows), "range": [start, end], **out})
 
 
 # ------------------------------------------------------------ multi-market

@@ -1,0 +1,1 @@
+{"error":{"code":"not_tick_data","message":"binance_btcusdt_h1@2e32634d63c152767641 came from binance; tick replay needs a dukascopy_ticks dataset, whose raw hourly files hold bid and ask quotes","request_id":"6d89cdc3-0c14-4305-89fd-d0b5d4ffa58f"}}

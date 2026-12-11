@@ -528,6 +528,35 @@ interface QuantApi {
 
     @POST("quant/comparisons")
     suspend fun compare(@Body body: QuantComparisonRequestDto): QuantComparisonDto
+
+    // M23: bounded computations on a dataset's research rows; use a client
+    // made with a longer call timeout (see RetrofitQuantApiFactory).
+    @POST("quant/microstructure")
+    suspend fun microstructure(@Body body: MicrostructureRequestDto): MicrostructureDto
+
+    @POST("intelligence/regimes/timeline")
+    suspend fun regimeTimeline(@Body body: TimelineRequestDto): RegimeTimelineDto
+
+    // M24: tick replay (paper only) and measured costs; use the longer-timeout client.
+    @POST("quant/replays")
+    suspend fun createReplay(@Body body: ReplayRequestDto): ReplayDto
+
+    @GET("quant/replays")
+    suspend fun replays(@Query("limit") limit: Int = 50): ReplayListDto
+
+    @GET("quant/replays/{id}")
+    suspend fun replay(@Path("id") replayId: String): ReplayDto
+
+    @GET("quant/replays/{id}/frames")
+    suspend fun replayFrames(
+        @Path("id") replayId: String,
+        @Query("from_ms") fromMs: Long? = null,
+        @Query("span_ms") spanMs: Long = 3_600_000,
+        @Query("max_frames") maxFrames: Int = 240,
+    ): ReplayFramesDto
+
+    @POST("quant/costs")
+    suspend fun costs(@Body body: CostsRequestDto): CostsDto
 }
 
 val AcquisitionActions = setOf("cancel", "resume")
@@ -538,7 +567,10 @@ val ExperimentKinds = listOf(
 )
 
 /** Workspace sections of the Quant Lab screen, in display order. */
-val QuantSections = listOf("Backtest", "Data", "Datasets", "Acquire", "Live", "Experiments", "Reports", "AMQI X")
+val QuantSections = listOf(
+    "Backtest", "Data", "Datasets", "Liquidity", "Regimes", "Replay", "Acquire", "Live", "Experiments", "Reports",
+    "AMQI X",
+)
 
 val FeedActions = setOf("pause", "resume", "stop", "snapshot")
 
@@ -855,9 +887,11 @@ fun quantViewState(loading: Boolean, offline: Boolean, error: String?, items: In
     }
 
 class RetrofitQuantApiFactory {
-    fun create(baseUrl: String): QuantApi {
+    /** [callTimeoutSeconds]: 30 for ordinary reads; the M23 analyses take longer on a phone. */
+    fun create(baseUrl: String, callTimeoutSeconds: Long = 30): QuantApi {
+        require(callTimeoutSeconds in 1..600) { "call timeout must be 1..600 seconds" }
         val client = secureClientBuilder()
-            .callTimeout(Duration.ofSeconds(30))
+            .callTimeout(Duration.ofSeconds(callTimeoutSeconds))
             .build()
         val normalized = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
         validateBaseUrl(normalized)

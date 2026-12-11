@@ -1,5 +1,56 @@
 # Development journal
 
+## 2026-12-11 — THANOS Infinity M24: tick replay, measured costs and strategy conditions (CP-037)
+
+- **Replay what was stored, and prove it.** The M19 tick provider kept every raw hourly file in the content-addressed store, so replay needs no download. Before a replay, the quotes are rebuilt into minute bars with the same function that built the dataset. If one bar differs, the replay is refused. On real EURUSD all 7,053 bars matched.
+- **No intrabar guess.** The Phase 08 bar backtester must assume the stop came first when a bar touches both. Quote by quote, the order is known. A stop fills at the quote that crossed it, so a gap shows up as overshoot (median 0.65 points on the real run).
+- **Reuse, not a second engine.** Signals, sizing and exits are the Phase 08 ones; the entry is Phase 13's `simulator.fill_quote`. The replay adds only the quote walk. The same rule also runs through the bar backtester, and the two are matched per trade: 57 of 65 matched, median entry difference 0 points.
+- **The Infinity boundary held.** Infinity code may not import `research.trading` (a tested rule), so the replay lives in `research/trading` and the per-bar series in `research/discovery`. Strategy DNA reads both through the Phase 08 spec.
+- **Order of refusals matters.** A replay on a Binance dataset first answered "unknown instrument" (404). The tick-provenance check now runs first, so it answers `not_tick_data` (409), which says what is wrong.
+- **Costs measured where they can be.** Only Dukascopy tick datasets carry a spread. Measured costs on any other dataset are refused, not estimated. On H1 crypto bars Roll and Corwin–Schultz are not spreads (M23), so they are not used as costs. Latency drift is reported as what it is: mid movement during the latency, not broker slippage.
+- **The M23 check, finished.** On five days of EURUSD minute bars Corwin–Schultz got the level of the spread right and Roll overstated it. Neither tracked how the spread changed between days. That is now in the record instead of the warning alone.
+- **Context filters are hypotheses.** The Kyle result is contemporaneous. Filtering the next bar by this bar's flow is a new claim that the Phase 08 ladder must test. A filter also needs an `out_of_sample_supported` record on the same instrument and timeframe, and it cannot open the M9 gate.
+- **Real DNA run not possible.** No real record passes the M15 gate, and the robust M9 findings are on datasets without a spread column. This is recorded as NOT RUN with the reason. It was not replaced by a synthetic run presented as real.
+- **GitHub sources.** None were needed: the replay is built from the Phase 08 and Phase 13 code already here. backtesting.py (AGPL) and vectorbt (Commons Clause) were not used.
+
+## 2026-12-11 — THANOS Infinity M23: liquidity, order flow and regimes (CP-036)
+
+- **Flow first, because it was already stored.** M20 kept Binance's taker-buy volume, so Kyle's λ could be tested on real signed flow instead of an estimate. Bulk-volume classification is used only when flow is absent, and its output says it is an estimate.
+- **Every estimator against a known answer.** A planted impact recovers λ, and the Newey–West errors widen when the residuals are autocorrelated. Roll and Corwin–Schultz recover a known bounce spread. VPIN is 1 for one-sided flow and 0 for balanced flow. PELT equals exhaustive optimal partitioning on random series. BOCPD is causal: no change it reports uses later bars.
+- **The drift template had to reject what is not drift.**
+  - On raw returns, volatility clustering looks like drift changes. Scaling by a causal EWMA volatility fixed that for GARCH.
+  - A Gaussian AR(1) still gave a false positive in 1 of 2 seeds, so the returns are also prewhitened with an AR(1). After that, 0/20 for both.
+  - Variance breaks are not claimed as a template: GARCH data have them by construction.
+- **Question kinds.** `drift_regimes` costs a PELT run per null, so it belongs to its own `structural_break` kind. A cycle asked only for `template` never runs it, and the runtime refuses a template whose kind the request did not choose.
+- **Holdouts on every new read path.** The two new routes are descriptive, but they would otherwise show holdout bars. `holdout_view.research_rows` cuts every request at the first active holdout. An omitted `start` reads the latest research rows the cap allows, not the oldest.
+- **Pre-declared, per round.** A cycle asks questions about its first dataset only, so BTC and ETH were separate rounds, each with its own pre-declaration file written before its holdout was read.
+  - Kyle's λ held on both forward holdouts. On ETH, with the research coefficients fixed, R² fell from 0.31 to 0.07: the sign and existence carried over, the size per unit of flow did not.
+  - It is the contemporaneous price impact, a positive control, not a forecast. Drift regimes were rejected on both.
+- **Dukascopy is slow.** One hourly tick file per request, with frequent HTTP 503s (13–90 s per file, sometimes far longer), made a five-day EURUSD range take hours. The tick dataset is descriptive only. The raw files it stores are what M24's tick replay reads.
+- **GitHub sources.** ruptures (BSD-2) and changepy (MIT) for PELT; Adams and MacKay's BOCPD and its ports. Nothing was copied, and no dependency was added.
+
+## 2026-12-11 — THANOS Infinity M22: symbolic regression and law validation (CP-035)
+
+- **Why a second verifier.** M9 rebuilds an equation and refits it; a template's claim (multifractality, BDS dependence, an Omori decay, a tail exponent) is not one equation, so M9 cannot replay it. The template verifier reuses M9's step protocol, holdout registry, version substitution and report shape, so nothing is duplicated except the stages that have to differ.
+- **The holdout test fixes everything first.** Thresholds, the level step, the side of H and the coefficients come from the research result. Only the statistic and its null are computed on the holdout. Otherwise the holdout would refit the claim, and a pass would mean little.
+- **Honest ceiling.** There is no stress suite and no cost model for template records, so the best verdict is `out_of_sample_supported`, never `robust_under_stress`. The M15 gate stays closed to them.
+- **Bug caught while testing reproduction.** A reproduced run gave `not_reproduced`, because the holdout stage of the second run was served from its access record and had another status string. The result hash now treats a served query as the original evaluation, as M9's `_hashable` already did.
+- **Bug caught by the first real GP-2 run.** In `a + b·(c − logret)` the constant c is not identifiable: the intercept absorbs it. Levenberg–Marquardt moved c from −0.502 to −1988.9 for a training-MSE gain of 3e-19, and the score then preferred that member to the plain `logret`. A minimum relative gain of 1e-6 now applies to the front and to refinements. A test reproduces the drift (seed 6 is accepted without the threshold). The run was repeated, and the equation is now `logret`, rejected by its null as before.
+- **Pre-declared, then read.** The four M21 physics records were listed with the verifier version and configuration before any holdout was read. All four held on 23 months of later data. They are known stylised facts, so they count as positive controls for the templates and the verifier, not as discoveries.
+- **GitHub sources.** PySR and SymbolicRegression.jl (Apache-2.0) for the front and the score. Nothing was copied, and no dependency was added; the phone has numpy and no scipy.
+
+## 2026-12-11 — THANOS Infinity M21: market physics (CP-034)
+
+- **Estimators against known answers first.** Each estimator was run on a system whose answer is known before it was used on market data: the logistic map, the Hénon map, white noise, a random walk, fractional Gaussian noise and ARCH. The Lyapunov step reproduced ln 2 to three decimals. A white-noise check showed that Rosenstein's λ₁ is positive on noise too (0.52, more than Hénon's 0.41). So λ₁ became a necessary condition only, and the chaos test moved to D2 saturation and an IAAFT null.
+- **Power measured, not assumed.** Ten seeds per scenario.
+  - BDS on GARCH reached 7 of 10 at 1,000 returns, so the segment grew to 1,500 (10 of 10).
+  - MF-DFA against IAAFT on 2,048 returns had power 0.6. The template now follows Kantelhardt et al.: shuffled and phase-randomised nulls, up to 16,384 returns, at least 10,000 bars. Power reached 0.8 at 20,000 bars.
+  - That seed-dependent template is tested over ten seeds in its own test, not in the two-seed M14 sweep.
+- **A data artifact caught by the first real run.** EURUSD M1 gave an MF-DFA width of 4.2 and no correlation dimension. The cause was 31.1% exactly-zero returns from Dukascopy's weekend filler bars. The templates now refuse such series with the share and the longest run as the reason. The real run was repeated in a fresh store, and the first pass is kept with the run's files. It also means the CP-026 EURUSD M1 template results were computed on those bars; that is recorded as a follow-up, not silently corrected.
+- **Results read as they are.** Multifractality and nonlinear dependence on BTC and ETH H1 are known stylised facts. They count as positive controls on real data. Chaos and the entropy deficit were rejected, and that is reported as a rejection.
+- **The profile is descriptive.** It reads research rows only, records nothing, and says that it is not a test. The pre-specified templates are the tests.
+- **GitHub sources.** nolds (MIT) and statsmodels' `bds` (BSD-3) were read as algorithm references. Nothing was copied, and no dependency was added.
+
 ## 2026-12-11 — THANOS Infinity M20: universal data engine I and forward validation (CP-033)
 
 - **Why this milestone first.** The user asked, in Sorani, for thirteen capabilities, a search of GitHub sources to make them simpler, and a release APK. The user approved a seven-milestone plan, M20–M26. M20 comes first because every later result (physics, laws, flow, strategies) needs data no run has read: the CP-021 holdout had been read by eight configurations per instrument.

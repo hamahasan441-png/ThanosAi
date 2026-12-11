@@ -274,6 +274,14 @@ class AcquisitionService:
             raise AcquisitionError("raw_corrupt", f"raw object {sha} failed its hash check", 500)
         return data
 
+    def raw(self, provider_id: str, sha: str) -> bytes:
+        """A stored raw object after its SHA-256 check (M24 tick replay)."""
+        if not (len(sha) == 64 and all(c in "0123456789abcdef" for c in sha)):
+            raise AcquisitionError("raw_missing", "not a raw object hash", 404)
+        if not self._raw_path(provider_id, sha).exists():
+            raise AcquisitionError("raw_missing", f"raw object {sha[:12]}… is not stored", 404)
+        return self._read_raw(provider_id, sha)
+
     def step(
         self, acquisition_id: str, budget_s: float | None = None, *, register: bool = True
     ) -> dict[str, Any]:

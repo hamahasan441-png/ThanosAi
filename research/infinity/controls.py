@@ -388,7 +388,107 @@ def generate_m14(name: str, n: int, seed: int) -> Bars:
         return Bars(instrument=b.instrument, timeframe=b.timeframe, t=b.t, open=b.open,
                     high=b.high, low=b.low, close=b.close, volume=b.volume, spread=sp,
                     source=b.source, series=b.series, meta=b.meta)
+    if name in PHYSICS_GENERATORS:
+        return bars_from(PHYSICS_GENERATORS[name](n, rng), None, seed, name)
+    if name in ("tpl_kyle", "tpl_flow_independent"):
+        return _flow_bars(n, rng, seed, name, impact=0.004 if name == "tpl_kyle" else 0.0)
+    if name == "tpl_drift_regimes":
+        return bars_from(_drift_regimes(n, rng), None, seed, name)
+    if name == "tpl_garch_drift":
+        return bars_from(_garch_t5(n, rng), None, seed, name)
+    if name == "tpl_ar1_drift":
+        return bars_from(_ar1(n, rng), None, seed, name)
     raise ValueError(f"unknown scenario {name!r}")
+
+
+# M23 scenarios: order flow with and without price impact; drift regimes.
+def _flow_bars(n: int, rng: np.random.Generator, seed: int, name: str, impact: float) -> Bars:
+    """Bars with taker-buy volume. The buy fraction is persistent (AR(1)
+    around 0.5); with ``impact`` > 0 the bar's return is impact times the
+    net buying in median-volume units plus noise (Kyle 1985); with 0 the
+    flow is independent of returns."""
+    v = rng.lognormal(4.6, 0.4, n)
+    dev = np.zeros(n)
+    e = rng.normal(0, 0.08, n)
+    for i in range(1, n):
+        dev[i] = 0.3 * dev[i - 1] + e[i]
+    buy = np.clip(0.5 + dev, 0.02, 0.98) * v
+    q = (2.0 * buy - v) / float(np.median(v))
+    r = impact * q + rng.normal(0, 0.006, n)
+    b = bars_from(r, v, seed, name)
+    return Bars(instrument=b.instrument, timeframe=b.timeframe, t=b.t, open=b.open,
+                high=b.high, low=b.low, close=b.close, volume=b.volume, source=b.source,
+                series=b.series, meta=b.meta, buy_volume=buy)
+
+
+def _drift_regimes(n: int, rng: np.random.Generator) -> np.ndarray:
+    """Gaussian returns whose mean switches between +-0.25 sd in segments of
+    400-1500 bars (a two-state drift regime)."""
+    mu = np.empty(n)
+    i, sign = 0, 1.0
+    while i < n:
+        k = int(rng.integers(400, 1500))
+        mu[i:i + k] = sign * 0.25 * 0.008
+        sign = -sign
+        i += k
+    return mu + rng.normal(0, 0.008, n)
+
+
+# M21 physics scenarios: known systems with and without the claimed structure.
+def _cascade(n: int, rng: np.random.Generator, p: float = 0.3) -> np.ndarray:
+    """Returns whose variance is a binomial multiplicative cascade
+    (Meneveau and Sreenivasan 1987): multifractal volatility."""
+    mu = np.ones(1)
+    while mu.size < n:
+        left = rng.random(mu.size) < 0.5
+        w = np.where(left, 2 * p, 2 * (1 - p))
+        mu = np.column_stack([mu * w, mu * (2 - w)]).ravel()
+    return 0.01 * np.sqrt(mu[:n]) * rng.normal(size=n)
+
+
+def _garch_t5(n: int, rng: np.random.Generator) -> np.ndarray:
+    """GARCH(1, 1) with Student t(5) innovations: volatility clustering.
+    (Not ``_garch``: that name is the M9 scenario generator above.)"""
+    x = np.zeros(n)
+    s2 = 1e-5 / (1 - 0.1 - 0.85)
+    z = rng.standard_t(5, n) / np.sqrt(5 / 3)
+    for i in range(n):
+        x[i] = np.sqrt(s2) * z[i]
+        s2 = 1e-5 + 0.1 * x[i] ** 2 + 0.85 * s2
+    return x
+
+
+def _logistic(n: int, rng: np.random.Generator) -> np.ndarray:
+    """The logistic map at r = 4 (fully chaotic), demeaned and scaled."""
+    x = np.empty(n)
+    x[0] = rng.uniform(0.1, 0.9)
+    for i in range(1, n):
+        x[i] = 4.0 * x[i - 1] * (1.0 - x[i - 1])
+    return 0.01 * (x - 0.5)
+
+
+def _henon(n: int, rng: np.random.Generator) -> np.ndarray:
+    """The x coordinate of the Henon map (a = 1.4, b = 0.3; D2 about 1.21)."""
+    x, y = rng.uniform(-0.1, 0.1), 0.0
+    out = np.empty(n + 500)
+    for i in range(out.size):
+        x, y = 1.0 - 1.4 * x * x + y, 0.3 * x
+        out[i] = x
+    v = out[500:]
+    return 0.01 * (v - v.mean())
+
+
+def _ar1(n: int, rng: np.random.Generator) -> np.ndarray:
+    """A linear Gaussian AR(1), phi = 0.5: the IAAFT null is true."""
+    e = rng.normal(0, 0.01, n)
+    x = np.zeros(n)
+    for i in range(1, n):
+        x[i] = 0.5 * x[i - 1] + e[i]
+    return x
+
+
+PHYSICS_GENERATORS = {"tpl_cascade": _cascade, "tpl_garch": _garch_t5,
+                      "tpl_logistic": _logistic, "tpl_henon": _henon, "tpl_ar1_gauss": _ar1}
 
 
 # Which template each scenario plants ("power") or must stay quiet for.
@@ -412,6 +512,28 @@ M14_SCENARIOS: dict[str, dict[str, Any]] = {
                       "power": "physics.power_law_tail"},
     "tpl_spread": {"kind": "template", "truth": "spread widens after large moves",
                    "power": "game_theory.glosten_milgrom"},
+    "tpl_cascade": {"kind": "template", "truth": "binomial cascade volatility (multifractal)",
+                    "power": "physics.multifractality", "min_rows": 20000},
+    "tpl_garch": {"kind": "template", "truth": "GARCH(1, 1) volatility clustering",
+                  "power": "physics.nonlinear_dependence"},
+    "tpl_logistic": {"kind": "template", "truth": "logistic map, r = 4 (forbidden patterns)",
+                     "power": "physics.entropy_deficit"},
+    "tpl_henon": {"kind": "template", "truth": "Henon map (D2 about 1.21, lambda1 about 0.42)",
+                  "power": "physics.low_dim_chaos"},
+    "tpl_ar1_gauss": {"kind": "template", "truth": "linear Gaussian AR(1), phi = 0.5",
+                      "quiet": "physics", "min_rows": 20000},
+    "tpl_kyle": {"kind": "template", "truth": "return = 0.004 x net taker buying + noise",
+                 "power": "game_theory.kyle_lambda"},
+    "tpl_flow_independent": {"kind": "template", "truth": "taker flow independent of returns",
+                             "quiet": "game_theory.kyle_lambda"},
+    "tpl_drift_regimes": {"kind": "structural_break",
+                          "truth": "mean switches between +-0.25 sd every 400-1500 bars",
+                          "power": "statistics.drift_regimes"},
+    "tpl_garch_drift": {"kind": "structural_break",
+                        "truth": "GARCH(1, 1) volatility clustering, no drift",
+                        "quiet": "statistics.drift_regimes"},
+    "tpl_ar1_drift": {"kind": "structural_break", "truth": "Gaussian AR(1), phi = 0.5, no drift",
+                      "quiet": "statistics.drift_regimes"},
 }
 ALL_SCENARIOS = (*SCENARIOS, *M10_SCENARIOS, *M14_SCENARIOS)
 
@@ -424,7 +546,8 @@ def _m14_run(name: str, n: int, seed: int, alpha: float, null_runs: int) -> dict
     truth = M14_SCENARIOS[name]
     ids = [truth["power"]] if "power" in truth else (
         [i for i in tp.ORDER if tp.get(i).testable(b)[0]] if truth["quiet"] == "all"
-        else [truth["quiet"]])
+        else [i for i in tp.ORDER if tp.get(i).family == "physics" and tp.get(i).testable(b)[0]]
+        if truth["quiet"] == "physics" else [truth["quiet"]])
     out: dict[str, Any] = {"seed": seed}
     for i in ids:
         res = tp.run(i, st, b, alpha=alpha, null_runs=null_runs, seed=seed)
@@ -437,10 +560,12 @@ def _m14_run(name: str, n: int, seed: int, alpha: float, null_runs: int) -> dict
 def run_m14_scenario(name: str, *, seeds: int = 10, n: int = 6000, alpha: float = 0.05,
                      permutations: int = 99, base_seed: int = 0) -> dict[str, Any]:
     started = time.monotonic()
+    truth = M14_SCENARIOS[name]
+    # A template that needs long series is calibrated at the length it needs.
+    n = max(n, int(truth.get("min_rows", 0)))
     rows = [_m14_run(name, n, base_seed + 1000 * s + 11, alpha, permutations)
             for s in range(seeds)]
     k = len(rows)
-    truth = M14_SCENARIOS[name]
     checks: dict[str, Any] = {}
     if "power" in truth:
         tid = truth["power"]

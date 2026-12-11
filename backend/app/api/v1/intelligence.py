@@ -1,9 +1,11 @@
 """Chart intelligence and autonomous market learning API (Phase 09).
 
 Research jobs over stored datasets, their stored results, and the advisory
-research context. Nothing here trades: the research context refuses live
-consumption, approvals cannot name live execution, and no endpoint creates
-a trading signal. Data is fetched only by an explicit ``/acquire`` job.
+research context. ``/regimes/timeline`` (M23) returns timestamped regime
+lanes of one dataset's research rows (before any active Infinity holdout).
+Nothing here trades: the research context refuses live consumption,
+approvals cannot name live execution, and no endpoint creates a trading
+signal. Data is fetched only by an explicit ``/acquire`` job.
 """
 
 from __future__ import annotations
@@ -21,6 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.core.errors import AppError
 from app.security.enforcement import acting_identity
 from app.services.discovery_runtime import DiscoveryRuntime
+from app.services.holdout_view import research_rows
 from research.discovery.bars import TIMEFRAMES, BarsError
 from research.discovery.data_quality import DataRejected
 from research.discovery.datasets import DatasetError
@@ -36,6 +39,7 @@ from research.intelligence import (
     liquidity,
     orchestrator,
     ranking,
+    regimes,
     report,
     sessions,
     sr,
@@ -110,6 +114,13 @@ class ChartIn(DatasetRef):
 class ReplayIn(ChartIn):
     frames: int = Field(default=100, ge=1, le=1000)
     step: int = Field(default=1, ge=1, le=100)
+
+
+class TimelineIn(DatasetRef):
+    # Omitted: the last TIMELINE_MAX_BARS research rows.
+    start: int | None = Field(default=None, ge=0)
+    end: int | None = Field(default=None, ge=1)
+    seed: int = Field(default=0, ge=0, le=2**31 - 1)
 
 
 class ChallengeIn(DatasetRef):
@@ -618,6 +629,25 @@ def replay(body: ReplayIn, request: Request) -> dict[str, object]:
             "note": "retrospective annotations are never shown in a replay",
         }
     )
+
+
+@router.post("/regimes/timeline")
+def regime_timeline(body: TimelineIn, request: Request) -> dict[str, object]:
+    """M23: trend, volatility, HMM, PELT and BOCPD lanes with timestamps for
+    one window (at most 20,000 bars) of the dataset's research rows.
+    Descriptive: nothing is stored, claimed or forecast."""
+    rt = _rt(request)
+    with _guard():
+        bars = _bars(rt, body)
+        rows, cut = research_rows(request.app.state, bars)
+        end = len(rows) if body.end is None else min(body.end, len(rows))
+        start = max(0, end - regimes.TIMELINE_MAX_BARS) if body.start is None else body.start
+        if start >= end:
+            raise ValueError("the window holds no research rows (start is at or after the end "
+                             "or the holdout cut)")
+        out = regimes.timeline(rows, start=start, end=end, seed=body.seed)
+    return jsonable({"dataset": f"{body.dataset_id}@{body.version}", "holdout_cut": cut,
+                     "research_rows": len(rows), **out})
 
 
 @router.post("/challenge")

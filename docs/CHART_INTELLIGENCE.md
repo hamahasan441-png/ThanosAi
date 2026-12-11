@@ -25,7 +25,7 @@ Two lookahead bugs were found by that check and fixed: range breakout acceptance
 | `zones.py` | Finds order-block candidates, breakers, FVGs and volume imbalances. Tracks mitigation and measures reactions against random control zones. |
 | `sr.py` | Builds support and resistance levels from clusters of confirmed swings. Records rejections, breaks, role reversals, decay and HTF confluence. |
 | `candles.py` | Classifies candle anatomy and named candles. Mines feature combinations on the training split; every combination that met support counts in the correction. |
-| `regimes.py` | Labels regimes with several methods: <ul><li>rule states: trend, volatility, variance-ratio behaviour, breakout/reversal environment, abnormal bars;</li><li>a Gaussian HMM (forward filter only);</li><li>volatility CUSUM.</li></ul> |
+| `regimes.py` | Labels regimes with several methods: <ul><li>rule states: trend, volatility, variance-ratio behaviour, breakout/reversal environment, abnormal bars;</li><li>a Gaussian HMM (forward filter only);</li><li>volatility CUSUM;</li><li>M23: PELT change points on log volatility and on standardised drift (retrospective), BOCPD (causal, with the bar each change was known at), and `timeline()`, which returns all of these as timestamped lanes.</li></ul> |
 | `mtf.py` | Builds the closed-bar higher-timeframe context. `combo_study` compares an LTF event with and without an HTF condition. |
 | `patterns.py` | Runs pattern discovery without trader names: SAX motifs (with a purged k-fold check of the whole procedure), DBSCAN states, precursors of large moves, and event sequences. |
 | `validation.py` | Assigns the evidence ladder (below). |
@@ -116,7 +116,7 @@ An autonomous scan runs these stages:
 
 ## API
 
-The prefix is `/api/v1/intelligence`. Routes and errors are in `docs/API_CONTRACTS.md`. Without `THANOS_RESEARCH_DATA_PATH` every route returns 503 `research_not_configured`.
+The prefix is `/api/v1/intelligence`. Routes and errors are in `docs/API_CONTRACTS.md`. M23 adds `POST /intelligence/regimes/timeline` (see `QUANT_LAB.md` §14): it reads only the dataset's research rows before any active Infinity holdout. Without `THANOS_RESEARCH_DATA_PATH` every route returns 503 `research_not_configured`.
 
 ## Android
 

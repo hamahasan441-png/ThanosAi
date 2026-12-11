@@ -9,14 +9,14 @@ In priority order. Repository-wide actions remain in `NEXT_ACTIONS.md`. M16 is d
 1. **Get the rest of the original directive.** Its text ends inside section 12, after "LEVEL 2 — INITIAL EXPERIMENT". Evidence levels above 2 are still undefined.
 2. **Run the Android command center on a device or emulator against a live backend**, and add instrumented tests. M11 ran only JVM and Robolectric tests.
 2a. **Backend endpoints the Android app needs to draw more:**
-    - timestamped regime states (for the regime timeline);
+    - timestamped regime states (for the regime timeline). **Done in M23 (CP-036):** `POST /intelligence/regimes/timeline`;
     - the anomalous bars per feature;
     - per-alignment overlap and missing-bar counts.
 3. **A new holdout for a larger verification batch.** The BTC and ETH H1 holdouts registered in CP-021 have 3 configurations left each. Most M9 and M10 candidates are unverified; bars after 2024-12-31 are needed for a fresh holdout.
 4. **Regime-conditional findings need more rows.** On BTC and ETH H1 the volatility clustering inside the high-volatility regime passed every M10 gate and the holdout, but failed sample adequacy (about 1,000 effective rows in the regime). Longer history or a finer timeframe would decide it.
 5. **Separate bid-ask bounce from genuine reversal.** Needs quotes or mid prices, which no stored dataset has.
 6. **Market-wide factors.** M10 cross-asset findings use one partner instrument. A factor built from several instruments, and conditioning directional findings on it and on the session, is the next alternative explanation to test.
-7. **Structural-break questions.** `regimes.cusum_volatility` exists but is not an Infinity question kind yet.
+7. **Structural-break questions.** **Done in M23 (CP-036):** the `structural_break` question kind asks `statistics.drift_regimes` (PELT on prewhitened standardised returns). Variance breaks are described by the timeline but are not a claim.
 8. **Parallel verification.** Verification stages still run serially in one worker. M13 isolates and parallelises only discovery experiments; the next step is to run the verifier's stages through the same `ai/compute` pool.
 8a. **Compute hardening (M13 follow-ups):**
     - run jobs under a separate user and a cgroup or container, so memory and CPU are measured by the kernel and the network is closed;
@@ -31,7 +31,7 @@ In priority order. Repository-wide actions remain in `NEXT_ACTIONS.md`. M16 is d
 8c. **Strategy DNA follow-ups (M15):**
     - find a real `next_ret` finding that M9 judges `robust_under_stress` before inventing; none exists on the stored data;
     - acquire bars newer than the end of each dataset M9 read, so a survivor's Phase 13 package can be evaluated on an independent holdout;
-    - measure costs (spread and slippage) per instrument instead of the 5 bp assumption;
+    - measure costs (spread and slippage) per instrument instead of the 5 bp assumption. **Done for the spread in CP-037** (`cost_source: "measured"`, Dukascopy tick datasets only); slippage and commission are not in the stored data;
     - allow causal M10 features in a `finding` condition, with a truncation test;
     - get the text of directive section 10 and check M15 against it.
 9. **Self-improvement follow-ups (M16):**
@@ -57,6 +57,28 @@ In priority order. Repository-wide actions remain in `NEXT_ACTIONS.md`. M16 is d
     - make Dukascopy candles and MT5 exports followable, if a closed-bar boundary can be defined for them.
 13. **M20 follow-ups (forward validation, CP-033):**
     - the Phase 13 ladder and M15 invention on the extended versions. The forward holdouts have 12 of 20 configurations left each; spend them only on pre-declared configurations;
-    - the M14 P-feedback equation on the EURUSD extension, once the template verifier with a forward-holdout stage exists (M22);
+    - the M14 P-feedback equation on the EURUSD extension. It is an equation record, so M9 verifies it, not the M22 template verifier; it waits for a EURUSD version without the weekend flat bars (item 14);
     - back-fill taker-buy volume for the 2023–2024 rows by re-fetching them, as a new version, not by editing the stored one;
-    - M21–M26 as planned: market physics, symbolic regression and law validation, liquidity and regimes, tick replay, the research programme, and the signed release APK.
+    - M21–M26 as planned: market physics (done in CP-034), symbolic regression and law validation, liquidity and regimes, tick replay, the research programme, and the signed release APK.
+14. **M21 follow-ups (market physics, CP-034):**
+    - verify the physics `model_test` records (multifractality and nonlinear dependence on BTC and ETH H1) on the forward holdout with the M22 template verifier. **Done in CP-035:** all four `out_of_sample_supported`; each holdout has 10 of 20 configurations left;
+    - drop or mark closed-session zero-volume bars in Dukascopy candle datasets (as a new version), then run the physics templates on EURUSD M1;
+    - re-run the CP-026 EURUSD M1 template results on that cleaned version: they were computed with the weekend flat bars in the series;
+    - a physics condition for M15 invention (M24), only for a template that passed verification;
+    - the Physics screen on Android (M26).
+15. **M22 follow-ups (symbolic regression and law validation, CP-035):**
+    - a stress suite and a cost model for template records, before any of them could be `robust_under_stress`. Until then the M15 gate stays closed to them, by design;
+    - verify the other template families (scaling, events, tails, levels, spread) on real forward holdouts. Only the physics family has met real data in the verifier so far; the others are tested on synthetic series;
+    - propose features from GP subtrees (discovery-engine item 16), and run GP-2 on EURUSD once the flat bars are handled;
+    - GP is still bounded by wall-clock time, so its front can differ on the phone; record the generations reached in each result.
+16. **M23 follow-ups (liquidity, order flow and regimes, CP-036):**
+    - run Glosten–Milgrom on a real Dukascopy tick dataset with a forward holdout; the M23 tick acquisition was descriptive only;
+    - a *lagged* flow question (does net taker buying in one bar say anything about the next?), which would be a forecast claim and needs the full M9 treatment;
+    - re-express Kyle's λ per unit of quote volume, or per unit of contemporaneous volatility, and test whether its size, not only its sign, carries over (ETH's holdout R² fell from 0.31 to 0.07 with the 2024 scale);
+    - regime-conditional findings from the timeline lanes (M10 conditions on PELT or BOCPD states), with the causal lanes only.
+17. **M24 follow-ups (tick replay, measured costs and strategy conditions, CP-037):**
+    - run Strategy DNA with measured costs once a `next_ret` finding on a Dukascopy tick dataset reaches `robust_under_stress`: acquire a longer EURUSD tick history (weeks, not days), run cycles on its research rows, register a forward holdout and verify;
+    - a context-filter invention on real data: it needs the seed finding and the `out_of_sample_supported` context record on the same dataset version and store;
+    - replay a Phase 13 package (its rule and sizing) from the `/trading` registry, not only a Phase 08 rule;
+    - bar replay for Binance with the M23 spread estimates is not built: those estimates are not spreads at H1 (QUANT_LAB §14), so it would replay an assumption;
+    - frames over several days at once for the phone (today one page is at most 7 days and 2,000 frames).

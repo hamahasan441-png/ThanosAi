@@ -5,6 +5,8 @@ import ai.thanos.core.network.RecordDto
 import ai.thanos.core.network.VerificationDetailDto
 import ai.thanos.core.network.VerificationReportDto
 import ai.thanos.core.network.formatNumber
+import ai.thanos.core.network.jsonBool
+import ai.thanos.core.network.jsonDouble
 import ai.thanos.core.network.jsonObject
 import ai.thanos.core.network.jsonString
 import ai.thanos.core.network.jsonText
@@ -42,8 +44,11 @@ fun reportSections(rep: VerificationReportDto, verified: Boolean?): List<DetailS
             listOf("Never assigned here: ${p.neverAssigned.joinToString().ifEmpty { "—" }}.", p.trading).filter { it.isNotBlank() },
     )
 
+    val template = p.method == "template"
+    if (template) out += templateTestSection(p.stages, e)
+
     val effect = rel?.effect
-    out += DetailSection(
+    if (!template) out += DetailSection(
         title = "Effect, intervals and FDR",
         facts = listOfNotNull(
             effect?.let { Fact("Effect (${it.measure})", "${n(it.estimate)} [${n(it.lo)}, ${n(it.hi)}], null level ${n(it.nullLevel)}") },
@@ -61,7 +66,7 @@ fun reportSections(rep: VerificationReportDto, verified: Boolean?): List<DetailS
         ),
     )
 
-    out += DetailSection(
+    if (!template) out += DetailSection(
         title = "Reliability",
         badges = listOf(Badge("reliability ${if (rel?.passed == true) "passed" else if (rel?.passed == false) "not passed" else "not run"}",
             if (rel?.passed == true) Tone.Verified else if (rel?.passed == false) Tone.Failure else Tone.Neutral)),
@@ -167,6 +172,76 @@ fun reportSections(rep: VerificationReportDto, verified: Boolean?): List<DetailS
     return out
 }
 
+private val TemplateStageOrder = listOf("integrity", "reproduction", "placebo", "holdout")
+
+/**
+ * M22: a template verification has four stages (integrity, reproduction, placebo,
+ * holdout) and no reliability, sensitivity or direction stage, so it gets its own
+ * section instead of empty M9 ones.
+ */
+private fun templateTestSection(
+    stages: Map<String, ai.thanos.core.network.StageResultDto>,
+    e: ai.thanos.core.network.InfinityEvidenceDto,
+): DetailSection {
+    val t = e.template
+    val r = e.researchResult
+    return DetailSection(
+        title = "Template test",
+        // The report's stage map arrives in key order; show the verifier's own order.
+        badges = stages.entries.sortedBy { e -> TemplateStageOrder.indexOf(e.key).let { if (it < 0) TemplateStageOrder.size else it } }.map { (name, st) ->
+            Badge("$name ${when (st.passed) { true -> "passed"; false -> "failed"; null -> "not run" }}",
+                when (st.passed) { true -> Tone.Verified; false -> Tone.Failure; null -> Tone.Neutral })
+        },
+        facts = listOfNotNull(
+            jsonString(t, "id")?.let { Fact("Template", it) },
+            jsonString(t, "family")?.let { Fact("Family", it) },
+            jsonString(t, "prediction")?.let { Fact("Prediction", it) },
+            jsonString(t, "falsification")?.let { Fact("Falsified if", it) },
+            jsonString(r, "status")?.let { Fact("Research result", it) },
+            r?.get("primary_p")?.let { Fact("Research primary p", jsonText(it)) },
+            r?.get("rows")?.let { Fact("Research rows", jsonText(it)) },
+            e.cycle?.let { Fact("Cycle seed and null runs", jsonText(it)) },
+        ) + (jsonObject(r, "parameters")?.entries?.map { Fact("fixed ${it.key}", jsonText(it.value)) } ?: emptyList()),
+        paragraphs = listOf(
+            "The holdout test fixes thresholds, sides and coefficients from the research result; only the " +
+                "statistic and its null are computed on the forward holdout, once per configuration.",
+            "No stress suite and no cost model: the template verifier never assigns robust_under_stress, " +
+                "so a template result cannot pass the strategy gate.",
+        ),
+    )
+}
+
+/** M22: the GP complexity/validation-loss Pareto front, when the equation came from GP-2. */
+internal fun paretoFront(equation: JsonObject?): List<JsonObject> =
+    (equation?.get("pareto_front") as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+
+private fun paretoFacts(equation: JsonObject?): List<Fact> {
+    val front = paretoFront(equation)
+    if (front.isEmpty()) return emptyList()
+    val ref = jsonObject(equation, "refinement")
+    return front.map { m ->
+        val c = jsonText(m["complexity"])
+        Fact("Pareto c=$c${if (jsonBool(m, "selected") == true) " (selected)" else ""}",
+            "${jsonString(m, "structure").orEmpty()}; validation loss ${n(jsonDouble(m, "validation_loss"))}, " +
+                "train loss ${n(jsonDouble(m, "train_loss"))}, score ${n(jsonDouble(m, "score"))}" +
+                if (jsonBool(m, "constants_refined") == true) "; constants refined" else "")
+    } + listOfNotNull(
+        jsonString(equation, "selection")?.let { Fact("Selection", it) },
+        ref?.let { Fact("Constant refinement", "accepted ${yesNo(jsonBool(it, "accepted"))}; validation MSE " +
+            "${n(jsonDouble(it, "validation_mse_before"))} → ${n(jsonDouble(it, "validation_mse_after"))}") },
+    )
+}
+
+private fun paretoChart(equation: JsonObject?): ChartSpec? {
+    val bars = paretoFront(equation).mapNotNull { m ->
+        jsonDouble(m, "validation_loss")?.takeIf { it.isFinite() }?.let {
+            "c=${jsonText(m["complexity"])}${if (jsonBool(m, "selected") == true) " ✓" else ""}" to it
+        }
+    }
+    return if (bars.isEmpty()) null else ChartSpec.Bars(
+        "Pareto front: validation loss (share of target variance) by complexity", bars, null, "of variance")
+}
+
 private fun stageRow(v: VerificationDetailDto?, latest: VerificationRow?): List<StageCell> =
     v?.progress?.stages?.map { StageCell(it.stage, V.stage(it.done, it.passed)) } ?: latest?.stages.orEmpty()
 
@@ -197,8 +272,10 @@ private fun templateNotes(kind: String, template: JsonObject?, model: JsonObject
     val notes = mutableListOf("The template fixes the model's form and predicted sign in advance; the data only refits " +
         "its coefficients. The mapping of model quantities to market variables is an analogy, not a mechanism.")
     if (kind == "model_test") {
-        notes += "M9 does not verify model_test records: this template's claim is not one linear equation, so its " +
-            "evidence stops at the cycle's test, placebo and replication."
+        notes += "M9 does not verify model_test records: this template's claim is not one linear equation. The M22 " +
+            "template verifier checks integrity, reproduction and the placebo, then tests the claim once on a forward " +
+            "holdout with the research coefficients fixed. Its best verdict is out_of_sample_supported, never " +
+            "robust_under_stress."
     }
     (model?.get("limitations") as? JsonArray)?.forEach { notes += "Template limitation: ${jsonText(it)}" }
     return notes
@@ -281,11 +358,15 @@ fun findingDetail(
     val model = jsonObject(pl, "model")
     sections += DetailSection(
         title = "4. Relation and feature specification",
-        facts = (relation ?: equation).facts(skip = setOf("heterogeneity", "reasons")) +
+        facts = (relation ?: equation).facts(skip = setOf("heterogeneity", "reasons", "pareto_front", "refinement", "selection")) +
+            paretoFacts(equation) +
             templateFacts(template, model) +
             (jsonObject(hypothesis, "features")?.let { f -> f.entries.map { Fact("feature ${it.key}", jsonText(it.value)) } } ?: emptyList()) +
             (jsonObject(hypothesis, "targets")?.let { f -> f.entries.map { Fact("target ${it.key}", jsonText(it.value)) } } ?: emptyList()),
-        paragraphs = listOf(V.NotCausal) + templateNotes(record.kind, template, model),
+        paragraphs = listOf(V.NotCausal) + templateNotes(record.kind, template, model) +
+            (if (paretoFront(equation).isNotEmpty()) listOf("GP-2 keeps the complexity/validation-loss Pareto front; " +
+                "the selected member is picked on the validation split, and the test split is read once, for it only.") else emptyList()),
+        charts = listOfNotNull(paretoChart(equation)),
     )
     // 5
     val effect = ev?.statistics?.reliability?.effect
@@ -349,7 +430,9 @@ fun findingDetail(
     val fromReport = rep?.let { reportSections(it, latest?.verified) }.orEmpty().associateBy { it.title }
     fun reportPart(n: Int, title: String, key: String) =
         fromReport[key]?.copy(title = "$n. $title") ?: DetailSection("$n. $title", paragraphs = listOf(none))
-    sections += reportPart(10, "Reliability", "Reliability")
+    // A template report has no reliability stage; its own four stages take this place.
+    if (rep?.payload?.method == "template") sections += reportPart(10, "Template test", "Template test")
+    else sections += reportPart(10, "Reliability", "Reliability")
     sections += reportPart(11, "Sensitivity", "Sensitivity")
     sections += reportPart(12, "Untouched holdout", "Untouched holdout")
     sections += reportPart(13, "Direction", "Direction")
@@ -395,6 +478,19 @@ fun findingDetail(
         grade = V.grade(record.evidenceGrade),
         sections = sections,
         latestVerification = latestRow,
-        canVerify = record.kind == "equation" || record.kind == "information_relation",
+        canVerify = record.kind == "equation" || record.kind == "information_relation" ||
+            templateVerifiable(record.kind, template, model),
     )
 }
+
+/**
+ * M22: the template verifier takes a model_test record whose template result was
+ * statistically interesting, is not a placebo and is not a linear template (those
+ * are equations, verified by M9). The backend refuses the rest; this only hides
+ * the button.
+ */
+internal fun templateVerifiable(kind: String, template: JsonObject?, model: JsonObject?): Boolean =
+    kind == "model_test" && template != null &&
+        jsonString(template, "status") == "statistically_interesting" &&
+        jsonBool(template, "placebo") != true &&
+        (jsonString(template, "family") ?: jsonString(model, "family")) != "linear"

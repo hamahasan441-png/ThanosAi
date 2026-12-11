@@ -225,6 +225,9 @@ Prefix `/api/v1/quant`. Mutating controls accept requests only from loopback or 
 | `POST /feeds/{id}/pause`, `…/resume` (202), `…/stop`, `…/snapshot` (202) | M19: switch the feed and its schedule; request a snapshot |
 | `POST /comparisons` (201), `GET /comparisons/{id}` | compatibility and rows |
 | `POST /multimarket` | profiles, pairs and statement |
+| `POST /microstructure` | M23: signed flow, Kyle's λ, Amihud, Roll and Corwin–Schultz against the measured spread, VPIN on a dataset's research rows (§14) |
+| `POST /replays` (201), `GET /replays`, `GET /replays/{id}`, `GET /replays/{id}/frames` | M24: tick replay of a Phase 08 rule on a Dukascopy tick dataset's stored quotes; list; detail; one page of thinned quote frames with the trade events (§15) |
+| `POST /costs` | M24: measured spread and latency drift from stored quotes, or a bar dataset's spread column (§15) |
 
 Error codes:
 
@@ -288,6 +291,7 @@ The existing Quant Lab screen has a section selector. There is no new route.
 - **Live (C2, M19):** a follow form (followable providers only, backfill days, poll minutes), the feeds with pause, resume, stop and snapshot as the server state allows, and a detail with segments, gaps by kind, snapshots and "Places no orders".
 - **Experiments (D):** choose datasets, kind and spread; create, run (polled) and report.
 - **Reports (E):** the report lines and comparisons.
+- **Liquidity and Regimes (M23):** see §14.
 
 Each list distinguishes loading, empty, offline, error and partial. Backend error codes are shown as sent. JSON parsing stays in `:core:network`, and `:feature:command` receives strings.
 
@@ -428,3 +432,130 @@ Live HTTP client, real clock, SQLite; `FeedService` driven directly over a copy 
 A separate capture run served the Android fixtures through the API and the workflow worker. A one-week BTCUSDT H1 base (168 bars) was extended by a bounded feed to 2026-12-01, giving 720 bars: one snapshot, parent = the base, `accepted`, and no schedule created. An extension request for ETHUSDT on that base was refused with `extension_mismatch`.
 
 These versions are the fresh data the CP-021 holdout lacked. See `INFINITY_VALIDATION_STANDARD.md` ("Retirement and forward holdouts") and CHECKPOINTS CP-033 for the forward-holdout verification.
+
+## 14. Liquidity, order flow and the regime timeline (M23)
+
+**Microstructure** (`research/quant/microstructure.py`, `microstructure-1`, numpy only). Every measure names the input it used, or why it was not computed.
+
+| Measure | Input | Notes |
+| --- | --- | --- |
+| Signed flow | taker-buy volume (Binance, M20) | `2·buy − volume` per bar; imbalance in [−1, 1]; coverage of observed bars |
+| Kyle's λ (Kyle 1985) | signed flow in units of the median bar volume | OLS of the bar's log return on its signed flow with Newey–West (Bartlett) errors, `floor(4(n/100)^(2/9))` lags. **Contemporaneous:** it measures impact within the bar and forecasts nothing |
+| Amihud illiquidity (2002) | traded volume | mean \|log return\| per unit of quote volume; refused for Dukascopy, whose volume counts quotes |
+| Roll (1984), Corwin–Schultz (2012) | close; high and low | Roll is undefined when the return autocovariance is not negative; negative Corwin–Schultz estimates are set to 0 |
+| Spread validation | the measured spread (Dukascopy ticks, M19) | Roll and Corwin–Schultz against the measured relative spread per window (1,440 bars on M1): median ratio, correlation, and how many windows each estimator left undefined |
+| VPIN (Easley, López de Prado, O'Hara 2012) | taker-buy volume | volume buckets (50 per day of average volume), split pro rata across bars; 50-bucket window. Without taker flow, bulk volume classification is used and the result says `bvc_estimate`; with quote counts it is refused |
+
+**Routes** (both `research:read`, compute, heavy bucket, audited; 395 policy entries):
+
+| Route | Result |
+| --- | --- |
+| `POST /quant/microstructure` `{dataset_id, version, start?, end?}` | the measures above on one window of at most 200,000 bars. Omitting `start` reads the latest rows. 413 `range_too_large`, 400 below 200 rows |
+| `POST /intelligence/regimes/timeline` `{dataset_id, version, start?, end?, seed}` | timestamped regime lanes on one window of at most 20,000 bars. Omitting `start` reads the latest 20,000 research rows |
+
+Both cut the dataset at the earliest active Infinity holdout (`backend/app/services/holdout_view.py`) before anything is computed. The response carries `holdout_cut` and `research_rows`, and a window that starts at or after the cut is refused with 400. Nothing is stored.
+
+**Timeline lanes** (`research/intelligence/regimes.py`, version 9.3):
+- `trend`, `volatility`: the Phase 09 rule states (past bars only);
+- `hmm`: the filtered three-state Gaussian HMM (calm, normal, turbulent), fitted on its training rows;
+- `pelt_volatility`: PELT (Killick et al. 2012) on a robust log-volatility series, segments labelled low, mid or high by tercile of their return standard deviation. **Retrospective:** it reads the whole window;
+- `pelt_drift`: PELT on the EWMA-standardised returns, segments of at least 100 bars, up or down. Retrospective;
+- `bocpd`: Bayesian online change points (Adams and MacKay 2007) on 20-bar means of the log-volatility series, Normal–Inverse-Gamma model, hazard 1/50 per block, an absorbing last run-length bin, and the posterior median run length. A change is confirmed after 10 blocks; each point carries the bar at which it was known (`detected_at`) and the delay.
+
+Each causal lane says so. States describe the bars; none is a forecast. ruptures (BSD-2) and changepy (MIT) were algorithm references for PELT; Adams and MacKay's paper for BOCPD. Nothing was copied, and no dependency was added.
+
+**Android.** Quant Lab gains **Liquidity** and **Regimes** sections after Datasets. Each lists the datasets, computes on a tap (a later tap cancels an earlier request), and shows the lines above. Liquidity draws the VPIN series on a fixed 0–1 scale. Regimes draws one coloured band per lane, with black marks at change points, a text legend, and a spoken description of each band (states by share, number of changes). The calls use their own client with a 300 s timeout. Tests decode unedited bodies from the capture below.
+
+### Real-data run (2026-12-11)
+
+Fresh Binance acquisitions, so that every bar carries taker-buy volume (the CP-033 versions carry it only from 2025-01-01, inside their forward holdout):
+
+| Dataset | Bars | Research rows (before the 2025-01-01 forward holdout) |
+| --- | --- | --- |
+| `binance_btcusdt_h1@2e32634d63c152767641` (2023-12-01 to 2026-11-30, `accepted_with_warnings`, taker flow on 100% of bars) | 26,304 | 9,528 |
+| `binance_ethusdt_h1@1e26f43df7c041419c22` (same range) | 26,304 | 9,528 |
+
+Research rows only:
+
+| | BTCUSDT H1 | ETHUSDT H1 |
+| --- | --- | --- |
+| Mean imbalance; lag-1 autocorrelation; correlation with the bar's return | −0.017; 0.147; 0.486 | −0.0004; 0.178; 0.468 |
+| Kyle's λ per median bar volume (HAC se, t, lags; R²) | 0.0170 (0.00053, 32.3, 11; 0.443) | 0.0213 (0.00068, 31.4, 11; 0.434) |
+| Amihud, \|log return\| per million of quote volume | 4.6e-5 | 1.1e-4 |
+| VPIN mean, 95th percentile (19,847 buckets) | 0.083, 0.119 | 0.080, 0.118 |
+| Roll; Corwin–Schultz (no measured spread to check them against) | 13.4 bp; 18.8 bp | 17.0 bp; 23.2 bp |
+
+On hourly crypto bars Roll and Corwin–Schultz are not spread measurements. Their assumptions (a constant spread, bounce as the only negative autocovariance, an intraday range made of spread and variance) do not hold at this frequency, and these bars carry no measured spread to check them against. They are reported only as what the formulas give.
+
+Timeline on the 9,528 research rows (2.1 s for BTC, 2.0 s for ETH, on this machine):
+- PELT volatility: 24 segments (BTC) and 23 (ETH).
+- BOCPD: 3 confirmed changes on each, known 199 bars (BTC median) and 99 bars (ETH) after they began.
+- PELT drift: one segment on each, with no drift change.
+- The trend rules call 96% (BTC) and 98% (ETH) of the bars `range`.
+
+**EURUSD ticks: not run in CP-036.** A Dukascopy tick dataset is the only kind that carries a measured spread, so it is where Roll and Corwin–Schultz can be checked. Dukascopy serves one hour per request and answered HTTP 503 often (13 to 90 seconds per hour, some hours failing four times), so the five-day acquisition had not finished when M23 was committed. Its descriptive results, with the two estimators read against the measured spread, are recorded with M24 (CHECKPOINTS CP-037).
+
+The Kyle and drift-regime templates on these research rows and their verification on the forward holdout are in `INFINITY_TEMPLATES.md` ("M23") and CHECKPOINTS CP-036.
+
+## 15. Tick replay and measured costs (M24)
+
+**Replay** (`research/trading/replay.py`, `replay-1`, numpy only). Paper only: nothing is downloaded, nothing is ordered and nothing is promoted.
+
+- **Quotes.** A `dukascopy_ticks` dataset version names its acquisition in its provenance (a feed snapshot names those of its segments and its parent). The acquisition ledger names one raw `.bi5` object per UTC hour; the content-addressed raw store (`AcquisitionService.raw`) returns its bytes after a SHA-256 check. The hours are decoded into bid and ask quotes. Other datasets are refused with 409 `not_tick_data` (or `no_provenance`).
+- **Rebuild check.** The quotes are turned back into minute bars with the function that built the dataset (`providers.ticks_to_minutes`, rounded to the instrument's digits). Every bar in the window must match field for field, or the replay is refused (409 `quotes_do_not_rebuild`). A window with a missing hour is refused (409 `quotes_incomplete`).
+- **Signals and sizing** are those of the Phase 08 backtester: the rule's signals at each bar's close, computed on bars up to the window's end only; the ATR of the signal bar; `risk_per_trade` of equity per stop distance; one position at a time; both sides at once skipped.
+- **Execution, quote by quote.** The entry is `simulator.fill_quote` at the first quote at or after the bar's close plus the latency (buy at the ask, sell at the bid, then adverse slippage). If that quote is older than `max_quote_age_ms` after the target time, the order expires. A long exits at the bid, a short at the ask. A stop fills at the quote that crossed it, so a gap fills worse than the stop. A target is a limit and fills at its price. The time exit is the first quote after the close of the `max_bars`-th bar. There is no intrabar ordering assumption.
+- **What it still lacks:** an order book, queue position, partial fills and broker rejections.
+- **Comparison.** The same rule runs through the Phase 08 bar backtester on the same window. Trades are matched by signal bar, and the entry difference and exit reason are reported per trade.
+- **Result.** It is deterministic. `result_hash` covers the configuration, the rule, the data and quotes digests, the trades and the order counts, and the replay id is its first 24 hex digits. Results are stored as JSON files under `quant/replays/`. A replay of a few days describes execution; it is not evidence that a rule works. No statistic is computed.
+
+**Measured costs** (`POST /quant/costs`):
+- On a tick dataset: the quoted spread in points (overall and median by UTC hour), and the latency drift, which is how far the mid moved between a bar's close and the first quote after 0, 100, 250, 500 and 1000 ms (a quote more than 5 s late is dropped). Latency drift is price movement while an order travels, not broker slippage, which these data cannot show. There is no commission in the data.
+- On a bar dataset: the spread column, when it has one. Otherwise it is refused with 400 `no_measured_spread`. Only Dukascopy tick datasets carry one.
+
+**Strategy DNA** (M15, version 15.1) gains two options (see `INFINITY_STRATEGY_DNA.md`):
+- `cost_source: "measured"` replaces the assumed commission with each bar's observed spread. It needs a measured spread on at least 95% of the research rows.
+- `context: <record id>` adds a per-bar condition from a template record whose latest verdict is `out_of_sample_supported`.
+
+**Routes** (400 policy entries):
+
+| Route | Policy | Result |
+| --- | --- | --- |
+| `POST /quant/replays` `{dataset_id, version, strategy, start?, end?, latency_ms, slippage_points, commission_rate, risk_per_trade, initial_equity, max_quote_age_ms}` (201) | `research:write`, write, heavy, audited | a replay on one window of at most 50,000 bars (413 `range_too_large`) and 4,000,000 quotes, cut at the earliest active holdout |
+| `GET /quant/replays` | `research:read` | stored replays, newest first; a summary is withheld when an active holdout now overlaps its window |
+| `GET /quant/replays/{id}` | `research:read` | the replay with trades and the comparison; 409 `holdout_overlap` |
+| `GET /quant/replays/{id}/frames?from_ms&span_ms&max_frames` | `research:read`, heavy | one page (at most 7 days, 2,000 frames) of `[t_ms, bid, ask, low_bid, high_ask, quotes]` frames, each the last quote of its slice with the slice's extremes, and the trade events in the page. The quotes are read again; 409 `quotes_changed` if their digest differs from the replay's |
+| `POST /quant/costs` `{dataset_id, version, start?, end?}` | `research:read`, compute, heavy, audited | measured costs as above |
+
+**Android.** Quant Lab gains a **Replay** section after Regimes. It lists the datasets and takes a latency. A tap replays the rule in the Strategy field on that dataset, opens the hour of the first trade, and asks for its costs. The player draws the bid and ask lines with entry and exit marks on a Canvas, with a text legend and a spoken description of the frame under the cursor. It offers Play and Pause, a speed (1×, 2×, 4×, 8× or 16×), the previous and next hour, and a slider to scrub. Tests decode unedited bodies from the capture below.
+
+### Real-data run (2026-12-11)
+
+The M23 EURUSD tick acquisition (`qa_76686a9aa2299be3f9e3215601916`, completed after one resume: 118 hours done, 2 with no data) built `dukascopy_ticks_eurusd_m1@99c6df10cfcceb7972de`: 7,053 minute bars from 2024-03-04 to 2024-03-08, `accepted_with_warnings`, no holdout.
+
+**Microstructure on these bars** (the check CP-036 could not run):
+- measured relative spread: mean 1.99e-5, median 1.83e-5;
+- Corwin–Schultz: mean 2.18e-5. Against the measured spread over four 1,440-bar windows, median ratio 0.98 and correlation −0.77;
+- Roll: undefined over the whole window. Defined in 3 of 4 windows, median ratio 1.35, correlation −0.90;
+- Kyle, Amihud and VPIN are refused: Dukascopy volume counts quotes;
+- timeline: PELT volatility 20 segments; BOCPD 8 changes, known a median 99 bars after they began; PELT drift one segment; the trend rules call most bars `range`.
+
+So on five days of EURUSD minute bars, Corwin–Schultz got the level of the spread about right and Roll overstated it, and neither tracked how the spread changed from day to day (negative correlation over four windows).
+
+**Replay** through the API, with an illustrative RSI fade (`rsi14 < 25` long, `> 75` short, stop and target 2 ATR, 30 bars). This rule was not pre-declared and is not a finding:
+
+| | Value |
+| --- | --- |
+| Quotes | 358,169 from 118 raw objects, 0 invalid records; the rebuild matched all 7,053 bars |
+| Time | 0.41 s for the first replay (quotes loaded); 0.06 s for each later one |
+| Trades (latency 250 ms) | 65: 38 target, 26 stop, 1 time; mean R 0.153; 14 orders expired |
+| Execution | median entry spread 2 points; median latency drift −0.5 points; median stop overshoot 0.65 points |
+| Bar backtester on the same window | 72 trades, 57 matched by signal, median entry difference 0 points, 56 with the same exit; mean R 0.201 |
+| Latency 0 ms; 1000 ms | 66 trades, mean R 0.217; 63 trades, mean R 0.196 |
+| Frames for the hour of the first trade | 218 frames, 1,558 quotes, 2 events, 0.02 s |
+
+**Costs** on the same window: spread median 2, mean 2.40, p90 3, p99 14 points. Absolute latency drift, median 0.5 points at 0, 100 and 250 ms and 1.0 at 500 and 1000 ms (p90 1.5, 2.0, 2.0, 2.5 and 3.0).
+
+**Refusals:** costs on `binance_btcusdt_h1` → 400 `no_measured_spread`; a replay on it → 409 `not_tick_data`.
+
+**Strategy DNA with measured costs: not run on real data.** No record in the real M22 store passes the M15 gate (none is `robust_under_stress`). The M9 robust findings exist only on the Binance BTC and ETH H1 datasets, which carry no spread column, and the verified Kyle record is on another dataset version in another store. The measured-cost and context paths are covered by tests on synthetic data (CHECKPOINTS CP-037).

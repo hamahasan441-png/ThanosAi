@@ -36,9 +36,12 @@ from app.core.errors import AppError
 from app.services.infinity_runtime import AdmissionRefused, InfinityRuntime, ensure_workflows
 from research.amqi_x.knowledge import KnowledgeError
 from research.infinity import hypothesis as hy
+from research.infinity import physics
 from research.infinity import strategy_dna as sd
+from research.infinity import template_verify as tv
 from research.infinity import templates as tp
 from research.infinity.calibration import CalibrationError
+from research.infinity.engine import before_holdout
 from research.infinity.graph import EPISTEMIC, GraphError, KnowledgeGraph
 from research.infinity.holdout import HoldoutError
 from research.infinity.meta import METHODS, MetaResearch
@@ -82,7 +85,7 @@ def _mine(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 QuestionKind = Literal["information", "dynamics", "equation", "cross_asset", "regime", "anomaly",
-                       "template"]
+                       "template", "structural_break"]
 
 
 class CycleIn(BaseModel):
@@ -92,7 +95,7 @@ class CycleIn(BaseModel):
     seed: int = Field(default=0, ge=0, le=2**31 - 1)
     # M10: question kinds (default: the M1-M9 kinds) and, for cross_asset,
     # the other instruments' datasets whose state is asked about.
-    kinds: list[QuestionKind] | None = Field(default=None, min_length=1, max_length=7)
+    kinds: list[QuestionKind] | None = Field(default=None, min_length=1, max_length=8)
     cross_sources: list[str] = Field(default_factory=list, max_length=4)
     # M14: which model templates the template kind offers (empty = every
     # template the home dataset can test).
@@ -261,7 +264,35 @@ def templates() -> dict[str, Any]:
     return {"version": tp.VERSION, "templates": tp.catalogue(),
             "note": "Each template is one pre-specified, falsifiable claim; the data only "
                     "refits its coefficients. Templates verifiable_by_m9 are stored as "
-                    "equations; the others as model_test records, which M9 does not verify."}
+                    "equations; the others as model_test records, which M9 does not verify and the "
+                    "M22 template verifier tests on a forward holdout (never "
+                    "robust_under_stress)."}
+
+
+class PhysicsProfileIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    dataset: str = Field(min_length=3, max_length=200)
+    surrogates: int = Field(default=19, ge=physics.PROFILE_RUNS[0], le=physics.PROFILE_RUNS[1])
+    seed: int = Field(default=0, ge=0, le=2**31 - 1)
+
+
+@router.post("/physics/profile")
+def physics_profile(request: Request, body: PhysicsProfileIn) -> dict[str, Any]:
+    """M21: nonlinear-physics measurements of one stored dataset's log
+    returns, each read against its own surrogates. Only research rows are
+    read: the dataset is cut before the earliest active holdout on its
+    instrument and timeframe. Descriptive: nothing is recorded or claimed."""
+    rt = _rt(request)
+    with _guard():
+        ds = rt.resolve([body.dataset])[0]
+        research, cut = before_holdout(rt.store, ds)
+        b = research.bars
+        out = physics.profile(physics.log_returns(b.close), surrogates=body.surrogates,
+                              seed=body.seed)
+    return {"dataset": body.dataset, "instrument": b.instrument, "timeframe": b.timeframe,
+            "research_rows": len(b), "data_end": int(b.t[-1]) if len(b) else None,
+            "holdout_cut": cut, **out}
 
 
 @router.get("/cycles")
@@ -417,11 +448,12 @@ def start_verification(request: Request, body: VerificationIn) -> dict[str, Any]
         rec = rt.store.get(body.record_id)
         if rec is None:
             raise AppError("unknown_record", f"no record {body.record_id}", 404)
-        if rec["kind"] not in ("equation", "information_relation"):
-            raise AppError("invalid_request", "only equation and information_relation "
-                           "records can be verified", 400)
+        if rec["kind"] not in ("equation", "information_relation", "model_test"):
+            raise AppError("invalid_request", "only equation, information_relation and "
+                           "template model_test records can be verified", 400)
         cfg = rt.verify_config(raw)
-        rt.verifier().context(body.record_id, cfg)  # refuse an unloadable finding now
+        # Refuse an unloadable finding now (M22: a model_test goes to the template verifier).
+        rt.verifier_for(body.record_id).context(body.record_id, cfg)
     run_id = _run_id("vr", {"record": body.record_id, **cfg.as_dict()})
     wf = _wf(request)
     with _guard():
@@ -445,8 +477,9 @@ def verifications(
     limit: int = Query(default=50, ge=1, le=200),
 ) -> dict[str, Any]:
     rt = _rt(request)
-    if verdict and verdict not in VERDICTS:
-        raise AppError("invalid_request", f"use one of {list(VERDICTS)}", 400)
+    all_verdicts = list(VERDICTS) + [v for v in tv.VERDICTS if v not in VERDICTS]
+    if verdict and verdict not in all_verdicts:
+        raise AppError("invalid_request", f"use one of {all_verdicts}", 400)
     out = []
     for r in rt.verifier().reports(record_id=record_id, limit=500):
         p = r["payload"]
@@ -455,10 +488,12 @@ def verifications(
         out.append({"report_id": r["record_id"], "run_id": p["run_id"],
                     "record_id": p["record_id"], "subject": p["subject"],
                     "verdict": p["verdict"], "evidence_grade": r["evidence_grade"],
-                    "stages": p["stages"], "created_at": r["created_at"]})
+                    "stages": p["stages"], "created_at": r["created_at"],
+                    "method": p.get("method", "m9")})
         if len(out) >= limit:
             break
-    return {"verifications": out, "stages": list(STAGES), "verdicts": list(VERDICTS)}
+    return {"verifications": out, "stages": list(STAGES), "verdicts": list(VERDICTS),
+            "template_stages": list(tv.STAGES), "template_verdicts": list(tv.VERDICTS)}
 
 
 @router.get("/verifications/{run_id}")
@@ -466,7 +501,7 @@ def verification(request: Request, run_id: str) -> dict[str, Any]:
     rt = _rt(request)
     if len(run_id) > 64:
         raise AppError("invalid_request", "run_id is too long", 400)
-    v = rt.verifier()
+    v = rt.verifier_of_run(run_id)
     prog = v.progress(run_id)
     rep = v.report(run_id)
     wf = getattr(request.app.state, "workflows", None)
@@ -487,8 +522,11 @@ def reproduce_verification(request: Request, report_id: str) -> dict[str, Any]:
     actor = _trusted(request, CONTROL)
     rt = _rt(request)
     with _guard():
+        rep = rt.store.get(report_id)
+        v = (rt.template_verifier() if rep and rep["payload"].get("method") == tv.METHOD
+             else rt.verifier())
         try:
-            return rt.verifier().reproduce(report_id, actor=f"infinity@{actor}")
+            return v.reproduce(report_id, actor=f"infinity@{actor}")
         except VerificationError as exc:
             raise AppError("unknown_report", str(exc), 404) from exc
 
@@ -584,6 +622,11 @@ class InventConfigIn(BaseModel):
     adversarial_top: int = Field(default=2, ge=1, le=5)
     max_trials: int = Field(default=sd.MAX_TRIALS, ge=1, le=sd.MAX_TRIALS)
     monte_carlo_runs: int = Field(default=500, ge=100, le=2000)
+    cost_source: Literal["assumed", "measured"] = Field(
+        default="assumed", description="measured: the data's observed spread column (M24)")
+    context: str | None = Field(
+        default=None, min_length=3, max_length=40,
+        description="a template model_test record the M22 verifier supported out of sample")
 
 
 class InventIn(BaseModel):

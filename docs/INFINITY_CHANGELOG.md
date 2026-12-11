@@ -2,6 +2,39 @@
 
 The repository-wide changelog is `CHANGELOG.md`. This file lists Infinity changes only.
 
+## Infinity M24 — 2026-12-11 (CP-037)
+
+- **Tick replay** (`research/trading/replay.py`, `replay-1`): a Phase 08 rule replayed on the stored Dukascopy quotes, quote by quote, after a field-for-field rebuild check of the bars; a comparison with the bar backtester; paged frames; a deterministic result hash. Paper only.
+- **Measured costs:** the quoted spread and the latency drift from stored quotes, or a bar dataset's spread column.
+- **Strategy DNA 15.1:** `cost_source: "measured"` (each bar's observed spread, no commission, 95% coverage) and a `context` filter from a template record the M22 verifier supported out of sample, through the new Phase 08 `series` condition (`research/discovery/series.py`).
+- **API:** `POST/GET /quant/replays`, `GET /quant/replays/{id}`, `GET /quant/replays/{id}/frames`, `POST /quant/costs` (400 policy entries).
+- **Android:** a Quant Lab Replay player (play, pause, speed, scrub, bid/ask with fills).
+- **Real data:** EURUSD (5 days, 358,169 quotes): the rebuild matched all 7,053 bars; Corwin–Schultz got the spread's level right, Roll overstated it, neither tracked its changes. Strategy DNA with measured costs was not run: no real record passes the M15 gate. See `QUANT_LAB.md` §15, `INFINITY_STRATEGY_DNA.md` ("M24") and CHECKPOINTS CP-037.
+
+## Infinity M23 — 2026-12-11 (CP-036)
+
+- **Microstructure** (`research/quant/microstructure.py`, `microstructure-1`): signed flow, Kyle's λ with Newey–West errors, Amihud, Roll and Corwin–Schultz validated against the measured Dukascopy spread, VPIN (taker flow, or a labelled bulk-volume estimate).
+- **Change points** (`regimes.py` 9.3): PELT (mean and mean-variance costs), BOCPD with an absorbing run-length bin, and a timestamped regime timeline with causal and retrospective lanes marked.
+- **Templates** (`infinity-templates-3`): `game_theory.kyle_lambda` is testable on taker flow; new `statistics.drift_regimes`, asked only by the new `structural_break` question kind. The template verifier tests both on a forward holdout.
+- **API:** `POST /quant/microstructure` and `POST /intelligence/regimes/timeline` (395 policy entries); both read only research rows before an active holdout.
+- **Android:** Quant Lab Liquidity and Regimes sections, with a VPIN chart and a regime band.
+- **Real data:** fresh Binance BTCUSDT and ETHUSDT H1 with taker flow. Kyle's λ is `out_of_sample_supported` on both forward holdouts (a contemporaneous positive control); drift regimes are rejected on both. See `INFINITY_TEMPLATES.md` ("M23"), `QUANT_LAB.md` §14 and CHECKPOINTS CP-036.
+
+## Infinity M22 — 2026-12-11 (CP-035)
+
+- **GP-2** (`mathlab.py`, `infinity-gp-2`): the Pareto front in the record, PySR-score selection on the validation split, Levenberg–Marquardt constant refinement on the training split, `exp`, `square` and `abs`, and a 1e-6 minimum relative gain for front members and refinements.
+- **Template verifier** (`template_verify.py`, `infinity-template-verify-1`): integrity, reproduction, placebo and a forward-holdout stage for `model_test` records; verdicts `out_of_sample_supported`, `rejected`, `inconclusive`; never `robust_under_stress`.
+- **API:** the verification routes accept `model_test` records (no new route; 393 policy entries).
+- **Android:** template verdicts and stages, a Template test section, the Pareto front with a chart.
+- **Real data:** the four M21 physics records are `out_of_sample_supported` on the BTC and ETH H1 forward holdouts; GP-2 found `next_range = a + b·(rv20 + absret)` on BTC again. See `INFINITY_TEMPLATES.md`, `INFINITY_DISCOVERY_ENGINE.md` and CHECKPOINTS CP-035.
+
+## Infinity M21 — 2026-12-11 (CP-034)
+
+- **Market physics estimators** (`research/infinity/physics.py`): surrogates (shuffle, phase, IAAFT), DFA and MF-DFA, Lyapunov, correlation dimension with saturation, permutation and sample entropy, BDS, time reversal.
+- **Templates** (`infinity-templates-2`): four physics templates, calibrated over ten seeds, refused on series with flat filler bars.
+- **API and policy:** `POST /infinity/physics/profile` (393 policy entries).
+- **Real data:** multifractality and nonlinear dependence on BTC and ETH H1, each reproduced on the other; chaos and the entropy deficit rejected; EURUSD M1 refused. See `INFINITY_TEMPLATES.md` and CHECKPOINTS CP-034.
+
 ## Infinity M20 — 2026-12-11 (CP-033)
 
 - **Extension feeds and signed flow:** stored versions continued exactly, `until` bounds, taker-buy volume kept from Binance, an exact-prefix check on every snapshot.

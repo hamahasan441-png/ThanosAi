@@ -90,7 +90,7 @@ Repository-wide issues are kept in `KNOWN_ISSUES.md`. This file lists only what 
 
 - **No strategy has been invented from real data.** Every real `next_ret` equation was `rejected` or `supported_not_robust` by M9, so the gate refused all of them (CP-027). The machinery is verified only on synthetic controls. *(data limit)*
 - **The Phase 08 splits are not independent evidence.** They lie inside the research region where the finding was discovered and verified; they show whether the finding survives costs, exits and attacks, not that it is real. Only a Phase 13 holdout newer than every bar M9 read is independent, and the current real data has none. *(design)*
-- **Costs are an assumption.** The default is 5 bp per side as a commission rate; the Phase 13 package turns it into a fixed spread at the research region's median close. Neither is measured from data. *(unfinished)*
+- **Costs are an assumption by default.** The default is 5 bp per side as a commission rate; the Phase 13 package turns it into a fixed spread at the research region's median close. Since M24, `cost_source: "measured"` charges each bar's observed spread instead, but only Dukascopy tick datasets carry one, and commission, broker slippage and swap are still not measured. *(data limit)*
 - **Signals use the single-instrument state only.** M10 derived features (regime, anomaly) and cross-asset inputs are refused in a `finding` condition. *(unfinished)*
 - **The grid is fixed.** Four entry quantiles, three exit menus and three side modes; other rule shapes (sizing by signal, time filters, multi-finding rules) are not searched. *(design)*
 - **The package is not registered.** Registering it, the Phase 13 evaluation and paper trading are human actions on the `/trading` routes; promotion is a human action on `/discovery`. Live trading is disabled. *(design: human decision)*
@@ -131,9 +131,48 @@ Repository-wide issues are kept in `KNOWN_ISSUES.md`. This file lists only what 
 - **Not run on a phone.** The real-data run used a cloud container. On the phone the feeds poll only while the app's process lives. *(NOT RUN)*
 - **Two polls.** The real-data run followed each feed for two polls, not for days. *(NOT RUN)*
 
+## M21: market physics
+
+- **Positive controls only.** On real BTC and ETH H1 the physics templates found what the literature already reports: multifractality and nonlinear dependence (volatility clustering). They have not found a new law. Low-dimensional chaos and an ordinal entropy deficit were rejected. *(data)*
+- **Verified on the forward holdout in M22.** The four statistically interesting physics records are `out_of_sample_supported` (CP-035). The M9 verifier cannot replay them; the template verifier does. *(resolved in M22)*
+- **Multifractality needs long series.** The template refuses fewer than 10,000 bars. Its calibrated power is 0.8 at 20,000 bars: a real multifractal cascade is missed about one time in five. *(design)*
+- **Lyapunov exponents do not separate chaos from noise.** Rosenstein's λ₁ is positive on white noise, so it is a necessary condition only. The chaos test rests on D2 saturation and the IAAFT null. Embedding dimensions stop at 6, the Eckmann–Ruelle limit for 1,000 points. *(method)*
+- **Flat bars are refused, not repaired.** A series with more than 1% exactly-zero returns is refused by every physics template. Dukascopy EURUSD M1 candles fail this because of their weekend filler bars, so no physics result exists for EURUSD M1 until the data engine drops or marks closed-session bars. *(data)*
+- **The profile is descriptive.** Its 19 default surrogates give p no smaller than 0.05, and its readings are not tested claims: nothing is recorded and no correction for multiple measurements is applied. *(design)*
+- **Not run on a phone.** Timings come from a desktop container (about 1.5 s per profile; a few seconds per template). *(NOT RUN)*
+
 ## M20: extension feeds and forward validation
 
 - **Old rows carry no flow.** Taker-buy volume is kept from M20 on. The 2023–2024 rows of the extended BTC and ETH versions are NaN in that column, and `order_flow_research` eligibility is computed on the whole version. *(data)*
 - **One forward window.** The forward holdouts cover 2025-01-01 to 2026-11-30 on two instruments, at H1. A finding that held there has held on one more period, not on every market. *(design)*
 - **The resolver orders sources by a documented rule** (live-tested, followable, then the registry order). It does not measure data quality between providers. *(design)*
 - **Retirement keeps history.** A retired holdout's earlier accesses stay in the record. Its rows become research rows for every later run, and the report says so through the record. *(design)*
+
+## M22: symbolic regression and law validation
+
+- **No stress suite for template records.** The template verifier's best verdict is `out_of_sample_supported`. Without a stress suite and a cost model, no template record can be `robust_under_stress`, so none can feed M15 strategy invention. *(design)*
+- **One holdout test per family.** Each family's holdout test is fixed in code. Only the physics family has been run on real holdout data; scaling, events, tails, levels and spread are tested on synthetic series. *(data)*
+- **GP depends on time.** The front, and the selected equation, depend on how many generations fit in `gp_seconds`; a phone reaches fewer. *(design)*
+- **Refinement is local.** Levenberg–Marquardt starts from the GP constants and finds a nearby optimum only. A constant the intercept absorbs is left as it was (the 1e-6 minimum gain), not removed from the tree. *(method)*
+- **Not run on a phone.** *(NOT RUN)*
+
+## M23: liquidity, order flow and regimes
+
+- **Kyle's λ is contemporaneous.** Taker flow and the return are measured over the same bar, so the template confirms price impact, not a forecast. It cannot be used to trade. *(design)*
+- **Flow exists only where the exchange publishes it.** Taker-buy volume is Binance's own aggressor classification. Dukascopy volume counts quotes, so Amihud and VPIN are refused there. Bulk volume classification is an estimate and is labelled so. *(data)*
+- **Roll and Corwin–Schultz are daily-bar estimators.** On hourly or minute bars they measure noise as well as the spread. They are checked against the measured spread only where one exists (Dukascopy ticks). *(method)*
+- **BOCPD's false-alarm rate is not zero.** On iid N(0,1) values raw BOCPD gives about one change per 3,000 values; the timeline runs it on 20-bar block means with hazard 1/50, where the tests saw 1 false change in 90,000 bars over ten seeds. Changes are known only after a delay (median 99–199 bars on the real H1 runs). *(method)*
+- **PELT lanes are retrospective.** They read the whole window and are labelled so; they must not be read as what was known at the time. *(design)*
+- **One window per request.** The timeline reads at most 20,000 bars and microstructure at most 200,000; longer histories need several windows. *(design)*
+- **Not run on a phone.** *(NOT RUN)*
+
+## M24: tick replay, measured costs and strategy conditions
+
+- **The replay has no order book.** Fills are at the quoted bid or ask after a latency; there is no queue position, partial fill, market impact or broker rejection. A target fills at its price whenever a quote crosses it. *(data: Dukascopy publishes top-of-book quotes only)*
+- **Dukascopy's spread is one venue's spread.** Another broker's spread, commission and swap differ. The measured costs say so. *(data)*
+- **Latency drift is not slippage.** It is how far the mid moved while an order travelled; broker slippage cannot be seen in these data. *(data)*
+- **Replays are descriptions.** A replay of a few days computes no statistic and is not evidence that a rule works. The real-data run used an illustrative rule that was not pre-declared. *(design)*
+- **Tick datasets only.** Replay needs the raw tick files of a `dukascopy_ticks` dataset; Binance and Dukascopy candles are refused. A window with a missing hour is refused rather than filled. *(design)*
+- **Context filters are new hypotheses.** The Kyle finding is contemporaneous, so filtering the next bar by this bar's flow is not something the finding showed; the Phase 08 ladder has to test it. *(design)*
+- **Strategy DNA with measured costs has not run on real data.** No real record passes the M15 gate. *(data limit)*
+- **Not run on a phone.** *(NOT RUN)*

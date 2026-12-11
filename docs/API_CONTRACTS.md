@@ -261,6 +261,7 @@ Prefix `/api/v1/quant`. The full table and error codes are in `docs/QUANT_LAB.md
 - Acquisition and run controls answer 403 `untrusted_client` outside loopback and `THANOS_WORKFLOW_TRUSTED_NETWORKS`.
 - A refused dataset gate answers 422 `dataset_gate_failed` with `details.items`, one entry per dataset.
 - Without `THANOS_RESEARCH_DATA_PATH` the lab answers 503 `quant_not_configured`. Static instrument metadata stays readable.
+- Later routes on the same prefix: `feeds` (M19, M20), `catalogue` and `resolve` (M20), `microstructure` (M23), `replays[/{id}[/frames]]` and `costs` (M24). See `docs/QUANT_LAB.md` §12 to §15 and `docs/PHASE14_API_SECURITY_MATRIX.md`.
 
 ## Phase 12 AMQI X routes
 

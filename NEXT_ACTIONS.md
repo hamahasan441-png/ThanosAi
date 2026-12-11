@@ -11,11 +11,15 @@ THANOS Infinity M1–M16 is merged (PRs #32–#41), with CI fixes in PR #40; all
   - Binance `bookTicker` quotes for crypto spreads;
   - use a feed snapshot as the fresh holdout that M9 and the Phase 13 ladder are waiting for.
   See `docs/QUANT_LAB.md` §12 and `docs/INFINITY_NEXT_ACTIONS.md` item 12.
-- M20–M26, the approved plan for the thirteen-item request (branch `claude/m20-forward-holdouts-1796978364`, one commit and one checkpoint per milestone):
-  - M20 (CP-033) is done: extension feeds, signed flow, the catalogue and resolver, holdout retirement, and a real forward holdout.
-  - Next is M21, market physics: surrogates, DFA and MF-DFA, Lyapunov, correlation dimension, entropy, BDS, and their templates.
+- M20–M26, the approved plan for the thirteen-item request (one commit and one checkpoint per milestone; a new branch from main whenever the previous pull request was merged):
+  - M20 (CP-033) is done and merged (PR #47, `78c4060`): extension feeds, signed flow, the catalogue and resolver, holdout retirement, and a real forward holdout.
+  - M21 (CP-034) is done: market physics estimators, four physics templates and the profile route. CI passed 7/7 on `f53e0aa` (draft PR #48).
+  - M22 (CP-035) is done on the same branch (CI passed 7/7 on `29b60b8`): GP-2 (Pareto front, PySR score, constant refinement) and the template verifier. The four M21 physics records are `out_of_sample_supported` on the forward holdout.
+  - M23 (CP-036) is done on the same branch: order flow (Kyle λ with HAC errors, Amihud, Roll and Corwin–Schultz, VPIN), PELT and BOCPD, the regime timeline, the `structural_break` kind, two compute routes, and the Quant Lab Liquidity and Regimes sections. Kyle λ is `out_of_sample_supported` on the BTC and ETH forward holdouts (a positive control); drift regimes were rejected. See CHECKPOINTS CP-036.
+  - M24 (CP-037) is done on the same branch (CI passed 7/7 on the M23 commit `71bb9b3`): tick replay from the stored raw Dukascopy files (paper only, a full rebuild check, `simulator.fill_quote`), measured costs, the Phase 08 `series` condition, Strategy DNA measured costs and context filters, five routes, and the Quant Lab Replay player. Real EURUSD replay done; Strategy DNA on real data not run (no record passes the M15 gate). See CHECKPOINTS CP-037.
+  - Next is M25: a research programme bound to a feed (driven by snapshots, budgeted verification, pause and stop; it never promotes or orders), the workflow `infinity.program.step`, observatory lanes and Android Live charts.
   - M26 ends with a signed release APK, sent to the user only.
-  See `docs/INFINITY_MASTER_PLAN.md` and `docs/INFINITY_NEXT_ACTIONS.md` item 13.
+  See `docs/INFINITY_MASTER_PLAN.md` and `docs/INFINITY_NEXT_ACTIONS.md` items 13 to 17.
 - Self-improvement follow-ups:
   - build `thanos-sandbox-research:0.16` where Docker runs, and run one real gate on a harmless proposal;
   - a second person approves it, and a person applies the patch and runs the full suite.
@@ -23,10 +27,10 @@ THANOS Infinity M1–M16 is merged (PRs #32–#41), with CI fixes in PR #40; all
 - Strategy DNA follow-ups:
   - a real `next_ret` finding that M9 judges `robust_under_stress`, which none is yet;
   - bars newer than each dataset M9 read, for an independent Phase 13 holdout;
-  - measured costs;
+  - measured costs: the observed spread is done (M24, Dukascopy tick datasets); commission and slippage are not in the data;
   - causal M10 features in a `finding` condition.
   See `docs/INFINITY_NEXT_ACTIONS.md` item 8c.
-- Template follow-ups: a verifier for `model_test` records; M9 on the real-data OU volatility and EURUSD P-feedback equations once a fresh holdout exists; spread and signed-flow data for Glosten–Milgrom and Kyle lambda. See `docs/INFINITY_NEXT_ACTIONS.md` item 8b.
+- Template follow-ups: the template verifier exists (M22, CP-035); it still needs a stress suite and a cost model before any template record could be `robust_under_stress`. M9 on the real-data OU volatility and EURUSD P-feedback equations once a fresh holdout exists; spread and signed-flow data for Glosten–Milgrom and Kyle lambda (M23). See `docs/INFINITY_NEXT_ACTIONS.md` items 8b and 15.
 - Run an isolated parallel cycle on the Compose worker (`docker compose up`) and compare the reported host with the API's. Neither the worker container nor Docker was run for M13 (no Docker daemon).
 - Compute hardening: a separate user and a cgroup or container per job, kernel-measured usage, and cross-worker scheduling. See `docs/INFINITY_NEXT_ACTIONS.md` item 8a.
 - Live provider tests (M12): configure one provider key on a backend (environment only), run `POST /api/v1/ai/intelligence/probes`, and record the result as live only if a real request succeeded. No provider has been called for real.

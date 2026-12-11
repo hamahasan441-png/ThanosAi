@@ -9,6 +9,7 @@ placebo, and that only templates whose claim is one linear equation reach M9.
 
 from __future__ import annotations
 
+import re
 import sys
 import time
 from pathlib import Path
@@ -32,7 +33,9 @@ sys.path.insert(0, str(Path(__file__).parent))
 V = "/api/v1/infinity"
 LOCAL = ("127.0.0.1", 50000)
 FAST = VerifyConfig(permutations=49, cv_permutations=49, max_rows=None)
-POWER = [n for n, t in c.M14_SCENARIOS.items() if "power" in t]
+# tpl_cascade (M21 multifractality) has a calibrated power of 0.8 at 20,000 bars,
+# so two fixed seeds would fail by design; test_infinity_m21 checks it over ten.
+POWER = [n for n, t in c.M14_SCENARIOS.items() if "power" in t and n != "tpl_cascade"]
 
 
 def _cfg(**kw: Any) -> CycleConfig:
@@ -44,8 +47,9 @@ def _cfg(**kw: Any) -> CycleConfig:
 # ------------------------------------------------------------- registry
 def test_every_template_states_its_claim_and_how_it_fails():
     cat = tp.catalogue()
-    assert [t["id"] for t in cat] == list(tp.ORDER) and len(cat) == 9
-    assert {t["discipline"] for t in cat} == {"physics", "control", "game_theory"}
+    assert [t["id"] for t in cat] == list(tp.ORDER) and len(cat) == 14  # 9 + 4 (M21) + 1 (M23)
+    # M23 added the statistics discipline (statistics.drift_regimes).
+    assert {t["discipline"] for t in cat} == {"physics", "control", "game_theory", "statistics"}
     for t in cat:
         for k in ("model", "reference", "prediction", "baseline", "falsification", "placebo"):
             assert isinstance(t[k], str) and len(t[k]) > 10, (t["id"], k)
@@ -68,8 +72,11 @@ def test_templates_the_data_cannot_test_refuse_with_a_reason():
     assert tp.get("physics.anomalous_diffusion").testable(plain.slice(0, 200))[0] is False
     run_ids, refused = tp.offered(plain)
     assert "game_theory.glosten_milgrom" not in run_ids and "game_theory.kyle_lambda" not in run_ids
+    # M21: 3,000 bars are too few for the physics templates (1,500 per the
+    # pairwise ones is met; multifractality needs 10,000).
     assert {r["template"] for r in refused} == {"game_theory.glosten_milgrom",
-                                                "game_theory.kyle_lambda"}
+                                                "game_theory.kyle_lambda",
+                                                "physics.multifractality"}
     assert all(r["reason"] for r in refused)
     out = tp.run("game_theory.kyle_lambda", state(plain), plain)
     assert out["status"] == "not_testable" and out["primary_p"] is None
@@ -87,7 +94,7 @@ def test_only_templates_whose_claim_is_one_equation_are_verifiable_by_m9():
 def test_each_template_detects_what_is_planted_and_its_placebo_does_not(name):
     tid = c.M14_SCENARIOS[name]["power"]
     for seed in (11, 1011):
-        b = c.generate_m14(name, 6000, seed)
+        b = c.generate_m14(name, max(6000, c.M14_SCENARIOS[name].get("min_rows", 0)), seed)
         st = state(b)
         res = tp.run(tid, st, b, null_runs=49, seed=seed)
         assert res["status"] == "statistically_interesting", (name, seed, res["reasons"])
@@ -105,7 +112,8 @@ def test_a_random_walk_and_gaussian_tails_pass_no_template(seed):
     b = c.generate_m14("tpl_random_walk", 6000, seed)
     st = state(b)
     run_ids, _ = tp.offered(b)
-    assert len(run_ids) == 7
+    # 7 + M21's three physics templates that fit 6,000 bars + M23's drift regimes
+    assert len(run_ids) == 11
     for tid in run_ids:
         assert tp.run(tid, st, b, null_runs=49, seed=seed)["status"] != (
             "statistically_interesting"), tid
@@ -150,14 +158,17 @@ def test_a_template_cycle_joins_the_bh_family_with_placebos_and_refusals():
     b = c.generate_m14("tpl_feedback", 6000, 4)
     store = KnowledgeStore("sqlite://")
     out = run_cycle(store, [Dataset("syn_a", "v1", a), Dataset("syn_b", "v1", b)], _cfg())
-    assert out["questions_run"] == 7
+    # 7 M14 templates and 3 of M21's physics templates run on 6,000 bars;
+    # multifractality needs 10,000 and is refused with the two flow templates.
+    assert out["questions_run"] == 10
     # one real candidate and one placebo per template, in one BH family
-    assert out["candidates"] == 14
-    assert out["negative_controls"] == {"tested": 7, "passed_wrongly": []}
+    assert out["candidates"] == 20
+    assert out["negative_controls"] == {"tested": 10, "passed_wrongly": []}
     tpl = out["templates"]
-    assert tpl["version"] == tp.VERSION and len(tpl["offered"]) == 7
+    assert tpl["version"] == tp.VERSION and len(tpl["offered"]) == 10
     assert {r["template"] for r in tpl["refused"]} == {"game_theory.glosten_milgrom",
-                                                       "game_theory.kyle_lambda"}
+                                                       "game_theory.kyle_lambda",
+                                                       "physics.multifractality"}
     good = {r["subject"]: r for r in out["results"]
             if "statistically_interesting" in r["classifications"]}
     assert "template:control.p_feedback" in good
@@ -280,10 +291,11 @@ def test_templates_route_is_authenticated_read_only_and_honest(tmp_path):
     r = env.call("GET", f"{V}/templates", env.h("observer"))
     assert r.status_code == 200, r.text
     body = r.json()
-    assert body["version"] == tp.VERSION and len(body["templates"]) == 9
+    assert body["version"] == tp.VERSION and len(body["templates"]) == 14
     kyle = next(t for t in body["templates"] if t["id"] == "game_theory.kyle_lambda")
     assert kyle["testable_on_stored_ohlcv"] is False and kyle["not_testable_reason"]
-    assert "online" not in str(body).lower()
+    # No "online" indicator (as a word: "nonlinear" is a physics template's model).
+    assert not re.search(r"\bonline\b", str(body).lower())
     assert env.call("POST", f"{V}/templates", env.h("administrator")).status_code in (403, 404, 405)
 
 

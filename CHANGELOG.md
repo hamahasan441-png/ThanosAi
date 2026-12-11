@@ -1,5 +1,103 @@
 # Changelog
 
+## Unreleased — THANOS Infinity M24: tick replay, measured costs and strategy conditions (CP-037)
+
+The fifth milestone of the approved plan for the thirteen-item request. `APP_VERSION` stays 0.14.0. No migration, no new dependency. Nothing here places an order: replays are paper simulations on stored quotes.
+
+- **`research/trading/replay.py`** (`replay-1`):
+  - the quotes come from the raw Dukascopy `.bi5` files already stored, through the acquisition ledger and the content-addressed store with a SHA-256 check (`AcquisitionService.raw`); nothing is downloaded;
+  - a rebuild check turns them back into minute bars with the dataset's own function, and every bar must match;
+  - a Phase 08 rule is replayed quote by quote: entries through `simulator.fill_quote` after a latency, stops at the crossing quote (gaps fill worse), targets as limits, time exits; no intrabar ordering assumption;
+  - the same rule through the Phase 08 bar backtester, matched per trade;
+  - paged, thinned frames for a player; a deterministic result hash; a JSON replay store;
+  - measured costs: the quoted spread (overall and by UTC hour) and the latency drift at 0–1000 ms; a bar dataset's spread column otherwise.
+- **`research/discovery/series.py`** and a Phase 08 `series` condition: flow imbalance, rolling permutation entropy and a rolling DFA exponent, each causal (truncation tests).
+- **Strategy DNA 15.1:**
+  - `cost_source: "measured"` charges each bar's observed spread and no commission (needs 95% spread coverage, so Dukascopy tick datasets only);
+  - `context` adds a per-bar filter from a template record whose latest M22 verdict is `out_of_sample_supported` (Kyle → flow sign, entropy deficit → low entropy, anomalous diffusion → the DFA side);
+  - every refusal is stored; the M9 gate is unchanged.
+- **API** (400 policy entries, +5): `POST /quant/replays`, `GET /quant/replays`, `GET /quant/replays/{id}`, `GET /quant/replays/{id}/frames`, `POST /quant/costs`. All authenticated. Replays are cut at the first active holdout, and stored replays are withheld when a holdout later overlaps them.
+- **Android Quant Lab:** a Replay section with a player (bid and ask lines, entry and exit marks, play, pause, speed, previous and next hour, scrubbing) and the measured costs. Tested on unedited bodies from the real run.
+- **Real data** (2026-12-11, EURUSD M1, 5 days, 358,169 quotes):
+  - the rebuild matched all 7,053 bars;
+  - Corwin–Schultz got the level of the measured spread right (median ratio 0.98), Roll overstated it (1.35), and both were negatively correlated with it over four windows;
+  - an illustrative rule (not pre-declared, not a finding) replayed in 0.41 s; 57 of 65 tick trades matched bar trades, with a median entry difference of 0 points;
+  - spread median 2 points (p99 14); latency drift median 0.5–1.0 points.
+
+  Strategy DNA with measured costs was not run on real data: no real record passes the M15 gate. See CHECKPOINTS CP-037.
+
+## Unreleased — THANOS Infinity M23: liquidity, order flow and regimes (CP-036)
+
+The fourth milestone of the approved plan for the thirteen-item request. `APP_VERSION` stays 0.14.0. No migration, no new dependency: everything is numpy. ruptures, changepy and Adams & MacKay's BOCPD were algorithm references only. Nothing here places an order.
+
+- **`research/quant/microstructure.py`** (`microstructure-1`):
+  - signed flow from the M20 taker-buy volume;
+  - Kyle's λ with Newey–West errors, Amihud illiquidity, and the Roll and Corwin–Schultz spreads;
+  - VPIN with real taker flow;
+  - bulk-volume classification only without flow, labelled as an estimate.
+
+  The two spread estimators are read against the measured Dukascopy spread when bars carry one. Whatever a bar type cannot support is refused with the reason.
+- **Regimes** (`research/intelligence/regimes.py` 9.3):
+  - PELT with exact pruning, checked against exhaustive optimal partitioning;
+  - BOCPD, which is causal and records the bar each change was detected at;
+  - a timeline of six lanes, each marked causal or retrospective.
+- **Templates** (`infinity-templates-3`):
+  - `game_theory.kyle_lambda` is testable on bars with taker flow.
+  - New `statistics.drift_regimes` (PELT on volatility-scaled, AR(1)-prewhitened returns against block sign-flips), asked by the new `structural_break` question kind.
+  - The M22 verifier gained holdout tests for both.
+  - Calibration over 20 seeds: power 20/20 for each; false positives 1/20 with independent flow and 0/20 on GARCH and AR(1).
+- **API** (395 policy entries, +2): `POST /quant/microstructure` and `POST /intelligence/regimes/timeline`. Both are authenticated compute routes, and both read only the research rows before a dataset's first active holdout.
+- **Android Quant Lab:** Liquidity (flow, impact, spread and a VPIN chart) and Regimes (one coloured band per lane with change marks). Tested on unedited bodies from the real run.
+- **Real data** (2026-12-11, fresh Binance BTC and ETH H1 with taker flow, pre-declared per round):
+  - Kyle's λ is `out_of_sample_supported` on both forward holdouts (holdout R² 0.326 and 0.074 with the research coefficients, p 1e-6). This is the contemporaneous price impact: a positive control, not a forecast.
+  - Drift regimes were rejected on both research splits.
+
+  See CHECKPOINTS CP-036.
+
+## Unreleased — THANOS Infinity M22: symbolic regression and law validation (CP-035)
+
+The third milestone of the approved plan for the thirteen-item request. `APP_VERSION` stays 0.14.0. No migration, no new route, no new dependency. Nothing here places an order.
+
+- **GP-2** (`research/infinity/mathlab.py`, `infinity-gp-2`). PySR and SymbolicRegression.jl were algorithm references only.
+  - The complexity/loss Pareto front is kept in the record.
+  - Selection uses PySR's score −Δlog(loss)/Δcomplexity on the validation split, among members within 1.5 times the lowest validation loss.
+  - Levenberg–Marquardt refines constants on the training split only.
+  - New operators `exp` (dimensionless arguments only), `square` and `abs`.
+  - **Minimum gain.** A loss that falls by less than 1e-6 of itself does not add a front member and does not accept a refinement. The first real run showed why: a constant the intercept absorbs was moved from −0.502 to −1988.9 for a floating-point gain.
+- **Template verifier** (`research/infinity/template_verify.py`, `infinity-template-verify-1`) for M14/M21 `model_test` records.
+  - Stages: integrity, reproduction, placebo, and a forward-holdout stage read through `HoldoutRegistry`. Thresholds, sides and coefficients are fixed from the research result.
+  - Verdicts: `out_of_sample_supported` (grade `out_of_sample_validated`), `rejected`, `inconclusive`. Never `robust_under_stress`, so the M15 gate stays closed to template records.
+  - Linear templates, placebo results and results that are not interesting are refused.
+- **API:** the existing verification routes accept `model_test` records, list both kinds with `method`, and reproduce either kind. 393 policy entries, unchanged.
+- **Android:** template stages and verdicts, a Template test section, the GP-2 Pareto front with a chart, and Verify for template records the backend would take. Tested on unedited bodies from the real run.
+- **Real data** (2026-12-11, pre-declared):
+  - The four M21 physics records (multifractality and nonlinear dependence, BTC and ETH H1) are `out_of_sample_supported` on 16,776 forward-holdout rows (2025-01 to 2026-11). These are positive controls, not discoveries.
+  - GP-2 on the BTC research rows again found `next_range = a + b·(rv20 + absret)` (test R² 0.234). Its `next_ret` equation was rejected.
+
+  See CHECKPOINTS CP-035.
+
+## Unreleased — THANOS Infinity M21: market physics (CP-034)
+
+The second milestone of the approved plan for the thirteen-item request. `APP_VERSION` stays 0.14.0. No migration. No new dependency: the estimators are numpy only. Nothing here places an order.
+
+- **`research/infinity/physics.py`** (`infinity-physics-1`):
+  - surrogates: shuffle, phase randomisation and IAAFT;
+  - DFA and MF-DFA, Rosenstein's largest Lyapunov exponent, and the Grassberger–Procaccia correlation dimension with a Theiler window and a saturation check;
+  - permutation and sample entropy, the BDS statistic and time-reversal asymmetry.
+
+  Each is checked on systems with known answers: the logistic map gives λ₁ = 0.6933 (ln 2 = 0.6931) and the Hénon map D2 = 1.25. nolds (MIT) and statsmodels' `bds` (BSD-3) were algorithm references only.
+- **Four templates** (`infinity-templates-2`): `physics.multifractality`, `physics.nonlinear_dependence`, `physics.entropy_deficit` and `physics.low_dim_chaos`. Each is tested on both splits against its own surrogates, with an IAAFT placebo, in the existing M14 cycle path.
+  - **Calibration** over ten seeds: power 0.8 to 1.0, no false positive on a linear Gaussian AR(1) or a random walk.
+  - **Flat bars.** A series with more than 1% exactly-zero returns is refused, with the share and the longest run as the reason.
+- **`POST /infinity/physics/profile`** (`research:read`, compute, heavy, audited): descriptive measurements on the research rows only, each against 9–39 surrogates. 393 policy entries.
+- **Android:** the profile DTOs and API method, tested on unedited bodies from the real run. The Physics screen comes in M26.
+- **Real data** (2026-12-11, research rows before the 2025-01-01 forward holdout):
+  - BTC and ETH H1 show multifractality and BDS nonlinear dependence on both splits, each reproduced on the other instrument. These are known properties of returns, not discoveries.
+  - Low-dimensional chaos and an ordinal entropy deficit were rejected.
+  - Dukascopy EURUSD M1 was refused: flat weekend bars give 31.1% exactly-zero returns.
+
+  See CHECKPOINTS CP-034.
+
 ## Unreleased — THANOS Infinity M20: universal data engine I and forward validation (CP-033)
 
 The first milestone of the approved plan for the thirteen-item request (M20–M26). `APP_VERSION` stays 0.14.0. One migration (`0011_feed_extends`: two nullable columns). No new dependency. Nothing here places an order.
