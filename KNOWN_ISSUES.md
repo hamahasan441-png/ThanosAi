@@ -283,3 +283,10 @@ The archive rate-limits. A 429 is returned to the client as `market_data_unavail
   - No agent drafts proposals; agent principals are refused.
   - The M16 Android changes ran on the JVM and Robolectric only (NOT RUN on a device).
   See `docs/INFINITY_SELF_IMPROVEMENT.md`.
+- M17 live observatory (beyond the original master plan, at the user's request) is read-only and has run in tests only.
+  - The Android Live section ran on the JVM and Robolectric only (NOT RUN on a device or emulator).
+  - The stream has not run against a real worker under load, with many clients or with several API replicas; its limits are per process.
+  - Each stream polls the database once a second; items appear about two seconds late on purpose.
+  - Record payloads, model token streams, market data and orders are not in the feed.
+  See `docs/INFINITY_OBSERVATORY.md`.
+

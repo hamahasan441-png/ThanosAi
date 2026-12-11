@@ -1,8 +1,11 @@
 # Next actions
 
-THANOS Infinity M1–M15 is merged (PRs #32–#39), with CI fixes in PR #40. M16, controlled self-improvement as proposals only (CP-028), is on `claude/infinity-m16-1796933402`. All sixteen milestones of `docs/INFINITY_MASTER_PLAN.md` are now built. See `docs/INFINITY_NEXT_ACTIONS.md` and `docs/INFINITY_SELF_IMPROVEMENT.md`. Next for Infinity:
+THANOS Infinity M1–M16 is merged (PRs #32–#41), with CI fixes in PR #40; all sixteen milestones of `docs/INFINITY_MASTER_PLAN.md` are built. M17, the Live Cognition Observatory (CP-029, beyond the original plan, at the user's request), is on `claude/infinity-m17-1796936655`. See `docs/INFINITY_OBSERVATORY.md` and `docs/INFINITY_NEXT_ACTIONS.md`. Next for Infinity:
 
-- Confirm CI on the M16 commit.
+- Confirm CI on the M17 commit. The last main run (`f2a42f2`) failed only `android-assemble`, on HTTP 429 from Maven Central while downloading Robolectric, not on the code.
+- Observatory follow-ups: open the Live section on a device against a backend with a running worker, and run several clients at once. See `docs/INFINITY_NEXT_ACTIONS.md` item 10.
+- M18, THANOS on the phone alone (backend embedded in the APK with Chaquopy; the user has no server or PC): spike first, then build. See `docs/INFINITY_NEXT_ACTIONS.md` item 11.
+- M19, live market data starting with Dukascopy tick bid/ask: confirm the scope with the user before starting.
 - Self-improvement follow-ups:
   - build `thanos-sandbox-research:0.16` where Docker runs, and run one real gate on a harmless proposal;
   - a second person approves it, and a person applies the patch and runs the full suite.

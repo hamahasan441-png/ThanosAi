@@ -1,5 +1,23 @@
 # THANOS Infinity: execution status
 
+## Checkpoint CP-029 (M17: Live Cognition Observatory)
+
+- **Branch.** `claude/infinity-m17-1796936655`, cut from `origin/main` at `e4cf5e0` (M16, merged as PR #41).
+- **Scope.** See `INFINITY_OBSERVATORY.md`.
+  - A read-only feed of what THANOS records: workflow events, transitions and knowledge records in five lanes (work, agents, experiments, evidence, decisions).
+  - `GET /observatory/snapshot`, `/feed` and `/stream` (Server-Sent Events). The policy has 382 entries.
+  - The Android Live section.
+  - No migration, no dependency, no new write path.
+- **Beyond the master plan.** The user asked for it after M16 ("ئەمەوێت ئەوی سانۆس ئەیکات بە لایڤ ببینرێت و چاودێری بکرێت"). The user was told that `AGENTS.md` advises a new session.
+- **Bugs found while building.**
+  - Every backfill item carried the head cursor, so resuming from an early item skipped the rest. Each item now carries its own exact cursor.
+  - Sorting by id strings put `transition:10` before `transition:9`. The feed now keeps each source's database order.
+  - On Android, closing the socket on cancellation was reported as "offline" instead of leaving quietly.
+- **Tests executed.** See `CHECKPOINTS.md` CP-029.
+- **NOT RUN.**
+  - The app on a device or emulator; Android lint.
+  - The stream against a real worker under load, many clients, and several API replicas.
+
 ## Checkpoint CP-028 (M16: controlled self-improvement, proposals only)
 
 - **Branch.** `claude/infinity-m16-1796933402`, cut from `origin/main` at `f2a42f2` (CI fixes, merged as PR #40).

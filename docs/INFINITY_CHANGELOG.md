@@ -2,6 +2,20 @@
 
 The repository-wide changelog is `CHANGELOG.md`. This file lists Infinity changes only.
 
+## Infinity M17 — 2026-12-10 (CP-029)
+
+- **Observatory** (`backend/app/services/observatory.py`): workflow events, transitions and knowledge records as one feed in five lanes.
+  - Per-source cursors, decoded strictly; a 2 s settle window.
+  - Event payloads redacted and withheld above 4 KB; transition reasons redacted and capped; record payloads never sent.
+  - Worker liveness from heartbeats (30 s).
+- **API:** `GET /observatory/snapshot`, `/feed`, `/stream` (`research:read`; workflow items need `workflow:read`).
+  - The stream sends a hello, the backfill, snapshots, heartbeats and an end after `THANOS_OBSERVATORY_STREAM_SECONDS`, and resumes with `Last-Event-ID`.
+  - Limits: 16 streams in total and 2 per principal (429 `stream_limit`).
+  - The route policy has 382 entries.
+- **Android:** the Live section, with a live mark only while a stream is open and speaking, workers, runs, knowledge activity, lane filters, pause, and backoff with a poll.
+- **Tests:** `test_infinity_m17.py` (20); four new Android test classes.
+- **NOT RUN:** a device, and load.
+
 ## Infinity M16 — 2026-12-10 (CP-028)
 
 - **Proposals** (`improve.py`): whole-file `create`/`replace` change sets for `research/infinity/*.py` modules outside a protected list and for new `test_infinity_*` files.

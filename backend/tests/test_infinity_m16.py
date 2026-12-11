@@ -443,7 +443,7 @@ def test_routes_are_policy_counted_and_authenticated(tmp_path, repo):
     from app.security.route_policy import POLICY
 
     m16 = {k: v for k, v in POLICY.items() if k[1].startswith("/infinity/improvements")}
-    assert len(m16) == 6 and len(POLICY) == 379
+    assert len(m16) == 6 and len(POLICY) >= 379  # M17 adds three; its test holds the exact count
     dec = m16[("POST", "/infinity/improvements/{proposal_id}/decision")]
     assert (dec.permission, dec.mutation, dec.idempotency_required) == (
         "engineering:approve", "admin", True)

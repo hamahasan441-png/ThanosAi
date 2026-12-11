@@ -55,6 +55,8 @@ class Env:
     """An enforced app with one user per role."""
 
     def __init__(self, tmp_path: Path, **kw: Any) -> None:
+        # Route sweeps open GET /observatory/stream once per role; a short stream keeps them fast.
+        kw.setdefault("observatory_stream_seconds", 1)
         self.app = _app(tmp_path, **kw)
         self.sec = self.app.state.security
         self.client = TestClient(self.app, client=LOCAL)

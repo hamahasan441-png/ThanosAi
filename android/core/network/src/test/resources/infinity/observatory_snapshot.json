@@ -1,0 +1,1 @@
+{"server_time":1796937555.0610447,"sources":{"workflows":"ok","knowledge":"ok"},"live_trading":"disabled","workers":[],"alive_workers":0,"executions_by_status":{"failed":1},"active_runs":[],"knowledge":{"records_last_hour":3,"by_lane_last_hour":{"work":0,"agents":1,"experiments":0,"evidence":1,"decisions":1},"latest_record_age_s":2.5},"streams_open":0}

@@ -1,5 +1,18 @@
 # Development journal
 
+## 2026-12-10 — THANOS Infinity M17: Live Cognition Observatory
+
+- **Why this milestone.** After M16 the user asked for five capability areas to be assessed, then asked that what THANOS does be seen and monitored live on Android, and that the plan be started. The recommended order was the observatory first, because every later capability is easier to trust when its work can be watched, and then live market data (renumbered M19 after the user asked for everything on the phone, which became M18). The master plan's blocked row for the rest of section 12 lost the number M17. The user was told that `AGENTS.md` advises a new session.
+- **Read what exists, write nothing.** Workflow events, transitions and knowledge records already record the work. The observatory reads them; there is no new table, no write path and no instrumentation of the engines. Record payloads are never sent, so the feed cannot leak a holdout value.
+- **SSE, not WebSockets.** Data flows one way, SSE runs over the existing HTTP stack and auth middleware, and `Last-Event-ID` gives resume for free. Streams end after a bounded time, so a revoked token or a stuck proxy cannot hold one open.
+- **Cursors had to be exact.**
+  - The first backfill gave every item the head cursor, so resuming from an early item skipped the rest. A test now resumes from every item.
+  - Sorting by id strings put `transition:10` before `transition:9`. Each source now keeps its database order, and the merge is a stable sort by time.
+  - A 2 s settle window keeps a late-committing transaction from being skipped.
+- **Honest liveness.** The Android screen shows `live` only while a stream is open and a frame arrived in the last 45 s. A stream that is open but silent, a retry, or a missing permission each has its own label, and sources the backend cannot read are named rather than shown as empty.
+- **Bug found in testing.** Cancelling the stream closes the socket, and OkHttp reports that as an `IOException`. The repository mapped it to "offline", which would have made leaving the screen look like a failure and triggered a needless poll. It now checks for cancellation first.
+- **Fixtures.** The fixtures were captured from the local backend. The demo run in them failed because Phase 14 governance refused its task, which has no declared policy. That is real behaviour, kept as it was.
+
 ## 2026-12-10 — THANOS Infinity M16: controlled self-improvement, proposals only
 
 - **Section 6 text was not received.** M16 implements the master plan's line "Controlled self-improvement of code: proposals, sandbox, regression gate, human approval". The user asked for it after being told that `AGENTS.md` advises a new session and that an earlier instruction had excluded M16, and approved the plan.

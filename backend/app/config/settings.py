@@ -47,6 +47,10 @@ class Settings(BaseSettings):
     # proposals not_configured.
     improvement_source_path: str | None = None
     improvement_sandbox_image: str = "thanos-sandbox-research:0.16"
+    # Infinity M17: the Live Cognition Observatory (read-only SSE streams).
+    observatory_max_streams: int = Field(default=16, ge=1, le=256)
+    observatory_streams_per_principal: int = Field(default=2, ge=1, le=16)
+    observatory_stream_seconds: int = Field(default=300, ge=1, le=3600)
     # Discovery engine (Phase 08): offline research over local datasets.
     # Unset leaves it not_configured. research_url defaults to SQLite inside
     # research_data_path.

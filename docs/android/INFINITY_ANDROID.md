@@ -319,3 +319,22 @@ Not run:
 - Android lint;
 - the app against a backend whose gate passed.
 
+## M17: Live (CP-029)
+
+- **Section.** `InfinitySection.Live` (route `infinity/live`), screen `LiveScreen.kt`, state in `ObservatoryController` (domain, JVM-tested), hosted by `ObservatoryViewModel`.
+- **Network.**
+  - `ObservatoryApi` (Retrofit) for the snapshot and the feed.
+  - `ObservatoryStreamClient` for Server-Sent Events over the shared secure client: token, no cookies, a 45 s read timeout and no call timeout. A resume sends `Last-Event-ID`, and an HTTP refusal becomes `StreamRefused` with the backend's code.
+  - `SseParser` is pure and unit-tested.
+- **Data.** `ObservatoryRemoteRepository` runs the blocking read on the IO dispatcher. A watcher closes the socket when the caller is cancelled, and a cancellation is never reported as "offline".
+- **Honesty rules.**
+  - `live` only while a stream is open and a frame arrived in the last 45 s; otherwise `silent`, `connecting`, `offline` (with the retry and whether a poll succeeded), `stopped` or `not connected`.
+  - Sources that are not configured or not permitted are named, not shown as empty.
+  - `live trading disabled` is always visible.
+  - Nothing on the screen acts on the backend.
+- **Lifecycle.** The stream runs only while the screen is STARTED. The feed (at most 300 items) and the cursor survive leaving the screen. Backoff is 1 to 30 s, with one poll per failure.
+- **Tests.**
+  - `ObservatoryApiTest` (7) uses the captured stream, feed, snapshot and `bad_cursor` responses.
+  - `ObservatoryControllerTest` (8), `ObservatoryMappingTest` (6) and `LiveScreenTest` (5, Robolectric).
+- **Not run.** A device or emulator against a running backend; Android lint.
+
