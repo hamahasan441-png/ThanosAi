@@ -283,6 +283,10 @@ Infinity M9 (CHECKPOINTS CP-021) adds a verification suite for those candidates:
 - the live observatory (M17, CP-029; `backend/app/services/observatory.py`, `docs/INFINITY_OBSERVATORY.md`) is read-only: it shows recorded workflow events, transitions and knowledge records (never record payloads) as a feed and an SSE stream; it has not run on a device or under load;
 - code self-improvement (M16, CP-028; `research/infinity/improve.py`, `docs/INFINITY_SELF_IMPROVEMENT.md`) produces proposals only: an allowlist and refusals in code, static checks, a Docker sandbox regression gate that has not run here (no daemon), and approval by someone other than the proposer; the system never applies a patch; strategy invention (M15, CP-027; `research/infinity/strategy_dna.py`, `docs/INFINITY_STRATEGY_DNA.md`) is gated on an M9 `robust_under_stress` `next_ret` finding, stops at Phase 08 `adversarial_survived`, and has produced nothing from real data, because no real directional finding passed M9; the compute universe (M13, CP-025) isolates and parallelises discovery experiments only, with process limits and no kernel sandbox or GPU;
 - the cross-disciplinary templates (M14, CP-026; `research/infinity/templates.py`, `docs/INFINITY_TEMPLATES.md`) are nine pre-specified model tests. Two cannot run on stored data, and only the two linear-equation templates reach M9.
+- market physics (M21, CP-034; `research/infinity/physics.py`) adds four more templates (multifractality, nonlinear dependence, entropy deficit, low-dimensional chaos) and the descriptive `POST /infinity/physics/profile`.
+  - Each is tested against surrogate data and calibrated over ten seeds.
+  - On real BTC and ETH H1 they confirmed known stylised facts and rejected chaos.
+  - Their records have not been verified on the forward holdout: the template verifier is M22.
 
 Infinity M12 (CP-024) adds the Idea & Hypothesis Lab and a governed council (`research/infinity/ideas.py`, `ideabuilder.py`, `agents.py`; `docs/INFINITY_IDEA_LAB.md`):
 - human, AI-suggested and imported ideas with versions and decisions;

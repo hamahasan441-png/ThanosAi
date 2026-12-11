@@ -1529,7 +1529,8 @@ def _template_stat(res: dict[str, Any]) -> float:
               else None,
               (st_.get("train") or {}).get("z_vs_gaussian") if isinstance(st_.get("train"), dict)
               else None,
-              (res.get("parameters") or {}).get("round_ratio_train")):
+              (res.get("parameters") or {}).get("round_ratio_train"),
+              (res.get("parameters") or {}).get("value_train")):
         if v is not None and np.isfinite(v):
             return float(v)
     return float("nan")

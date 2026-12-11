@@ -36,9 +36,11 @@ from app.core.errors import AppError
 from app.services.infinity_runtime import AdmissionRefused, InfinityRuntime, ensure_workflows
 from research.amqi_x.knowledge import KnowledgeError
 from research.infinity import hypothesis as hy
+from research.infinity import physics
 from research.infinity import strategy_dna as sd
 from research.infinity import templates as tp
 from research.infinity.calibration import CalibrationError
+from research.infinity.engine import before_holdout
 from research.infinity.graph import EPISTEMIC, GraphError, KnowledgeGraph
 from research.infinity.holdout import HoldoutError
 from research.infinity.meta import METHODS, MetaResearch
@@ -262,6 +264,32 @@ def templates() -> dict[str, Any]:
             "note": "Each template is one pre-specified, falsifiable claim; the data only "
                     "refits its coefficients. Templates verifiable_by_m9 are stored as "
                     "equations; the others as model_test records, which M9 does not verify."}
+
+
+class PhysicsProfileIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    dataset: str = Field(min_length=3, max_length=200)
+    surrogates: int = Field(default=19, ge=physics.PROFILE_RUNS[0], le=physics.PROFILE_RUNS[1])
+    seed: int = Field(default=0, ge=0, le=2**31 - 1)
+
+
+@router.post("/physics/profile")
+def physics_profile(request: Request, body: PhysicsProfileIn) -> dict[str, Any]:
+    """M21: nonlinear-physics measurements of one stored dataset's log
+    returns, each read against its own surrogates. Only research rows are
+    read: the dataset is cut before the earliest active holdout on its
+    instrument and timeframe. Descriptive: nothing is recorded or claimed."""
+    rt = _rt(request)
+    with _guard():
+        ds = rt.resolve([body.dataset])[0]
+        research, cut = before_holdout(rt.store, ds)
+        b = research.bars
+        out = physics.profile(physics.log_returns(b.close), surrogates=body.surrogates,
+                              seed=body.seed)
+    return {"dataset": body.dataset, "instrument": b.instrument, "timeframe": b.timeframe,
+            "research_rows": len(b), "data_end": int(b.t[-1]) if len(b) else None,
+            "holdout_cut": cut, **out}
 
 
 @router.get("/cycles")

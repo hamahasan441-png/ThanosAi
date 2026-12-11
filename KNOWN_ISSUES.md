@@ -12,12 +12,19 @@
 10. `THANOS_LIVE_TRADING_ENABLED=true` still fails process startup. There is no MT5 order path.
 11. CI check names confirmed on `3779ed8` are `backend-tests`, `secret-scan`, `compose-config`, `android-jvm`, and `android-assemble`. Action majors were updated after that commit. Run https://github.com/hamahasan441-png/ThanosAi/actions/runs/48101282376 on `228710e` succeeded for the same five checks.
 
+## THANOS Infinity M21 market physics (CP-034)
+
+1. **Dukascopy candle datasets carry flat filler bars.** EURUSD M1 has 5,760 zero-volume flat bars over weekends, and 31.1% of its returns are exactly zero. The physics templates refuse it. The CP-026 EURUSD M1 template results were computed with those bars in the series and should be re-run on a cleaned version.
+2. **Physics records are not yet verified on the forward holdout.** They are evidence level 2 until the M22 template verifier exists.
+3. **Multifractality power is 0.8** at 20,000 bars (ten seeds); the template refuses fewer than 10,000 bars.
+4. **Not run:** the profile or a physics cycle on a phone; CI on this commit, until GitHub runs it.
+
 ## THANOS Infinity M20 extension feeds and forward validation (CP-033)
 
 1. **No flow on old rows.** Taker-buy volume is kept from M20 on. Extended versions carry NaN on the rows stored before it, so `order_flow_research` eligibility fails for them as a whole (observed share below 0.95).
 2. **The forward holdouts have been read once.** Each has 8 of 20 configurations used, by the 16 pre-declared candidates. Later configurations must be pre-declared too.
 3. **The first verification pass** rejected every candidate because of a verifier bug (CP-033), fixed in the same milestone. Its 16 reports stay in the knowledge store as records of that run; pass 2's reports are the ones to read.
-4. **Not run:** an extension feed on a phone; `0011_feed_extends` on a deployment (it ran on a local PostgreSQL 16 in tests); CI on this branch, until GitHub runs it.
+4. **Not run:** an extension feed on a phone; `0011_feed_extends` on a deployment (it ran on a local PostgreSQL 16 in tests). CI passed on the M20 commit `166c714` (seven checks).
 
 ## THANOS Infinity M19 live market data (CP-032)
 

@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased — THANOS Infinity M21: market physics (CP-034)
+
+The second milestone of the approved plan for the thirteen-item request. `APP_VERSION` stays 0.14.0. No migration. No new dependency: the estimators are numpy only. Nothing here places an order.
+
+- **`research/infinity/physics.py`** (`infinity-physics-1`):
+  - surrogates: shuffle, phase randomisation and IAAFT;
+  - DFA and MF-DFA, Rosenstein's largest Lyapunov exponent, and the Grassberger–Procaccia correlation dimension with a Theiler window and a saturation check;
+  - permutation and sample entropy, the BDS statistic and time-reversal asymmetry.
+
+  Each is checked on systems with known answers: the logistic map gives λ₁ = 0.6933 (ln 2 = 0.6931) and the Hénon map D2 = 1.25. nolds (MIT) and statsmodels' `bds` (BSD-3) were algorithm references only.
+- **Four templates** (`infinity-templates-2`): `physics.multifractality`, `physics.nonlinear_dependence`, `physics.entropy_deficit` and `physics.low_dim_chaos`. Each is tested on both splits against its own surrogates, with an IAAFT placebo, in the existing M14 cycle path.
+  - **Calibration** over ten seeds: power 0.8 to 1.0, no false positive on a linear Gaussian AR(1) or a random walk.
+  - **Flat bars.** A series with more than 1% exactly-zero returns is refused, with the share and the longest run as the reason.
+- **`POST /infinity/physics/profile`** (`research:read`, compute, heavy, audited): descriptive measurements on the research rows only, each against 9–39 surrogates. 393 policy entries.
+- **Android:** the profile DTOs and API method, tested on unedited bodies from the real run. The Physics screen comes in M26.
+- **Real data** (2026-12-11, research rows before the 2025-01-01 forward holdout):
+  - BTC and ETH H1 show multifractality and BDS nonlinear dependence on both splits, each reproduced on the other instrument. These are known properties of returns, not discoveries.
+  - Low-dimensional chaos and an ordinal entropy deficit were rejected.
+  - Dukascopy EURUSD M1 was refused: flat weekend bars give 31.1% exactly-zero returns.
+
+  See CHECKPOINTS CP-034.
+
 ## Unreleased — THANOS Infinity M20: universal data engine I and forward validation (CP-033)
 
 The first milestone of the approved plan for the thirteen-item request (M20–M26). `APP_VERSION` stays 0.14.0. One migration (`0011_feed_extends`: two nullable columns). No new dependency. Nothing here places an order.

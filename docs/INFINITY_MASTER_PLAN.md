@@ -122,7 +122,8 @@ flowchart LR
 | M18 | THANOS on the phone alone: the backend and engines embedded in the APK (Chaquopy), with SQLite, in-app owner setup and provider keys | beyond the plan (user request after M17: no server, no PC, no Termux) | **done** (CP-030; see "M18" below; builds and tests here; NOT RUN on a phone) |
 | M19 | Live market data, starting with Dukascopy tick bid/ask | beyond the plan (user request after M16) | **done** (CP-032; see "M19" below; closed bars only; not run on a phone) |
 | M20 | Universal market data engine I and forward validation: extension feeds, signed flow, a catalogue and resolver, holdout retirement, a verifier guard, and a real forward holdout | beyond the plan (13-item request, 2026-12-11) | **done** (CP-033; see "M20" below; every CP-021 candidate re-verified on 2025-01 to 2026-11) |
-| M21–M26 | Market physics; symbolic regression and law validation; liquidity, order flow and regimes; tick replay and strategy intelligence; an autonomous research programme with live views; Android integration and a signed release APK | beyond the plan (13-item request, 2026-12-11) | **planned** (approved plan; one checkpoint each, CP-034 to CP-039) |
+| M21 | Market physics: surrogates, fractal scaling, chaos, entropy and nonlinearity estimators as templates and a descriptive profile | beyond the plan (13-item request, 2026-12-11) | **done** (CP-034; see "M21" below; calibrated over ten seeds; forward-holdout verification of physics records waits for M22) |
+| M22–M26 | Symbolic regression and law validation; liquidity, order flow and regimes; tick replay and strategy intelligence; an autonomous research programme with live views; Android integration and a signed release APK | beyond the plan (13-item request, 2026-12-11) | **planned** (approved plan; one checkpoint each, CP-035 to CP-039) |
 | — | The rest of section 12 and anything after it (was numbered M17 until CP-029) | 12+ | **blocked: text not received** |
 
 ## History of this plan
@@ -139,6 +140,7 @@ flowchart LR
 - CP-030: M18 is not in the original plan. The user said they have no server and no Windows computer and want everything in the app ("من سێرڤەرم هەیە نە کۆمپیوتە ویندۆس هەموشتێکم لە ناو ئەم ئەپەیا دەوێت"), then "mobile only, no Termux, everything in the Android app", and chose embedding all of THANOS in the APK from the options offered, accepting a larger APK and no test on a phone here. Built on branch `claude/infinity-m18-1796940052` from the M17 branch (PR #42, not yet merged).
 - CP-032: M19 was started under the user's standing directive to act as the autonomous engineering director, close the remaining gaps, and not ask for approval of routine engineering decisions. It replaces the earlier note that its scope would be confirmed first. The scope is closed bars from public sources only: tick bars with a measured spread, and feeds. Built on branch `claude/m19-market-data-1796975530` from `29e17b7`.
 - CP-033: M20–M26 follow a request in Sorani for thirteen capabilities, a search of GitHub sources to make them simpler, and a release APK at the end. The user approved the plan and chose that the agent creates the signing key and that the APK goes to the user only. GitHub libraries are used as algorithm references and are not runtime dependencies: the phone has numpy 1.26 and no scipy. M20 continues the approved forward-holdout milestone. Built on branch `claude/m20-forward-holdouts-1796978364` from `7b355b6`.
+- CP-034: M21 continues the approved plan on a new branch, `claude/m21-market-physics-179700660320631`, from main after the user squash-merged PR #47 (M20) as `78c4060`.
 - CP-022: M10 was planned from this file at the user's request after M9 merged (PR #33, `3466995`), and built on branch `claude/infinity-m10-1796880103` (draft PR #34).
 
 ## M10 (CP-022)
@@ -254,6 +256,16 @@ It reuses the app's networking, auth, Hilt and navigation, and adds no runtime d
 | Android Improvements tab: diff, gates, approve and reject behind a reason and a confirmation; no apply button | IMPLEMENTED AND VERIFIED on the JVM; not run on a device | `docs/android/INFINITY_ANDROID.md` |
 | Agent-drafted proposals (needs a configured provider) | NOT BUILT; agent principals are refused | `INFINITY_SELF_IMPROVEMENT.md` |
 | A proposal that passed a real sandbox gate, or an applied patch | NOT PRODUCED | CP-028 |
+
+## M21 (CP-034)
+
+| Item | Status | Where |
+| --- | --- | --- |
+| Surrogates (shuffle, phase, IAAFT), DFA and MF-DFA, Lyapunov, correlation dimension with saturation, permutation and sample entropy, BDS, time reversal | IMPLEMENTED AND VERIFIED (known systems: logistic λ₁ = ln 2, Hénon D2 = 1.25, noise and fGn exponents; IAAFT null size on 40 AR(1) series) | `research/infinity/physics.py` |
+| Four physics templates with IAAFT placebos and a flat-bar refusal | IMPLEMENTED AND VERIFIED (ten-seed calibration: power 0.8–1.0, 0 false positives on AR(1) and a random walk; real BTC and ETH H1) | `research/infinity/templates.py`, `controls.py` |
+| Descriptive profile on research rows only | IMPLEMENTED AND VERIFIED (tests; real API capture) | `POST /infinity/physics/profile` (393 policy entries) |
+| Forward-holdout verification of physics `model_test` records | NOT BUILT (M22 template verifier) | `INFINITY_NEXT_ACTIONS.md` |
+| Android profile DTOs and API method | IMPLEMENTED AND VERIFIED on the JVM (real bodies); the screen comes in M26 | `InfinityApi.kt` |
 
 ## M20 (CP-033)
 

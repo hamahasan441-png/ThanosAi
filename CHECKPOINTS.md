@@ -1488,9 +1488,74 @@ Phase 01 stops here.
   - `:app:lintRemoteDebug :app:lintEmbeddedDebug :feature:command:lintDebug`: 0 errors. The app has 11 warnings, the same kinds as CP-031 (dependency versions, ChromeOS ABI); `feature:command` has no issues.
 - **NOT RUN:**
   - an extension feed on a phone;
-  - `0011_feed_extends` on a deployment (it ran on the local PostgreSQL 16 in tests: upgrade, downgrade to `0010_quant_feeds`, upgrade);
-  - CI on this branch, until GitHub runs it.
+  - `0011_feed_extends` on a deployment (it ran on the local PostgreSQL 16 in tests: upgrade, downgrade to `0010_quant_feeds`, upgrade).
+- **CI** on `166c714` (PR #47): all seven checks passed: `backend-tests`, `android-jvm`, `android-assemble`, `android-embedded`, `secret-scan`, `security-scan` and `compose-config`. The user squash-merged PR #47 into main as `78c4060`.
 - **Recovery:** revert the M20 commit.
   - `0011_feed_extends` has been applied only to test databases. If a deployment applied it, `alembic downgrade 0010_quant_feeds` drops the two columns.
   - SQLite databases keep the two added nullable columns, which M19 code ignores.
   - Retirement records are immutable knowledge records. A reverted build reads a retired holdout as invalidated, which is stricter.
+
+## CP-034 — THANOS Infinity M21: market physics (unreleased)
+
+- **Date:** 2026-12-11. **Parent:** `78c4060` (main; M20, CP-033, squash-merged as PR #47). **Branch:** `claude/m21-market-physics-179700660320631`, cut from `origin/main` because the M20 branch was squash-merged and is not an ancestor of main.
+- **Directive.** The second milestone of the approved plan for the thirteen-item request: market physics (chaos, fractal, entropy, nonlinearity). nolds (MIT) and statsmodels' `bds` (BSD-3) were algorithm references only. No code was copied and no dependency was added.
+- **Changed:**
+  - `research/infinity/physics.py` (new, `infinity-physics-1`, numpy only):
+    - surrogates: `shuffle`, `phase_randomised`, `iaaft`;
+    - `dfa`, `mfdfa`, `permutation_entropy`, `sample_entropy`, `bds`, `lyapunov` (Rosenstein), `correlation_dimension` (Grassberger–Procaccia, Theiler window) and `saturation`, `time_reversal`;
+    - `check_ties`, which refuses series with more than 1% exactly-zero returns;
+    - `CLAIMS` and `split_test` for the templates, and `profile` for the route.
+  - `research/infinity/templates.py` (`infinity-templates-2`):
+    - four physics templates: `physics.multifractality` (at least 10,000 bars), `physics.nonlinear_dependence`, `physics.entropy_deficit` and `physics.low_dim_chaos` (at least 1,500 each);
+    - a per-template `min_rows`;
+    - IAAFT placebos.
+  - `research/infinity/engine.py`: the template statistic reads `value_train`.
+  - `research/infinity/controls.py`: generators and M14 scenarios `tpl_cascade`, `tpl_garch`, `tpl_logistic`, `tpl_henon` and `tpl_ar1_gauss` (quiet); a scenario may set its own length. The Student-t GARCH generator is `_garch_t5`, so the M9 `garch` scenario keeps its own `_garch`.
+  - `backend/app/api/v1/infinity.py`: `POST /infinity/physics/profile`, which reads the research rows before the earliest active holdout only. `route_policy.py`: 393 entries (`research:read`, compute, heavy, audited). The security matrix was updated.
+  - Tests:
+    - `backend/tests/test_infinity_m21.py` (new, 15 tests): known systems, null size, power over ten seeds, the flat-bar refusal, a physics cycle, holdout isolation of the profile, and the route policy.
+    - `test_infinity_m14.py`: 13 templates, the new refusals, and the cycle counts. Its "online" check now matches the whole word, because "nonlinear" contains "online".
+    - `test_infinity_m10.py` and `test_infinity_m20.py`: route counts independent of the M21 route.
+  - Android: `InfinityApi.kt` (profile request and response DTOs, `physicsProfile`), `PhysicsProfileTest.kt` (3 tests) and three unedited `infinity/physics/m21_*.json` bodies.
+  - Docs:
+    - `docs/INFINITY_TEMPLATES.md` (the M21 section with calibration and real data);
+    - the Infinity master plan, execution status, changelog, next actions and known limitations;
+    - `docs/MODULE_REGISTRY.md`, `docs/DEVELOPMENT_STATUS.md` and `docs/PHASE14_API_SECURITY_MATRIX.md`;
+    - `CHANGELOG.md`, `DEVELOPMENT_JOURNAL.md`, `NEXT_ACTIONS.md` and `KNOWN_ISSUES.md`.
+- **Known-system checks:**
+  - logistic map λ₁ 0.6933 (ln 2 = 0.6931); Hénon λ₁ 0.408 and D2 1.25, saturated;
+  - white noise: DFA α 0.512, PE 0.9994, sample entropy 2.19, MF-DFA width 0.034, D2 not saturated;
+  - a random walk: DFA 1.488;
+  - BDS: about −0.6 and 0.3 on noise, about 16 on ARCH(1);
+  - IAAFT null size: 6 or fewer rejections in 40 AR(1) series.
+- **Calibration** (ten seeds, 39 surrogates per null, alpha 0.05; `INFINITY_TEMPLATES.md`):
+  - cascade multifractality 8 of 10 at 20,000 bars;
+  - GARCH BDS, logistic entropy deficit and Hénon chaos 10 of 10 each;
+  - AR(1) at 20,000 bars and a random walk: 0 false positives on every template.
+- **Real-data run** (2026-12-11, SQLite, on a copy `m21real` of the CP-033 folder; research rows only, BTC and ETH cut at 1735689600, 17,543 rows each; seed 21):
+  - **Pass 1** gave EURUSD M1 an MF-DFA width of 4.2 and no D2. The cause was 31.1% exactly-zero returns (longest run 2,880 bars) from 5,760 zero-volume weekend filler bars. The flat-bar refusal was added, and the run was repeated in a fresh copy. Pass 1 is kept as `m21real_pass1`.
+  - **Pass 2, BTCUSDT H1** (replicated on ETH; 15.4 s):
+    - multifractality: statistically interesting and reproduced. Width 0.199 against a shuffled median 0.088 (training) and 0.216 against 0.073 (test), p = 1e-6.
+    - nonlinear dependence: statistically interesting and reproduced. BDS 11.87 against 0.74, and 9.70 against 0.87.
+    - entropy deficit: rejected (p 0.775 and 0.275).
+    - low-dimensional chaos: rejected. D2 does not saturate (change 1.13 and 1.27 over m = 4..6), so no surrogates were run.
+    - 4 placebos tested, none passed.
+  - **Pass 2, ETHUSDT H1:** multifractality (p 4.2e-6) and nonlinear dependence statistically interesting and reproduced on BTC; entropy deficit and chaos rejected; 0 of 4 placebos passed.
+  - **Pass 2, EURUSD M1:** all four templates refused for the flat bars; no question was run.
+  - **Profiles** (19 surrogates):
+    - BTC: MF-DFA width 0.209 against 0.073, BDS 7.59, time reversal 0.20, sample entropy 1.74 against 1.94, D2(6) 4.93 against 5.18 but not saturated;
+    - ETH similar; EURUSD marked unreliable.
+  - **Reading.** Multifractality and nonlinear dependence are known stylised facts of returns: positive controls, not discoveries. These records are evidence level 2. They have not been verified on the forward holdout, which needs the M22 template verifier.
+  - **API capture** (auth disabled, loopback): BTC with a forward holdout registered from 2025-01-01, EURUSD M1, and a 422 for 5 surrogates. The bodies were saved unedited, with NaN as null.
+- **Backend tests** (local, Python 3.13, PostgreSQL 16): `THANOS_TEST_POSTGRES_URL=postgresql+psycopg://thanos@127.0.0.1:55432/wftest pytest -q` (in `backend/`): `731 passed, 1 skipped, 1 warning in 654.26s (0:10:54)`. The skip is the Docker sandbox test (no daemon). 15 tests are new (`test_infinity_m21.py`).
+  - The first full run gave `1 failed, 730 passed, 1 skipped`. `test_infinity_m9_science.py::test_volatility_clustering_is_magnitude_only_never_a_direction` failed because the new GARCH generator was also named `_garch` and replaced the M9 generator, so `generate("garch")` changed. It was renamed `_garch_t5` (`ruff --select F811` is clean), and the second full run above passed. The M21 calibration was unaffected: `tpl_garch` always used the new generator.
+- **Checks:** `ruff check backend ai scripts research` clean; module registry ok (15 modules); secret scan clean; Android structure present; bandit exit 0; `git diff --check` clean.
+- **Android** (local; Gradle 8.14.3, offline):
+  - Tests: domain 48, core:network 91 (3 new), data 23, feature:infinity 40, feature:embedded 14; 0 failures.
+  - `:app:assembleRemoteDebug :app:assembleEmbeddedDebug`: `app-embedded-debug.apk` 61,140,352 bytes, `app-remote-debug.apk` 13,970,628 bytes.
+  - `:app:lintRemoteDebug :app:lintEmbeddedDebug :feature:command:lintDebug`: 0 errors. The app has the same 11 warnings as CP-033; `feature:command` has none.
+- **NOT RUN:**
+  - the profile or a physics cycle on a phone;
+  - forward-holdout verification of the physics records (M22);
+  - CI on this commit, until GitHub runs it (new draft PR from this branch).
+- **Recovery:** revert the M21 commit. There is no migration. Physics records in a knowledge store stay as immutable records, and a reverted build lists them but cannot re-run them.

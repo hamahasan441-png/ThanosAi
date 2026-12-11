@@ -59,4 +59,10 @@ In priority order. Repository-wide actions remain in `NEXT_ACTIONS.md`. M16 is d
     - the Phase 13 ladder and M15 invention on the extended versions. The forward holdouts have 12 of 20 configurations left each; spend them only on pre-declared configurations;
     - the M14 P-feedback equation on the EURUSD extension, once the template verifier with a forward-holdout stage exists (M22);
     - back-fill taker-buy volume for the 2023–2024 rows by re-fetching them, as a new version, not by editing the stored one;
-    - M21–M26 as planned: market physics, symbolic regression and law validation, liquidity and regimes, tick replay, the research programme, and the signed release APK.
+    - M21–M26 as planned: market physics (done in CP-034), symbolic regression and law validation, liquidity and regimes, tick replay, the research programme, and the signed release APK.
+14. **M21 follow-ups (market physics, CP-034):**
+    - verify the physics `model_test` records (multifractality and nonlinear dependence on BTC and ETH H1) on the forward holdout with the M22 template verifier;
+    - drop or mark closed-session zero-volume bars in Dukascopy candle datasets (as a new version), then run the physics templates on EURUSD M1;
+    - re-run the CP-026 EURUSD M1 template results on that cleaned version: they were computed with the weekend flat bars in the series;
+    - a physics condition for M15 invention (M24), only for a template that passed verification;
+    - the Physics screen on Android (M26).

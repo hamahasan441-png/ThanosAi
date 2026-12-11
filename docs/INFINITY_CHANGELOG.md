@@ -2,6 +2,13 @@
 
 The repository-wide changelog is `CHANGELOG.md`. This file lists Infinity changes only.
 
+## Infinity M21 — 2026-12-11 (CP-034)
+
+- **Market physics estimators** (`research/infinity/physics.py`): surrogates (shuffle, phase, IAAFT), DFA and MF-DFA, Lyapunov, correlation dimension with saturation, permutation and sample entropy, BDS, time reversal.
+- **Templates** (`infinity-templates-2`): four physics templates, calibrated over ten seeds, refused on series with flat filler bars.
+- **API and policy:** `POST /infinity/physics/profile` (393 policy entries).
+- **Real data:** multifractality and nonlinear dependence on BTC and ETH H1, each reproduced on the other; chaos and the entropy deficit rejected; EURUSD M1 refused. See `INFINITY_TEMPLATES.md` and CHECKPOINTS CP-034.
+
 ## Infinity M20 — 2026-12-11 (CP-033)
 
 - **Extension feeds and signed flow:** stored versions continued exactly, `until` bounds, taker-buy volume kept from Binance, an exact-prefix check on every snapshot.

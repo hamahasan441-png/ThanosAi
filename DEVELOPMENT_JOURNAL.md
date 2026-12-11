@@ -1,5 +1,17 @@
 # Development journal
 
+## 2026-12-11 — THANOS Infinity M21: market physics (CP-034)
+
+- **Estimators against known answers first.** Each estimator was run on a system whose answer is known before it was used on market data: the logistic map, the Hénon map, white noise, a random walk, fractional Gaussian noise and ARCH. The Lyapunov step reproduced ln 2 to three decimals. A white-noise check showed that Rosenstein's λ₁ is positive on noise too (0.52, more than Hénon's 0.41). So λ₁ became a necessary condition only, and the chaos test moved to D2 saturation and an IAAFT null.
+- **Power measured, not assumed.** Ten seeds per scenario.
+  - BDS on GARCH reached 7 of 10 at 1,000 returns, so the segment grew to 1,500 (10 of 10).
+  - MF-DFA against IAAFT on 2,048 returns had power 0.6. The template now follows Kantelhardt et al.: shuffled and phase-randomised nulls, up to 16,384 returns, at least 10,000 bars. Power reached 0.8 at 20,000 bars.
+  - That seed-dependent template is tested over ten seeds in its own test, not in the two-seed M14 sweep.
+- **A data artifact caught by the first real run.** EURUSD M1 gave an MF-DFA width of 4.2 and no correlation dimension. The cause was 31.1% exactly-zero returns from Dukascopy's weekend filler bars. The templates now refuse such series with the share and the longest run as the reason. The real run was repeated in a fresh store, and the first pass is kept with the run's files. It also means the CP-026 EURUSD M1 template results were computed on those bars; that is recorded as a follow-up, not silently corrected.
+- **Results read as they are.** Multifractality and nonlinear dependence on BTC and ETH H1 are known stylised facts. They count as positive controls on real data. Chaos and the entropy deficit were rejected, and that is reported as a rejection.
+- **The profile is descriptive.** It reads research rows only, records nothing, and says that it is not a test. The pre-specified templates are the tests.
+- **GitHub sources.** nolds (MIT) and statsmodels' `bds` (BSD-3) were read as algorithm references. Nothing was copied, and no dependency was added.
+
 ## 2026-12-11 — THANOS Infinity M20: universal data engine I and forward validation (CP-033)
 
 - **Why this milestone first.** The user asked, in Sorani, for thirteen capabilities, a search of GitHub sources to make them simpler, and a release APK. The user approved a seven-milestone plan, M20–M26. M20 comes first because every later result (physics, laws, flow, strategies) needs data no run has read: the CP-021 holdout had been read by eight configurations per instrument.

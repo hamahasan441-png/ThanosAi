@@ -1,5 +1,18 @@
 # THANOS Infinity: execution status
 
+## Checkpoint CP-034 (M21: market physics)
+
+- **Branch.** `claude/m21-market-physics-179700660320631`, cut from main at `78c4060` (M20 squash-merged as PR #47).
+- **Scope.** See `INFINITY_TEMPLATES.md` ("M21: market physics templates").
+  - `research/infinity/physics.py` and four physics templates.
+  - Calibration scenarios in `controls.py`.
+  - `POST /infinity/physics/profile`.
+  - Android profile DTOs and the API method.
+- **Beyond the master plan.** The second milestone of the approved plan for the user's thirteen-item request.
+- **Real data.** BTC and ETH H1 research regions: two templates statistically interesting and reproduced, two rejected; EURUSD M1 refused for flat bars (CHECKPOINTS CP-034).
+- **Tests executed.** See `CHECKPOINTS.md` CP-034.
+- **NOT RUN.** The profile on a phone; forward-holdout verification of physics records (needs the M22 template verifier); CI until GitHub runs it.
+
 ## Checkpoint CP-033 (M20: universal data engine I and forward validation)
 
 - **Branch.** `claude/m20-forward-holdouts-1796978364`, cut from `origin/main` at `7b355b6` (CP-032, PR #46).
@@ -11,7 +24,7 @@
 - **Beyond the master plan.** The first milestone of the approved plan for the user's thirteen-item request.
 - **Real data.** BTC and ETH H1 extended to 2026-11-30; forward holdouts from 2025-01-01; 16 pre-declared candidates verified (CHECKPOINTS CP-033).
 - **Tests executed.** See `CHECKPOINTS.md` CP-033.
-- **NOT RUN.** A feed or an extension on a phone; CI until GitHub runs it.
+- **NOT RUN.** A feed or an extension on a phone. CI passed on `166c714` (seven checks).
 
 ## Checkpoint CP-032 (M19: live market data)
 

@@ -131,6 +131,16 @@ Repository-wide issues are kept in `KNOWN_ISSUES.md`. This file lists only what 
 - **Not run on a phone.** The real-data run used a cloud container. On the phone the feeds poll only while the app's process lives. *(NOT RUN)*
 - **Two polls.** The real-data run followed each feed for two polls, not for days. *(NOT RUN)*
 
+## M21: market physics
+
+- **Positive controls only.** On real BTC and ETH H1 the physics templates found what the literature already reports: multifractality and nonlinear dependence (volatility clustering). They have not found a new law. Low-dimensional chaos and an ordinal entropy deficit were rejected. *(data)*
+- **Not verified on the forward holdout.** Physics results are `model_test` records at evidence level 2. The M9 verifier cannot replay them; the template verifier with a forward-holdout stage is M22. *(design)*
+- **Multifractality needs long series.** The template refuses fewer than 10,000 bars. Its calibrated power is 0.8 at 20,000 bars: a real multifractal cascade is missed about one time in five. *(design)*
+- **Lyapunov exponents do not separate chaos from noise.** Rosenstein's λ₁ is positive on white noise, so it is a necessary condition only. The chaos test rests on D2 saturation and the IAAFT null. Embedding dimensions stop at 6, the Eckmann–Ruelle limit for 1,000 points. *(method)*
+- **Flat bars are refused, not repaired.** A series with more than 1% exactly-zero returns is refused by every physics template. Dukascopy EURUSD M1 candles fail this because of their weekend filler bars, so no physics result exists for EURUSD M1 until the data engine drops or marks closed-session bars. *(data)*
+- **The profile is descriptive.** Its 19 default surrogates give p no smaller than 0.05, and its readings are not tested claims: nothing is recorded and no correction for multiple measurements is applied. *(design)*
+- **Not run on a phone.** Timings come from a desktop container (about 1.5 s per profile; a few seconds per template). *(NOT RUN)*
+
 ## M20: extension feeds and forward validation
 
 - **Old rows carry no flow.** Taker-buy volume is kept from M20 on. The 2023–2024 rows of the extended BTC and ETH versions are NaN in that column, and `order_flow_research` eligibility is computed on the whole version. *(data)*

@@ -10,12 +10,13 @@ baseline it must beat and how it fails.
 Three templates are linear in state variables (``linear``). Their structure
 is stored as ``{"kind": "template", ...}`` and ``mathlab._design`` rebuilds
 it, so ``replicate()`` and the M9 verifier treat it like any equation. The
-others are scaling, event or level tests; they are stored as ``model_test``
-records, which the M9 verifier does not accept yet.
+others are scaling, event, level or (M21) physics tests read against
+surrogate data; they are stored as ``model_test`` records, which the M9
+verifier does not accept yet.
 
 Every test has a placebo: the same test on data from which exactly the
 claimed structure was removed (a shifted target, randomised signs, shuffled
-order, Gaussianised tails, rescaled price levels). A placebo that passes
+order, Gaussianised tails, rescaled price levels, an IAAFT surrogate). A placebo that passes
 invalidates the cycle, as for every other Infinity kind.
 
 Nothing here reads the knowledge store, calls a provider or touches trading.
@@ -30,9 +31,10 @@ from typing import Any
 import numpy as np
 
 from research.discovery.bars import Bars
+from research.infinity import physics
 from research.infinity.mathlab import Variable, null_p, r2, splits
 
-VERSION = "infinity-templates-1"
+VERSION = "infinity-templates-2"
 DISCIPLINES = ("physics", "control", "game_theory")
 SPLIT = 0.6  # chronological: first 60% train, last 40% test (non-linear tests)
 MIN_ROWS = 600
@@ -54,7 +56,7 @@ class Template:
     falsification: str
     placebo: str
     required_data: tuple[str, ...]
-    family: str  # linear, scaling, events, tail, levels, spread, unavailable
+    family: str  # linear, scaling, events, tail, levels, spread, physics, unavailable
     target: str | None = None
     terms: tuple[str, ...] = ()
     signs: tuple[int, ...] = ()
@@ -64,6 +66,7 @@ class Template:
     # The claim is a nested comparison (one term adds skill beyond another),
     # which a test of the whole equation does not check.
     nested: bool = False
+    min_rows: int = MIN_ROWS
 
     @property
     def linear(self) -> bool:
@@ -86,8 +89,10 @@ class Template:
             sp = bars.spread
             if sp is None or np.isfinite(sp).mean() < 0.95 or not np.nanmax(sp) > 0:
                 return False, "these bars carry no usable spread"
-        if bars is not None and len(bars) < MIN_ROWS:
-            return False, f"needs at least {MIN_ROWS} bars"
+        if bars is not None and len(bars) < self.min_rows:
+            return False, f"needs at least {self.min_rows} bars"
+        if bars is not None and self.family == "physics":
+            return physics.check_ties(_returns(bars))
         return True, ""
 
     def describe(self) -> dict[str, Any]:
@@ -312,6 +317,111 @@ TEMPLATES: dict[str, Template] = {
             family="unavailable",
             limitations=("needs signed order flow (taker buy and sell volume); stored bars "
                          "carry only total volume, so this template is never run",),
+        ),
+        Template(
+            id="physics.multifractality",
+            discipline="physics",
+            model="multifractal scaling: fluctuations of order q scale with exponents h(q) "
+                  "that differ across q",
+            reference="Kantelhardt et al. (2002); Mandelbrot, Fisher and Calvet (1997)",
+            mapping={"profile": "cumulative sum of demeaned log returns",
+                     "h(q)": "generalised Hurst exponent from MF-DFA, q = -3..3",
+                     "width": "h(-3) - h(3); near 0 for a monofractal"},
+            prediction="the width h(-3) - h(3) exceeds that of shuffled surrogates (same "
+                       "returns, no order: multifractality of the distribution alone) and of "
+                       "phase-randomised surrogates (same linear correlations, Gaussian "
+                       "values) on the training and test splits",
+            baseline="39 shuffled and 39 phase-randomised surrogates of the same returns "
+                     "(Kantelhardt et al. 2002); heavy tails alone widen the spectrum of a "
+                     "finite sample, so the width is read only against them",
+            falsification="the width within either surrogate null (p > alpha) on either split, "
+                          "or the test width at or below the larger surrogate median",
+            placebo="an IAAFT surrogate of the returns (values and linear correlations kept, "
+                    "nonlinear structure removed)",
+            required_data=("close",),
+            family="physics",
+            min_rows=10000,
+            limitations=("MF-DFA of order 1 on up to 16,384 of the most recent returns of each "
+                         "split, scales 16 bars to a quarter of the segment",
+                         "the width of one finite realisation of a true multifractal varies "
+                         "widely; calibrated power reaches 0.8 only from about 20,000 bars, so "
+                         "the template needs 10,000",
+                         "volatility clustering is a known source of multifractal scaling in "
+                         "returns: passing works as a positive control, not a discovery",
+                         "at most 39 surrogates per null"),
+        ),
+        Template(
+            id="physics.nonlinear_dependence",
+            discipline="physics",
+            model="nonlinear serial dependence (BDS test against IAAFT surrogates)",
+            reference="Brock, Dechert, Scheinkman and LeBaron (1996); Theiler et al. (1992)",
+            mapping={"W_m": "BDS statistic of log returns at embedding dimension m = 2, 3, "
+                            "radius one standard deviation",
+                     "statistic": "mean of |W_2| and |W_3|"},
+            prediction="returns depend on their past beyond what a linear Gaussian process with "
+                       "the same spectrum and value distribution allows: the statistic exceeds "
+                       "the IAAFT surrogates on both splits",
+            baseline="39 IAAFT surrogates, which keep the value distribution and the linear "
+                     "autocorrelation",
+            falsification="the statistic within the IAAFT null on either split, or the test "
+                          "value at or below the surrogate median",
+            placebo="an IAAFT surrogate of the returns",
+            required_data=("close",),
+            family="physics",
+            min_rows=1500,
+            limitations=("BDS on the most recent 1,000 returns of each split (an O(n^2) "
+                         "statistic)",
+                         "volatility clustering alone makes BDS large: passing is a positive "
+                         "control, not evidence that the direction of returns is predictable",
+                         "says nothing about which nonlinearity is present"),
+        ),
+        Template(
+            id="physics.entropy_deficit",
+            discipline="physics",
+            model="ordinal-pattern entropy deficit (permutation entropy)",
+            reference="Bandt and Pompe (2002); Zunino et al. (2009)",
+            mapping={"pattern": "rank order of 4 consecutive log returns (24 patterns)",
+                     "PE": "Shannon entropy of the pattern frequencies, normalised to [0, 1]"},
+            prediction="the order of consecutive returns is less random than a linear process "
+                       "with the same spectrum and values allows: PE lies below the IAAFT "
+                       "surrogates on both splits",
+            baseline="39 IAAFT surrogates",
+            falsification="PE within the IAAFT null on either split, or the test PE at or above "
+                          "the surrogate median",
+            placebo="an IAAFT surrogate of the returns",
+            required_data=("close",),
+            family="physics",
+            min_rows=1500,
+            limitations=("order 4, delay 1, on the most recent 2,048 returns of each split",
+                         "tied returns keep their time order, as in Bandt and Pompe; markets "
+                         "with many zero returns create ties, which the surrogates share",
+                         "an ordinal deficit is not a forecast"),
+        ),
+        Template(
+            id="physics.low_dim_chaos",
+            discipline="physics",
+            model="low-dimensional deterministic chaos",
+            reference="Grassberger and Procaccia (1983); Rosenstein, Collins and De Luca (1993); "
+                      "Theiler et al. (1992)",
+            mapping={"state": "delay vectors of log returns, lag 1",
+                     "D2": "correlation dimension for m = 2..6, Theiler window 10 bars",
+                     "lambda1": "largest Lyapunov exponent per bar, m = 3"},
+            prediction="returns come from a low-dimensional deterministic system: D2 saturates "
+                       "below the embedding dimension and the data limit, lambda1 > 0, and D2 "
+                       "at m = 6 lies below the IAAFT surrogates, on both splits",
+            baseline="39 IAAFT surrogates, run only when D2 saturates and lambda1 > 0",
+            falsification="D2 keeps growing with m, lambda1 <= 0, or D2 within the IAAFT null, "
+                          "on either split",
+            placebo="an IAAFT surrogate of the returns",
+            required_data=("close",),
+            family="physics",
+            min_rows=1500,
+            limitations=("the most recent 1,000 returns of each split; the Eckmann-Ruelle "
+                         "limit 2 log10(N) = 6 bounds the dimensions that can be measured",
+                         "noise also gives lambda1 > 0 with Rosenstein's method, so lambda1 is "
+                         "only a necessary condition",
+                         "measurement noise hides low-dimensional dynamics: a rejection does "
+                         "not prove that none exist"),
         ),
     )
 }
@@ -818,12 +928,52 @@ def _spread(bars: Bars, *, alpha: float, null_runs: int, seed: int,
             "parameters": {"intercept": float(cf[0]), "b": b}}
 
 
+# ------------------------------------------------------------ physics (M21)
+def _physics(t: Template, r: np.ndarray, *, alpha: float, null_runs: int, seed: int
+             ) -> dict[str, Any]:
+    """A physics claim on each split against its own surrogates
+    (``research.infinity.physics``)."""
+    claim = t.id.split(".", 1)[1]
+    runs = min(null_runs, physics.RUNS)
+    rng = np.random.default_rng(seed + 104_729)
+    x = r[np.isfinite(r)]
+    k = int(x.size * SPLIT)
+    tr = physics.split_test(claim, x[:k], rng, runs)
+    te = physics.split_test(claim, x[k:], rng, runs)
+
+    def good(s: dict[str, Any]) -> bool:
+        ok = s["p"] <= alpha and not s["wrong_side"]
+        if claim == "low_dim_chaos":
+            ok = ok and s["saturation"]["saturated"] and s["lambda1"] > 0
+        return bool(ok)
+
+    reasons = []
+    for name, s in (("training", tr), ("test", te)):
+        if claim == "low_dim_chaos" and not s["saturation"]["saturated"]:
+            reasons.append(f"{name}: {s['saturation']['reason']}")
+        elif claim == "low_dim_chaos" and not s["lambda1"] > 0:
+            reasons.append(f"{name}: lambda1 = {s['lambda1']:.3g} is not positive")
+        elif s["p"] > alpha:
+            reasons.append(f"{name} value {s['value']:.4g} is within the surrogate null "
+                           f"(p={s['p']:.3g})")
+        elif s["wrong_side"]:
+            reasons.append(f"{name} value {s['value']:.4g} is on the wrong side of the "
+                           f"surrogate median")
+    return {"status": _status(good(tr), good(te), bool(te["wrong_side"])), "reasons": reasons,
+            "primary_p": tr["p"],
+            "statistic": {"train": tr, "test": te, "surrogates_per_null": runs,
+                          "physics_version": physics.VERSION},
+            "parameters": {"value_train": tr["value"], "value_test": te["value"]}}
+
+
 # ------------------------------------------------------------ entry point
 def _placebo_bars(t: Template, bars: Bars, seed: int) -> Bars:
     """``bars`` with exactly the structure ``t`` claims removed."""
     rng = np.random.default_rng(seed + 2_000_003)
     r = np.nan_to_num(_returns(bars), nan=0.0)
-    if t.family == "scaling":
+    if t.family == "physics":
+        r = physics.iaaft(r, rng)
+    elif t.family == "scaling":
         r = _signflip(r, rng)
     elif t.family == "events":
         r = rng.permutation(r)
@@ -903,6 +1053,8 @@ def run(
         r = _returns(b)
         if t.family == "scaling":
             res = _scaling(r, alpha=alpha, null_runs=null_runs, seed=seed)
+        elif t.family == "physics":
+            res = _physics(t, r, alpha=alpha, null_runs=null_runs, seed=seed)
         elif t.family == "events":
             res = _events(r, alpha=alpha, null_runs=null_runs, seed=seed)
         else:

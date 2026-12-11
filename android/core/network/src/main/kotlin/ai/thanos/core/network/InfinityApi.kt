@@ -813,6 +813,78 @@ data class TemplateCatalogueDto(
     val note: String = "",
 )
 
+// ------------------------------------------------------- market physics (M21)
+/** POST /infinity/physics/profile request: research rows only; the backend never reads a holdout. */
+@Serializable
+data class PhysicsProfileRequestDto(
+    val dataset: String,
+    val surrogates: Int = 19,
+    val seed: Int = 0,
+)
+
+/**
+ * One descriptive measurement read against its own surrogates. ``value`` and the
+ * statistics are null when the estimator is undefined on the series (for example
+ * a correlation dimension with no scaling range); nothing is filled in.
+ */
+@Serializable
+data class PhysicsMeasurementDto(
+    val name: String = "",
+    val value: Double? = null,
+    val surrogate: String = "",
+    @SerialName("null_median") val nullMedian: Double? = null,
+    val z: Double? = null,
+    val p: Double? = null,
+    val rows: Int = 0,
+    val reading: String = "",
+    val meaning: String = "",
+    val reliable: Boolean = false,
+)
+
+/** Exactly-zero returns: flat filler bars make ordinal and small-distance measures unreliable. */
+@Serializable
+data class PhysicsDataCheckDto(
+    val share: Double = 0.0,
+    @SerialName("longest_run") val longestRun: Int = 0,
+    val limit: Double = 0.0,
+    val reliable: Boolean = false,
+    val reason: String? = null,
+)
+
+@Serializable
+data class PhysicsSaturationDto(
+    val saturated: Boolean = false,
+    val plateau: Double? = null,
+    val spread: Double? = null,
+    val reason: String = "",
+)
+
+@Serializable
+data class PhysicsCorrelationDimensionDto(
+    @SerialName("by_dimension") val byDimension: Map<String, Double?> = emptyMap(),
+    val limit: Double = 0.0,
+    val saturation: PhysicsSaturationDto = PhysicsSaturationDto(),
+)
+
+@Serializable
+data class PhysicsProfileDto(
+    val dataset: String = "",
+    val instrument: String = "",
+    val timeframe: String = "",
+    @SerialName("research_rows") val researchRows: Int = 0,
+    @SerialName("data_end") val dataEnd: Long? = null,
+    @SerialName("holdout_cut") val holdoutCut: Long? = null,
+    val version: String = "",
+    @SerialName("rows_available") val rowsAvailable: Int = 0,
+    val surrogates: Int = 0,
+    val seed: Int = 0,
+    val measurements: List<PhysicsMeasurementDto> = emptyList(),
+    @SerialName("data_check") val dataCheck: PhysicsDataCheckDto = PhysicsDataCheckDto(),
+    @SerialName("correlation_dimension") val correlationDimension: PhysicsCorrelationDimensionDto =
+        PhysicsCorrelationDimensionDto(),
+    val note: String = "",
+)
+
 // ------------------------------------------------------- Strategy DNA (M15)
 /** One Strategy DNA record: an invention from one finding (refused, no survivor, or survivor). */
 @Serializable
@@ -991,6 +1063,9 @@ interface InfinityApi {
 
     @GET("infinity/templates")
     suspend fun templates(): TemplateCatalogueDto
+
+    @POST("infinity/physics/profile")
+    suspend fun physicsProfile(@Body body: PhysicsProfileRequestDto): PhysicsProfileDto
 
     @GET("infinity/cycles")
     suspend fun cycles(@Query("limit") limit: Int = 20): CycleListDto

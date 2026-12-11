@@ -1,6 +1,6 @@
 # THANOS Infinity M14: cross-disciplinary model templates
 
-**Status:** built (CP-026). The master plan defines M14 in one line: "Cross-disciplinary adapter (physics, control and game-theory models as hypothesis templates)", directive §9. **The text of §9 was not received.** This milestone implements that one line, nothing more.
+**Status:** built (CP-026); four physics templates added in M21 (CP-034, see [M21](#m21-market-physics-templates-cp-034)). The master plan defines M14 in one line: "Cross-disciplinary adapter (physics, control and game-theory models as hypothesis templates)", directive §9. **The text of §9 was not received.** This milestone implements that one line, nothing more.
 
 ## Idea
 
@@ -13,7 +13,7 @@ A **model template** is a model from another discipline, written in advance as o
 
 The data only refits coefficients. A template is therefore one confirmatory test, not a search. The mapping is an analogy, not a claim about the market's mechanism. The records say so.
 
-## Catalogue (`research/infinity/templates.py`, `infinity-templates-1`)
+## Catalogue (`research/infinity/templates.py`, `infinity-templates-1`; M21 made it `infinity-templates-2`)
 
 | Id | Discipline | Model | Prediction tested | Test and null | Stored as |
 | --- | --- | --- | --- | --- | --- |
@@ -26,6 +26,10 @@ The data only refits coefficients. A template is therefore one confirmatory test
 | `game_theory.focal_points` | game theory | Schelling focal points | bar highs and lows end within 2% of a step of round levels more often than near offset levels | step = 10^(floor(log10 median close) − 2); count against 99 offset grids, on both splits | `model_test` |
 | `game_theory.glosten_milgrom` | game theory | Glosten–Milgrom adverse selection | next relative spread = a + b·\|r\|, b > 0 | as for OU | needs quoted spreads; not testable on stored datasets |
 | `game_theory.kyle_lambda` | game theory | Kyle (1985) price impact | impact grows with signed order flow | never run | needs signed order flow; never testable on stored bars |
+| `physics.multifractality` (M21) | physics | multifractal scaling (MF-DFA) | width h(−3) − h(3) above shuffled and phase-randomised surrogates on both splits | 39 + 39 surrogates; needs 10,000 bars | `model_test` |
+| `physics.nonlinear_dependence` (M21) | physics | nonlinear serial dependence (BDS) | mean of \|W₂\| and \|W₃\| above IAAFT surrogates on both splits | 39 IAAFT surrogates on 1,500 returns per split | `model_test` |
+| `physics.entropy_deficit` (M21) | physics | ordinal-pattern entropy (Bandt–Pompe) | permutation entropy (order 4) below IAAFT surrogates on both splits | 39 IAAFT surrogates on 2,048 returns per split | `model_test` |
+| `physics.low_dim_chaos` (M21) | physics | low-dimensional deterministic chaos | D2 saturates (m = 2..6) below the data limit, λ₁ > 0, D2(6) below IAAFT surrogates, on both splits | surrogates only when D2 saturates and λ₁ > 0 | `model_test` |
 
 `GET /infinity/templates` returns this catalogue with the mapping, references, baselines, placebos, required data and limitations. It also reports `testable_on_stored_ohlcv` with the reason for any template that cannot run, and `verifiable_by_m9`.
 
@@ -125,4 +129,108 @@ How to read these:
 - `game_theory.kyle_lambda`: no stored dataset has signed order flow.
 - `game_theory.glosten_milgrom` on real data: no stored dataset has quoted spreads. It is tested on synthetic spreads only.
 - M9 verification of non-linear templates (`model_test`): a template-specific verifier would be needed.
-- Any template beyond these nine. Directive §9 was not received, so its list (if any) is unknown.
+- Any template beyond these thirteen. Directive §9 was not received, so its list (if any) is unknown.
+
+## M21: market physics templates (CP-034)
+
+`research/infinity/physics.py` (`infinity-physics-1`, numpy only) holds the estimators. Each one is read against surrogate data, never on its own:
+
+| Estimator | Reference | Checked on |
+| --- | --- | --- |
+| shuffle, phase randomisation, IAAFT surrogates | Schreiber and Schmitz (1996); Theiler et al. (1992) | IAAFT keeps the exact values and the lag-1 autocorrelation of an AR(1) within 0.05 |
+| DFA, MF-DFA | Peng et al. (1994); Kantelhardt et al. (2002) | white noise α = 0.51, a random walk 1.49, fGn H = 0.7 within 0.08 |
+| largest Lyapunov exponent | Rosenstein, Collins and De Luca (1993) | logistic map r = 4: 0.6933 (ln 2 = 0.6931); Hénon map 0.408 (literature 0.419) |
+| correlation dimension D2 | Grassberger and Procaccia (1983), Theiler window, Eckmann–Ruelle limit | Hénon map 1.25, saturated (literature 1.21); noise keeps growing with m |
+| permutation entropy, sample entropy | Bandt and Pompe (2002); Richman and Moorman (2000) | white noise 0.999 and 2.19; the logistic map has forbidden patterns |
+| BDS | Brock, Dechert, Scheinkman and LeBaron (1996) | i.i.d. \|W\| < 3; ARCH(1) W ≈ 16 |
+| time-reversal asymmetry | | Gaussian AR(1) about 0; Hénon map −0.66 |
+
+The nolds package (MIT) was a reference for the Lyapunov, D2, DFA and sample-entropy steps, and statsmodels' `bds` (BSD-3) for the BDS variance. No code was copied and neither is a dependency: the phone has numpy and no scipy.
+
+Two findings shaped the templates:
+- **Rosenstein λ₁ cannot tell chaos from noise.** White noise gave λ₁ = 0.52, more than the Hénon map's 0.41, because nearest neighbours in noise separate at once. So the chaos template uses λ₁ > 0 only as a necessary condition. Its surrogate test is on D2, after a saturation check.
+- **The MF-DFA width of one finite realisation varies widely.** On 2,048 returns an IAAFT comparison had power 0.6. A stationary multifractal random walk (Bacry, Delour and Muzy 2001) did no better (0.2–0.3), because the effect size is d ≈ 1.7 at 2,400 rows whatever width statistic is used. So the template follows Kantelhardt et al.:
+  - shuffled surrogates, which keep the distribution;
+  - phase-randomised surrogates, which keep the linear correlations;
+  - up to 16,384 returns per split;
+  - at least 10,000 bars.
+
+  Its calibrated power reaches 0.8 at 20,000 bars.
+- **Flat filler bars break ordinal and small-distance measures.** The first real run gave Dukascopy EURUSD M1 an MF-DFA width of 4.2 and an undefined D2. The cause:
+  - 31.1% of its log returns are exactly zero, the longest run 2,880 bars;
+  - Dukascopy candle files carry zero-volume flat bars through the weekend (5,760 of the 27,360 bars);
+  - weekdays alone still have 11.7% zero returns.
+
+  Ties distort rank patterns, zero distances and negative moments. So every physics template refuses a series with more than 1% exactly-zero returns, and gives the share and the longest run as its reason (`physics.check_ties`). The profile marks every measurement unreliable on such a series.
+
+### Calibration (10 seeds, 39 surrogates per null, alpha 0.05)
+
+| Scenario | Planted | Template | Result |
+| --- | --- | --- | --- |
+| `tpl_cascade` (20,000 bars) | binomial multiplicative cascade volatility, p = 0.3 | multifractality | 8 of 10 (floor 0.8) |
+| `tpl_garch` | GARCH(1,1), t(5) innovations | nonlinear dependence | 10 of 10 |
+| `tpl_logistic` | logistic map, r = 4 | entropy deficit | 10 of 10 |
+| `tpl_henon` | Hénon map | low-dimensional chaos | 10 of 10 |
+| `tpl_ar1_gauss` (20,000 bars) | linear Gaussian AR(1), φ = 0.5 | all four | 0 false positives |
+| `tpl_random_walk` | nothing | all testable templates | 0 false positives |
+
+Also checked:
+- **Surrogate size.** 40 AR(1) series, each tested against 19 IAAFT surrogates for BDS and for permutation entropy, rejected at about the nominal 5% rate. The test requires 6 or fewer of 40.
+- **Stochastic volatility** (`tpl_ou_volatility`): multifractality and BDS pass, entropy and chaos do not.
+- **Placebos.** Every placebo is an IAAFT surrogate of the returns, and none passed on any planted series.
+
+### Cost
+
+Per template run (one split pair plus its placebo) on desktop:
+- multifractality: about 3.5 s at 20,000 bars;
+- BDS: about 2.5 s;
+- entropy: about 2 s;
+- chaos: about 0.5 s when D2 does not saturate (no surrogates are needed), and a few seconds when it does.
+
+The pairwise methods (BDS, D2, λ₁, sample entropy) use bounded segments (1,000–1,500 returns), so memory stays below about 20 MB.
+
+### Profile (`POST /infinity/physics/profile`)
+
+The route computes every measurement on one stored dataset. It reads only the research rows, cut before the earliest active holdout on the dataset's instrument and timeframe. Each value is read against its own 9–39 surrogates (default 19, the classical one-sided design).
+
+It is descriptive: nothing is recorded, and it does not count as a test. The policy is `research:read`, compute, the heavy rate bucket, audited. The Android Physics screen reads it (M26).
+
+### Real data (CP-034)
+
+The run used the M20 stores:
+- BTCUSDT and ETHUSDT H1 to 2026-12-01;
+- the forward holdouts from 2025-01-01;
+- Dukascopy EURUSD M1.
+
+Cycles used kind `template` with the four physics templates, seed 21, 39 surrogates per null, and the research rows only. The BTC and ETH research regions are 17,543 rows each, cut at 1735689600 (2025-01-01). Evidence: `m21_evidence.json` in the run folder; it is not committed.
+
+| Home | Template | Result | Training | Test |
+| --- | --- | --- | --- | --- |
+| BTCUSDT H1 | multifractality | statistically interesting, reproduced on ETH | width 0.199, shuffled median 0.088, p = 1e-6 | 0.216 against 0.073, p = 1e-6 |
+| BTCUSDT H1 | nonlinear dependence | statistically interesting, reproduced on ETH | BDS 11.87, IAAFT median 0.74 | 9.70 against 0.87 |
+| BTCUSDT H1 | entropy deficit | rejected | PE 0.9989, IAAFT median 0.9985, p = 0.775 | 0.9977, p = 0.275 |
+| BTCUSDT H1 | low-dimensional chaos | rejected | D2 4.27 still changes by 1.13 over m = 4..6 | 1.27; λ₁ 0.53; no surrogates run |
+| ETHUSDT H1 | multifractality | statistically interesting, reproduced on BTC | 0.170 against 0.078, p = 4.2e-6 | 0.180 against 0.078 |
+| ETHUSDT H1 | nonlinear dependence | statistically interesting, reproduced on BTC | 8.07 against 0.78 | 8.37 against 0.45 |
+| ETHUSDT H1 | entropy deficit | rejected | p = 0.95 | p = 0.125 |
+| ETHUSDT H1 | low-dimensional chaos | rejected | D2 not saturated (change 1.38) | change 1.23 |
+| EURUSD M1 | all four | refused, not tested | 31.1% exactly-zero returns, longest run 2,880 bars | |
+
+Each cycle tested four IAAFT placebos, and none passed.
+
+What this shows:
+- **Positive controls, not discoveries.** Multifractality and BDS nonlinear dependence are known properties of financial returns: volatility clustering and heavy tails, Mandelbrot and later work. Their detection shows the templates work on real data; it is not a new law.
+- **Chaos and entropy.** No sign of low-dimensional chaos was found: D2 keeps growing with the embedding dimension, as noise does. The ordinal patterns of hourly returns are as random as a linear process allows.
+- **Not yet verified.** These are `model_test` records at evidence level 2. Forward-holdout verification of template records needs the template verifier planned for M22.
+
+The descriptive profile agrees (BTC, 19 surrogates):
+- MF-DFA width 0.209 against 0.073;
+- BDS w2 7.59;
+- time-reversal asymmetry 0.20, above its surrogates;
+- sample entropy 1.74 against 1.94;
+- D2 at m = 6: 4.93 against 5.18, below its surrogates but not saturated;
+- λ₁ 0.53, permutation entropy and DFA α 0.505: all within their surrogates.
+
+ETH is similar. EURUSD M1 is marked unreliable throughout.
+
+**Earlier EURUSD M1 results.** The CP-026 M14 runs on Dukascopy EURUSD M1 were computed with the flat weekend bars in the series. They should be re-run once the data engine drops or marks closed-session zero-volume bars; see `INFINITY_NEXT_ACTIONS.md`.

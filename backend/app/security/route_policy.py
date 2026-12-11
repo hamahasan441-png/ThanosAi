@@ -549,6 +549,9 @@ POLICY: dict[tuple[str, str], R] = {
     ("GET", "/infinity/compute"): R("authenticated", "research:read", "read", "default", False),
     # Infinity M14: the static catalogue of model templates.
     ("GET", "/infinity/templates"): R("authenticated", "research:read", "read", "default", False),
+    ("POST", "/infinity/physics/profile"): R(
+        "authenticated", "research:read", "compute", "heavy", True
+    ),
     ("GET", "/infinity/questions"): R("authenticated", "research:read", "read", "default", False),
     ("GET", "/infinity/hypotheses"): R("authenticated", "research:read", "read", "default", False),
     ("GET", "/infinity/records/{record_id}"): R(
