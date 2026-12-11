@@ -1,5 +1,15 @@
 # Development journal
 
+## 2026-12-11 — THANOS Infinity M18: THANOS on the phone alone
+
+- **Why this milestone.** The user has no server and no Windows computer, only a phone and provider keys, and does not want Termux. Of the options offered (a thin client to a hosted backend, Termux, or everything in the APK), they chose everything in the APK, accepting a larger APK and that it cannot be run on a phone here.
+- **Spike before the app.** The risk was pydantic-core, which has no Android wheel anywhere. It was cross-compiled with the NDK against Chaquopy's Python 3.13 (cargo with a PyO3 config file; maturin could not find `_sysconfigdata` in the target). A throwaway APK with every backend package built at 44 MB. Only then did the app change.
+- **The phone's package versions were tested, not assumed.** Chaquopy has numpy 1.26.2 and cryptography 42.0.8. The backend suite ran with them: everything passed except the M13 test that expects a child process to fail in 128 MB. numpy 1.26 fits in 128 MB, and the phone has no child processes anyway, so isolation now reports itself unavailable on Android rather than failing job by job.
+- **Nothing relaxed for convenience.** The embedded backend uses production settings, enforced auth and the same validator. Loopback is reachable by other apps on the phone, so a session is still required. The app can set provider keys and nothing else.
+- **One process, threads.** uvicorn runs in a thread (it installs no signal handlers off the main thread); a failed bind raises `SystemExit` inside that thread, which is caught and reported as `failed` with the port, not left as a hung `starting`.
+- **Flavors keep the old app intact.** `remote` is the previous app. Chaquopy lives in its own library module, so remote builds and the JVM-only CI job never build Python.
+- **No binary in git.** The wheel is built by a script from a hash-pinned source release, in CI and locally.
+
 ## 2026-12-10 — THANOS Infinity M17: Live Cognition Observatory
 
 - **Why this milestone.** After M16 the user asked for five capability areas to be assessed, then asked that what THANOS does be seen and monitored live on Android, and that the plan be started. The recommended order was the observatory first, because every later capability is easier to trust when its work can be watched, and then live market data (renumbered M19 after the user asked for everything on the phone, which became M18). The master plan's blocked row for the rest of section 12 lost the number M17. The user was told that `AGENTS.md` advises a new session.

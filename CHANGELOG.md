@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased — THANOS Infinity M18
+
+THANOS on the phone alone, beyond the original master plan: the user has no server and no computer. `APP_VERSION` stays 0.14.0. No migration. One new build dependency: the Chaquopy Gradle plugin (17.2.0), used only by the `embedded` flavor.
+
+- **`backend/app/embedded.py`:**
+  - the API on loopback, the workflow worker and self-healing as threads of one process;
+  - production settings rooted in the app's private directory: SQLite stores, no Redis, enforced auth, AES keys generated once in a 0600 file;
+  - provider keys only from an allowlist, never echoed;
+  - a JSON bridge for the app.
+- **`ai/compute/isolation.py`:** process isolation reports itself unavailable on Android.
+- **Android:**
+  - flavors `remote` (unchanged) and `embedded` (`ai.thanos.app.phone`, API on `127.0.0.1:8765`, cleartext to loopback only);
+  - `:embedded` (Chaquopy, Python 3.13, the repository's `app`, `ai` and `research` packages copied at build time, a Keystore box and a foreground service);
+  - `:feature:embedded` (controller, sealed provider-key vault and the setup screen).
+- **`scripts/android/build_pydantic_core_wheel.sh`:** pydantic-core for Android arm64 from the pinned PyPI source release.
+- **CI:**
+  - `android-assemble` builds the `remote` flavor and also runs the phone-setup UI tests;
+  - the new `android-embedded` job builds the wheel and the phone APK, kept as the artifact `thanos-phone-debug-apk`.
+- **Not run on a phone.** See `docs/INFINITY_PHONE.md`.
+
 ## Unreleased — THANOS Infinity M17
 
 The Live Cognition Observatory, which is beyond the original master plan; the user asked for it after M16. `APP_VERSION` stays 0.14.0. There is no migration and no new dependency. It is read-only: nothing here starts, changes or decides anything.

@@ -4,7 +4,7 @@ THANOS Infinity M1–M16 is merged (PRs #32–#41), with CI fixes in PR #40; all
 
 - Confirm CI on the M17 commit. The last main run (`f2a42f2`) failed only `android-assemble`, on HTTP 429 from Maven Central while downloading Robolectric, not on the code.
 - Observatory follow-ups: open the Live section on a device against a backend with a running worker, and run several clients at once. See `docs/INFINITY_NEXT_ACTIONS.md` item 10.
-- M18, THANOS on the phone alone (backend embedded in the APK with Chaquopy; the user has no server or PC): spike first, then build. See `docs/INFINITY_NEXT_ACTIONS.md` item 11.
+- M18, THANOS on the phone alone (CP-030, branch `claude/infinity-m18-1796940052`): install the CI artifact `thanos-phone-debug-apk` on the phone and run it; nothing has run on a phone yet. See `docs/INFINITY_PHONE.md` and `docs/INFINITY_NEXT_ACTIONS.md` item 11.
 - M19, live market data starting with Dukascopy tick bid/ask: confirm the scope with the user before starting.
 - Self-improvement follow-ups:
   - build `thanos-sandbox-research:0.16` where Docker runs, and run one real gate on a harmless proposal;
