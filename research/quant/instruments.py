@@ -95,6 +95,19 @@ def _duka(symbol: str, increment: float) -> ProviderSymbol:
     )
 
 
+def _duka_ticks(symbol: str, increment: float) -> ProviderSymbol:
+    return ProviderSymbol(
+        "dukascopy_ticks",
+        symbol,
+        increment,
+        "bid",
+        ("M1",),
+        ("ohlcv_candles", "bid_ask_observations", "spread_observations", "tick_data"),
+        "{HH}h_ticks.bi5 quotes; BID bars, spread at each minute's first quote, "
+        "volume is the quote count",
+    )
+
+
 def _mt5(symbol: str, increment: float) -> ProviderSymbol:
     return ProviderSymbol(
         "mt5_export",
@@ -131,7 +144,11 @@ INSTRUMENTS: dict[str, Instrument] = {
             3,
             0.001,
             "fx_24x5",
-            providers=(_duka("XAUUSD", 0.001), _mt5("XAUUSD", 0.01)),
+            providers=(
+                _duka("XAUUSD", 0.001),
+                _duka_ticks("XAUUSD", 0.001),
+                _mt5("XAUUSD", 0.01),
+            ),
         ),
         Instrument(
             "XAGUSD",
@@ -142,7 +159,11 @@ INSTRUMENTS: dict[str, Instrument] = {
             3,
             0.001,
             "fx_24x5",
-            providers=(_duka("XAGUSD", 0.001), _mt5("XAGUSD", 0.001)),
+            providers=(
+                _duka("XAGUSD", 0.001),
+                _duka_ticks("XAGUSD", 0.001),
+                _mt5("XAGUSD", 0.001),
+            ),
         ),
         Instrument(
             "EURUSD",
@@ -153,7 +174,11 @@ INSTRUMENTS: dict[str, Instrument] = {
             5,
             0.00001,
             "fx_24x5",
-            providers=(_duka("EURUSD", 0.00001), _mt5("EURUSD", 0.00001)),
+            providers=(
+                _duka("EURUSD", 0.00001),
+                _duka_ticks("EURUSD", 0.00001),
+                _mt5("EURUSD", 0.00001),
+            ),
         ),
         Instrument(
             "GBPUSD",
@@ -164,7 +189,11 @@ INSTRUMENTS: dict[str, Instrument] = {
             5,
             0.00001,
             "fx_24x5",
-            providers=(_duka("GBPUSD", 0.00001), _mt5("GBPUSD", 0.00001)),
+            providers=(
+                _duka("GBPUSD", 0.00001),
+                _duka_ticks("GBPUSD", 0.00001),
+                _mt5("GBPUSD", 0.00001),
+            ),
         ),
         Instrument(
             "USDJPY",
@@ -175,7 +204,11 @@ INSTRUMENTS: dict[str, Instrument] = {
             3,
             0.001,
             "fx_24x5",
-            providers=(_duka("USDJPY", 0.001), _mt5("USDJPY", 0.001)),
+            providers=(
+                _duka("USDJPY", 0.001),
+                _duka_ticks("USDJPY", 0.001),
+                _mt5("USDJPY", 0.001),
+            ),
         ),
         Instrument(
             "BTCUSDT",

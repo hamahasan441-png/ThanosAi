@@ -694,7 +694,9 @@ def eligibility(
     out["tick_execution_research"] = {
         "eligible": False,
         "reasons": [
-            "no provider in this build acquires tick data; candles are never converted to ticks"
+            "datasets hold bars, not quotes: tick-derived bars (dukascopy_ticks) keep a "
+            "measured spread per bar, but fills between quotes cannot be simulated, and "
+            "candles are never converted to ticks"
         ],
         "requires": "actual tick data",
     }
