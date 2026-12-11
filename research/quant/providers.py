@@ -9,6 +9,9 @@ from candles. Acquisition, storage and quality live elsewhere.
 Implemented providers:
 
 - ``dukascopy``: public ``.bi5`` archive, BID minute candles, FX and metals.
+- ``dukascopy_ticks``: the same archive's hourly tick files (ask and bid
+  quotes), aggregated to BID minute bars with the spread measured at each
+  minute's first quote. The raw tick files are kept as acquired.
 - ``binance``: public spot klines (``data-api.binance.vision``), trade OHLCV.
 - ``mt5_export``: an operator-exported MetaTrader 5 history file read from
   ``THANOS_QUANT_IMPORT_PATH``. Times are broker server time, so the caller
@@ -35,7 +38,13 @@ import numpy as np
 
 from research.discovery.bars import timeframe_seconds
 from research.discovery.datasets import decode_bi5_bars
-from research.market_data.dukascopy import ARCHIVE_ORIGIN, day_path
+from research.market_data.dukascopy import (
+    ARCHIVE_ORIGIN,
+    TICK_RECORD_SIZE,
+    day_path,
+    decode_bi5_ticks,
+    tick_path,
+)
 from research.market_data.dukascopy import INSTRUMENTS as DUKA
 from research.quant.instruments import ProviderSymbol
 
@@ -128,6 +137,12 @@ class Provider(ABC):
     coverage = ""
     rate_limit = ""
     notes = ""
+    # Live feeds (M19). A followable provider fetches only ranges that end on
+    # ``feed_align_s`` (0: the timeframe) at least ``feed_settle_s`` ago, so a
+    # file or bar that is still being written is never read as final.
+    followable = False
+    feed_align_s = 0
+    feed_settle_s = 60
 
     def configured(self) -> tuple[bool, str]:
         return True, ""
@@ -148,6 +163,7 @@ class Provider(ABC):
             "configuration_note": why,
             "parser_version": PARSER_VERSION,
             "notes": self.notes,
+            "followable": self.followable,
         }
 
     @abstractmethod
@@ -276,6 +292,107 @@ class DukascopyProvider(Provider):
         return out
 
 
+def _hours(start: int, end: int) -> list[tuple[int, int, str]]:
+    a = start - start % 3600
+    out = []
+    while a < end:
+        key = datetime.fromtimestamp(a, tz=timezone.utc).strftime("%Y-%m-%dT%H:00Z")
+        out.append((max(a, start), min(a + 3600, end), key))
+        a += 3600
+    return out
+
+
+def ticks_to_minutes(ms: np.ndarray, ask: np.ndarray, bid: np.ndarray) -> dict[str, np.ndarray]:
+    """BID minute bars from quotes in time order.
+
+    open/high/low/close are the minute's first, highest, lowest and last bid;
+    ``spread`` is ask minus bid at the minute's first quote (the quote a fill
+    at the bar's open would meet); ``volume`` is the number of quotes. A minute
+    without a quote has no bar.
+    """
+    if len(ms) == 0:
+        empty = np.array([], dtype=np.float64)
+        return {"t": np.array([], dtype=np.int64), "open": empty, "high": empty,
+                "low": empty, "close": empty, "volume": empty, "spread": empty}
+    order = np.argsort(ms, kind="stable")
+    ms, ask, bid = ms[order], ask[order], bid[order]
+    minute = ms // 60_000
+    starts = np.flatnonzero(np.r_[True, minute[1:] != minute[:-1]])
+    ends = np.r_[starts[1:], len(ms)]
+    return {
+        "t": (minute[starts] * 60).astype(np.int64),
+        "open": bid[starts],
+        "high": np.maximum.reduceat(bid, starts),
+        "low": np.minimum.reduceat(bid, starts),
+        "close": bid[ends - 1],
+        "volume": (ends - starts).astype(np.float64),
+        "spread": ask[starts] - bid[starts],
+    }
+
+
+class DukascopyTicksProvider(Provider):
+    id = "dukascopy_ticks"
+    name = "Dukascopy tick archive (bid and ask)"
+    asset_classes = ("forex", "precious_metal")
+    data_types = ("ohlcv_candles", "bid_ask_observations", "spread_observations", "tick_data")
+    timeframes = ("M1",)
+    network_hosts = ("datafeed.dukascopy.com",)
+    pace_s = 1.0
+    # 24 requests a day at one per second: a month is about 12 minutes of fetching.
+    max_days = 31
+    # One file per UTC hour. An hour is read one hour after it ends, so a file
+    # the archive has not published yet is not recorded as an empty hour.
+    followable = True
+    feed_align_s = 3600
+    feed_settle_s = 3600
+    coverage = "multi-year tick history per allowlisted symbol; one file per UTC hour"
+    rate_limit = (
+        "undocumented; answers HTTP 429 or 503 under load. One request per second by default."
+    )
+    notes = (
+        "Real ask and bid quotes. Bars are BID-side; spread is ask minus bid at each minute's "
+        "first quote; volume is the number of quotes in the minute. An hour without quotes "
+        "(weekends, holidays) is an empty file and produces no bars."
+    )
+
+    def chunks(self, mapping, timeframe, start, end, opts):  # type: ignore[no-untyped-def]
+        if mapping.symbol not in DUKA:
+            raise ProviderError(f"{mapping.symbol} is not in the Dukascopy allowlist")
+        return [Chunk(i, a, b, key) for i, (a, b, key) in enumerate(_hours(start, end))]
+
+    def fetch(self, client, mapping, timeframe, chunk, opts):  # type: ignore[no-untyped-def]
+        hour = datetime.fromtimestamp(chunk.start - chunk.start % 3600, tz=timezone.utc)
+        res = _http(client, f"{ARCHIVE_ORIGIN}{tick_path(mapping.symbol, hour)}")
+        if res.status == "ok" and not res.payload:
+            return FetchResult("no_data", http_status=200, reason="empty file", meta=res.meta)
+        return res
+
+    def parse(self, payload, mapping, timeframe, chunk, opts):  # type: ignore[no-untyped-def]
+        out = Parsed()
+        hour_start = chunk.start - chunk.start % 3600
+        try:
+            raw = lzma.decompress(payload, format=lzma.FORMAT_ALONE)
+        except (lzma.LZMAError, EOFError) as exc:
+            raise ProviderError(f"undecodable .bi5: {type(exc).__name__}") from exc
+        ticks = decode_bi5_ticks(raw, hour_start, int(DUKA[mapping.symbol]["point"]))
+        if ticks.trailing_bytes:
+            out.bad(f"{ticks.trailing_bytes} trailing bytes after the last "
+                    f"{TICK_RECORD_SIZE}-byte record")
+        for _ in range(ticks.invalid):
+            out.bad("tick outside the hour, non-positive price, or ask below bid")
+        bars = ticks_to_minutes(ticks.ms, ticks.ask, ticks.bid)
+        keep = (bars["t"] >= chunk.start) & (bars["t"] < chunk.end)
+        out.out_of_range = int((~keep).sum())
+        out.t = bars["t"][keep].tolist()
+        digits = int(DUKA[mapping.symbol]["digits"])
+        for name in ("open", "high", "low", "close", "spread"):
+            # Prices are integer points; rounding removes binary float noise only.
+            setattr(out, name, np.round(bars[name][keep], digits).tolist())
+        out.volume = bars["volume"][keep].tolist()
+        out.notes.append(f"{len(ticks.ms)} quotes")
+        return out
+
+
 _BINANCE_INTERVAL = {
     "M1": "1m",
     "M5": "5m",
@@ -297,6 +414,10 @@ class BinanceProvider(Provider):
     network_hosts = ("data-api.binance.vision",)
     pace_s = 0.3
     max_days = 3 * 366
+    # A kline is final when its interval ends; the minute of settle time also
+    # covers clock skew between this device and Binance.
+    followable = True
+    feed_settle_s = 60
     coverage = "from each symbol's listing (BTCUSDT and ETHUSDT: August 2017)"
     rate_limit = (
         "request weight per minute (header x-mbx-used-weight-1m); HTTP 429 with Retry-After, "
@@ -461,7 +582,13 @@ class Mt5ExportProvider(Provider):
 
 def default_providers(import_root: str | None = None) -> dict[str, Provider]:
     return {
-        p.id: p for p in (DukascopyProvider(), BinanceProvider(), Mt5ExportProvider(import_root))
+        p.id: p
+        for p in (
+            DukascopyProvider(),
+            DukascopyTicksProvider(),
+            BinanceProvider(),
+            Mt5ExportProvider(import_root),
+        )
     }
 
 

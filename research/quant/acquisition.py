@@ -14,6 +14,10 @@ finalized:
   ``resume`` retries the failed and rate-limited chunks;
 - nothing usable: ``failed`` or ``no_data``.
 
+A live feed (``research.quant.feeds``) steps its segment acquisitions with
+``register=False``: a complete segment ends ``completed`` without a dataset
+version of its own, and the feed registers its snapshots instead.
+
 Long runs are driven by the Phase 10 workflow task ``market_data.acquire``;
 this module has no queue, thread or scheduler of its own.
 """
@@ -270,8 +274,14 @@ class AcquisitionService:
             raise AcquisitionError("raw_corrupt", f"raw object {sha} failed its hash check", 500)
         return data
 
-    def step(self, acquisition_id: str, budget_s: float | None = None) -> dict[str, Any]:
-        """Advance one bounded batch. Returns the acquisition and ``done``."""
+    def step(
+        self, acquisition_id: str, budget_s: float | None = None, *, register: bool = True
+    ) -> dict[str, Any]:
+        """Advance one bounded batch. Returns the acquisition and ``done``.
+
+        ``register=False`` (feed segments) finalizes a complete acquisition
+        without registering a dataset version.
+        """
         budget = self.limits.batch_seconds if budget_s is None else budget_s
         deadline = self.clock() + budget
         acq = self.get(acquisition_id)
@@ -317,8 +327,8 @@ class AcquisitionService:
             client.close()
         if stop_reason:
             # Leave the remaining chunks pending: finalize marks them unfetched.
-            return {"done": True, **self.finalize(acquisition_id, stop_reason)}
-        return {"done": True, **self.finalize(acquisition_id)}
+            return {"done": True, **self.finalize(acquisition_id, stop_reason, register=register)}
+        return {"done": True, **self.finalize(acquisition_id, register=register)}
 
     def _chunk(
         self,
@@ -447,6 +457,11 @@ class AcquisitionService:
         )
 
     # ---------------------------------------------------------------- finalize
+    def segment(self, acquisition_id: str) -> tuple[Parsed, dict[str, int]]:
+        """The rows of every fetched chunk, re-parsed from the verified raw store."""
+        acq = self.get(acquisition_id)
+        return self._merge(acq, self.store.chunks(acquisition_id))
+
     def _merge(
         self, acq: dict[str, Any], chunks: list[dict[str, Any]]
     ) -> tuple[Parsed, dict[str, int]]:
@@ -577,7 +592,7 @@ class AcquisitionService:
             "normalization_version": NORMALIZATION_VERSION,
         }
 
-    def finalize(self, aid: str, stop_reason: str = "") -> dict[str, Any]:
+    def finalize(self, aid: str, stop_reason: str = "", *, register: bool = True) -> dict[str, Any]:
         acq = self.get(aid)
         chunks = self.store.chunks(aid)
         status_count = {
@@ -677,6 +692,27 @@ class AcquisitionService:
                 finished_at=self.clock(),
                 report=report,
                 error=stop_reason or None,
+            )
+        if not register:
+            report = self._report(
+                acq, chunks, stats, assessment, "completed", raw_hash, bars.content_hash(),
+                stop_reason,
+            )
+            report.update(
+                raw_manifest=raw_path,
+                registered=False,
+                quality_state_if_registered=assessment["state"],
+            )
+            self.store.provider_event(
+                p_id,
+                "success",
+                acquisition_id=aid,
+                http_status=200,
+                detail=f"{len(bars)} rows (feed segment, not registered)",
+                live=self.live,
+            )
+            return self.store.update_acquisition(
+                aid, status="completed", finished_at=self.clock(), report=report
             )
         dataset_id = f"{p_id}_{inst.symbol.lower()}_{acq['timeframe'].lower()}"
         new_version = bars.content_hash()[:20]

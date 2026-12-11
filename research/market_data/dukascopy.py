@@ -3,7 +3,10 @@
 The layout follows the public archive used by Foxtrader:
 `/datafeed/{SYMBOL}/{YEAR}/{MONTH_0}/{DAY}/BID_candles_min_1.bi5`.
 
-Completed files are LZMA-compressed 24-byte records. This module does not
+Hourly tick files (``{HH}h_ticks.bi5``) hold LZMA-compressed 20-byte quote
+records with both ask and bid (``decode_bi5_ticks``).
+
+Completed candle files are LZMA-compressed 24-byte records. This module does not
 call `jetta.dukascopy.com` (that host challenges non-browser clients) and it
 does not invent candles when a download fails.
 """
@@ -13,12 +16,14 @@ from __future__ import annotations
 import lzma
 import struct
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timezone
 
 import httpx
+import numpy as np
 
 ARCHIVE_ORIGIN = "https://datafeed.dukascopy.com"
 RECORD_SIZE = 24
+TICK_RECORD_SIZE = 20
 
 INSTRUMENTS: dict[str, dict[str, int | str]] = {
     "EURUSD": {"path": "EURUSD", "point": 100_000, "digits": 5},
@@ -52,6 +57,59 @@ def day_path(symbol: str, day: date) -> str:
     return (
         f"/datafeed/{spec['path']}/{day.year}/{month0:02d}/{day.day:02d}/"
         "BID_candles_min_1.bi5"
+    )
+
+
+def tick_path(symbol: str, hour_start: datetime) -> str:
+    """Hourly tick file: ``/datafeed/{SYMBOL}/{YEAR}/{MONTH_0}/{DAY}/{HH}h_ticks.bi5``."""
+    spec = INSTRUMENTS.get(symbol.upper())
+    if spec is None:
+        raise DukascopyError(f"{symbol} is not in the Dukascopy allowlist")
+    h = hour_start.astimezone(timezone.utc)
+    return (
+        f"/datafeed/{spec['path']}/{h.year}/{h.month - 1:02d}/{h.day:02d}/"
+        f"{h.hour:02d}h_ticks.bi5"
+    )
+
+
+@dataclass(frozen=True)
+class Ticks:
+    """Quotes from one hourly file, in file order. Prices are in price units."""
+
+    ms: np.ndarray  # milliseconds since the UTC epoch
+    ask: np.ndarray
+    bid: np.ndarray
+    ask_volume: np.ndarray
+    bid_volume: np.ndarray
+    invalid: int  # records dropped: offset outside the hour, a price <= 0, or ask < bid
+    trailing_bytes: int
+
+
+def decode_bi5_ticks(decompressed: bytes, hour_start_s: int, point: int) -> Ticks:
+    """Decode 20-byte big-endian tick records ``(ms, ask, bid, ask_vol, bid_vol)``.
+
+    ``ms`` counts from the start of the file's UTC hour; prices are integers
+    divided by the instrument's point. Records that cannot be real quotes are
+    dropped and counted, never repaired.
+    """
+    if point <= 0:
+        raise DukascopyError("point value must be positive")
+    n, tail = divmod(len(decompressed), TICK_RECORD_SIZE)
+    rec = np.frombuffer(
+        decompressed[: n * TICK_RECORD_SIZE],
+        dtype=np.dtype([("ms", ">u4"), ("ask", ">u4"), ("bid", ">u4"),
+                        ("av", ">f4"), ("bv", ">f4")]),
+    )
+    ok = (rec["ms"] < 3_600_000) & (rec["ask"] > 0) & (rec["bid"] > 0) & (rec["ask"] >= rec["bid"])
+    rec = rec[ok]
+    return Ticks(
+        ms=hour_start_s * 1000 + rec["ms"].astype(np.int64),
+        ask=rec["ask"].astype(np.float64) / point,
+        bid=rec["bid"].astype(np.float64) / point,
+        ask_volume=rec["av"].astype(np.float64),
+        bid_volume=rec["bv"].astype(np.float64),
+        invalid=int(n - int(ok.sum())),
+        trailing_bytes=tail,
     )
 
 
@@ -130,6 +188,4 @@ async def fetch_day(
 
 
 def _day_start(day: date) -> int:
-    from datetime import datetime, timezone
-
     return int(datetime(day.year, day.month, day.day, tzinfo=timezone.utc).timestamp())

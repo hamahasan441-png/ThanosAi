@@ -129,5 +129,5 @@ def test_postgres_clean_install_reaches_head(monkeypatch: Any) -> None:
             )
         ).scalar()
     eng.dispose()
-    assert head == "0009_security"
+    assert head == "0010_quant_feeds"  # M19 feeds follow the Phase 14 tables
     assert trig >= 2

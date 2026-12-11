@@ -120,7 +120,7 @@ flowchart LR
 | M16 | Controlled self-improvement of code: proposals, sandbox, regression gate, human approval | 6 | **done** (CP-028; see "M16" below; proposals only, never applied by the system; the real Docker gate was NOT RUN: no daemon) |
 | M17 | Live Cognition Observatory: workflow work, agents, experiments, evidence and decisions on Android while they happen (read-only) | beyond the plan (user request after M16) | **done** (CP-029; see "M17" below; read-only SSE over existing tables; not run on a device) |
 | M18 | THANOS on the phone alone: the backend and engines embedded in the APK (Chaquopy), with SQLite, in-app owner setup and provider keys | beyond the plan (user request after M17: no server, no PC, no Termux) | **done** (CP-030; see "M18" below; builds and tests here; NOT RUN on a phone) |
-| M19 | Live market data, starting with Dukascopy tick bid/ask | beyond the plan (user request after M16) | planned; scope to be confirmed with the user before work starts |
+| M19 | Live market data, starting with Dukascopy tick bid/ask | beyond the plan (user request after M16) | **done** (CP-032; see "M19" below; closed bars only; not run on a phone) |
 | — | The rest of section 12 and anything after it (was numbered M17 until CP-029) | 12+ | **blocked: text not received** |
 
 ## History of this plan
@@ -135,6 +135,7 @@ flowchart LR
 - CP-028: M16 was started at the user's request ("دواتر", then "بەڵێ" and "بەڵێ دەست پێ بکە" to the plan) in the M14/M15 session, after the CI fixes merged (PR #40, `f2a42f2`); the user was told that `AGENTS.md` advises a new session and that an earlier instruction had excluded M16. The text of directive section 6 was not received, so M16 implements the one-line definition in this table within the approved plan: proposals only, a fixed allowlist, the Docker sandbox gate, and approval by someone other than the proposer. Built on branch `claude/infinity-m16-1796933402`.
 - CP-029: M17 is not in the original plan. After M16 merged (PR #41, `e4cf5e0`) the user asked for five capability areas to be assessed, then asked that what THANOS does be seen and monitored live on Android and that the plan be started ("ئەمەوێت ئەوی سانۆس ئەیکات بە لایڤ ببینرێت و چاودێری بکرێت و دەست پێ بکە پلانەکانت"). The user was told that `AGENTS.md` advises a new session; continuing in the same session was the user's decision. The recommended order was the observatory (M17), then live market data from Dukascopy ticks (now M19; M18 became THANOS on the phone alone after the user said they have no server or PC). The blocked row for the rest of section 12 lost its number M17 to avoid two meanings. Built on branch `claude/infinity-m17-1796936655`.
 - CP-030: M18 is not in the original plan. The user said they have no server and no Windows computer and want everything in the app ("من سێرڤەرم هەیە نە کۆمپیوتە ویندۆس هەموشتێکم لە ناو ئەم ئەپەیا دەوێت"), then "mobile only, no Termux, everything in the Android app", and chose embedding all of THANOS in the APK from the options offered, accepting a larger APK and no test on a phone here. Built on branch `claude/infinity-m18-1796940052` from the M17 branch (PR #42, not yet merged).
+- CP-032: M19 was started under the user's standing directive to act as the autonomous engineering director, close the remaining gaps, and not ask for approval of routine engineering decisions. It replaces the earlier note that its scope would be confirmed first. The scope is closed bars from public sources only: tick bars with a measured spread, and feeds. Built on branch `claude/m19-market-data-1796975530` from `29e17b7`.
 - CP-022: M10 was planned from this file at the user's request after M9 merged (PR #33, `3466995`), and built on branch `claude/infinity-m10-1796880103` (draft PR #34).
 
 ## M10 (CP-022)
@@ -250,6 +251,16 @@ It reuses the app's networking, auth, Hilt and navigation, and adds no runtime d
 | Android Improvements tab: diff, gates, approve and reject behind a reason and a confirmation; no apply button | IMPLEMENTED AND VERIFIED on the JVM; not run on a device | `docs/android/INFINITY_ANDROID.md` |
 | Agent-drafted proposals (needs a configured provider) | NOT BUILT; agent principals are refused | `INFINITY_SELF_IMPROVEMENT.md` |
 | A proposal that passed a real sandbox gate, or an applied patch | NOT PRODUCED | CP-028 |
+
+## M19 (CP-032)
+
+| Item | Status | Where |
+| --- | --- | --- |
+| `dukascopy_ticks`: hourly tick files to M1 bid bars with a measured spread per bar and quote-count volume; impossible records dropped and counted | IMPLEMENTED AND VERIFIED (tests; real EURUSD files on 2026-12-11) | `research/market_data/dukascopy.py`, `research/quant/providers.py` |
+| Feeds: closed bars on a Phase 10 schedule, leases, cursor checkpoints, resume after failure, gap ledger, snapshots with provenance, pause, resume and stop | IMPLEMENTED AND VERIFIED (tests on SQLite and PostgreSQL 16; real Binance and Dukascopy run) | `research/quant/feeds.py`, Alembic `0010_quant_feeds` |
+| `/quant/feeds` API, 7 routes, `data:acquire` for changes | IMPLEMENTED AND VERIFIED (enforced-auth API test) | `backend/app/api/v1/quant.py`; policy 389 entries |
+| Android Quant Lab Live section | IMPLEMENTED AND VERIFIED on the JVM (real response bodies); not run on a device | `QuantLabScreen.kt`, `QuantApi.kt` |
+| A feed on a phone, or for days | NOT RUN | `QUANT_LAB.md` §12 |
 
 ## M18 (CP-030)
 

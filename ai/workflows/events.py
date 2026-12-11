@@ -37,6 +37,8 @@ EVENT_TYPES: dict[str, tuple[str, ...]] = {
     "engineering.review.completed": ("project_id", "verdict"),
     "quant.dataset.registered": ("acquisition_id", "dataset_id", "dataset_version"),
     "quant.experiment.completed": ("experiment_id", "run_id", "status"),
+    # M19: a live feed registered a snapshot dataset version ("dataset_id@version").
+    "quant.feed.snapshot": ("feed_id", "dataset"),
     "amqi.program.finished": ("program_id", "status", "studies"),
     "infinity.cycle.finished": ("cycle_id", "questions_run", "candidates"),
     "infinity.verification.finished": ("run_id", "report_id", "verdict"),

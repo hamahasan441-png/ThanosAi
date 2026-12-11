@@ -58,6 +58,7 @@ VOLUME_SEMANTICS = {
     "binance": "base-asset volume traded on Binance spot in the bar",
     "dukascopy": "Dukascopy candle volume field; units are not documented by the archive and it is "
     "not exchange traded volume",
+    "dukascopy_ticks": "number of Dukascopy quotes in the bar (tick count), not traded size",
     "mt5_export": "MT5 <TICKVOL>: number of price updates, not traded size",
 }
 
@@ -694,7 +695,9 @@ def eligibility(
     out["tick_execution_research"] = {
         "eligible": False,
         "reasons": [
-            "no provider in this build acquires tick data; candles are never converted to ticks"
+            "datasets hold bars, not quotes: tick-derived bars (dukascopy_ticks) keep a "
+            "measured spread per bar, but fills between quotes cannot be simulated, and "
+            "candles are never converted to ticks"
         ],
         "requires": "actual tick data",
     }

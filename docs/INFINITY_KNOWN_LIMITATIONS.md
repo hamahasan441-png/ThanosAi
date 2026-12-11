@@ -114,7 +114,7 @@ Repository-wide issues are kept in `KNOWN_ISSUES.md`. This file lists only what 
 - **Polling, not notifications.** Each stream polls the database once a second. *(design; `LISTEN/NOTIFY` would need every writer to change)*
 - **Two seconds late on purpose.** Rows newer than the settle window are held back so that none is skipped. *(design)*
 - **Per-process limits.** The stream limits are kept in memory, so each API replica has its own. *(design)*
-- **Only what is recorded.** Record payloads, token streams of model calls, market data and orders are not in the feed. Live market data is M19. *(design)*
+- **Only what is recorded.** Record payloads, token streams of model calls, market data and orders are not in the feed. Live market data (M19) is recorded by the quant feeds, and only their workflow runs appear here. *(design)*
 
 ## M18: THANOS on the phone alone
 
@@ -122,3 +122,11 @@ Repository-wide issues are kept in `KNOWN_ISSUES.md`. This file lists only what 
 - **Older numeric packages.** numpy 1.26.2 and cryptography 42.0.8 on the phone, numpy 2 and cryptography 43+ on a server. Results that depend on numpy's version could differ in the last digits; the backend suite passed with both. *(dependency)*
 - **No isolation, no Docker.** Cycles run in-process; `isolation=process`, the engineering sandbox and the M16 gate report themselves unavailable. *(platform)*
 - **One process.** Android may stop the app under memory pressure despite the foreground notification; work in progress resumes as the workflow engine allows after the next start. *(platform)*
+
+## M19: live market data
+
+- **Closed bars only.** A feed records a range only after its provider's settle time (60 s for Binance klines, one hour for Dukascopy tick files). Nothing faster is offered, and there is no streaming connection. *(design)*
+- **Late hours stay gaps.** A Dukascopy hour not yet published when it is read is recorded as `no_data` and not fetched again. *(design; a re-fetch is next action 12)*
+- **Spread only from ticks.** Binance feeds have no spread; only `dukascopy_ticks` datasets are spread-eligible. No dataset is eligible for tick execution research. *(data)*
+- **Not run on a phone.** The real-data run used a cloud container. On the phone the feeds poll only while the app's process lives. *(NOT RUN)*
+- **Two polls.** The real-data run followed each feed for two polls, not for days. *(NOT RUN)*

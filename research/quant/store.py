@@ -1,10 +1,12 @@
 """Quant lab persistence: provenance, acquisitions, quality and experiments.
 
 Tables live in the research database next to the Phase 08/09 tables
-(Alembic ``0006_quant``). Evidence rows (provider events, instrument
-versions, raw objects, provenance, assessments, experiments, dependencies,
-results, comparisons) refuse update and delete. Acquisitions, chunks and
-runs are operational and mutable, with optimistic concurrency.
+(Alembic ``0006_quant``; the M19 feed tables come from ``0010_quant_feeds``).
+Evidence rows (provider events, instrument versions, raw objects,
+provenance, assessments, experiments, dependencies, results, comparisons,
+feed segments, feed gaps, feed snapshots) refuse update and delete.
+Acquisitions, chunks, runs and feeds are operational and mutable, with
+optimistic concurrency.
 """
 
 from __future__ import annotations
@@ -231,7 +233,104 @@ class ComparisonRow(QuantBase):
     created_at: Mapped[float] = mapped_column(Float)
 
 
+class FeedRow(_Versioned, QuantBase):
+    """A live feed (M19): keeps one instrument and timeframe current."""
+
+    __tablename__ = "quant_feeds"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    provider_id: Mapped[str] = mapped_column(String(32), index=True)
+    instrument: Mapped[str] = mapped_column(String(32), index=True)
+    provider_symbol: Mapped[str] = mapped_column(String(32))
+    timeframe: Mapped[str] = mapped_column(String(8))
+    status: Mapped[str] = mapped_column(String(16), index=True)  # active, paused, stopped
+    start: Mapped[int] = mapped_column(Integer)
+    cursor: Mapped[int] = mapped_column(Integer)  # everything before it is recorded
+    poll_s: Mapped[float] = mapped_column(Float)
+    snapshot_every_s: Mapped[float] = mapped_column(Float)
+    settle_s: Mapped[int] = mapped_column(Integer)
+    align_s: Mapped[int] = mapped_column(Integer)
+    max_segment_s: Mapped[int] = mapped_column(Integer)
+    schedule_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    acquisition_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    segment_attempts: Mapped[int] = mapped_column(Integer, default=0)
+    segments: Mapped[int] = mapped_column(Integer, default=0)
+    rows: Mapped[int] = mapped_column(Integer, default=0)
+    gaps: Mapped[int] = mapped_column(Integer, default=0)
+    snapshots: Mapped[int] = mapped_column(Integer, default=0)
+    rows_at_snapshot: Mapped[int] = mapped_column(Integer, default=0)
+    last_snapshot: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    last_snapshot_at: Mapped[float | None] = mapped_column(Float, nullable=True)
+    snapshot_requested: Mapped[bool] = mapped_column(Boolean, default=False)
+    last_poll_at: Mapped[float | None] = mapped_column(Float, nullable=True)
+    last_progress_at: Mapped[float | None] = mapped_column(Float, nullable=True)
+    last_note: Mapped[str] = mapped_column(Text, default="")
+    lease_owner: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    lease_until: Mapped[float | None] = mapped_column(Float, nullable=True)
+    requested_by: Mapped[str] = mapped_column(String(80))
+    created_at: Mapped[float] = mapped_column(Float, index=True)
+    updated_at: Mapped[float] = mapped_column(Float)
+    stopped_at: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+
+class FeedSegmentRow(QuantBase):
+    """One recorded range of a feed: the acquisition that fetched it."""
+
+    __tablename__ = "quant_feed_segments"
+    __table_args__ = (UniqueConstraint("feed_id", "seq", name="uq_quant_feed_segment_seq"),)
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    feed_id: Mapped[str] = mapped_column(String(32), index=True)
+    seq: Mapped[int] = mapped_column(Integer)
+    acquisition_id: Mapped[str] = mapped_column(String(32))
+    start: Mapped[int] = mapped_column(Integer)
+    end: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(16))
+    rows: Mapped[int] = mapped_column(Integer)
+    invalid: Mapped[int] = mapped_column(Integer)
+    gaps: Mapped[int] = mapped_column(Integer)
+    raw_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    recorded_at: Mapped[float] = mapped_column(Float)
+
+
+class FeedGapRow(QuantBase):
+    """A range a feed did not receive. Recorded, never filled."""
+
+    __tablename__ = "quant_feed_gaps"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    feed_id: Mapped[str] = mapped_column(String(32), index=True)
+    segment_seq: Mapped[int] = mapped_column(Integer)
+    start: Mapped[int] = mapped_column(Integer)
+    end: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(String(16))
+    reason: Mapped[str] = mapped_column(Text)
+    recorded_at: Mapped[float] = mapped_column(Float)
+
+
+class FeedSnapshotRow(QuantBase):
+    """A feed's rows up to its cursor, registered as an immutable dataset version."""
+
+    __tablename__ = "quant_feed_snapshots"
+    id: Mapped[str] = mapped_column(String(128), primary_key=True)  # dataset_id@version
+    feed_id: Mapped[str] = mapped_column(String(32), index=True)
+    seq: Mapped[int] = mapped_column(Integer)
+    dataset_id: Mapped[str] = mapped_column(String(80))
+    version: Mapped[str] = mapped_column(String(40))
+    rows: Mapped[int] = mapped_column(Integer)
+    start: Mapped[int] = mapped_column(Integer)
+    end: Mapped[int] = mapped_column(Integer)
+    segments: Mapped[int] = mapped_column(Integer)
+    gaps: Mapped[int] = mapped_column(Integer)
+    quality_state: Mapped[str] = mapped_column(String(32))
+    assessment_id: Mapped[str] = mapped_column(String(32))
+    raw_hash: Mapped[str] = mapped_column(String(64))
+    parent: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    requested_by: Mapped[str] = mapped_column(String(80))
+    created_at: Mapped[float] = mapped_column(Float)
+
+
 IMMUTABLE = (
+    FeedSegmentRow,
+    FeedGapRow,
+    FeedSnapshotRow,
     ProviderEventRow,
     InstrumentVersionRow,
     RawObjectRow,

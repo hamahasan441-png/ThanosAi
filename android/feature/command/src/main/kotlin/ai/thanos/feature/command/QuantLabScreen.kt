@@ -85,6 +85,17 @@ data class QuantAcquisitionItem(
 
 data class QuantExperimentItem(val id: String, val label: String)
 
+/** A live feed (M19); [actions] are the controls its state accepts. */
+data class QuantFeedItem(val id: String, val label: String, val actions: List<String>)
+
+data class FeedForm(
+    val provider: String = "binance",
+    val instrument: String = "BTCUSDT",
+    val timeframe: String = "M1",
+    val backfillDays: String = "1",
+    val pollMinutes: String = "15",
+)
+
 data class AcquisitionForm(
     val provider: String = "binance",
     val instrument: String = "BTCUSDT",
@@ -106,6 +117,10 @@ data class QuantWorkspaceState(
     val datasetDetail: List<String> = emptyList(),
     val acquisitions: List<QuantAcquisitionItem> = emptyList(),
     val form: AcquisitionForm = AcquisitionForm(),
+    val followable: List<String> = emptyList(),
+    val feeds: List<QuantFeedItem> = emptyList(),
+    val feedForm: FeedForm = FeedForm(),
+    val feedDetail: List<String> = emptyList(),
     val experimentKinds: List<String> = emptyList(),
     val experimentKind: String = "single",
     val spread: String = "",
@@ -141,6 +156,10 @@ class QuantWorkspaceActions(
     val onForm: (AcquisitionForm) -> Unit = {},
     val onAcquire: () -> Unit = {},
     val onAcquisition: (String, String) -> Unit = { _, _ -> },
+    val onFeedForm: (FeedForm) -> Unit = {},
+    val onFollow: () -> Unit = {},
+    val onFeed: (String, String) -> Unit = { _, _ -> },
+    val onFeedDetail: (String) -> Unit = {},
     val onChoose: (String) -> Unit = {},
     val onKind: (String) -> Unit = {},
     val onSpread: (String) -> Unit = {},
@@ -396,6 +415,44 @@ private fun QuantWorkspace(ws: QuantWorkspaceState, actions: QuantWorkspaceActio
                     if (a.resumable) TextButton(onClick = { actions.onAcquisition(a.id, "resume") }) { Text("Resume") }
                 }
             }
+        }
+        "Live" -> {
+            Heading("C2. Live data feeds")
+            Text(
+                "Keeps a dataset current from closed bars only, through the acquisition ledger. " +
+                    "Polls run in the workflow worker on a schedule. Gaps are listed, never filled. " +
+                    "Feeds record market data; they place no orders.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            if (ws.followable.isNotEmpty()) {
+                Text("Followable providers: ${ws.followable.joinToString()}", style = MaterialTheme.typography.bodySmall)
+            }
+            val f = ws.feedForm
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(f.provider, { actions.onFeedForm(f.copy(provider = it.trim())) },
+                    label = { Text("Provider") }, singleLine = true)
+                OutlinedTextField(f.instrument, { actions.onFeedForm(f.copy(instrument = it.trim())) },
+                    label = { Text("Instrument") }, singleLine = true)
+                OutlinedTextField(f.timeframe, { actions.onFeedForm(f.copy(timeframe = it.trim())) },
+                    label = { Text("Timeframe") }, singleLine = true)
+                OutlinedTextField(f.backfillDays, { actions.onFeedForm(f.copy(backfillDays = it.trim())) },
+                    label = { Text("Backfill (days)") }, singleLine = true)
+                OutlinedTextField(f.pollMinutes, { actions.onFeedForm(f.copy(pollMinutes = it.trim())) },
+                    label = { Text("Poll every (minutes)") }, singleLine = true)
+            }
+            Button(onClick = actions.onFollow) { Text("Follow") }
+            ViewNotice(if (ws.view == "ready" && ws.feeds.isEmpty()) "empty" else ws.view, "feeds")
+            ws.feeds.forEach { feed ->
+                TextButton(onClick = { actions.onFeedDetail(feed.id) }) { Text(feed.label, fontFamily = Mono) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    feed.actions.forEach { action ->
+                        TextButton(onClick = { actions.onFeed(feed.id, action) }) {
+                            Text(action.replaceFirstChar(Char::uppercase))
+                        }
+                    }
+                }
+            }
+            Lines(ws.feedDetail)
         }
         "Experiments" -> {
             Heading("D. Experiment center")

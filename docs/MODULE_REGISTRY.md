@@ -206,12 +206,20 @@ Phase 11 adds the research lab layer (`research/quant/`, `/api/v1/quant`, `docs/
 - Alembic `0006_quant` (12 tables);
 - Android Quant Lab sections A–E.
 
-Real acquisitions were run on 2026-12-09: Binance BTCUSDT/ETHUSDT H1 and Dukascopy EURUSD M1. Status stays IMPLEMENTED, not VERIFIED:
-- no authentication;
-- no bid/ask or tick source;
+Real acquisitions were run on 2026-12-09: Binance BTCUSDT/ETHUSDT H1 and Dukascopy EURUSD M1.
+
+THANOS Infinity M19 (CP-032) adds live market data to this module (`docs/QUANT_LAB.md` §12):
+- the `dukascopy_ticks` provider: M1 bid bars built from Dukascopy's hourly tick files, with a measured spread per bar;
+- feeds (`research/quant/feeds.py`) that record closed bars from Binance or Dukascopy ticks on a Phase 10 schedule, with leases, cursor checkpoints, a gap ledger, and snapshots as dataset versions;
+- seven `/api/v1/quant/feeds` routes and Alembic `0010_quant_feeds` (4 tables);
+- the Android Quant Lab Live section.
+
+Real feeds ran on 2026-12-11. Status stays IMPLEMENTED, not VERIFIED:
+- authentication exists since Phase 14, but no deployment has been tested;
+- bid/ask comes only from Dukascopy tick files (FX and metals); crypto has no spread, and no dataset supports tick execution research;
 - the MT5 export import was tested only on fixture files;
-- no device test was run;
-- `0006_quant` ran on a local PostgreSQL 16, not on a deployment.
+- no device test was run, and no feed has run on a phone;
+- `0006_quant` and `0010_quant_feeds` ran on a local PostgreSQL 16, not on a deployment.
 
 
 ## MODULE 11 — AMQI X

@@ -12,6 +12,19 @@
 10. `THANOS_LIVE_TRADING_ENABLED=true` still fails process startup. There is no MT5 order path.
 11. CI check names confirmed on `3779ed8` are `backend-tests`, `secret-scan`, `compose-config`, `android-jvm`, and `android-assemble`. Action majors were updated after that commit. Run https://github.com/hamahasan441-png/ThanosAi/actions/runs/48101282376 on `228710e` succeeded for the same five checks.
 
+## THANOS Infinity M19 live market data (CP-032)
+
+1. **Late Dukascopy hours stay gaps.** A tick file is read one hour after its hour closes. If Dukascopy has not published it by then, the hour is recorded as a `no_data` gap and is not fetched again.
+2. **Followable providers.** Only `binance` and `dukascopy_ticks` can be followed. Dukascopy candles and MT5 exports cannot.
+3. **No crypto quotes.** Binance feeds record klines only, so their datasets have no spread. `bookTicker` is not used.
+4. **Shared slots.** Feeds share the acquisition concurrency limit. When it is full, a poll records `deferred` and waits for its next run.
+5. **The ledger ignores sessions.** The gap ledger does not apply the session calendar, so FX weekends and minutes without quotes appear as gaps; snapshot quality assessments do apply it.
+6. **Assessments of the real-data run.** The run's snapshots were assessed before the tick volume meaning was declared, and read `volume_semantics: unknown`. Assessments are immutable.
+7. **Not run:**
+   - a feed on a phone, or for longer than two polls;
+   - `0010_quant_feeds` on a deployment (it ran on a local PostgreSQL 16 in tests);
+   - CI on this branch, until GitHub runs it.
+
 ## THANOS Infinity M12 Idea Lab and providers (CP-024)
 
 - **No provider was live-tested.** The build environment has no provider credential. Every provider test (Anthropic, Gemini, OpenAI-compatible) uses an httpx MockTransport and is labelled MOCKED. Status there is `not_configured`; with a key and no probe, it is `configured_not_live_tested`.
@@ -199,8 +212,8 @@ The red checks on the open Dependabot PRs were not compile failures in the Phase
 
 1. **Authentication:** none. Acquisition and run controls accept only loopback or `THANOS_WORKFLOW_TRUSTED_NETWORKS`, which is not authentication (Module 13).
 2. **Data types:**
-   - No provider serves bid/ask quotes or ticks, so no dataset is eligible for `tick_execution_research`.
-   - Dukascopy is BID only, and Binance has no spread, so `spread_sensitive_research` needs an MT5 export with spreads.
+   - No dataset is eligible for `tick_execution_research`: datasets hold bars, not quotes.
+   - Dukascopy candles are BID only and Binance has no spread. Since M19, `dukascopy_ticks` datasets carry a measured spread per bar and are spread-eligible; otherwise an MT5 export with spreads is needed.
 3. **MT5 import:** tested only with fixture CSV files. No real MT5 export was imported.
 4. **Workflow interaction:**
    - Phase 10 re-polls a pending step only in reconcile (15 s by default), so long acquisitions and runs advance about one batch per batch time plus up to 15 s.

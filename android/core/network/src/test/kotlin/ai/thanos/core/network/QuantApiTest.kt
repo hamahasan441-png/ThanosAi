@@ -201,6 +201,85 @@ class QuantApiTest {
         assertTrue(badSpec is IllegalArgumentException)
     }
 
+    // resources/quant/*.json are unedited /api/v1/quant/feeds bodies served over the M19 real-data run
+    // (Binance BTCUSDT and Dukascopy EURUSD ticks, 2026-12-11).
+    private fun fixture(name: String): String =
+        requireNotNull(javaClass.classLoader.getResource("quant/$name")) { name }.readText()
+
+    @Test
+    fun decodesRealFeedListAndDetail() {
+        val list = discoveryJson.decodeFromString(QuantFeedListDto.serializer(), fixture("feeds.json")).feeds
+        assertEquals(setOf("binance", "dukascopy_ticks"), list.map { it.providerId }.toSet())
+        assertTrue(list.all { it.status == "active" && !it.placesOrders })
+
+        val btc = discoveryJson.decodeFromString(QuantFeedDto.serializer(), fixture("feed_binance.json"))
+        assertEquals("BTCUSDT M1 binance active: 365 rows to 2026-12-11 08:13 UTC, 2 segments, 0 gaps, 2 snapshots", feedLine(btc))
+        assertEquals(listOf(1, 0), btc.snapshotLog.map { it.seq })
+        assertEquals("feed_binance_btcusdt_m1_a891f7a5@22391325160552617947", btc.snapshotLog[0].parent)
+        // Everything up to the cursor is in a snapshot, so only pause and stop are offered.
+        assertEquals(listOf("pause", "stop"), feedActions(btc))
+
+        val eur = discoveryJson.decodeFromString(QuantFeedDto.serializer(), fixture("feed_dukascopy_ticks.json"))
+        val lines = feedDetailLines(eur)
+        assertEquals("EURUSD M1 dukascopy_ticks active: 360 rows to 2026-12-11 07:00 UTC, 1 segments, 0 gaps, 1 snapshots", lines[0])
+        assertEquals("Closed bars only: a range is read 60 min after it closes; polled every 60 min", lines[1])
+        assertTrue(lines.contains("Recorded 2026-12-11 01:00 UTC - 2026-12-11 07:00 UTC; 0 rows since the last snapshot"))
+        assertTrue(lines.contains("Snapshot 0: feed_dukascopy_ticks_eurusd_m1_e55f41c8@dd2a9c92124f359de108 360 rows [accepted]"))
+        assertEquals("Places no orders: market data only", lines.last())
+        assertTrue(lines.none { it.startsWith("Gaps") || it.startsWith("In flight") })
+    }
+
+    @Test
+    fun feedGapsInFlightAndActionsFollowTheServerState() {
+        // Constructed values: the real run recorded no gaps, so this covers the gap and in-flight lines.
+        val paused = QuantFeedDto(
+            feedId = "qf_x", providerId = "dukascopy_ticks", instrument = "EURUSD", timeframe = "M1", status = "paused",
+            start = 1796950800, cursor = 1796972400, pollS = 3600.0, settleS = 3600, rows = 300, rowsSinceSnapshot = 300,
+            gaps = 2, lastNote = "recorded",
+            inFlight = QuantFeedInFlightDto("qa_1", "partial", 5, 6),
+            gapLog = listOf(
+                QuantFeedGapDto(0, 1796961600, 1796965200, "unfetched", "timeout: ConnectTimeout"),
+                QuantFeedGapDto(0, 1796965200, 1796965320, "missing_bars", "2 bar slots without quotes"),
+            ),
+            gapSummary = mapOf("unfetched" to QuantGapCountDto(1, 3600), "missing_bars" to QuantGapCountDto(1, 120)),
+        )
+        assertEquals(listOf("resume", "stop", "snapshot"), feedActions(paused))
+        val lines = feedDetailLines(paused)
+        assertTrue(lines.contains("In flight: qa_1 partial 5/6 chunks"))
+        assertEquals(
+            listOf("Gaps missing_bars: 1, 2 min in total; not filled", "Gaps unfetched: 1, 60 min in total; not filled"),
+            lines.filter { it.startsWith("Gaps") },
+        )
+        assertTrue(lines.contains("  unfetched 2026-12-11 04:00 UTC - 2026-12-11 05:00 UTC: timeout: ConnectTimeout"))
+        assertEquals(emptyList<String>(), feedActions(paused.copy(status = "stopped", rowsSinceSnapshot = 0)))
+        assertEquals(listOf("snapshot"), feedActions(paused.copy(status = "stopped")))
+        assertEquals(
+            "WARNING: the server reports this feed places orders",
+            feedDetailLines(paused.copy(placesOrders = true)).last(),
+        )
+    }
+
+    @Test
+    fun feedRequestValidatesWhatWasTypedAndRefusedControlsAreReadable() {
+        val req = feedRequest(" binance ", "btcusdt", "m1", "0.25", "5")
+        assertEquals(QuantFeedRequestDto("binance", "BTCUSDT", "M1", 0.25, 300.0), req)
+        val body = discoveryJson.encodeToString(QuantFeedRequestDto.serializer(), req)
+        assertTrue(body.contains("\"provider_id\":\"binance\"") && body.contains("\"poll_s\":300.0"))
+        assertTrue(runCatching { feedRequest("binance", "BTCUSDT", "M1", "-1", "5") }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching { feedRequest("binance", "BTCUSDT", "M1", "1", "0.5") }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching { feedRequest("binance", "BTCUSDT", "M1", "x", "5") }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue("Live" in QuantSections && QuantSections.indexOf("Live") == QuantSections.indexOf("Acquire") + 1)
+
+        val api = RetrofitQuantApiFactory().create("http://127.0.0.1:9/")
+        val failure = runCatching { runBlocking { api.controlFeed("qf", "delete") } }.exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException)
+        val refused = fixture("feed_snapshot_refused.json").toResponseBody("application/json".toMediaType())
+        assertEquals(
+            "nothing_new: no rows since snapshot feed_dukascopy_ticks_eurusd_m1_e55f41c8@dd2a9c92124f359de108",
+            workflowErrorMessage(HttpException(Response.error<Any>(409, refused))),
+        )
+    }
+
     @Test
     fun unknownAcquisitionActionIsRefusedAndErrorsAreReadable() {
         val api = RetrofitQuantApiFactory().create("http://127.0.0.1:9/")
@@ -228,6 +307,10 @@ private class CapturingQuantApi : QuantApi {
     override suspend fun acquisitions(limit: Int) = error("unused")
     override suspend fun acquire(body: QuantAcquisitionRequestDto) = error("unused")
     override suspend fun acquisitionControl(id: String, action: String) = error("unused")
+    override suspend fun feeds(limit: Int) = error("unused")
+    override suspend fun feed(id: String) = error("unused")
+    override suspend fun follow(body: QuantFeedRequestDto) = error("unused")
+    override suspend fun feedControl(id: String, action: String) = error("unused")
     override suspend fun datasets() = error("unused")
     override suspend fun quality(datasetId: String, version: String) = error("unused")
     override suspend fun lineage(datasetId: String, version: String) = error("unused")

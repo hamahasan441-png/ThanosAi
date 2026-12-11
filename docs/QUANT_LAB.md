@@ -29,6 +29,7 @@ The registry content has a metadata version, which is a hash. Each acquisition r
 | --- | --- | --- | --- |
 | `binance` | public spot klines (OHLCV, trade count) | trade | `data-api.binance.vision` |
 | `dukascopy` | `.bi5` minute candles | BID only | `datafeed.dukascopy.com` |
+| `dukascopy_ticks` (M19) | `.bi5` hourly tick files, built into M1 bars | BID bars; spread = ask − bid at each minute's first quote; volume = quote count | `datafeed.dukascopy.com` |
 | `mt5_export` | CSV exports in `THANOS_QUANT_IMPORT_PATH` | as exported; spread when the export has it | none (local files only) |
 
 `mt5_export` is an import interface for files a person exported. It is not an MT5 terminal connection and has no order path.
@@ -48,7 +49,9 @@ Provider state is derived from recorded events, never from the existence of an a
 
 Hosts come from the provider declaration. Request URLs are built from fixed templates. A caller cannot supply a URL, so the acquisition path has no arbitrary fetching or SSRF surface. The MT5 import reads only files directly inside the configured folder: no path components and no symlinks.
 
-No provider in this build serves bid/ask quotes or ticks. Spreads are never derived from OHLC. A dataset without observed spreads is not eligible for `spread_sensitive_research`, and no dataset is eligible for `tick_execution_research`.
+`dukascopy_ticks` (M19) reads Dukascopy's hourly tick files (20-byte records: milliseconds, ask, bid, ask and bid volume). It builds M1 bars from the bid, keeps the measured spread of each minute's first quote, and counts quotes as volume. Records that are impossible (time outside the hour, non-positive prices, ask below bid) are dropped and counted. A minute without quotes has no bar. The provider serves M1 only, at most 31 days per acquisition, at one request per second.
+
+Spreads are never derived from OHLC. A dataset without observed spreads is not eligible for `spread_sensitive_research`. Tick-derived bars are spread-eligible. No dataset is eligible for `tick_execution_research`: datasets hold bars, not quotes, so fills between quotes cannot be simulated, and candles are never converted to ticks.
 
 ## 2. Acquisition
 
@@ -218,6 +221,8 @@ Prefix `/api/v1/quant`. Mutating controls accept requests only from loopback or 
 | `POST /experiments/{id}/run` (202) | trusted only; reuses an active run |
 | `GET /experiments/{id}/results`, `…/reproducibility`, `…/report` | stored results, reproducibility status, full report |
 | `GET /runs/{id}`, `POST /runs/{id}/cancel` | run with result; cancel is trusted only |
+| `POST /feeds` (201), `GET /feeds[?status]`, `GET /feeds/{id}` | M19: create a feed (idempotent per provider, instrument and timeframe), its schedule and a first poll; list; detail with segments, gaps, gap summary, snapshots, in-flight segment and `places_orders: false` |
+| `POST /feeds/{id}/pause`, `…/resume` (202), `…/stop`, `…/snapshot` (202) | M19: switch the feed and its schedule; request a snapshot |
 | `POST /comparisons` (201), `GET /comparisons/{id}` | compatibility and rows |
 | `POST /multimarket` | profiles, pairs and statement |
 
@@ -226,11 +231,11 @@ Error codes:
 | Status | Codes |
 | --- | --- |
 | 503 | `quant_not_configured` (no `THANOS_RESEARCH_DATA_PATH`), `workflows_not_configured` |
-| 404 | `unknown_provider`, `unknown_instrument`, `unknown_acquisition`, `unknown_dataset`, `unknown_experiment`, `unknown_run`, `unknown_comparison` |
-| 409 | `provider_not_configured`, `not_cancellable`, `not_resumable` |
-| 429 | `too_many_acquisitions`, `too_many_runs` |
+| 404 | `unknown_provider`, `unknown_instrument`, `unknown_acquisition`, `unknown_dataset`, `unknown_experiment`, `unknown_run`, `unknown_comparison`, `unknown_feed` |
+| 409 | `provider_not_configured`, `not_cancellable`, `not_resumable`; feeds: `not_pausable`, `not_resumable`, `not_stoppable`, `feed_empty`, `nothing_new` |
+| 429 | `too_many_acquisitions`, `too_many_runs`, `too_many_feeds` |
 | 413 | `range_too_large` from `/multimarket` |
-| 400 or 422 | `unsupported_instrument`, `unsupported_timeframe`, `invalid_range`, `range_too_large`, `too_many_units`, `too_many_variants`, `dataset_gate_failed` (with `details.items`), `invalid_*` spec errors |
+| 400 or 422 | `unsupported_instrument`, `unsupported_timeframe`, `invalid_range`, `range_too_large`, `too_many_units`, `too_many_variants`, `dataset_gate_failed` (with `details.items`), `invalid_*` spec errors; feeds: `provider_not_followable`, `invalid_request` |
 
 ## 8. Workflow tasks
 
@@ -239,10 +244,11 @@ Error codes:
 | `market_data.acquire` | `network_read`, `research_compute` | 6 h total | transient categories; idempotent |
 | `market_data.validate` | `research_compute` | 600 s | idempotent |
 | `quant.experiment.run` | `research_compute` | 12 h total | transient categories; idempotent |
+| `market_data.follow` (M19) | `network_read`, `research_compute` | 6 h total; each step is one time-budgeted poll | transient categories; idempotent |
 
 Each task declares input and output schemas. A non-completed acquisition fails as `data_incomplete` or `rate_limit_exhausted` (code `acquisition_<status>`), so a workflow never treats partial data as success. A failed run fails as `research_failed`.
 
-Events `quant.dataset.registered` and `quant.experiment.completed` are typed in `ai/workflows/events.py`.
+Events `quant.dataset.registered`, `quant.experiment.completed` and `quant.feed.snapshot` (M19) are typed in `ai/workflows/events.py`.
 
 `market_data.register`, `quant.experiment.prepare`, `quant.experiment.compare` and `quant.report.generate` are not separate tasks:
 
@@ -267,6 +273,8 @@ Alembic `0006_quant` adds 12 tables:
 - `quant_results`
 - `quant_comparisons`
 
+Alembic `0010_quant_feeds` (M19) adds 4 tables: `quant_feeds` (versioned rows), and the append-only `quant_feed_segments`, `quant_feed_gaps` and `quant_feed_snapshots`. It creates only new tables, and its downgrade drops only them.
+
 The tables live in the research database (`THANOS_RESEARCH_URL`, or SQLite under the research data path). PostgreSQL is authoritative when configured. Raw and dataset files live under `THANOS_RESEARCH_DATA_PATH`.
 
 ## 10. Android
@@ -277,6 +285,7 @@ The existing Quant Lab screen has a section selector. There is no new route.
 - **Data (A):** status, providers with state and `live_tested`, instruments.
 - **Datasets (B):** quality and lineage per dataset.
 - **Acquire (C):** a form, plus a list with cancel and resume.
+- **Live (C2, M19):** a follow form (followable providers only, backfill days, poll minutes), the feeds with pause, resume, stop and snapshot as the server state allows, and a detail with segments, gaps by kind, snapshots and "Places no orders".
 - **Experiments (D):** choose datasets, kind and spread; create, run (polled) and report.
 - **Reports (E):** the report lines and comparisons.
 
@@ -306,3 +315,63 @@ Every unit was labelled `exploratory`, with tradability `not_assessed`.
 Multi-market H4 BTCUSDT/ETHUSDT: correlation 0.83 (95% CI 0.81–0.85), with rolling correlation between 0.61 and 0.94. Lead/lag claim: `none`.
 
 These numbers describe one strategy over one half-year. They are not a finding about either market.
+
+## 12. Live market data feeds (M19)
+
+`research/quant/feeds.py` keeps a dataset current from closed bars. A feed follows one instrument and timeframe from one followable provider. It has no path to a broker and places no orders.
+
+**Followable providers.** A provider is followable when it publishes closed bars, or complete files, on a fixed boundary:
+
+| Provider | Boundary | Settle time |
+| --- | --- | --- |
+| `binance` | the timeframe | 60 s |
+| `dukascopy_ticks` | the hour (one tick file per hour) | 3600 s |
+
+`dukascopy` candles and `mt5_export` are not followable. Creating a feed for them returns 400 `provider_not_followable`.
+
+**Polling.** A feed has a Phase 10 interval schedule (60 s to 24 h, `missed_policy` skip) that starts the workflow `quant.follow` (task `market_data.follow`). Each poll:
+
+1. takes a lease on the feed (300 s), so two polls never record at once;
+2. computes the range from the cursor to the newest boundary that closed at least the settle time ago (at most 7 days, or the provider's maximum);
+3. fetches the range as an ordinary acquisition, stepped with `register=False`: the same chunk ledger, raw store, retries, pacing and provider health as any acquisition, but no dataset per poll;
+4. records the segment, then moves the cursor.
+
+There is no fetching outside acquisitions, and no WebSocket. Nothing is "live" faster than the provider publishes closed bars.
+
+**Checkpoints and restarts.** The cursor moves only when a segment is recorded. An interrupted segment is an acquisition with a ledger. The next poll steps or resumes it, so a crash or restart loses no fetched chunk. A segment that is still incomplete after 3 polls is recorded with its unfetched chunks as gaps.
+
+**Gaps.** Four kinds go to the gap ledger: `no_data` (the provider had no file or no bars), `invalid_file`, `unfetched` (failed after 3 polls) and `missing_bars` (timeframe slots inside fetched chunks that have no bar). The ledger does not apply the session calendar, so a closed market (an FX weekend, a quiet minute without quotes) shows as gaps there; the snapshot's quality assessment applies the calendar. Touching gaps of the same kind are merged. A segment keeps at most 500; the rest are summarised in one entry that points to the acquisition ledger. Nothing fills a gap.
+
+**Snapshots.** A snapshot turns the rows up to the cursor into an immutable dataset version (`feed_<provider>_<symbol>_<tf>_<id>`). Each snapshot:
+
+- extends the previous one and names it as its parent (provenance relation `extends`);
+- has a raw manifest listing every segment's raw hash;
+- has a Phase 11 quality assessment.
+
+The first snapshot is taken once the feed has caught up; later ones every `snapshot_every_s` (1 h to 30 days, default 1 day) or on request. A snapshot request with no new rows returns 409 `nothing_new`.
+
+**Controls.**
+
+- Pause and stop switch the schedule off; resume switches it on and polls at once.
+- Stop cancels the in-flight acquisition. Its fetched chunks stay in the raw store.
+- A stopped feed keeps its segments, gaps and snapshots.
+- Creating a feed that already exists returns it (`created: false`).
+- At most 8 feeds may be active or paused (`429 too_many_feeds`).
+- Feeds share the acquisition concurrency limit. A poll that finds no free slot records `deferred` and tries at its next run.
+
+**Security.** POST routes need `data:acquire` and are audited (`write`, `heavy` rate class); GET routes need `research:read`. The route policy has 389 entries.
+
+### Real-data run (2026-12-11)
+
+Run against the real provider hosts through `FeedService`, with the live HTTP client, a SQLite store and the real clock. No mocked client was used. The response bodies in `android/core/network/src/test/resources/quant/` were then served by the API over a copy of that data, and are unedited.
+
+| Feed | Result |
+| --- | --- |
+| Binance BTCUSDT M1, backfill 0.25 day | Poll 1 (08:09 UTC): `recorded, up_to_date, snapshot`: 360 bars with open times 02:08 to 08:07, no gaps, snapshot 0 `accepted` (score 100). After 150 s, poll 2: `recorded, up_to_date`: 5 bars. A snapshot request: snapshot 1, 365 bars, parent snapshot 0, `accepted`. Last close 46421.14. Not spread-eligible (Binance klines have no quotes). |
+| Dukascopy EURUSD ticks → M1, backfill 0.25 day | Poll 1: chunk 0 (01:00) failed 4 times with `timeout: ConnectTimeout`; the acquisition ended `partial` and the feed answered `retry_later` without moving its cursor. Poll 2: the same acquisition resumed, fetched only chunk 0, and completed 6/6: `recorded, up_to_date, snapshot`. 360 bars with open times 01:00 to 06:59, no gaps, snapshot `accepted` (score 100), `spread_sensitive_research` eligible. Measured spread: median 0.00003, maximum 0.00006 (0.3 and 0.6 pips). |
+
+Both providers were then `live_tested`.
+
+The snapshots of this run were assessed before the `dukascopy_ticks` volume meaning was added to the quality rules, so their stored assessment reads `volume_semantics: unknown`. Later assessments name it as the quote count.
+
+This run was on a cloud container, not a phone. On a phone, the embedded backend runs the same worker and scheduler, but only while the app's process lives.

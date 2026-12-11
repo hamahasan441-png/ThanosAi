@@ -49,4 +49,9 @@ In priority order. Repository-wide actions remain in `NEXT_ACTIONS.md`. M16 is d
     - measure start time, memory and battery during a cycle on a real phone;
     - a release-signed APK, with the keystore kept by the owner and never in the repository;
     - numpy 2 and cryptography 43+ for Android, when Chaquopy publishes them or by building them like pydantic-core.
-12. **M19: live market data**, starting with Dukascopy tick bid/ask, recorded as fetched and never invented. Confirm the scope with the user before starting.
+12. **M19 follow-ups (live market data, CP-032):**
+    - follow one feed on the phone build for a day; record how Android treats the app's process in the background and what the feed did;
+    - re-fetch `no_data` Dukascopy hours once they are published, instead of leaving them as gaps;
+    - Binance `bookTicker` quotes, so crypto feeds carry a spread;
+    - take a feed snapshot newer than every dataset M9 read and use it as the independent holdout for M9 and the Phase 13 ladder (see item 8c);
+    - make Dukascopy candles and MT5 exports followable, if a closed-bar boundary can be defined for them.
