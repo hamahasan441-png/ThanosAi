@@ -183,6 +183,125 @@
       "status": "blocked",
       "files": [],
       "verification": "Owner action; needs the real phone"
+    },
+    {
+      "id": "MP1-WP0",
+      "title": "Master plan v1 WP0: embedded without login (local owner, in-process session) and the five-tab skeleton",
+      "status": "pending",
+      "files": [
+        "backend/app/security/identity.py",
+        "backend/app/embedded.py",
+        "android/core/network/src/main/kotlin/ai/thanos/core/network/SecureHttp.kt",
+        "android/app/src/embedded/java/ai/thanos/app/RuntimeGate.kt",
+        "android/app/src/main/java/ai/thanos/app/ThanosApp.kt"
+      ],
+      "verification": "Not started; plan in docs/MASTER_PLAN_V1_EXECUTION.md §4 (definition of done §3)"
+    },
+    {
+      "id": "MP1-WP1",
+      "title": "Master plan v1 WP1: source ranker and acquire-best for any registry instrument",
+      "status": "pending",
+      "files": [
+        "research/quant/ranker.py",
+        "research/quant/engine.py",
+        "backend/app/api/v1/quant.py"
+      ],
+      "verification": "Not started; plan in docs/MASTER_PLAN_V1_EXECUTION.md §4 (definition of done §3)"
+    },
+    {
+      "id": "MP1-WP2",
+      "title": "Master plan v1 WP2: test bench workflow and immutable hashed test reports (migration 0013_test_reports)",
+      "status": "pending",
+      "files": [
+        "research/quant/testbench.py",
+        "research/quant/report.py",
+        "research/quant/store.py",
+        "backend/migrations/versions/"
+      ],
+      "verification": "Not started; plan in docs/MASTER_PLAN_V1_EXECUTION.md §4 (definition of done §3)"
+    },
+    {
+      "id": "MP1-WP3",
+      "title": "Master plan v1 WP3: full metrics, blotter, cost labels, risk limit hits and stress (report only)",
+      "status": "pending",
+      "files": [
+        "research/discovery/backtest.py",
+        "research/quant/report.py"
+      ],
+      "verification": "Not started; plan in docs/MASTER_PLAN_V1_EXECUTION.md §4 (definition of done §3)"
+    },
+    {
+      "id": "MP1-WP4",
+      "title": "Master plan v1 WP4: report charts, Command tokens and cards, Result UI and share PNG",
+      "status": "pending",
+      "files": [
+        "android/core/design/",
+        "android/feature/command/"
+      ],
+      "verification": "Not started; plan in docs/MASTER_PLAN_V1_EXECUTION.md §4 (definition of done §3)"
+    },
+    {
+      "id": "MP1-WP5",
+      "title": "Master plan v1 WP5: Idea Lab hypotheses into the test bench and the same ladder",
+      "status": "pending",
+      "files": [
+        "backend/app/api/v1/idealab.py",
+        "research/quant/testbench.py"
+      ],
+      "verification": "Not started; plan in docs/MASTER_PLAN_V1_EXECUTION.md §4 (definition of done §3)"
+    },
+    {
+      "id": "MP1-WP6",
+      "title": "Master plan v1 WP6: programmes require a focus; one-tap focus run; feed picker",
+      "status": "pending",
+      "files": [
+        "research/infinity/program.py",
+        "backend/app/api/v1/infinity.py",
+        "backend/app/services/focus_guard.py"
+      ],
+      "verification": "Not started; plan in docs/MASTER_PLAN_V1_EXECUTION.md §4 (definition of done §3)"
+    },
+    {
+      "id": "MP1-WP7",
+      "title": "Master plan v1 WP7: filtered knowledge graph route and Graph tab",
+      "status": "pending",
+      "files": [
+        "research/infinity/graph.py",
+        "backend/app/api/v1/infinity.py",
+        "android/feature/infinity/src/main/kotlin/ai/thanos/feature/infinity/GraphScreen.kt"
+      ],
+      "verification": "Not started; plan in docs/MASTER_PLAN_V1_EXECUTION.md §4 (definition of done §3)"
+    },
+    {
+      "id": "MP1-WP8",
+      "title": "Master plan v1 WP8: improve loop (negative knowledge from failures, mutation from robust parents only, M16 proposals only)",
+      "status": "pending",
+      "files": [
+        "research/infinity/strategy_dna.py",
+        "research/infinity/improve.py"
+      ],
+      "verification": "Not started; plan in docs/MASTER_PLAN_V1_EXECUTION.md §4 (definition of done §3)"
+    },
+    {
+      "id": "MP1-WP9",
+      "title": "Master plan v1 WP9: phone polish (backend status, models CTA, rate limits, Settings with export/import, one version source)",
+      "status": "pending",
+      "files": [
+        "android/app/",
+        "scripts/check_docs_consistency.py",
+        "backend/app/core/version.py"
+      ],
+      "verification": "Not started; plan in docs/MASTER_PLAN_V1_EXECUTION.md §4 (definition of done §3)"
+    },
+    {
+      "id": "MP1-WP10",
+      "title": "Master plan v1 WP10: motion, empty states, onboarding, final docs and CI green",
+      "status": "pending",
+      "files": [
+        "android/core/design/",
+        "docs/"
+      ],
+      "verification": "Not started; plan in docs/MASTER_PLAN_V1_EXECUTION.md §4 (definition of done §3)"
     }
   ]
 }
