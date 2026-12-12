@@ -616,3 +616,10 @@ The Quant Lab screen has:
 - in **Data**, per target: the sources that serve it (native or resampled, which prices, followable), **Acquire target** and **Cross-check**. Cross-check takes the newest stored version from each source.
 
 Refusals (`no_research_focus`, `outside_research_focus`, `no_focus_data`) are shown with their code.
+
+### Real run (2026-12-12, CHECKPOINTS CP-041)
+
+- Focus set to EURUSD H1 and USDJPY H1. With no focus, the scan had been refused (`no_research_focus`).
+- Kraken EURUSD H1: 718 bars. Against 21 ECB fixings: median 6.56 bp, max 27.5 bp, every fixing inside its bar's range → `consistent`. Kraken GBPUSD, USDCHF, AUDUSD and USDCAD were also consistent (median 4.7–7.9 bp); Kraken USDJPY was not (96 bp; 286 of 701 bars without a trade), so it is not mapped.
+- The scan with the focus researched EURUSD H1 only, and reported USDJPY H1 as a target without data. GBPUSD was refused with `outside_research_focus`, both for the scan and for target acquisition, as was a cycle on EURUSD once the focus moved to USDJPY.
+- Dukascopy answered slowly and with 503s. The 30-day target acquisitions ended `partial` (EURUSD 26/30 chunks, USDJPY 22/30) and were not registered. A Dukascopy–Kraken pair comparison therefore waits for a complete acquisition.
