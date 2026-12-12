@@ -32,13 +32,14 @@ from sqlalchemy import (
     create_engine,
     event,
     func,
-    inspect,
     select,
-    text,
 )
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, declared_attr, mapped_column
 from sqlalchemy.orm.exc import StaleDataError
+
+from ai.core.schema_upgrade import SchemaUpgradeError
+from ai.core.schema_upgrade import add_missing_columns as _add_missing_columns
 
 
 class QuantStoreError(ValueError):
@@ -401,38 +402,12 @@ def digest(value: Any) -> str:
 
 
 def add_missing_columns(engine: Any, metadata: Any) -> list[str]:
-    """Add nullable columns that the models have and an existing SQLite table lacks.
-
-    ``create_all`` creates missing tables but never alters an existing one, so a
-    phone database written by an earlier release would fail on the first query
-    of a new column. Only additive, nullable columns are added; anything else
-    is refused with the column named. PostgreSQL deployments are migrated by
-    Alembic and are not touched here.
-    """
-    if engine.dialect.name != "sqlite":
-        return []
-    insp = inspect(engine)
-    added: list[str] = []
-    existing_tables = set(insp.get_table_names())
-    for table in metadata.sorted_tables:
-        if table.name not in existing_tables:
-            continue
-        have = {c["name"] for c in insp.get_columns(table.name)}
-        for col in table.columns:
-            if col.name in have:
-                continue
-            if not col.nullable or col.primary_key:
-                raise QuantStoreError(
-                    f"table {table.name} lacks the required column {col.name}; "
-                    "this database needs a migration, not an additive upgrade"
-                )
-            ddl = col.type.compile(dialect=engine.dialect)
-            with engine.begin() as conn:
-                # Names and type come from the ORM metadata in this module, never from input.
-                stmt = f'ALTER TABLE "{table.name}" ADD COLUMN "{col.name}" {ddl}'  # nosec B608
-                conn.execute(text(stmt))
-            added.append(f"{table.name}.{col.name}")
-    return added
+    """The shared additive SQLite upgrade (``ai.core.schema_upgrade``), with
+    its refusal raised as ``QuantStoreError`` as before."""
+    try:
+        return _add_missing_columns(engine, metadata)
+    except SchemaUpgradeError as exc:
+        raise QuantStoreError(str(exc)) from exc
 
 
 class QuantStore:

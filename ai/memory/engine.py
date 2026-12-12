@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
+from ai.core.schema_upgrade import create_and_upgrade
 from ai.memory.schema import AuditRow, EdgeRow, MemoryBase, MemoryRow, VectorRow
 
 KINDS = frozenset(
@@ -93,7 +94,7 @@ class MemoryEngine:
             connect["check_same_thread"] = False
         self.url = url
         self.engine = create_engine(url, connect_args=connect)
-        MemoryBase.metadata.create_all(self.engine)
+        create_and_upgrade(self.engine, MemoryBase.metadata)
 
     def health(self) -> dict[str, object]:
         return {

@@ -1,26 +1,26 @@
-Unreleased (THANOS Infinity M1–M8) adds `research/infinity/`: information-theoretic scans, a dimension-checked equation lab, hypotheses with evidence levels 0–2, a contradiction-preserving knowledge graph, meta-research and a discovery cycle, behind `/api/v1/infinity` and the `infinity.cycle` workflow. Local pytest: 460 passed, 1 skipped, with PostgreSQL 16. Real-data cycles on Binance BTCUSDT/ETHUSDT H1 replicated volatility-clustering equations (a known effect) and rejected every next-return equation; nothing is tradable. Android unchanged; Gradle not re-run. Compose NOT RUN. Phase 15 was not started.
-0.14.0 adds Phase 14 (Module 13): zero-trust authentication and authorization on every route, the hash-chained audit trail, agent and trading governance, MT5 bridge signature v2 with per-terminal keys, incidents, the recovery registry, encrypted backups with restore tests, and the Android Security & Governance Center (A–P). Live trading stays hard-disabled. Local pytest: 441 passed, 1 skipped, with PostgreSQL 16. Local Gradle JVM tests and `:app:assembleDebug` passed; `:app:assembleRelease` NOT RUN (offline cache). Compose config rendered; image build NOT RUN (no Docker daemon). Device UI and a real MT5 terminal NOT RUN. Phase 15 was not started.
-0.13.0 adds Phase 13 (Module 12): paper trading, risk, the eligibility ladder and the read-only MT5 bridge. Live trading stays hard-disabled. Local pytest: 360 passed, 1 skipped, with PostgreSQL 16. Local Gradle JVM tests and `:app:assembleDebug` passed with the Trading Center. Four pre-declared rules on real BTC/ETH H1 were all rejected at purged CV. MQL5 compile and a real terminal NOT RUN. Compose NOT RUN. Phase 14 was not started.
-0.12.1 adds the AMQI X validation gates (purged CV, embargoed walk-forward, untouched-holdout confirmation and budget) and an experiment registry that records every study run, failed ones included, with reproduction. Local pytest: 333 passed, 1 skipped, with PostgreSQL 16. Android unchanged; Gradle not re-run. Compose NOT RUN.
-Phase 12 adds AMQI X (Module 11). Local pytest: 327 passed, 1 skipped, with PostgreSQL 16. Local Gradle JVM tests and `:app:assembleDebug` passed with Quant Lab section F. Real-data programs on Binance BTCUSDT/ETHUSDT H1 and Dukascopy EURUSD M1 recorded; no real-data finding reached `statistically_supported`. Narration against a live provider NOT RUN. Compose NOT RUN. Phase 13 was not started.
-Phase 11 adds the quantitative research lab (Module 10). Local pytest: 296 passed, 1 skipped, with PostgreSQL 16. Local Gradle JVM tests and `:app:assembleDebug` passed with the Quant Lab sections. Real acquisitions from Binance and Dukascopy recorded. Compose NOT RUN. Phase 12 was not started.
-Phase 10 adds the workflow engine (Module 09). Local pytest: 276 passed, 1 skipped, with real Redis and PostgreSQL 16. Local Gradle JVM tests and `:app:assembleDebug` passed with the Workflows screen. Compose NOT RUN (no Docker daemon). Phase 11 was not started.
-Phase 09 adds chart intelligence and market learning. Local pytest: 231 passed. Local Gradle JVM tests and `:app:assembleDebug` passed with Market Intelligence. One real-data run: BTCUSDT/ETHUSDT H1 from Binance's public archive; XAUUSD/FX NOT RUN (Dukascopy HTTP 429). Postgres not contacted. Phase 10 was not started.
-Phase 08 adds the offline discovery and intelligence engine. Local pytest: 197 passed. Local Gradle JVM tests and `:app:assembleDebug` passed with Quant Lab. Real-market data NOT RUN (Dukascopy HTTP 429). Postgres not contacted. Phase 09 was not started.
-Phase 07 adds the software engineering engine. Code runs only in Docker with no network. Local pytest: 156 passed, including a real Docker isolation test. Local Gradle: JVM tests and `:app:assembleDebug` passed. No live model call. Phase 08 was not started.
-Review after Phase 06 fixed the defects listed in CHANGELOG 0.6.1. Local pytest: 113 passed. Docker and Gradle were not run locally. Phase 07 was not started.
-Phase 06 reads public pages and refuses unconfigured search. Playwright is not installed. Local pytest: 89 passed. Gradle was not run for this phase. Phase 07 was not started.
-Phase 05 adds a SQL memory store, keyword retrieval, and caller-supplied vectors. Qdrant is not installed. Local pytest: 78 passed. Postgres upgrade and Gradle were not run. Phase 06 was not started.
-Phase 04 adds the in-process agent control plane. LangGraph is not installed. Model steps fail closed without a provider. Local backend pytest: 64 passed. Gradle was not run. Phase 05 was not started.
-Phase 03.5 records open-source decisions only. No candidate was installed. No module is VERIFIED.
-Dependabot: AGP 8.10.1 CI is green. Hilt 2.60.1, hilt-navigation-compose 1.4.0, and serialization 1.13.0 failed compile and stay off main. Phase 04 was not started.
-Follow-up after Phase 03: GitHub Action majors and Retrofit 3.0.0 are pinned. Kotlin 2.5, AGP 9.5, Hilt 2.61, and Navigation 2.10 are not. Gradle was not run for this follow-up.
-Phase 03 adds the AI gateway and a historical Dukascopy reader. Live provider calls are not verified. Gradle was not run in the authoring environment for this commit.
-Phase 02 Android foundation added. Gradle was not run in the authoring environment. CI on the previous commit remains the last green assemble.
-
 # Development status
 
-Current line: Phase 14 security and governance (0.14.0). Module 13 is IMPLEMENTED. No module is VERIFIED.
+This is the single authoritative status document. Other files may describe history; where they disagree with this file about the present, this file wins, and `scripts/check_docs_consistency.py` fails CI on the facts it can check.
+
+## Current state (CP-043, 2026-12-12)
+
+| Item | Value |
+| --- | --- |
+| Newest checkpoint | CP-043 (audit and hardening), on CP-042 `652ead0` |
+| Verdict | **PARTIALLY VERIFIED** — not a verified release candidate (`docs/RELEASE_READINESS.md`) |
+| App version | 0.28.0 (versionCode 2); flavours Remote and Embedded |
+| Backend `APP_VERSION` | 0.14.0 |
+| Migration head | Migration head is `0012_quant_focus` (single head) |
+| Numbered phase | Phase 14; THANOS Infinity M1–M28 on top. Phase 15 not started |
+| Modules | No module is VERIFIED in the registry sense. Module statuses: `docs/MODULE_REGISTRY.md` |
+| Backend suite | `860 passed, 1 skipped in 525.05s` (the skip: Docker sandbox, no daemon) (Python 3.13.18, local PostgreSQL 16, CP-043) |
+| Real phone | NOT RUN. The release APK ran on an x86_64 emulator (CP-042) |
+| Live trading | Hard-disabled; no broker order path exists |
+
+Released vs unreleased: nothing has a GitHub release or tag. Every milestone since Phase 14 is merged to `main` and **unreleased**; the signed 0.28.0 APK went to the owner privately. Experimental: research programmes (M25), self-improvement proposals (M16, gate not run), compute isolation without a kernel sandbox (M13).
+
+Per-subsystem evidence follows (rows written at each milestone; counts are as recorded then).
+
 
 | Area | Status | Evidence |
 | --- | --- | --- |
@@ -57,11 +57,34 @@ Current line: Phase 14 security and governance (0.14.0). Module 13 is IMPLEMENTE
 | Discovery | Engine, loop, store and API tested on planted and random-walk synthetic data. Real-market run NOT RUN (HTTP 429) | `backend/tests/test_phase08.py` |
 | Chart intelligence | Detectors, ladder, hypotheses, orchestrator, API tested on synthetic data; one real run on BTCUSDT/ETHUSDT H1 (Binance public klines). XAUUSD/FX NOT RUN | `backend/tests/test_phase09.py`, `docs/CHART_INTELLIGENCE.md` |
 | Sandbox | Real Docker run: uid 65534, no network, read-only root | `test_docker_sandbox_isolation_for_real` (skips without Docker) |
-| Android | Local `:app:assembleDebug` and JVM tests (`:domain`, `:data`, `:core:network`) passed with Quant Lab (sections A–F, F = AMQI X), the Trading Center (A–S), the Security Center (A–P), Market Intelligence and Workflows (Gradle 8.14.3, JDK 17). Keystore token storage, one authenticated client, release without cleartext. Release assemble NOT RUN offline | Not a device test. |
-| Migrations | Head is `0009_security` (upgrade from `0008` with data, downgrade and clean install tested on PostgreSQL 16). Before it, head was `0008_trading`. Upgrade and downgrade run on SQLite; `0005_workflows` through `0008_trading` also upgraded and downgraded on local PostgreSQL 16 | `backend/tests/test_migrations.py` |
+| Android (CP-043) | CI builds `assembleRemoteDebug` and `assembleEmbeddedDebug` on every PR and checks both with `scripts/verify_apk.py`; signed release 0.28.0 built locally and smoke-tested on an emulator (CP-042); NOT RUN on a real phone | CI `android-assemble`, `android-embedded` |
+| Android (Phase 14) | Local `:app:assembleDebug` and JVM tests (`:domain`, `:data`, `:core:network`) passed with Quant Lab (sections A–F, F = AMQI X), the Trading Center (A–S), the Security Center (A–P), Market Intelligence and Workflows (Gradle 8.14.3, JDK 17). Keystore token storage, one authenticated client, release without cleartext. Release assemble NOT RUN offline | Not a device test. |
+| Migrations | Head is `0012_quant_focus` (CP-041). CP-043 adds `test_schema_integrity`: the Alembic head equals every ORM model, and all seven SQLite stores add new nullable columns to a phone database from an earlier release. `0009_security` was the head after Phase 14 (upgrade from `0008` with data, downgrade and clean install tested on PostgreSQL 16); before it, `0008_trading`. Upgrade and downgrade run on SQLite; `0005_workflows` through `0008_trading` also upgraded and downgraded on local PostgreSQL 16 | `backend/tests/test_migrations.py` |
 | Auth | Enforced by default on every route except `/health`, `/ready`, login and non-production docs. Production refuses `THANOS_AUTH_MODE=disabled` | `docs/PHASE14_SECURITY_ARCHITECTURE.md` |
 | MT5 | Read-only telemetry bridge; orders denied. Signature v2 with per-terminal keys, nonce and time window; v1 refused unless enabled outside production. EA not compiled; no real terminal | `mt5.orders`, `docs/MT5_BRIDGE_PROTOCOL.md` |
 
 Phase 01 local result, kept as history: `29 passed, 2 warnings in 0.72s` on Python 3.10.22. Do not quote that count as the current suite.
 
 Do not copy `SCAFFOLDED` or `DESIGNED` into a release note as a shipped feature.
+
+## Release history (one line per release, kept verbatim)
+
+Unreleased (THANOS Infinity M1–M8) adds `research/infinity/`: information-theoretic scans, a dimension-checked equation lab, hypotheses with evidence levels 0–2, a contradiction-preserving knowledge graph, meta-research and a discovery cycle, behind `/api/v1/infinity` and the `infinity.cycle` workflow. Local pytest: 460 passed, 1 skipped, with PostgreSQL 16. Real-data cycles on Binance BTCUSDT/ETHUSDT H1 replicated volatility-clustering equations (a known effect) and rejected every next-return equation; nothing is tradable. Android unchanged; Gradle not re-run. Compose NOT RUN. Phase 15 was not started.
+0.14.0 adds Phase 14 (Module 13): zero-trust authentication and authorization on every route, the hash-chained audit trail, agent and trading governance, MT5 bridge signature v2 with per-terminal keys, incidents, the recovery registry, encrypted backups with restore tests, and the Android Security & Governance Center (A–P). Live trading stays hard-disabled. Local pytest: 441 passed, 1 skipped, with PostgreSQL 16. Local Gradle JVM tests and `:app:assembleDebug` passed; `:app:assembleRelease` NOT RUN (offline cache). Compose config rendered; image build NOT RUN (no Docker daemon). Device UI and a real MT5 terminal NOT RUN. Phase 15 was not started.
+0.13.0 adds Phase 13 (Module 12): paper trading, risk, the eligibility ladder and the read-only MT5 bridge. Live trading stays hard-disabled. Local pytest: 360 passed, 1 skipped, with PostgreSQL 16. Local Gradle JVM tests and `:app:assembleDebug` passed with the Trading Center. Four pre-declared rules on real BTC/ETH H1 were all rejected at purged CV. MQL5 compile and a real terminal NOT RUN. Compose NOT RUN. Phase 14 was not started.
+0.12.1 adds the AMQI X validation gates (purged CV, embargoed walk-forward, untouched-holdout confirmation and budget) and an experiment registry that records every study run, failed ones included, with reproduction. Local pytest: 333 passed, 1 skipped, with PostgreSQL 16. Android unchanged; Gradle not re-run. Compose NOT RUN.
+Phase 12 adds AMQI X (Module 11). Local pytest: 327 passed, 1 skipped, with PostgreSQL 16. Local Gradle JVM tests and `:app:assembleDebug` passed with Quant Lab section F. Real-data programs on Binance BTCUSDT/ETHUSDT H1 and Dukascopy EURUSD M1 recorded; no real-data finding reached `statistically_supported`. Narration against a live provider NOT RUN. Compose NOT RUN. Phase 13 was not started.
+Phase 11 adds the quantitative research lab (Module 10). Local pytest: 296 passed, 1 skipped, with PostgreSQL 16. Local Gradle JVM tests and `:app:assembleDebug` passed with the Quant Lab sections. Real acquisitions from Binance and Dukascopy recorded. Compose NOT RUN. Phase 12 was not started.
+Phase 10 adds the workflow engine (Module 09). Local pytest: 276 passed, 1 skipped, with real Redis and PostgreSQL 16. Local Gradle JVM tests and `:app:assembleDebug` passed with the Workflows screen. Compose NOT RUN (no Docker daemon). Phase 11 was not started.
+Phase 09 adds chart intelligence and market learning. Local pytest: 231 passed. Local Gradle JVM tests and `:app:assembleDebug` passed with Market Intelligence. One real-data run: BTCUSDT/ETHUSDT H1 from Binance's public archive; XAUUSD/FX NOT RUN (Dukascopy HTTP 429). Postgres not contacted. Phase 10 was not started.
+Phase 08 adds the offline discovery and intelligence engine. Local pytest: 197 passed. Local Gradle JVM tests and `:app:assembleDebug` passed with Quant Lab. Real-market data NOT RUN (Dukascopy HTTP 429). Postgres not contacted. Phase 09 was not started.
+Phase 07 adds the software engineering engine. Code runs only in Docker with no network. Local pytest: 156 passed, including a real Docker isolation test. Local Gradle: JVM tests and `:app:assembleDebug` passed. No live model call. Phase 08 was not started.
+Review after Phase 06 fixed the defects listed in CHANGELOG 0.6.1. Local pytest: 113 passed. Docker and Gradle were not run locally. Phase 07 was not started.
+Phase 06 reads public pages and refuses unconfigured search. Playwright is not installed. Local pytest: 89 passed. Gradle was not run for this phase. Phase 07 was not started.
+Phase 05 adds a SQL memory store, keyword retrieval, and caller-supplied vectors. Qdrant is not installed. Local pytest: 78 passed. Postgres upgrade and Gradle were not run. Phase 06 was not started.
+Phase 04 adds the in-process agent control plane. LangGraph is not installed. Model steps fail closed without a provider. Local backend pytest: 64 passed. Gradle was not run. Phase 05 was not started.
+Phase 03.5 records open-source decisions only. No candidate was installed. No module is VERIFIED.
+Dependabot: AGP 8.10.1 CI is green. Hilt 2.60.1, hilt-navigation-compose 1.4.0, and serialization 1.13.0 failed compile and stay off main. Phase 04 was not started.
+Follow-up after Phase 03: GitHub Action majors and Retrofit 3.0.0 are pinned. Kotlin 2.5, AGP 9.5, Hilt 2.61, and Navigation 2.10 are not. Gradle was not run for this follow-up.
+Phase 03 adds the AI gateway and a historical Dukascopy reader. Live provider calls are not verified. Gradle was not run in the authoring environment for this commit.
+Phase 02 Android foundation added. Gradle was not run in the authoring environment. CI on the previous commit remains the last green assemble.

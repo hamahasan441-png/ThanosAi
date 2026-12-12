@@ -36,6 +36,7 @@ from sqlalchemy import (
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
+from ai.core.schema_upgrade import create_and_upgrade
 from research.trading import lifecycle
 from research.trading.contracts import package_version, validate_package
 from research.trading.risk import validate_profile
@@ -265,7 +266,7 @@ class TradingStore:
     def __init__(self, url: str, *, create: bool = True) -> None:
         self.engine = create_engine(url, future=True)
         if create:
-            TradingBase.metadata.create_all(self.engine)
+            create_and_upgrade(self.engine, TradingBase.metadata)
 
     @contextmanager
     def tx(self) -> Iterator[Session]:

@@ -1,5 +1,15 @@
 # Development journal
 
+## 2026-12-12 — Master audit and release hardening (CP-043)
+
+- **The baseline in the prompt was one merge behind.** It named `08733e07` / CP-041; `main` was at `652ead0` / CP-042. The tree was taken as the truth, as the prompt itself asked.
+- **The worst defect was a future one.** The phone builds each database from the ORM models with `create_all`, which never adds a column to an existing table. Only the quant store had an additive upgrade, and nothing tested it. No column has been added to the other six stores since M18, so no installed phone is broken today; the first such change would have broken every existing phone database on its first query. The fix is one shared helper that adds only nullable columns and refuses anything else, so a non-additive change cannot be applied silently on a device.
+- **Two schemas, one truth.** Servers get Alembic's schema and phones get the models'. Nothing compared them. Measuring showed they agree on every table, column and nullability (only String/Text and index-vs-constraint spellings differ), so the new test locks in agreement instead of fixing drift.
+- **The requested lifecycle already existed.** The prompt's DISCOVERED → … → APPROVED_FOR_MANUAL_REVIEW is the Phase 13 ladder under other names, and the project forbids a second ladder. The audit maps the names instead of adding a parallel state machine that would look like progress.
+- **Stale docs were the cheapest risk to remove.** Two files said the migration head was `0009_security` and the README still opened with "Phase 01 is the foundation only". A script now checks the facts that can be read from the tree, so the next stale claim fails CI.
+- **pip-audit noise.** The container's own setuptools, wheel and soupsieve were flagged; the backend's dependency closure in a clean venv had no known vulnerability. CI already audits a clean runner.
+- **What could not be done here:** no Android SDK, no Docker daemon, no phone, no MT5 terminal, no provider key. Each is a named blocker, not a pass.
+
 ## 2026-12-12 — THANOS M28: signed release APK 0.28.0 (CP-042)
 
 - **Why a release key matters on a phone with no computer.** A debug key changes per build machine, and Android refuses an update signed by another key; the only way out is to uninstall, which deletes the owner, keys and research. One release key, kept by the owner, lets every later version install over the last one. The smoke test checked exactly that: a rebuilt APK installed over the running one kept the owner, the session and the targets.

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — Master audit and release hardening (CP-043)
+
+- **Phone database upgrades:** `ai/core/schema_upgrade.py` (`create_and_upgrade`) adds new nullable columns to an existing SQLite database for all seven stores (security, discovery and chart intelligence, AMQI X, trading, quant, workflows, memory); a required column, type change or drop is refused naming the table and column. PostgreSQL is untouched (Alembic). `research.quant.store.add_missing_columns` keeps its name and `QuantStoreError`.
+- **Schema parity test:** the Alembic head must equal every ORM model on tables, columns and nullability (`backend/tests/test_schema_integrity.py`, 10 tests).
+- **Release guards:** `scripts/verify_apk.py` (ZIP CRC, required entries, signing block, embedded Python runtime; package, debuggable and cleartext through `aapt2`) runs in CI after both debug assembles and in `android-release`; `scripts/check_docs_consistency.py` (migration head claims, newest checkpoint, app version, execution journal, release documents) runs in `secret-scan`. 9 tests.
+- **Documents:** `docs/MASTER_AUDIT_2026.md`, `docs/VERIFICATION_MATRIX.md`, `docs/RELEASE_READINESS.md`, `docs/NEXT_ACTIONS.md`, `docs/EXECUTION_JOURNAL.json`; `docs/DEVELOPMENT_STATUS.md` is now the single authoritative status; stale claims corrected in README, PROJECT_MEMORY and the module registry.
+- **README quickstart** binds `127.0.0.1` instead of `0.0.0.0`.
+- No migration, no new dependency, no route change. Verdict: PARTIALLY VERIFIED.
+
 ## Unreleased — THANOS M28: signed release APK 0.28.0 (CP-042)
 
 - **Release build:** versionCode 2, versionName 0.28.0; a release build type, signed only from `THANOS_KEYSTORE_*` environment variables or an ignored `android/keystore.properties` (otherwise unsigned); R8 off. `.gitignore` covers `keystore.properties`.
