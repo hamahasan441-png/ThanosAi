@@ -34,21 +34,31 @@
       "id": "T03-schema-parity",
       "title": "Test that the Alembic head schema equals every ORM model (tables, columns, nullability)",
       "status": "done",
-      "files": ["backend/tests/test_schema_integrity.py"],
+      "files": [
+        "backend/tests/test_schema_integrity.py"
+      ],
       "verification": "test_alembic_head_matches_every_orm_model passed"
     },
     {
       "id": "T04-docs-consistency-gate",
       "title": "scripts/check_docs_consistency.py in CI: migration head, newest checkpoint, app version, journal, release documents",
       "status": "done",
-      "files": ["scripts/check_docs_consistency.py", ".github/workflows/ci.yml", "backend/tests/test_release_guards.py"],
+      "files": [
+        "scripts/check_docs_consistency.py",
+        ".github/workflows/ci.yml",
+        "backend/tests/test_release_guards.py"
+      ],
       "verification": "Reported the stale 0009_security head claims on the original tree; passes after the documentation fix; 4 tests"
     },
     {
       "id": "T05-apk-verification",
       "title": "scripts/verify_apk.py and CI steps after each assemble and in android-release",
       "status": "done",
-      "files": ["scripts/verify_apk.py", ".github/workflows/ci.yml", "backend/tests/test_release_guards.py"],
+      "files": [
+        "scripts/verify_apk.py",
+        ".github/workflows/ci.yml",
+        "backend/tests/test_release_guards.py"
+      ],
       "verification": "5 tests locally; the aapt2 and embedded-runtime checks on real APKs run only in CI (see CP-043)"
     },
     {
@@ -76,9 +86,18 @@
     {
       "id": "T07-ci-on-pr",
       "title": "All seven PR jobs green on the CP-043 pull request",
-      "status": "in_progress",
+      "status": "done",
       "files": [],
-      "verification": "Recorded in CHECKPOINTS CP-043 once GitHub finishes"
+      "verification": "0bcc0cc: 7/7 success, https://github.com/hamahasan441-png/ThanosAi/actions/runs/49016112179; backend 857 passed, 4 skipped"
+    },
+    {
+      "id": "T07b-ci-redis-skips",
+      "title": "Install redis-server in backend-tests so the 3 Redis Streams tests run in CI; print skip reasons",
+      "status": "in_progress",
+      "files": [
+        ".github/workflows/ci.yml"
+      ],
+      "verification": "Next CI run on PR #52 must show only the Docker sandbox skip"
     },
     {
       "id": "T08-real-phone-run",

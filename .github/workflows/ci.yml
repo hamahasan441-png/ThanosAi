@@ -36,13 +36,21 @@ jobs:
           python-version: "3.12"
       - name: Install backend and test tools
         run: python -m pip install -e "./backend[dev]"
+      # The Redis Streams worker tests start their own redis-server on a free
+      # port and skip without the binary; the runner has none (CP-043).
+      - name: Install redis-server for the workflow worker tests
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q redis-server
+          redis-server --version
       - name: Lint
         run: ruff check backend ai scripts research
       - name: Security matrix matches the route policy
         run: python scripts/generate_security_matrix.py --check
+      # -rs prints every skip with its reason, so a new skip is visible in the log.
       - name: Test
         working-directory: backend
-        run: pytest -q
+        run: pytest -q -rs
 
   security-scan:
     name: security-scan

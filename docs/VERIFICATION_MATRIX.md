@@ -10,7 +10,7 @@ Evidence commands, run in this session on Python 3.13.18 at the CP-043 commit:
 - `python scripts/generate_security_matrix.py --check`, `check_secrets.py`, `check_module_registry.py`, `check_docs_consistency.py`: all clean
 - `bandit -q -r backend/app ai research -ll -b .bandit-baseline.json`: no new medium or high finding
 - `pip-audit --skip-editable` in a venv with only `backend[dev]`: No known vulnerabilities found
-- CI: see `docs/RELEASE_READINESS.md` for the run on the CP-043 pull request
+- CI on `0bcc0cc`: 7/7 success, https://github.com/hamahasan441-png/ThanosAi/actions/runs/49016112179; backend `857 passed, 4 skipped` (Docker sandbox + 3 Redis tests without `redis-server` on the runner, fixed in the follow-up commit); both debug APKs passed `verify_apk.py` (SHA-256 in CHECKPOINTS CP-043)
 
 | Subsystem | Implementation | Automated tests | Integration tests | Real-world verification | Known limitations |
 | --- | --- | --- | --- | --- | --- |
@@ -33,4 +33,4 @@ Evidence commands, run in this session on Python 3.13.18 at the CP-043 commit:
 | Android Remote | `android/` remote flavour | 271 `@Test` methods (JVM, Robolectric) | `assembleRemoteDebug` + `verify_apk.py` in CI | — | Not run on a device |
 | Android Embedded | `backend/app/embedded.py`, `android/embedded`, `:feature:embedded` | `test_embedded_m18`, Robolectric setup tests | `assembleEmbeddedDebug` + `verify_apk.py` in CI | Release APK on an x86_64 emulator: backend start, owner, sign-in, target, same-key update (CP-042) | Never on a real phone; no battery/memory measurement |
 | Release signing | `android/app/build.gradle.kts`, CI `android-release` | — | Local signed build verified by `apksigner` (CP-042) | — | CI job needs secrets and a manual dispatch |
-| Release guards | `scripts/verify_apk.py`, `scripts/check_docs_consistency.py` | `test_release_guards` (9, new) | Run in CI | — | `aapt2` checks need the SDK (CI only) |
+| Release guards | `scripts/verify_apk.py`, `scripts/check_docs_consistency.py` | `test_release_guards` (9, new) | Run in CI | Both real debug APKs accepted in CI run 49016112179 | `aapt2` checks need the SDK (CI only) |
