@@ -2,18 +2,20 @@
 
 This is the single authoritative status document. Other files may describe history; where they disagree with this file about the present, this file wins, and `scripts/check_docs_consistency.py` fails CI on the facts it can check.
 
-## Current state (CP-043, 2026-12-12)
+## Current state (CP-044, 2026-12-12)
 
 | Item | Value |
 | --- | --- |
-| Newest checkpoint | CP-043 (audit and hardening), on CP-042 `652ead0` |
+| Newest checkpoint | CP-044 (Pillar 1: surviving Android, export and import), on CP-043 `068d7ce` |
 | Verdict | **PARTIALLY VERIFIED** — not a verified release candidate (`docs/RELEASE_READINESS.md`) |
-| App version | 0.28.0 (versionCode 2); flavours Remote and Embedded |
+| App version | 0.29.0 (versionCode 3); flavours Remote and Embedded |
 | Backend `APP_VERSION` | 0.14.0 |
 | Migration head | Migration head is `0012_quant_focus` (single head) |
 | Numbered phase | Phase 14; THANOS Infinity M1–M28 on top. Phase 15 not started |
 | Modules | No module is VERIFIED in the registry sense. Module statuses: `docs/MODULE_REGISTRY.md` |
-| Backend suite | `860 passed, 1 skipped in 525.05s` (the skip: Docker sandbox, no daemon) (Python 3.13.18, local PostgreSQL 16, CP-043) |
+| Backend suite | `879 passed, 1 skipped in 555.53s` (the skip: Docker sandbox, no daemon) (Python 3.13.18, local PostgreSQL 16, CP-044) |
+| Android JVM tests | 285 passed locally across the seven tested modules (CP-044; Gradle 8.14.3, JDK 17) |
+| Pillar 1 | Resume after Android kills the app, sticky service with Stop, encrypted export/import, measured resources: done in code and tested; real phone NOT RUN (`docs/NEXT_LEVEL_PLAN.md`) |
 | Real phone | NOT RUN. The release APK ran on an x86_64 emulator (CP-042) |
 | Live trading | Hard-disabled; no broker order path exists |
 

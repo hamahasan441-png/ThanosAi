@@ -12,10 +12,20 @@
 10. `THANOS_LIVE_TRADING_ENABLED=true` still fails process startup. There is no MT5 order path.
 11. CI check names confirmed on `3779ed8` are `backend-tests`, `secret-scan`, `compose-config`, `android-jvm`, and `android-assemble`. Action majors were updated after that commit. Run https://github.com/hamahasan441-png/ThanosAi/actions/runs/48101282376 on `228710e` succeeded for the same five checks.
 
+## Pillar 1: surviving Android, export and import (CP-044)
+
+1. **Not run on a real phone:** the sticky service restart after a kill, the notification's Stop action, export and import through the system file pickers, and the resource numbers. The 24-hour screen-off run is the owner's (`docs/NEXT_LEVEL_PLAN.md`). The service code has no automated test; it compiles.
+2. **Some vendors never restart sticky services** (aggressive battery savers). Then work resumes when the app is next opened, through the same lease release.
+3. **Provider keys are not in an export** by design (Android Keystore); they must be entered again after an import on another phone.
+4. **The replaced data is kept** in `files/thanos.before-import` and uses storage until a later import replaces it; the app has no button to delete it yet.
+5. **An export needs free space** for one copy of the data in the app's cache before the system picker copies it out, and an import needs space for the staged copy plus the kept one.
+6. **No resource limit is enforced** on the phone; resources are measured and shown only. The compute limits of M13 still apply to compute jobs.
+7. **The embedded APK was not built locally** (no NDK or pydantic-core wheel here): `:app:compileEmbeddedDebugKotlin` was compiled with the Python packaging step skipped; CI builds the full embedded APK.
+
 ## Master audit and release hardening (CP-043)
 
 1. **Not a release candidate.** Verdict PARTIALLY VERIFIED; the open acceptance criteria and their blockers are in `docs/RELEASE_READINESS.md`.
-2. **Phone schema changes must be additive.** `create_and_upgrade` adds nullable columns only. A required column, a type change, a rename or a drop is refused on a phone database, and the app has no data export yet; such a change needs a reviewed migration path and an export first.
+2. **Phone schema changes must be additive.** `create_and_upgrade` adds nullable columns only. A required column, a type change, a rename or a drop is refused on a phone database; such a change needs a reviewed migration path, and owners should export first (export exists from CP-044).
 3. **SQLite stores carry no schema version stamp.** Compatibility is inferred from the columns present.
 4. **APK checks on real APKs run only in CI.** This session had no Android SDK. The first real run (CI 49016112179) accepted both debug APKs; the `--release` path (debuggable, cleartext) has not run on a real release APK because `android-release` has not been dispatched.
 5. **Android dependencies are not audited by a tool.** `pip-audit` covers Python only.

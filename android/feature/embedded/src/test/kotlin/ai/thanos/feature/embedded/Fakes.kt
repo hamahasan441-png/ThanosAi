@@ -34,7 +34,12 @@ class FakeBridge : PythonBridge {
         return r
     }
     override fun stop(): String { calls += "stop"; running = false; return """{"state":"stopped"}""" }
-    override fun status(): String { calls += "status"; return if (running) """{"state":"running","port":8765}""" else """{"state":"stopped"}""" }
+    var statusReply: (() -> String)? = null
+    override fun status(): String {
+        calls += "status"
+        statusReply?.let { return it() }
+        return if (running) """{"state":"running","port":8765}""" else """{"state":"stopped"}"""
+    }
     override fun hasOwner(home: String): String { calls += "hasOwner"; return """{"ok":true,"owner":$owner}""" }
     override fun createOwner(home: String, username: String, password: String): String {
         calls += "createOwner"; passwordsSeen += password
@@ -42,5 +47,17 @@ class FakeBridge : PythonBridge {
         if (owner) return """{"ok":false,"code":"already_bootstrapped","message":"users already exist"}"""
         owner = true
         return """{"ok":true,"username":"$username"}"""
+    }
+
+    /** Running state at each data call: the Python side refuses while running. */
+    val runningAtDataCall = mutableListOf<Boolean>()
+    var dataReply: String = """{"ok":true,"files":4,"bytes":2500000,"previous_kept_at":"/data/thanos.before-import"}"""
+    override fun exportData(home: String, dest: String, passphrase: String): String {
+        calls += "export"; passwordsSeen += passphrase; runningAtDataCall += running
+        return dataReply
+    }
+    override fun importData(home: String, src: String, passphrase: String): String {
+        calls += "import"; passwordsSeen += passphrase; runningAtDataCall += running
+        return dataReply
     }
 }

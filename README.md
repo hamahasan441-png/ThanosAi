@@ -2,7 +2,7 @@
 
 THANOS AI is a modular AI and quantitative-research platform: a FastAPI backend with zero-trust security, provider-independent AI contracts, a workflow engine, offline market research (discovery, chart intelligence, the quant lab, AMQI X and THANOS Infinity), paper trading with a read-only MT5 bridge, and an Android client in two flavours: **Remote** (talks to a backend elsewhere) and **Embedded** (the whole backend runs inside the APK on the phone, SQLite, loopback only).
 
-**Current state (CP-043, 2026-12-12):** app 0.28.0, backend `APP_VERSION` 0.14.0, Alembic head `0012_quant_focus`. Status is **PARTIALLY VERIFIED**, not a verified release candidate: see `docs/RELEASE_READINESS.md`. The single authoritative status table is `docs/DEVELOPMENT_STATUS.md`; the audit is `docs/MASTER_AUDIT_2026.md`. Live trading is hard-disabled. No research result is a claim of profitability.
+**Current state (CP-044, 2026-12-12):** app 0.29.0 (Pillar 1: jobs resume after Android kills the app; encrypted export and import of the phone's data — `docs/NEXT_LEVEL_PLAN.md`), backend `APP_VERSION` 0.14.0, Alembic head `0012_quant_focus`. Status is **PARTIALLY VERIFIED**, not a verified release candidate: see `docs/RELEASE_READINESS.md`. The single authoritative status table is `docs/DEVELOPMENT_STATUS.md`; the audit is `docs/MASTER_AUDIT_2026.md`. Live trading is hard-disabled. No research result is a claim of profitability.
 
 The sections below were written phase by phase and are kept as history; where a section says something "does not work yet", the status table is the current word.
 
@@ -111,4 +111,4 @@ The project is `android/` (modules `:app`, `:domain`, `:data`, `:core:network`, 
 
 ## Next phase
 
-Phase 14 is the current numbered phase, with THANOS Infinity M1–M28 on top (CP-042) and the CP-043 audit and hardening. Phase 15 starts only when its prompt is sent. Read `AGENTS.md`, `docs/NEXT_ACTIONS.md` and `NEXT_ACTIONS.md` before changing the repository.
+Phase 14 is the current numbered phase, with THANOS Infinity M1–M28 on top (CP-042), the CP-043 audit and hardening, and Pillar 1 of `docs/NEXT_LEVEL_PLAN.md` (CP-044). Phase 15 starts only when its prompt is sent. Read `AGENTS.md`, `docs/NEXT_ACTIONS.md` and `NEXT_ACTIONS.md` before changing the repository.

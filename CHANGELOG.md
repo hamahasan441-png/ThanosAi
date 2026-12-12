@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — Pillar 1: THANOS survives Android, and the phone's data can leave it (CP-044)
+
+App 0.29.0 (versionCode 3). Backend `APP_VERSION` stays 0.14.0. No migration, no new dependency, no route change. Plan: `docs/NEXT_LEVEL_PLAN.md`.
+
+- **Resume after Android kills the app:** the first backend start in a new process calls `WorkflowEngine.release_dead_process_leases`: every running step leased by another (dead) worker is handed back at once through the existing lease-lost path (idempotent steps retry from their checkpoint; the others become `outcome_uncertain` and the run waits for review). The bridge reports `recovered`, and the setup screen says what resumed and what waits.
+- **Sticky foreground service:** `EmbeddedService` returns `START_STICKY`; after a system restart with no intent it starts the backend itself. The notification has a **Stop** action.
+- **Encrypted export and import** of the phone's private data directory (`backend/app/phone_data.py`, format `thanos.phone-data.v1`: scrypt + AES-256-GCM in position-bound 1 MiB chunks, tar with a SHA-256 manifest, SQLite backup API for consistent databases). Import verifies everything before swapping and keeps the replaced data in `thanos.before-import`. Wrong passphrase, damage, truncation, reordering, path traversal and symlinks are refused. Provider keys stay in the Android Keystore and are never exported. Setup screen panel **Your data** with system file pickers.
+- **Measured resources:** bridge status carries memory (VmRSS), CPU seconds, threads, data size and free space; the Backend panel shows them, polled every 5 s while the setup screen is open. Unknown values are omitted, not zero.
+- **Tests:** backend `test_pillar1_recovery.py` (4, including a real `SIGKILL` of a backend process mid-step) and `test_pillar1_phone_data.py` (15); Android `PhoneDataControllerTest` (10) and `DataPanelScreenTest` (4).
+
 ## Unreleased — Master audit and release hardening (CP-043)
 
 - **Phone database upgrades:** `ai/core/schema_upgrade.py` (`create_and_upgrade`) adds new nullable columns to an existing SQLite database for all seven stores (security, discovery and chart intelligence, AMQI X, trading, quant, workflows, memory); a required column, type change or drop is refused naming the table and column. PostgreSQL is untouched (Alembic). `research.quant.store.add_missing_columns` keeps its name and `QuantStoreError`.
