@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — THANOS M28: signed release APK 0.28.0 (CP-042)
+
+- **Release build:** versionCode 2, versionName 0.28.0; a release build type, signed only from `THANOS_KEYSTORE_*` environment variables or an ignored `android/keystore.properties` (otherwise unsigned); R8 off. `.gitignore` covers `keystore.properties`.
+- **CI:** `android-release`, manual dispatch only, fails naming any missing signing secret; builds and verifies the signed embedded APK and does not upload it (public repository).
+- **Fix found by the emulator smoke test:** Quant Lab kept an "unauthenticated" message from the load made before sign-in, although every later request succeeded. A clean load now clears an earlier load's error (`nextWorkspaceMessage`, 3 tests).
+- **Emulator smoke test** of the release build: backend up, owner created, sign-in, target picker and Set target, update in place with the same key keeps the data. See CHECKPOINTS CP-042.
+- The APK is delivered to the owner only: no GitHub release and no tag.
+
 ## Unreleased — THANOS Infinity M27: research focus, Kraken and the cross-source check (CP-041)
 
 At the user's request (2026-12-12): data for the pairs they care about from more than one free source, and a **target pair and timeframe chosen in the app**, so that research does not start on every instrument at once. `APP_VERSION` stays 0.14.0. Migration `0012_quant_focus`. No new dependency.

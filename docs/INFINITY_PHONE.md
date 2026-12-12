@@ -93,4 +93,11 @@ On an x86_64 emulator, API 30, with software CPU emulation (CP-031):
 - `/health` answered through `adb forward`;
 - the setup screen showed **Backend: running**, refused mismatched passwords, and created the owner.
 
-Not yet run on Android: sign-in in the app, an Infinity cycle, the Live screen, provider keys through the Keystore, and anything on a real phone.
+The signed release APK 0.28.0 on the same emulator, x86_64 build of the same code and key (CP-042):
+- installed and started; the backend answered `/health` 11 min 39 s after launch (software emulation);
+- the owner was created on the setup screen, and **sign-in in the app** worked ("emuowner (owner), no MFA");
+- Quant Lab showed the research target picker against the phone's own backend, with the sources per target, and **Set target** through the pair and timeframe menus answered "Target USDJPY H1 set";
+- the autonomous scan without a target was refused (`no_research_focus`);
+- installing a rebuilt APK over it with the same key **kept the owner, the session and the targets**.
+
+Not yet run on Android: data acquisition (the emulator here has no internet: the acquisition failed honestly, "3 consecutive chunk failures", nothing registered), an Infinity cycle, the Live screen, provider keys through the Keystore, and anything on a real phone.

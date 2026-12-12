@@ -1,5 +1,12 @@
 # THANOS Infinity: execution status
 
+## Checkpoint CP-042 (M28: signed release APK)
+
+- **Branch.** `claude/m26-release-apk-179706155619771`, draft PR #50.
+- **Scope.** Release signing from the environment or an ignored properties file, versionCode 2 / 0.28.0, the manual `android-release` CI job, a fix found by the emulator smoke test, private delivery.
+- **Tests executed.** See `CHECKPOINTS.md` CP-042.
+- **NOT RUN.** The APK on a real phone; data acquisition, a cycle and the Live screen on Android.
+
 ## Checkpoint CP-041 (M27: research focus, Kraken and the cross-source check)
 
 - **Branch.** `claude/m26-release-apk-179706155619771`, on top of the CP-040 commit, draft PR #50.
