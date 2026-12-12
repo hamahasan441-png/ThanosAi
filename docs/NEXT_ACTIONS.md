@@ -1,5 +1,7 @@
 # Next actions — release track (CP-043, updated CP-044)
 
+**Master plan v1.0 (THANOS Command):** the agent queue from 2026-12-12 is `docs/MASTER_PLAN_V1_EXECUTION.md`, work packages WP0 → WP10 (tasks `MP1-WP*`). The owner actions below still apply.
+
 The authoritative, prioritised queue toward a verified release candidate. The root `NEXT_ACTIONS.md` keeps the full per-milestone history and follow-ups; this file is the short list. Machine-readable progress is in `docs/EXECUTION_JOURNAL.json`. Do not repeat a task the journal marks `done`.
 
 ## Owner actions (cannot be done by an agent)

@@ -1,5 +1,7 @@
 # Next actions
 
+**Master plan v1.0 (THANOS Command, owner's directive 2026-12-12) is planned, not started.** Execute `docs/MASTER_PLAN_V1_EXECUTION.md` (WP0 → WP10, CP-045 … CP-055; tasks `MP1-WP*` in `docs/EXECUTION_JOURNAL.json`). The owner's original is `docs/MASTER_PLAN_V1.md`. The newest checkpoint is still CP-044.
+
 **CP-044 (Pillar 1: surviving Android, export and import, app 0.29.0) is done in code; the real-phone run is the owner's.** The plan after the release track is `docs/NEXT_LEVEL_PLAN.md`.
 
 **CP-043 (master audit and release hardening) is done.** The short, prioritised release track is `docs/NEXT_ACTIONS.md`; progress is machine-readable in `docs/EXECUTION_JOURNAL.json`. The verdict is PARTIALLY VERIFIED (`docs/RELEASE_READINESS.md`). The milestone history below is kept as written.
