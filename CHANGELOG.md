@@ -15,7 +15,7 @@ At the user's request (2026-12-12): data for the pairs they care about from more
 - **Cross-source check** (`research/quant/crosscheck.py`, `POST /quant/crosscheck`): compares 1–4 stored datasets of one instrument from different sources, and each against the ECB fixings, with stated thresholds. It never blends or fills one source from another.
 - **Android:** a Research target picker (pair, then only the timeframes its sources serve) above every Quant Lab section; per-target sources, Acquire target and Cross-check in Data; the target pre-fills the acquisition, feed and resolve forms.
 - **Security matrix:** `scripts/generate_security_matrix.py` now writes `docs/PHASE14_API_SECURITY_MATRIX.md` from the route policy, and CI checks that it is current (414 policy entries).
-- **Real run:** see CHECKPOINTS CP-041.
+- **Real run:** Dukascopy and Kraken EURUSD H1 agree (705 common bars, median 3.89 bp, return correlation 0.948); both are consistent with the ECB; Kraken USDJPY was rejected as too thin. See CHECKPOINTS CP-041.
 
 ## Unreleased — THANOS Infinity M26: market views and navigation on Android (CP-040)
 

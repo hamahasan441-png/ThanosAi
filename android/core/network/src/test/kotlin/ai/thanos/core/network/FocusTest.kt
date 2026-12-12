@@ -15,7 +15,9 @@ import retrofit2.Response
 // EURUSD H1 and USDJPY H1 were set, POST /quant/focus/EURUSD/acquire, the refusal of a pair
 // outside the focus, and the autonomous scan refused without a focus. Also the real
 // cross-check of the Kraken EURUSD H1 window against ECB, the scan refused for a pair outside
-// the focus, and a cycle refused after the focus moved to USDJPY H1.
+// the focus, and a cycle refused after the focus moved to USDJPY H1; then, once the paced
+// Dukascopy acquisitions completed, Dukascopy against Kraken and ECB for EURUSD, and
+// Dukascopy against ECB for USDJPY.
 class FocusTest {
     private fun res(name: String): String =
         requireNotNull(javaClass.classLoader.getResource("quant/m27/$name")) { name }.readText()
@@ -113,5 +115,19 @@ class FocusTest {
             refusal("scan_outside.json"))
         assertEquals("outside_research_focus: this cycle uses EURUSD H1, outside the research focus (USDJPY H1); change the focus first",
             refusal("cycle_outside_after_focus_change.json"))
+    }
+
+    @Test
+    fun dukascopyAndKrakenAgreeOnEurusdAndBothMatchEcb() {
+        val c = discoveryJson.decodeFromString(CrossCheckDto.serializer(), res("crosscheck_eurusd_dukascopy.json"))
+        val p = c.pairs.single()
+        assertEquals("agree", p.verdict)
+        assertEquals(705, p.overlapBars)
+        val lines = crossCheckLines(c)
+        assertEquals("EURUSD H1: dukascopy 43200 bars, kraken 718 bars", lines[0])
+        assertEquals("dukascopy vs kraken: AGREE, 705 common bars, median 3.89 bp (max 48.89 bp), return correlation 0.948", lines[1])
+        assertTrue(lines.toString(), lines.contains("  dukascopy: CONSISTENT, 22 fixings, median 6.29 bp, in bar range 100%"))
+        val jpy = crossCheckLines(discoveryJson.decodeFromString(CrossCheckDto.serializer(), res("crosscheck_usdjpy_dukascopy.json")))
+        assertTrue(jpy.toString(), jpy.contains("  dukascopy: CONSISTENT, 22 fixings, median 1.46 bp, in bar range 95%"))
     }
 }

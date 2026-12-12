@@ -21,7 +21,7 @@
 3. **USDJPY has no second source.** Kraken's USDJPY market was too thin (286 of 701 H1 bars without a trade; median 96 bp from the ECB fixing), so it is not mapped.
 4. **ECB fixings are a check only.** One fixing a day at 14:15 Frankfurt time; USD pairs are derived from two EUR fixings. The check is not a price source.
 5. **The focus governs autonomous work and explicit requests only while it is set.** With no focus, an explicit cycle, programme or comparison on any instrument behaves as before M27; only the autonomous scan and its schedules are refused.
-6. **Dukascopy throttling.** During the real run Dukascopy answered 503 and slow chunks; the 30-day target acquisitions took longer than the run's first drain window and were resumed. Failed chunks are not filled; partial data is not registered.
+6. **Dukascopy throttling.** During the real run Dukascopy answered 503 and slow chunks. The 30-day target acquisitions ended `partial` at first and needed three `resume` passes to complete. Nothing resumes a partial acquisition by itself: the owner presses resume. Failed chunks are not filled; partial data is not registered.
 7. **Not run:** the target picker on a device or emulator.
 
 ## THANOS Infinity M26 market views and navigation (CP-040)
