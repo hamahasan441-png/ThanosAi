@@ -37,13 +37,14 @@ from app.services.infinity_runtime import AdmissionRefused, InfinityRuntime, ens
 from research.amqi_x.knowledge import KnowledgeError
 from research.infinity import hypothesis as hy
 from research.infinity import physics
+from research.infinity import program as pg
 from research.infinity import strategy_dna as sd
 from research.infinity import template_verify as tv
 from research.infinity import templates as tp
 from research.infinity.calibration import CalibrationError
 from research.infinity.engine import before_holdout
 from research.infinity.graph import EPISTEMIC, GraphError, KnowledgeGraph
-from research.infinity.holdout import HoldoutError
+from research.infinity.holdout import MIN_HOLDOUT_ROWS, HoldoutError
 from research.infinity.meta import METHODS, MetaResearch
 from research.infinity.verification import STAGES, VERDICTS, VerificationError
 
@@ -59,6 +60,8 @@ def _guard() -> Iterator[None]:
     except HoldoutError as exc:
         status = 404 if exc.code == "holdout_not_found" else 409
         raise AppError(exc.code, str(exc), status) from exc
+    except pg.ProgramError as exc:
+        raise AppError(exc.code, str(exc), exc.status) from exc
     except (KnowledgeError, GraphError) as exc:
         raise AppError("infinity_rejected", str(exc), 409) from exc
     except ValueError as exc:
@@ -82,6 +85,15 @@ def _rt(request: Request) -> InfinityRuntime:
 
 def _mine(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [r for r in records if r["source"].startswith(SOURCE)]
+
+
+def _templates_known(v: list[str]) -> list[str]:
+    unknown = [t for t in v if t not in tp.TEMPLATES]
+    if unknown:
+        raise ValueError(f"unknown templates {unknown}; see GET /infinity/templates")
+    if len(set(v)) != len(v):
+        raise ValueError("a template is listed twice")
+    return v
 
 
 QuestionKind = Literal["information", "dynamics", "equation", "cross_asset", "regime", "anomaly",
@@ -108,12 +120,7 @@ class CycleIn(BaseModel):
     @field_validator("templates")
     @classmethod
     def _known_templates(cls, v: list[str]) -> list[str]:
-        unknown = [t for t in v if t not in tp.TEMPLATES]
-        if unknown:
-            raise ValueError(f"unknown templates {unknown}; see GET /infinity/templates")
-        if len(set(v)) != len(v):
-            raise ValueError("a template is listed twice")
-        return v
+        return _templates_known(v)
 
 
 class VerifyConfigIn(BaseModel):
@@ -765,3 +772,162 @@ def strategy_package(
         except sd.InventionError as exc:
             status = 404 if exc.code == "dna_not_found" else 409
             raise AppError(exc.code, str(exc), status) from exc
+
+
+# ------------------------------------------------------------------- M25
+class ProgramIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    feed_id: str = Field(min_length=3, max_length=40)
+    kinds: list[QuestionKind] | None = Field(default=None, min_length=1, max_length=8)
+    templates: list[str] = Field(default_factory=list, max_length=9)
+    max_questions: int = Field(default=4, ge=1, le=12)
+    seed: int = Field(default=0, ge=0, le=2**31 - 1)
+    candidates: int = Field(default=3, ge=1, le=pg.MAX_CANDIDATES,
+                            description="results pre-registered per round, in the cycle's order")
+    holdout_rows: int = Field(default=500, ge=MIN_HOLDOUT_ROWS, le=pg.MAX_HOLDOUT_ROWS,
+                              description="later bars needed before the forward holdout")
+    max_rounds: int = Field(default=10, ge=1, le=pg.MAX_ROUNDS)
+
+    @field_validator("templates")
+    @classmethod
+    def _known_templates(cls, v: list[str]) -> list[str]:
+        return _templates_known(v)
+
+
+class ProgramControlIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(default="", max_length=300)
+
+
+def _program_id(program_id: str) -> str:
+    if len(program_id) > 40:
+        raise AppError("invalid_request", "program_id is too long", 400)
+    return program_id
+
+
+def _subscription(wf: Any, sub_id: str | None, enabled: bool) -> None:
+    if wf is None or not sub_id:
+        return
+    with _guard():
+        wf.engine.set_subscription_enabled(sub_id, enabled)
+
+
+@router.post("/programs", status_code=201)
+def create_program(request: Request, body: ProgramIn) -> dict[str, Any]:
+    """M25: a research programme on one live feed. Each new snapshot of the
+    feed starts one programme step in the worker (a subscription to
+    ``quant.feed.snapshot``); a step researches, pre-registers, waits for
+    forward bars, registers a holdout and verifies. It never promotes, invents
+    a strategy, retires a holdout or trades."""
+    actor = _trusted(request, CONTROL)
+    rt = _rt(request)
+    wf = _wf(request)
+    from research.quant.feeds import FeedError
+
+    with _guard():
+        feeds = rt.require_feeds()
+        try:
+            feed = feeds.get(body.feed_id)
+        except FeedError as exc:
+            raise AppError(exc.code, str(exc), exc.status_code) from exc
+        if feed["status"] == "stopped":
+            raise AppError("feed_stopped", "a stopped feed takes no new snapshots", 409)
+        kinds = list(dict.fromkeys(body.kinds)) if body.kinds else []
+        cfg = pg.ProgramConfig(
+            feed_id=body.feed_id, kinds=kinds, templates=body.templates,
+            max_questions=body.max_questions, seed=body.seed, candidates=body.candidates,
+            holdout_rows=body.holdout_rows, max_rounds=body.max_rounds).check()
+        rt.check_templates(kinds or None, body.templates)
+        ensure_workflows(wf.engine)
+        prog = rt.programs().create(cfg, feed, actor)
+        sub = wf.engine.create_subscription(
+            name=f"infinity.program {prog['program_id']}",
+            event_type="quant.feed.snapshot",
+            workflow_id="infinity.program",
+            filter={"payload.feed_id": body.feed_id},
+            inputs={"program_id": prog["program_id"], "dataset": "$event.payload.dataset"},
+            max_per_hour=12,
+        )
+        return rt.programs().link(prog["program_id"], sub["id"])
+
+
+@router.get("/programs")
+def list_programs(
+    request: Request,
+    status: Literal["active", "paused", "stopped"] | None = None,
+    limit: int = Query(default=50, ge=1, le=200),
+) -> dict[str, Any]:
+    rt = _rt(request)
+    with _guard():
+        return {"programs": rt.programs().list(status=status, limit=limit),
+                "phases": list(pg.PHASES)}
+
+
+@router.get("/programs/{program_id}")
+def get_program(request: Request, program_id: str) -> dict[str, Any]:
+    rt = _rt(request)
+    with _guard():
+        prog = rt.programs().get(_program_id(program_id))
+    wf = getattr(request.app.state, "workflows", None)
+    runs = []
+    if wf is not None:
+        with _guard():
+            for ex in wf.engine.list_executions(workflow_id="infinity.program", limit=200):
+                if (ex.get("inputs") or {}).get("program_id") == program_id:
+                    runs.append({"workflow_run_id": ex["id"], "status": ex["status"],
+                                 "created_at": ex["created_at"],
+                                 "result": ((ex.get("outputs") or {}).get("result"))})
+                    if len(runs) >= 20:
+                        break
+    return {**prog, "recent_steps": runs}
+
+
+def _set_program(request: Request, program_id: str, event: str,
+                 body: ProgramControlIn) -> dict[str, Any]:
+    actor = _trusted(request, CONTROL)
+    rt = _rt(request)
+    with _guard():
+        prog = rt.programs().set_status(_program_id(program_id), event, actor, body.reason)
+    _subscription(getattr(request.app.state, "workflows", None), prog["subscription_id"],
+                  prog["status"] == "active")
+    return prog
+
+
+@router.post("/programs/{program_id}/pause")
+def pause_program(request: Request, program_id: str,
+                  body: ProgramControlIn | None = None) -> dict[str, Any]:
+    return _set_program(request, program_id, "paused", body or ProgramControlIn())
+
+
+@router.post("/programs/{program_id}/resume")
+def resume_program(request: Request, program_id: str,
+                   body: ProgramControlIn | None = None) -> dict[str, Any]:
+    return _set_program(request, program_id, "resumed", body or ProgramControlIn())
+
+
+@router.post("/programs/{program_id}/stop")
+def stop_program(request: Request, program_id: str,
+                 body: ProgramControlIn | None = None) -> dict[str, Any]:
+    return _set_program(request, program_id, "stopped", body or ProgramControlIn())
+
+
+@router.post("/programs/{program_id}/step", status_code=202)
+def step_program(request: Request, program_id: str) -> dict[str, Any]:
+    """Start one programme step now, in the worker, on the feed's newest
+    snapshot (for example after a pause, or to continue a verification)."""
+    actor = _trusted(request, CONTROL)
+    rt = _rt(request)
+    wf = _wf(request)
+    with _guard():
+        prog = rt.programs().get(_program_id(program_id))
+        if prog["status"] != "active":
+            raise AppError("program_not_active", f"the programme is {prog['status']}", 409)
+        ensure_workflows(wf.engine)
+        ex, created = wf.engine.start(
+            "infinity.program", {"program_id": program_id},
+            idempotency_key=f"infinity-program:{program_id}:{int(time.time() // 60)}",
+            actor=f"infinity@{actor}",
+        )
+    wf.kick()
+    return {"created": created, "workflow_run_id": ex["id"], "status": ex["status"],
+            "controls": _controls(ex["id"])}

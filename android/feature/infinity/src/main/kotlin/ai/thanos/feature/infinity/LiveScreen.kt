@@ -69,6 +69,8 @@ private fun laneColor(lane: Lane?): Color {
         Lane.Experiments -> c.blue
         Lane.Evidence -> c.neutral
         Lane.Decisions -> c.amber
+        Lane.Data -> c.text
+        Lane.Programs -> c.emerald
         null -> c.textMuted
     }
 }

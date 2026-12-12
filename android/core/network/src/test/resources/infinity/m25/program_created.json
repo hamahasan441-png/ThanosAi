@@ -1,0 +1,33 @@
+{
+ "program_id": "kr_31d99bf5314c460fb2587eff75ff4",
+ "feed_id": "qf_f21269788f0e4799a2b324a5",
+ "instrument": "BTCUSDT",
+ "timeframe": "H1",
+ "owner": "127.0.0.1",
+ "created_at": 1797060222.5292594,
+ "config": {
+  "candidates": 3,
+  "feed_id": "qf_f21269788f0e4799a2b324a5",
+  "holdout_rows": 500,
+  "kinds": [
+   "information",
+   "dynamics",
+   "regime",
+   "anomaly"
+  ],
+  "max_questions": 6,
+  "max_rounds": 3,
+  "seed": 25,
+  "templates": []
+ },
+ "status": "active",
+ "phase": "research",
+ "rounds_closed": 0,
+ "rounds": [],
+ "subscription_id": "sub_66d24fbc0c88421e8f7489f3",
+ "code_version": "infinity-program-1",
+ "limitations": [
+  "a programme verifies only what its own cycles found; a verdict describes those candidates on this feed's bars, not a law",
+  "the next round starts only after a person retires the round's holdout"
+ ]
+}

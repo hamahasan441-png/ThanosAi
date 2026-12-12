@@ -96,6 +96,12 @@ def test_every_kind_and_event_has_a_lane() -> None:
     assert event_lane("infinity.verification.finished") == "evidence"
     assert event_lane("infinity.cycle.finished") == "experiments"
     assert event_lane("workflow.completed") == "work"
+    # M25: feed snapshots and programme rounds have their own lanes.
+    assert event_lane("quant.feed.snapshot") == "data"
+    assert event_lane("quant.dataset.registered") == "data"
+    assert event_lane("infinity.program.round") == "programs"
+    assert record_lane("program_event") == "programs"
+    assert record_lane("research_program") == "programs"
 
 
 def test_sse_frame_shape() -> None:

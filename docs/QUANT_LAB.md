@@ -251,7 +251,7 @@ Error codes:
 
 Each task declares input and output schemas. A non-completed acquisition fails as `data_incomplete` or `rate_limit_exhausted` (code `acquisition_<status>`), so a workflow never treats partial data as success. A failed run fails as `research_failed`.
 
-Events `quant.dataset.registered`, `quant.experiment.completed` and `quant.feed.snapshot` (M19) are typed in `ai/workflows/events.py`.
+Events `quant.dataset.registered`, `quant.experiment.completed` and `quant.feed.snapshot` (M19) are typed in `ai/workflows/events.py`. An Infinity research programme (M25, `docs/INFINITY_VALIDATION_STANDARD.md`) subscribes to its feed's `quant.feed.snapshot` events and runs a round on each new snapshot.
 
 `market_data.register`, `quant.experiment.prepare`, `quant.experiment.compare` and `quant.report.generate` are not separate tasks:
 

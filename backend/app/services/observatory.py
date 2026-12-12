@@ -38,7 +38,9 @@ from ai.workflows.storage import EventRow, ExecutionRow, TransitionRow, WorkerRo
 from app.security.redaction import redact_obj, redact_text
 from research.amqi_x.knowledge import RecordRow
 
-LANES = ("work", "agents", "experiments", "evidence", "decisions")
+# M25 adds "data" (feed snapshots and registered datasets) and "programs"
+# (research programmes and their protocol events).
+LANES = ("work", "agents", "experiments", "evidence", "decisions", "data", "programs")
 SETTLE_S = 2.0
 # A worker beats every 10 s; three missed beats and it is not called alive.
 WORKER_ALIVE_S = 30.0
@@ -65,7 +67,12 @@ class ObservatoryError(ValueError):
         self.status = status
 
 
+PROGRAM_KINDS = frozenset({"research_program", "program_event"})
+
+
 def record_lane(kind: str) -> str:
+    if kind in PROGRAM_KINDS:
+        return "programs"
     if kind in AGENT_KINDS:
         return "agents"
     if kind in DECISION_KINDS:
@@ -80,6 +87,10 @@ def event_lane(event_type: str) -> str:
         return "decisions"
     if event_type.startswith("agent."):
         return "agents"
+    if event_type.startswith("infinity.program."):
+        return "programs"
+    if event_type.startswith(("quant.feed.", "quant.dataset.")):
+        return "data"
     if event_type.startswith(("infinity.verification.", "infinity.calibration.")):
         return "evidence"
     if event_type.startswith(("infinity.cycle.", "infinity.strategy.", "infinity.improvement.",

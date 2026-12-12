@@ -1,5 +1,14 @@
 # Development journal
 
+## 2026-12-12 — THANOS Infinity M25: autonomous research programmes (CP-039)
+
+- **Pre-registration is the point.** A programme writes its candidates, the research end and the holdout start before the later bars are in the store. The holdout registry then refuses any holdout that a record already read, so the order cannot be faked afterwards.
+- **One holdout at a time.** A round is blocked while another active holdout covers the feed's data, and a new round waits for a person to retire the last one. A programme therefore does not run unattended for many rounds. That is deliberate: retiring a holdout is a human decision (M20).
+- **Driven by the feed, not by a timer.** The programme creates a workflow subscription on its feed's `quant.feed.snapshot` events. Pausing or stopping the programme pauses or disables that subscription. A step in progress holds a per-programme lock, so two snapshots arriving together cannot start the same round twice.
+- **The real run used a clock.** Waiting weeks for 500 new hourly bars was not possible in one session. The feed's clock therefore started on 2026-09-15 and was then set to real time. The later bars are historical Binance data, but they were fetched only after the pre-registration record existed. Both times are in the evidence. A programme left on a live feed waits for bars that do not exist yet.
+- **What held.** The candidate that survived describes the bar range, not price direction. A range that is large relative to ATR is followed by a smaller one; this is volatility mean reversion, a known stylised fact. The information relation was magnitude-only (`rejected_directional`), and the transfer-entropy relation failed the holdout.
+- **The Live charts were not built.** The plan put a price stream, a regime band and physics gauges on the Live screen in M25. The routes that compute them exist (`/intelligence/chart`, `/intelligence/regimes/timeline`, `/infinity/physics/profile`), but the screen does not draw them yet. They move to M26 and are not claimed here.
+
 ## 2026-12-12 — Keyless web search, changeable provider models and HTTP 429 handling (CP-038)
 
 - **Why now.** The user has no Brave key, no server and no PC, only provider keys on the phone. That exposed three real gaps:

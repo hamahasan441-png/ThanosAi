@@ -12,6 +12,14 @@
 10. `THANOS_LIVE_TRADING_ENABLED=true` still fails process startup. There is no MT5 order path.
 11. CI check names confirmed on `3779ed8` are `backend-tests`, `secret-scan`, `compose-config`, `android-jvm`, and `android-assemble`. Action majors were updated after that commit. Run https://github.com/hamahasan441-png/ThanosAi/actions/runs/48101282376 on `228710e` succeeded for the same five checks.
 
+## THANOS Infinity M25 autonomous research programmes (CP-039)
+
+1. **The Live charts planned for M25 are not built.** The Live screen has the Data and Programmes lanes but no price stream, regime band or physics gauge. They move to M26.
+2. **A programme stops after each round until a person retires the holdout.** This is by design (holdout retirement is a human decision), so a programme does not run many rounds on its own.
+3. **The real run's later bars were historical.** The feed's clock started at 2026-09-15 and was then set to real time; the bars were fetched only after pre-registration. On a live feed a programme waits for new bars.
+4. **The Android form takes a typed feed id.** There is no feed picker yet.
+5. **Not run:** a programme on a phone; a second round.
+
 ## Keyless web search, changeable provider models and HTTP 429 handling (CP-038)
 
 1. **Keyless search can be refused.** DuckDuckGo may answer with a human check, and Wikipedia rate limits shared addresses. Both happened from this cloud container. THANOS reports the refusal and falls back; it never tries to pass a check. If every provider refuses, the search fails with the wait, and nothing is invented.

@@ -6,9 +6,9 @@ This file is generated from `backend/app/security/route_policy.py`, the table th
 
 ## Totals
 
-- **402 policy entries:** 401 served routes under `/api/v1` plus `/docs/oauth2-redirect`.
-  - By auth: 395 `authenticated`, 6 `public`, 1 `bridge`.
-  - By kind: 223 `read`, 35 `compute`, 95 `write`, 49 `admin`.
+- **409 policy entries:** 408 served routes under `/api/v1` plus `/docs/oauth2-redirect`.
+  - By auth: 402 `authenticated`, 6 `public`, 1 `bridge`.
+  - By kind: 225 `read`, 36 `compute`, 99 `write`, 49 `admin`.
 - **Public routes:**
   - `GET /health` and `GET /ready`;
   - `POST /identity/login`, which is rate-limited in the `auth` bucket;
@@ -63,7 +63,7 @@ This file is generated from `backend/app/security/route_policy.py`, the table th
 | `/workflow-dead-letters` | 1 | 0 | 0 |
 | `/quant` | 44 | 14 | 0 |
 | `/amqi` | 24 | 8 | 0 |
-| `/infinity` | 51 | 16 | 2 |
+| `/infinity` | 58 | 20 | 2 |
 | `/observatory` | 3 | 0 | 0 |
 | `/trading` | 46 | 14 | 9 |
 | `/identity` | 18 | 12 | 5 |
@@ -339,6 +339,13 @@ This file is generated from `backend/app/security/route_policy.py`, the table th
 | POST | `/infinity/verifications/{report_id}/reproduce` | authenticated | research:write | write | heavy | yes | Res Adm Own, svc |
 | POST | `/infinity/calibrations` | authenticated | research:write | write | heavy | yes | Res Adm Own, svc |
 | GET | `/infinity/calibrations` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| POST | `/infinity/programs` | authenticated | research:write | write | heavy | yes | Res Adm Own, svc |
+| GET | `/infinity/programs` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| GET | `/infinity/programs/{program_id}` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| POST | `/infinity/programs/{program_id}/pause` | authenticated | research:write | write | default | yes | Res Adm Own, svc |
+| POST | `/infinity/programs/{program_id}/resume` | authenticated | research:write | write | default | yes | Res Adm Own, svc |
+| POST | `/infinity/programs/{program_id}/stop` | authenticated | research:write | write | default | yes | Res Adm Own, svc |
+| POST | `/infinity/programs/{program_id}/step` | authenticated | research:write | compute | heavy | yes | Res Adm Own, svc |
 | POST | `/infinity/holdouts` | authenticated | research:write | write | default | yes | Res Adm Own, svc |
 | POST | `/infinity/holdouts/{holdout_id}/retire` | authenticated | research:write | write | default | yes | Res Adm Own, svc |
 | GET | `/infinity/holdouts` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |

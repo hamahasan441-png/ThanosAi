@@ -604,6 +604,25 @@ POLICY: dict[tuple[str, str], R] = {
     ("GET", "/infinity/calibrations"): R(
         "authenticated", "research:read", "read", "default", False
     ),
+    # Infinity M25: research programmes over a live feed (pre-registration,
+    # forward holdouts, verification). They never promote or trade.
+    ("POST", "/infinity/programs"): R("authenticated", "research:write", "write", "heavy", True),
+    ("GET", "/infinity/programs"): R("authenticated", "research:read", "read", "default", False),
+    ("GET", "/infinity/programs/{program_id}"): R(
+        "authenticated", "research:read", "read", "default", False
+    ),
+    ("POST", "/infinity/programs/{program_id}/pause"): R(
+        "authenticated", "research:write", "write", "default", True
+    ),
+    ("POST", "/infinity/programs/{program_id}/resume"): R(
+        "authenticated", "research:write", "write", "default", True
+    ),
+    ("POST", "/infinity/programs/{program_id}/stop"): R(
+        "authenticated", "research:write", "write", "default", True
+    ),
+    ("POST", "/infinity/programs/{program_id}/step"): R(
+        "authenticated", "research:write", "compute", "heavy", True
+    ),
     ("POST", "/infinity/holdouts"): R("authenticated", "research:write", "write", "default", True),
     ("POST", "/infinity/holdouts/{holdout_id}/retire"): R(
         "authenticated", "research:write", "write", "default", True

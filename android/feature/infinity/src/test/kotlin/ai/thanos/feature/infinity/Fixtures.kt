@@ -183,6 +183,29 @@ class FakeRepo : InfinityRepository {
         decisions += Triple(id, decision, reason)
         return ai.thanos.domain.infinity.ImprovementDecision(decision, "user:bob", reason, if (decision == "approve") "m16-$id-abc" else null)
     }
+    val programControls = mutableListOf<Pair<String, String>>()
+    private var programStatus = "active"
+    private fun programView(): ai.thanos.domain.infinity.ProgramView {
+        val round = ai.thanos.domain.infinity.ProgramRound(1, "closed", "binance_btcusdt_h1@4e91", 1_789_426_800, 1_789_430_400,
+            "kr_hold", "binance_btcusdt_h1@10b6", "active", "verified", null,
+            listOf(ai.thanos.domain.infinity.ProgramCandidate("kr_c1", "info:mi:anomaly.abs_ret_z->next_ret:lag0", "information_scan",
+                "statistically_supported")),
+            listOf(ai.thanos.domain.infinity.ProgramVerdict("kr_c1", "rejected_directional", "evaluated", "kr_rep",
+                listOf("only magnitude dependence: no direction can be claimed"))))
+        return ai.thanos.domain.infinity.ProgramView("kr_prog", "qf_1", "BTCUSDT", "H1", "tester", programStatus,
+            "awaiting_retirement", 1, 3, listOf("information"), 3, 500, listOf(round),
+            listOf("the next round starts only after a person retires the round's holdout"),
+            listOf(ai.thanos.domain.infinity.ProgramStep("wfx_p", "completed", "verified", null)))
+    }
+    override suspend fun programs() = ai.thanos.domain.infinity.ProgramBook(listOf(programView()), emptyList())
+    override suspend fun program(id: String) = programView()
+    override suspend fun createProgram(request: ai.thanos.domain.infinity.ProgramRequest) = programView()
+    override suspend fun controlProgram(id: String, action: String, reason: String): ai.thanos.domain.infinity.ProgramView {
+        programControls += id to action
+        programStatus = if (action == "stop") "stopped" else if (action == "pause") "paused" else "active"
+        return programView()
+    }
+    override suspend fun stepProgram(id: String) = Started(true, null, "wr-p", "queued")
     override suspend fun reproduce(reportId: String) = Reproduction("reproduced", "rec-1", "aaa", "aaa")
     override suspend fun holdouts() = listOf(holdout)
     override suspend fun contradictions() = listOf(ContradictionRow("rec-x", "regime.vol → absret", "sign differs", "open", true,

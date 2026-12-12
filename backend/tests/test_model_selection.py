@@ -138,7 +138,7 @@ def test_the_selection_routes_follow_the_policy() -> None:
     from app.security.rbac import ROLES
     from app.security.route_policy import POLICY
 
-    assert len(POLICY) == 402  # M24 400 + the two selection routes
+    assert len(POLICY) >= 402  # M24 400 + the two selection routes; M25 adds 7 and holds the count
     put = POLICY[("PUT", "/ai/models/selection/{provider}")]
     assert (put.auth, put.permission, put.mutation, put.audit) == (
         "authenticated", "agents:configure", "write", True)

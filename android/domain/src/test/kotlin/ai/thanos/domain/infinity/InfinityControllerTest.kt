@@ -102,6 +102,26 @@ private class FakeRepo : InfinityRepository {
         decided += Triple(id, decision, reason)
         return ImprovementDecision(decision, "user:b", reason, if (decision == "approve") "m16-$id-abc" else null)
     }
+    var programStatus = "active"
+    val programRequests = mutableListOf<ProgramRequest>()
+    val programControls = mutableListOf<Triple<String, String, String>>()
+    var stepCalls = 0
+    var stepFailure: InfinityException? = null
+    private fun programView(id: String) = ProgramView(id, "qf_1", "BTCUSDT", "H1", "ada", programStatus, "waiting", 0, 3,
+        listOf("information"), 3, 500, emptyList(), emptyList(), emptyList())
+    override suspend fun programs() = ProgramBook(listOf(programView("kr_pg")), listOf("research", "waiting"))
+    override suspend fun program(id: String) = programView(id)
+    override suspend fun createProgram(request: ProgramRequest): ProgramView { programRequests += request; return programView("kr_new") }
+    override suspend fun controlProgram(id: String, action: String, reason: String): ProgramView {
+        programControls += Triple(id, action, reason)
+        programStatus = mapOf("pause" to "paused", "resume" to "active", "stop" to "stopped").getValue(action)
+        return programView(id)
+    }
+    override suspend fun stepProgram(id: String): Started {
+        stepFailure?.let { throw it }
+        stepCalls++
+        return Started(true, null, "wfx_pg", "queued")
+    }
     override suspend fun reproduce(reportId: String) = Reproduction("reproduced", "kr_r", "aaa", "aaa")
     override suspend fun holdouts() = emptyList<HoldoutView>()
     override suspend fun contradictions() = emptyList<ContradictionRow>()
@@ -324,6 +344,45 @@ class InfinityControllerTest {
         assertEquals("approve", d.decision!!.decision)
         assertFalse(d.mayApprove)
         assertFalse(d.mayReject)
+    }
+
+    @Test
+    fun aProgrammeRequestIsCheckedFirstAndControlsWaitForTheBackend() {
+        c.createProgram(ProgramRequest("", candidates = 9))
+        assertTrue(repo.programRequests.isEmpty())
+        assertEquals(Tone.Failure, c.state.value.message!!.tone)
+        assertTrue(c.state.value.message!!.text.contains("Candidates per round must be 1 to 5."))
+        c.createProgram(ProgramRequest(" qf_1 ", maxRounds = 3))
+        assertEquals("qf_1", repo.programRequests.single().feedId)
+        assertTrue(c.state.value.message!!.text.contains("Programme kr_new created on feed qf_1"))
+        assertEquals("kr_pg", c.state.value.programs.data!!.rows.single().id)
+
+        c.openProgram("kr_pg")
+        assertTrue(c.state.value.program.data!!.mayPause)
+        c.controlProgram("kr_pg", "delete")
+        assertTrue(repo.programControls.isEmpty())
+        c.controlProgram("kr_pg", "pause", "  checking  ")
+        assertEquals(Triple("kr_pg", "pause", "checking"), repo.programControls.single())
+        assertTrue(c.state.value.message!!.text.contains("now paused (backend confirmed)"))
+        val paused = c.state.value.program.data!!
+        assertTrue(paused.mayResume)
+        assertFalse(paused.mayStep)
+
+        repo.programStatus = "active"
+        repo.stepFailure = InfinityException(Problem(ProblemKind.Conflict, "program_not_active", "the programme is paused"))
+        c.stepProgram("kr_pg")
+        assertEquals(0, repo.stepCalls)
+        assertTrue(c.state.value.message!!.text.contains("the programme is paused"))
+        assertFalse("${InfinityController.ActionProgram}:kr_pg" in c.state.value.busy)
+        repo.stepFailure = null
+        repo.runsScript += listOf(run("wfx_pg", "queued"))
+        c.stepProgram("kr_pg")
+        assertEquals(1, repo.stepCalls)
+        assertTrue(c.state.value.message!!.text.contains("Programme step accepted"))
+        c.controlProgram("kr_pg", "stop")
+        val stopped = c.state.value.program.data!!
+        assertEquals("stopped", stopped.status)
+        assertFalse(stopped.mayStop || stopped.mayResume || stopped.mayStep)
     }
 
     private fun finding(id: String) = FindingDetail(id, id, "information_relation", true, Badge("x", Tone.Neutral), emptyList(), null, true)

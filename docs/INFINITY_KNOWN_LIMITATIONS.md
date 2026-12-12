@@ -176,3 +176,13 @@ Repository-wide issues are kept in `KNOWN_ISSUES.md`. This file lists only what 
 - **Context filters are new hypotheses.** The Kyle finding is contemporaneous, so filtering the next bar by this bar's flow is not something the finding showed; the Phase 08 ladder has to test it. *(design)*
 - **Strategy DNA with measured costs has not run on real data.** No real record passes the M15 gate. *(data limit)*
 - **Not run on a phone.** *(NOT RUN)*
+
+## M25: autonomous research programmes
+
+- **A verdict is about these candidates on this feed.** A programme verifies only what its own cycles found, on one instrument and timeframe; it is not a law and not a trading signal. *(design)*
+- **The real run's later bars were historical.** The feed's clock started in September 2026, so the later bars already existed on Binance; they were fetched only after the pre-registration record was written. A programme left running on a live feed would wait for bars that do not exist yet. *(evidence)*
+- **The first robust result is volatility mean reversion.** The bar range shrinks after a range that is large relative to ATR. It is a magnitude property and says nothing about price direction. *(evidence)*
+- **One round per retired holdout.** A programme stops at `awaiting_retirement` until a person retires the round's holdout, so it does not run unattended for many rounds. *(design)*
+- **Candidates are the cycle's first results.** There is no ranking beyond the cycle's own order. *(design)*
+- **Live charts are not built.** The Live screen shows the Data and Programmes lanes but no price, regime or physics chart yet. *(NOT BUILT)*
+- **Not run on a phone.** *(NOT RUN)*

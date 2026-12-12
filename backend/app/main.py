@@ -51,12 +51,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.amqi = build_amqi(resolved, application.state.discovery)
     application.state.trading = build_trading(resolved, application.state.discovery)
     application.state.infinity = build_infinity(
-        resolved, application.state.amqi, application.state.discovery
+        resolved, application.state.amqi, application.state.discovery, application.state.quant
     )
     # The API stores and starts workflows; task steps run in the worker.
     application.state.workflows = build_workflows(
         resolved, api_capabilities(resolved, application.state)
     )
+    if application.state.infinity is not None and application.state.workflows is not None:
+        # M25: programme admission reads the infinity.cycle ledger too.
+        application.state.infinity.workflows = application.state.workflows.engine
     _govern(application, security)
     # Startup does not connect to Postgres. Readiness probes on demand and
     # reports not_configured when THANOS_DATABASE_URL is absent.

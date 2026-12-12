@@ -127,7 +127,8 @@ flowchart LR
 | M23 | Liquidity, order flow and regimes: microstructure measures, PELT and BOCPD, the regime timeline, the Kyle and drift-regime templates and the `structural_break` question kind | beyond the plan (13-item request, 2026-12-11) | **done** (CP-036; Kyle's λ `out_of_sample_supported` on the BTC and ETH H1 forward holdouts; drift regimes rejected) |
 | M24 | Tick replay, measured costs and strategy conditions: quote-by-quote replay of a Phase 08 rule on stored Dukascopy quotes, measured spread and latency drift, Strategy DNA measured costs and context filters | beyond the plan (13-item request, 2026-12-11) | **done** (CP-037; real EURUSD replay with a full rebuild match; DNA on real data not run: no record passes the M15 gate) |
 | — | Keyless web search, changeable provider models and HTTP 429 handling | user request between M24 and M25 (2026-12-11) | **done** (CP-038; not an Infinity milestone; NOT RUN on a phone) |
-| M25–M26 | An autonomous research programme with live views; Android integration and a signed release APK | beyond the plan (13-item request, 2026-12-11) | **planned** (approved plan; now CP-039 and CP-040) |
+| M25 | Autonomous research programmes: a programme bound to one live feed runs a budgeted cycle on each new snapshot, pre-registers its candidates, registers a forward holdout over the later bars and verifies them; observatory Data and Programmes lanes; Android Programmes tab | beyond the plan (13-item request, 2026-12-11) | **done** (CP-039; real BTCUSDT H1 programme: 3 candidates pre-registered, verified on 2,119 later bars: 1 `robust_under_stress`, 1 `rejected_directional`, 1 `rejected`; Live price, regime and physics charts not built; NOT RUN on a phone) |
+| M26 | Android integration and a signed release APK | beyond the plan (13-item request, 2026-12-11) | **planned** (approved plan; CP-040) |
 | — | The rest of section 12 and anything after it (was numbered M17 until CP-029) | 12+ | **blocked: text not received** |
 
 ## History of this plan
@@ -149,6 +150,7 @@ flowchart LR
 - CP-036: M23 is committed on the same branch, after CI passed 7/7 on the M22 commit `29b60b8`.
 - CP-037: M24 is committed on the same branch, after CI passed 7/7 on the M23 commit `71bb9b3`.
 - CP-038: After CI passed 7/7 on the M24 commit `b5b3458`, the user squash-merged PR #48 (M21–M24) as `d69066d`. They then asked for keyless web search, changeable provider models and HTTP 429 fixes, which is not an Infinity milestone. That work comes first, on a new branch from main, as CP-038. M25 and M26 move to CP-039 and CP-040.
+- CP-039: M25 is committed on the CP-038 branch while its PR (#49) is still open, after CI passed 7/7 on the CP-038 commit `0cacb22`.
 - CP-022: M10 was planned from this file at the user's request after M9 merged (PR #33, `3466995`), and built on branch `claude/infinity-m10-1796880103` (draft PR #34).
 
 ## M10 (CP-022)
@@ -264,6 +266,19 @@ It reuses the app's networking, auth, Hilt and navigation, and adds no runtime d
 | Android Improvements tab: diff, gates, approve and reject behind a reason and a confirmation; no apply button | IMPLEMENTED AND VERIFIED on the JVM; not run on a device | `docs/android/INFINITY_ANDROID.md` |
 | Agent-drafted proposals (needs a configured provider) | NOT BUILT; agent principals are refused | `INFINITY_SELF_IMPROVEMENT.md` |
 | A proposal that passed a real sandbox gate, or an applied patch | NOT PRODUCED | CP-028 |
+
+## M25 (CP-039)
+
+| Item | Status | Where |
+| --- | --- | --- |
+| Programme rounds: research on the newest feed snapshot (M13 quota), pre-registration of the first *n* results with the research end and the holdout start, a wait for the later bars, a forward holdout registered through `HoldoutRegistry` with a budget of one read per candidate, then one verification per candidate (M9 or the M22 template verifier) | IMPLEMENTED AND VERIFIED (round-protocol tests with planted data: contaminated holdout refused, other active holdouts block research, quota refusal writes nothing, verifier refusal recorded; real BTCUSDT H1) | `research/infinity/program.py` (`infinity-program-1`) |
+| Pause, resume and stop (stop is final); `max_rounds`; one step at a time per programme; every event an idempotent append-only record; the next round only after a person retires the holdout | IMPLEMENTED AND VERIFIED | `Programs.set_status`, `Programs.step` |
+| Workflow `infinity.program` (task `infinity.program.step`, `research_compute`) started by a `quant.feed.snapshot` subscription; `infinity.program.round` events; cycles charged to the owner's M13 ledger | IMPLEMENTED AND VERIFIED (worker API test; real run) | `ai/workflows/adapters.py`, `infinity_runtime.py` |
+| Routes: `POST`/`GET /infinity/programs`, `GET /{id}`, `pause`, `resume`, `stop`, `step`, all `research:read` or `research:write` (409 policy entries) | IMPLEMENTED AND VERIFIED (enforced-auth test: observer 403) | `backend/app/api/v1/infinity.py`, `route_policy.py` |
+| Observatory lanes `data` (feed and dataset events) and `programs` (programme records and events) | IMPLEMENTED AND VERIFIED (real capture has both) | `backend/app/services/observatory.py` |
+| Android: Programmes tab (rounds, pre-registered candidates, verdicts with reasons, step, pause, resume, stop behind a confirmation, a new-programme form); Live lanes Data and Programmes | IMPLEMENTED AND VERIFIED on the JVM (real bodies); not run on a device | `ProgramsTab.kt`, `ProgramModels.kt`, `ProgramMapping.kt`, `LiveScreen.kt` |
+| Live price stream from feed snapshots, the regime band and physics gauges on the Live screen | NOT BUILT (the data exists in the chart, regime timeline and physics routes; the Live screen does not draw it yet) | M26 |
+| A programme on a phone, or over several rounds with a retired holdout | NOT RUN | CP-039 |
 
 ## M24 (CP-037)
 

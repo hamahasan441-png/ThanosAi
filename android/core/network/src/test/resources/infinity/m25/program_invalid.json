@@ -1,0 +1,7 @@
+{
+ "error": {
+  "code": "invalid_program",
+  "message": "['cross_asset'] need other datasets; a programme follows one feed",
+  "request_id": "3f0b65d3-b5d3-40fa-a734-403627deafae"
+ }
+}

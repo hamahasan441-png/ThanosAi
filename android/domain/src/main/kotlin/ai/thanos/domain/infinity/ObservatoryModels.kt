@@ -6,7 +6,11 @@ enum class Lane(val wire: String, val label: String) {
     Agents("agents", "Agents"),
     Experiments("experiments", "Experiments"),
     Evidence("evidence", "Evidence"),
-    Decisions("decisions", "Decisions");
+    Decisions("decisions", "Decisions"),
+
+    // M25: market-data feeds and datasets, and autonomous research programmes.
+    Data("data", "Data"),
+    Programs("programs", "Programmes");
 
     companion object {
         fun of(wire: String): Lane? = entries.firstOrNull { it.wire == wire }

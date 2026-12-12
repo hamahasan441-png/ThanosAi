@@ -178,6 +178,9 @@ class EmbeddedServer:
         runtime = build_workflows(settings, caps)
         if runtime is None:
             raise EmbeddedError("workflows are not configured")
+        if caps.infinity is not None:
+            # M25: programme admission reads the infinity.cycle ledger too.
+            caps.infinity.workflows = runtime.engine
         security = build_security(settings)
         if security.agents is None:
             raise EmbeddedError("no security store: the worker cannot check agent permissions")

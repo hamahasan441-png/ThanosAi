@@ -712,6 +712,50 @@ def _infinity_resumable(caps: Capabilities, kind: str) -> Callable[..., Any]:
     return step
 
 
+# Round actions that change a programme's record (the others are reads:
+# waiting, blocked, busy, paused, awaiting retirement).
+_PROGRAM_EVENTS = frozenset({"preregistered", "no_candidates", "holdout_refused", "verified",
+                             "max_rounds_reached"})
+
+
+def _infinity_program(caps: Capabilities) -> Callable[..., Any]:
+    """M25: one step of a research programme. A verification in progress
+    returns Pending; its finished stages are records, so the next poll (or a
+    retry after a lost worker) continues where this call stopped."""
+
+    def step(ctx: ExecutionContext, inputs: dict[str, Any], ref: Any = None) -> Any:
+        rt = caps.infinity
+        assert rt is not None
+        from research.amqi_x.knowledge import KnowledgeError
+        from research.infinity.program import ProgramError
+
+        pid = str(inputs["program_id"])
+        try:
+            out = rt.program_step(pid, actor=f"wf:{ctx.execution_id}")
+        except ProgramError as exc:
+            raise TaskError("rejected", str(exc), code=exc.code) from exc
+        except (KnowledgeError, ValueError) as exc:
+            raise TaskError("rejected", str(exc), code="infinity_program") from exc
+        prog = out["program"]
+        cur = prog["rounds"][-1] if prog["rounds"] else {}
+        summary = {"program_id": pid, "action": out["action"], "status": prog["status"],
+                   "phase": prog["phase"], "round": cur.get("round", 0),
+                   "rounds_closed": prog["rounds_closed"], "dataset": inputs.get("dataset")}
+        for k in ("bars_after", "needed", "reason", "holdouts", "holdout_id"):
+            if k in out:
+                summary[k] = out[k]
+        if not out["done"]:
+            return Pending(summary, 1.0)
+        events: tuple[tuple[str, dict[str, Any]], ...] = ()
+        if out["action"] in _PROGRAM_EVENTS:
+            events = (("infinity.program.round", {"program_id": pid,
+                                                  "round": cur.get("round", 0),
+                                                  "action": out["action"]}),)
+        return Completed(summary, events)
+
+    return step
+
+
 def _infinity_invent(caps: Capabilities) -> Callable[..., Completed]:
     """M15: one bounded invention from one M9-verified finding."""
 
@@ -1296,6 +1340,31 @@ def build_registry(caps: Capabilities) -> TaskRegistry:
             approval_required=False,
             external_access=(),
             run=_infinity_invent(caps),
+        ),
+        caps.infinity is not None,
+    )
+    program_step = _infinity_program(caps)
+    add(
+        TaskSpec(
+            id="infinity.program.step",
+            name="Step a THANOS Infinity research programme",
+            description="M25: one step of a research programme on a live feed: a discovery "
+            "cycle and a pre-registration, a forward holdout once enough later bars exist, "
+            "then verification. Offline; never promotes, invents a strategy, retires a holdout "
+            "or trades.",
+            version="1",
+            capability="infinity",
+            input_schema={"program_id": _f("string", max_length=40),
+                          "dataset": _f("string", required=False, max_length=200)},
+            output_schema={"program_id": _f("string"), "action": _f("string")},
+            permissions=("research_compute",),
+            timeout_s=12 * 3600,
+            retryable=True,
+            idempotent=True,
+            approval_required=False,
+            external_access=(),
+            run=program_step,
+            poll=program_step,
         ),
         caps.infinity is not None,
     )

@@ -33,6 +33,9 @@ def main() -> int:
         log.error("workflows are not configured: set THANOS_WORKFLOW_URL or THANOS_DATABASE_URL")
         return 2
     runtime.engine.store.ping()
+    if caps.infinity is not None:
+        # M25: programme admission reads the infinity.cycle ledger too.
+        caps.infinity.workflows = runtime.engine
     # Phase 14: every claim is checked against the agent permission registry.
     # Without a security store the worker refuses to run when auth is enforced.
     security = build_security(settings)

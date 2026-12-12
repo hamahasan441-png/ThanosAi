@@ -1,0 +1,1037 @@
+{
+ "items": [
+  {
+   "id": "event:evt_wfx_af892aa8817f462680fb56b3:created",
+   "source": "event",
+   "lane": "work",
+   "at": 1797060287.339782,
+   "title": "workflow.created",
+   "status": null,
+   "ref": {
+    "event_id": "evt_wfx_af892aa8817f462680fb56b3:created",
+    "execution_id": "wfx_af892aa8817f462680fb56b3",
+    "correlation_id": "ed91710ac1d04408"
+   },
+   "detail": {
+    "execution_id": "wfx_af892aa8817f462680fb56b3",
+    "trigger": "schedule",
+    "version": 1,
+    "workflow_id": "quant.follow"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDI4Ny4zMzk3ODIsImV2dF93ZnhfYWY4OTJhYTg4MTdmNDYyNjgwZmI1NmIzOmNyZWF0ZWQiXSwidCI6WzE3OTcwNjAyNDAuMjM4MzIxOCwyNF0sInIiOlsxNzk3MDYwMjM5Ljk5MjM1Mywia3JfNmYzMTcxOTU0MzMxNDcyZWJiMGVjNGIyZjcyYTAiXX0"
+  },
+  {
+   "id": "transition:25",
+   "source": "transition",
+   "lane": "work",
+   "at": 1797060287.339782,
+   "title": "quant.follow \u00b7 run: none \u2192 created",
+   "status": "created",
+   "ref": {
+    "execution_id": "wfx_af892aa8817f462680fb56b3",
+    "step_id": null,
+    "workflow_id": "quant.follow"
+   },
+   "detail": {
+    "kind": "workflow",
+    "previous": "none",
+    "attempt": 0,
+    "worker_id": "scheduler:m25real",
+    "reason": "schedule by scheduler:m25real"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDI4Ny4zMzk3ODIsImV2dF93ZnhfYWY4OTJhYTg4MTdmNDYyNjgwZmI1NmIzOmNyZWF0ZWQiXSwidCI6WzE3OTcwNjAyODcuMzM5NzgyLDI1XSwiciI6WzE3OTcwNjAyMzkuOTkyMzUzLCJrcl82ZjMxNzE5NTQzMzE0NzJlYmIwZWM0YjJmNzJhMCJdfQ"
+  },
+  {
+   "id": "transition:26",
+   "source": "transition",
+   "lane": "work",
+   "at": 1797060287.3408432,
+   "title": "quant.follow \u00b7 run: created \u2192 queued",
+   "status": "queued",
+   "ref": {
+    "execution_id": "wfx_af892aa8817f462680fb56b3",
+    "step_id": null,
+    "workflow_id": "quant.follow"
+   },
+   "detail": {
+    "kind": "workflow",
+    "previous": "created",
+    "attempt": 0,
+    "worker_id": "scheduler:m25real",
+    "reason": "accepted"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDI4Ny4zMzk3ODIsImV2dF93ZnhfYWY4OTJhYTg4MTdmNDYyNjgwZmI1NmIzOmNyZWF0ZWQiXSwidCI6WzE3OTcwNjAyODcuMzQwODQzMiwyNl0sInIiOlsxNzk3MDYwMjM5Ljk5MjM1Mywia3JfNmYzMTcxOTU0MzMxNDcyZWJiMGVjNGIyZjcyYTAiXX0"
+  },
+  {
+   "id": "event:evt_wfx_af892aa8817f462680fb56b3:started",
+   "source": "event",
+   "lane": "work",
+   "at": 1797060287.347522,
+   "title": "workflow.started",
+   "status": null,
+   "ref": {
+    "event_id": "evt_wfx_af892aa8817f462680fb56b3:started",
+    "execution_id": "wfx_af892aa8817f462680fb56b3",
+    "correlation_id": "ed91710ac1d04408"
+   },
+   "detail": {
+    "execution_id": "wfx_af892aa8817f462680fb56b3",
+    "workflow_id": "quant.follow"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDI4Ny4zNDc1MjIsImV2dF93ZnhfYWY4OTJhYTg4MTdmNDYyNjgwZmI1NmIzOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAyODcuMzQwODQzMiwyNl0sInIiOlsxNzk3MDYwMjM5Ljk5MjM1Mywia3JfNmYzMTcxOTU0MzMxNDcyZWJiMGVjNGIyZjcyYTAiXX0"
+  },
+  {
+   "id": "transition:27",
+   "source": "transition",
+   "lane": "work",
+   "at": 1797060287.34753,
+   "title": "quant.follow \u00b7 run: queued \u2192 running",
+   "status": "running",
+   "ref": {
+    "execution_id": "wfx_af892aa8817f462680fb56b3",
+    "step_id": null,
+    "workflow_id": "quant.follow"
+   },
+   "detail": {
+    "kind": "workflow",
+    "previous": "queued",
+    "attempt": 0,
+    "worker_id": "m25real",
+    "reason": "started"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDI4Ny4zNDc1MjIsImV2dF93ZnhfYWY4OTJhYTg4MTdmNDYyNjgwZmI1NmIzOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAyODcuMzQ3NTMsMjddLCJyIjpbMTc5NzA2MDIzOS45OTIzNTMsImtyXzZmMzE3MTk1NDMzMTQ3MmViYjBlYzRiMmY3MmEwIl19"
+  },
+  {
+   "id": "transition:28",
+   "source": "transition",
+   "lane": "work",
+   "at": 1797060287.3482778,
+   "title": "quant.follow \u00b7 follow: pending \u2192 ready",
+   "status": "ready",
+   "ref": {
+    "execution_id": "wfx_af892aa8817f462680fb56b3",
+    "step_id": "follow",
+    "workflow_id": "quant.follow"
+   },
+   "detail": {
+    "kind": "step",
+    "previous": "pending",
+    "attempt": 0,
+    "worker_id": "m25real",
+    "reason": "dependencies finished"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDI4Ny4zNDc1MjIsImV2dF93ZnhfYWY4OTJhYTg4MTdmNDYyNjgwZmI1NmIzOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAyODcuMzQ4Mjc3OCwyOF0sInIiOlsxNzk3MDYwMjM5Ljk5MjM1Mywia3JfNmYzMTcxOTU0MzMxNDcyZWJiMGVjNGIyZjcyYTAiXX0"
+  },
+  {
+   "id": "transition:29",
+   "source": "transition",
+   "lane": "work",
+   "at": 1797060287.3483243,
+   "title": "quant.follow \u00b7 follow: ready \u2192 queued",
+   "status": "queued",
+   "ref": {
+    "execution_id": "wfx_af892aa8817f462680fb56b3",
+    "step_id": "follow",
+    "workflow_id": "quant.follow"
+   },
+   "detail": {
+    "kind": "step",
+    "previous": "ready",
+    "attempt": 0,
+    "worker_id": "m25real",
+    "reason": "dispatched"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDI4Ny4zNDc1MjIsImV2dF93ZnhfYWY4OTJhYTg4MTdmNDYyNjgwZmI1NmIzOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAyODcuMzQ4MzI0MywyOV0sInIiOlsxNzk3MDYwMjM5Ljk5MjM1Mywia3JfNmYzMTcxOTU0MzMxNDcyZWJiMGVjNGIyZjcyYTAiXX0"
+  },
+  {
+   "id": "transition:30",
+   "source": "transition",
+   "lane": "work",
+   "at": 1797060287.579161,
+   "title": "quant.follow \u00b7 follow: queued \u2192 running",
+   "status": "running",
+   "ref": {
+    "execution_id": "wfx_af892aa8817f462680fb56b3",
+    "step_id": "follow",
+    "workflow_id": "quant.follow"
+   },
+   "detail": {
+    "kind": "step",
+    "previous": "queued",
+    "attempt": 1,
+    "worker_id": "m25real",
+    "reason": "attempt 1"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDI4Ny4zNDc1MjIsImV2dF93ZnhfYWY4OTJhYTg4MTdmNDYyNjgwZmI1NmIzOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAyODcuNTc5MTYxLDMwXSwiciI6WzE3OTcwNjAyMzkuOTkyMzUzLCJrcl82ZjMxNzE5NTQzMzE0NzJlYmIwZWM0YjJmNzJhMCJdfQ"
+  },
+  {
+   "id": "event:evt_wfx_af892aa8817f462680fb56b3:follow:1:0:0",
+   "source": "event",
+   "lane": "data",
+   "at": 1797060304.7687817,
+   "title": "quant.feed.snapshot",
+   "status": null,
+   "ref": {
+    "event_id": "evt_wfx_af892aa8817f462680fb56b3:follow:1:0:0",
+    "execution_id": "wfx_af892aa8817f462680fb56b3",
+    "correlation_id": "ed91710ac1d04408"
+   },
+   "detail": {
+    "dataset": "binance_btcusdt_h1@10b61134d1276205cdf3",
+    "feed_id": "qf_f21269788f0e4799a2b324a5"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNC43Njg3ODE3LCJldnRfd2Z4X2FmODkyYWE4ODE3ZjQ2MjY4MGZiNTZiMzpmb2xsb3c6MTowOjAiXSwidCI6WzE3OTcwNjAyODcuNTc5MTYxLDMwXSwiciI6WzE3OTcwNjAyMzkuOTkyMzUzLCJrcl82ZjMxNzE5NTQzMzE0NzJlYmIwZWM0YjJmNzJhMCJdfQ"
+  },
+  {
+   "id": "transition:31",
+   "source": "transition",
+   "lane": "work",
+   "at": 1797060304.769806,
+   "title": "quant.follow \u00b7 follow: running \u2192 completed",
+   "status": "completed",
+   "ref": {
+    "execution_id": "wfx_af892aa8817f462680fb56b3",
+    "step_id": "follow",
+    "workflow_id": "quant.follow"
+   },
+   "detail": {
+    "kind": "step",
+    "previous": "running",
+    "attempt": 1,
+    "worker_id": "m25real",
+    "reason": "task completed"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNC43Njg3ODE3LCJldnRfd2Z4X2FmODkyYWE4ODE3ZjQ2MjY4MGZiNTZiMzpmb2xsb3c6MTowOjAiXSwidCI6WzE3OTcwNjAzMDQuNzY5ODA2LDMxXSwiciI6WzE3OTcwNjAyMzkuOTkyMzUzLCJrcl82ZjMxNzE5NTQzMzE0NzJlYmIwZWM0YjJmNzJhMCJdfQ"
+  },
+  {
+   "id": "event:evt_wfx_ee644f5575b646668b30226a:created",
+   "source": "event",
+   "lane": "work",
+   "at": 1797060305.011217,
+   "title": "workflow.created",
+   "status": null,
+   "ref": {
+    "event_id": "evt_wfx_ee644f5575b646668b30226a:created",
+    "execution_id": "wfx_ee644f5575b646668b30226a",
+    "correlation_id": "ed91710ac1d04408"
+   },
+   "detail": {
+    "execution_id": "wfx_ee644f5575b646668b30226a",
+    "trigger": "event",
+    "version": 1,
+    "workflow_id": "infinity.program"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4wMTEyMTcsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOmNyZWF0ZWQiXSwidCI6WzE3OTcwNjAzMDQuNzY5ODA2LDMxXSwiciI6WzE3OTcwNjAyMzkuOTkyMzUzLCJrcl82ZjMxNzE5NTQzMzE0NzJlYmIwZWM0YjJmNzJhMCJdfQ"
+  },
+  {
+   "id": "transition:32",
+   "source": "transition",
+   "lane": "work",
+   "at": 1797060305.011217,
+   "title": "infinity.program \u00b7 run: none \u2192 created",
+   "status": "created",
+   "ref": {
+    "execution_id": "wfx_ee644f5575b646668b30226a",
+    "step_id": null,
+    "workflow_id": "infinity.program"
+   },
+   "detail": {
+    "kind": "workflow",
+    "previous": "none",
+    "attempt": 0,
+    "worker_id": "subscription:sub_66d24fbc0c88421e8f7489f3",
+    "reason": "event by subscription:sub_66d24fbc0c88421e8f7489f3"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4wMTEyMTcsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOmNyZWF0ZWQiXSwidCI6WzE3OTcwNjAzMDUuMDExMjE3LDMyXSwiciI6WzE3OTcwNjAyMzkuOTkyMzUzLCJrcl82ZjMxNzE5NTQzMzE0NzJlYmIwZWM0YjJmNzJhMCJdfQ"
+  },
+  {
+   "id": "transition:33",
+   "source": "transition",
+   "lane": "work",
+   "at": 1797060305.0122485,
+   "title": "infinity.program \u00b7 run: created \u2192 queued",
+   "status": "queued",
+   "ref": {
+    "execution_id": "wfx_ee644f5575b646668b30226a",
+    "step_id": null,
+    "workflow_id": "infinity.program"
+   },
+   "detail": {
+    "kind": "workflow",
+    "previous": "created",
+    "attempt": 0,
+    "worker_id": "subscription:sub_66d24fbc0c88421e8f7489f3",
+    "reason": "accepted"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4wMTEyMTcsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOmNyZWF0ZWQiXSwidCI6WzE3OTcwNjAzMDUuMDEyMjQ4NSwzM10sInIiOlsxNzk3MDYwMjM5Ljk5MjM1Mywia3JfNmYzMTcxOTU0MzMxNDcyZWJiMGVjNGIyZjcyYTAiXX0"
+  },
+  {
+   "id": "transition:34",
+   "source": "transition",
+   "lane": "work",
+   "at": 1797060305.016133,
+   "title": "quant.follow \u00b7 run: running \u2192 completed",
+   "status": "completed",
+   "ref": {
+    "execution_id": "wfx_af892aa8817f462680fb56b3",
+    "step_id": null,
+    "workflow_id": "quant.follow"
+   },
+   "detail": {
+    "kind": "workflow",
+    "previous": "running",
+    "attempt": 0,
+    "worker_id": "m25real",
+    "reason": "workflow completed"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4wMTEyMTcsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOmNyZWF0ZWQiXSwidCI6WzE3OTcwNjAzMDUuMDE2MTMzLDM0XSwiciI6WzE3OTcwNjAyMzkuOTkyMzUzLCJrcl82ZjMxNzE5NTQzMzE0NzJlYmIwZWM0YjJmNzJhMCJdfQ"
+  },
+  {
+   "id": "event:evt_wfx_af892aa8817f462680fb56b3:completed",
+   "source": "event",
+   "lane": "work",
+   "at": 1797060305.0161903,
+   "title": "workflow.completed",
+   "status": null,
+   "ref": {
+    "event_id": "evt_wfx_af892aa8817f462680fb56b3:completed",
+    "execution_id": "wfx_af892aa8817f462680fb56b3",
+    "correlation_id": "ed91710ac1d04408"
+   },
+   "detail": {
+    "execution_id": "wfx_af892aa8817f462680fb56b3",
+    "workflow_id": "quant.follow"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4wMTYxOTAzLCJldnRfd2Z4X2FmODkyYWE4ODE3ZjQ2MjY4MGZiNTZiMzpjb21wbGV0ZWQiXSwidCI6WzE3OTcwNjAzMDUuMDE2MTMzLDM0XSwiciI6WzE3OTcwNjAyMzkuOTkyMzUzLCJrcl82ZjMxNzE5NTQzMzE0NzJlYmIwZWM0YjJmNzJhMCJdfQ"
+  },
+  {
+   "id": "event:evt_wfx_ee644f5575b646668b30226a:started",
+   "source": "event",
+   "lane": "work",
+   "at": 1797060305.234052,
+   "title": "workflow.started",
+   "status": null,
+   "ref": {
+    "event_id": "evt_wfx_ee644f5575b646668b30226a:started",
+    "execution_id": "wfx_ee644f5575b646668b30226a",
+    "correlation_id": "ed91710ac1d04408"
+   },
+   "detail": {
+    "execution_id": "wfx_ee644f5575b646668b30226a",
+    "workflow_id": "infinity.program"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4yMzQwNTIsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAzMDUuMDE2MTMzLDM0XSwiciI6WzE3OTcwNjAyMzkuOTkyMzUzLCJrcl82ZjMxNzE5NTQzMzE0NzJlYmIwZWM0YjJmNzJhMCJdfQ"
+  },
+  {
+   "id": "transition:35",
+   "source": "transition",
+   "lane": "work",
+   "at": 1797060305.234075,
+   "title": "infinity.program \u00b7 run: queued \u2192 running",
+   "status": "running",
+   "ref": {
+    "execution_id": "wfx_ee644f5575b646668b30226a",
+    "step_id": null,
+    "workflow_id": "infinity.program"
+   },
+   "detail": {
+    "kind": "workflow",
+    "previous": "queued",
+    "attempt": 0,
+    "worker_id": "m25real",
+    "reason": "started"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4yMzQwNTIsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAzMDUuMjM0MDc1LDM1XSwiciI6WzE3OTcwNjAyMzkuOTkyMzUzLCJrcl82ZjMxNzE5NTQzMzE0NzJlYmIwZWM0YjJmNzJhMCJdfQ"
+  },
+  {
+   "id": "transition:36",
+   "source": "transition",
+   "lane": "work",
+   "at": 1797060305.2352,
+   "title": "infinity.program \u00b7 step: pending \u2192 ready",
+   "status": "ready",
+   "ref": {
+    "execution_id": "wfx_ee644f5575b646668b30226a",
+    "step_id": "step",
+    "workflow_id": "infinity.program"
+   },
+   "detail": {
+    "kind": "step",
+    "previous": "pending",
+    "attempt": 0,
+    "worker_id": "m25real",
+    "reason": "dependencies finished"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4yMzQwNTIsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAzMDUuMjM1MiwzNl0sInIiOlsxNzk3MDYwMjM5Ljk5MjM1Mywia3JfNmYzMTcxOTU0MzMxNDcyZWJiMGVjNGIyZjcyYTAiXX0"
+  },
+  {
+   "id": "transition:37",
+   "source": "transition",
+   "lane": "work",
+   "at": 1797060305.2352521,
+   "title": "infinity.program \u00b7 step: ready \u2192 queued",
+   "status": "queued",
+   "ref": {
+    "execution_id": "wfx_ee644f5575b646668b30226a",
+    "step_id": "step",
+    "workflow_id": "infinity.program"
+   },
+   "detail": {
+    "kind": "step",
+    "previous": "ready",
+    "attempt": 0,
+    "worker_id": "m25real",
+    "reason": "dispatched"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4yMzQwNTIsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAzMDUuMjM1MjUyMSwzN10sInIiOlsxNzk3MDYwMjM5Ljk5MjM1Mywia3JfNmYzMTcxOTU0MzMxNDcyZWJiMGVjNGIyZjcyYTAiXX0"
+  },
+  {
+   "id": "transition:38",
+   "source": "transition",
+   "lane": "work",
+   "at": 1797060305.4669921,
+   "title": "infinity.program \u00b7 step: queued \u2192 running",
+   "status": "running",
+   "ref": {
+    "execution_id": "wfx_ee644f5575b646668b30226a",
+    "step_id": "step",
+    "workflow_id": "infinity.program"
+   },
+   "detail": {
+    "kind": "step",
+    "previous": "queued",
+    "attempt": 1,
+    "worker_id": "m25real",
+    "reason": "attempt 1"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4yMzQwNTIsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAzMDUuNDY2OTkyMSwzOF0sInIiOlsxNzk3MDYwMjM5Ljk5MjM1Mywia3JfNmYzMTcxOTU0MzMxNDcyZWJiMGVjNGIyZjcyYTAiXX0"
+  },
+  {
+   "id": "record:kr_4ec48b112c19436c96f90e749b324",
+   "source": "record",
+   "lane": "decisions",
+   "at": 1797060305.476875,
+   "title": "holdout on binance_btcusdt_h1@10b61134d1276205cdf3 from 1789430400",
+   "status": "not_graded",
+   "ref": {
+    "record_id": "kr_4ec48b112c19436c96f90e749b324",
+    "kind": "holdout_registration"
+   },
+   "detail": {
+    "kind": "holdout_registration",
+    "instrument": "BTCUSDT",
+    "timeframe": "H1",
+    "series": "historical"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4yMzQwNTIsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAzMDUuNDY2OTkyMSwzOF0sInIiOlsxNzk3MDYwMzA1LjQ3Njg3NSwia3JfNGVjNDhiMTEyYzE5NDM2Yzk2ZjkwZTc0OWIzMjQiXX0"
+  },
+  {
+   "id": "record:kr_04facfacc02543c0a2fc16b74de3b",
+   "source": "record",
+   "lane": "programs",
+   "at": 1797060305.481362,
+   "title": "programme kr_31d99bf5314c460fb2587eff75ff4: holdout_registered (round 1)",
+   "status": "not_graded",
+   "ref": {
+    "record_id": "kr_04facfacc02543c0a2fc16b74de3b",
+    "kind": "program_event"
+   },
+   "detail": {
+    "kind": "program_event",
+    "instrument": "BTCUSDT",
+    "timeframe": "H1",
+    "series": "market"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4yMzQwNTIsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAzMDUuNDY2OTkyMSwzOF0sInIiOlsxNzk3MDYwMzA1LjQ4MTM2Miwia3JfMDRmYWNmYWNjMDI1NDNjMGEyZmMxNmI3NGRlM2IiXX0"
+  },
+  {
+   "id": "record:kr_9bef785c47f54ab69f175a0f5a9d0",
+   "source": "record",
+   "lane": "experiments",
+   "at": 1797060305.5019245,
+   "title": "integrity for equation:dlog_range:range/atr14 + volume/vol20",
+   "status": "not_graded",
+   "ref": {
+    "record_id": "kr_9bef785c47f54ab69f175a0f5a9d0",
+    "kind": "verification_stage"
+   },
+   "detail": {
+    "kind": "verification_stage",
+    "instrument": "BTCUSDT",
+    "timeframe": "H1",
+    "series": "historical"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4yMzQwNTIsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAzMDUuNDY2OTkyMSwzOF0sInIiOlsxNzk3MDYwMzA1LjUwMTkyNDUsImtyXzliZWY3ODVjNDdmNTRhYjY5ZjE3NWEwZjVhOWQwIl19"
+  },
+  {
+   "id": "record:kr_a195bd627b0741258bca09313d700",
+   "source": "record",
+   "lane": "experiments",
+   "at": 1797060305.527034,
+   "title": "leakage for equation:dlog_range:range/atr14 + volume/vol20",
+   "status": "not_graded",
+   "ref": {
+    "record_id": "kr_a195bd627b0741258bca09313d700",
+    "kind": "verification_stage"
+   },
+   "detail": {
+    "kind": "verification_stage",
+    "instrument": "BTCUSDT",
+    "timeframe": "H1",
+    "series": "historical"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4yMzQwNTIsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAzMDUuNDY2OTkyMSwzOF0sInIiOlsxNzk3MDYwMzA1LjUyNzAzNCwia3JfYTE5NWJkNjI3YjA3NDEyNThiY2EwOTMxM2Q3MDAiXX0"
+  },
+  {
+   "id": "record:kr_ad49ec94ccba4e1daf66310dac58b",
+   "source": "record",
+   "lane": "experiments",
+   "at": 1797060305.5309393,
+   "title": "sign for equation:dlog_range:range/atr14 + volume/vol20",
+   "status": "not_graded",
+   "ref": {
+    "record_id": "kr_ad49ec94ccba4e1daf66310dac58b",
+    "kind": "verification_stage"
+   },
+   "detail": {
+    "kind": "verification_stage",
+    "instrument": "BTCUSDT",
+    "timeframe": "H1",
+    "series": "historical"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4yMzQwNTIsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAzMDUuNDY2OTkyMSwzOF0sInIiOlsxNzk3MDYwMzA1LjUzMDkzOTMsImtyX2FkNDllYzk0Y2NiYTRlMWRhZjY2MzEwZGFjNThiIl19"
+  },
+  {
+   "id": "record:kr_4c615683a88947b19b4b633afb1f5",
+   "source": "record",
+   "lane": "experiments",
+   "at": 1797060305.9227476,
+   "title": "sensitivity for equation:dlog_range:range/atr14 + volume/vol20",
+   "status": "not_graded",
+   "ref": {
+    "record_id": "kr_4c615683a88947b19b4b633afb1f5",
+    "kind": "verification_stage"
+   },
+   "detail": {
+    "kind": "verification_stage",
+    "instrument": "BTCUSDT",
+    "timeframe": "H1",
+    "series": "historical"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4yMzQwNTIsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAzMDUuNDY2OTkyMSwzOF0sInIiOlsxNzk3MDYwMzA1LjkyMjc0NzYsImtyXzRjNjE1NjgzYTg4OTQ3YjE5YjRiNjMzYWZiMWY1Il19"
+  },
+  {
+   "id": "record:kr_9d746c3bd3744a8a9d0530d6ef7c9",
+   "source": "record",
+   "lane": "experiments",
+   "at": 1797060307.0842848,
+   "title": "purged_cv for equation:dlog_range:range/atr14 + volume/vol20",
+   "status": "not_graded",
+   "ref": {
+    "record_id": "kr_9d746c3bd3744a8a9d0530d6ef7c9",
+    "kind": "verification_stage"
+   },
+   "detail": {
+    "kind": "verification_stage",
+    "instrument": "BTCUSDT",
+    "timeframe": "H1",
+    "series": "historical"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4yMzQwNTIsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAzMDUuNDY2OTkyMSwzOF0sInIiOlsxNzk3MDYwMzA3LjA4NDI4NDgsImtyXzlkNzQ2YzNiZDM3NDRhOGE5ZDA1MzBkNmVmN2M5Il19"
+  },
+  {
+   "id": "record:kr_14a5c6a66f954307afd1e82b08679",
+   "source": "record",
+   "lane": "experiments",
+   "at": 1797060307.155329,
+   "title": "reliability for equation:dlog_range:range/atr14 + volume/vol20",
+   "status": "not_graded",
+   "ref": {
+    "record_id": "kr_14a5c6a66f954307afd1e82b08679",
+    "kind": "verification_stage"
+   },
+   "detail": {
+    "kind": "verification_stage",
+    "instrument": "BTCUSDT",
+    "timeframe": "H1",
+    "series": "historical"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4yMzQwNTIsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAzMDUuNDY2OTkyMSwzOF0sInIiOlsxNzk3MDYwMzA3LjE1NTMyOSwia3JfMTRhNWM2YTY2Zjk1NDMwN2FmZDFlODJiMDg2NzkiXX0"
+  },
+  {
+   "id": "record:kr_0e5db38f09e54baca54ab410b918b",
+   "source": "record",
+   "lane": "experiments",
+   "at": 1797060307.319849,
+   "title": "adversarial for equation:dlog_range:range/atr14 + volume/vol20",
+   "status": "not_graded",
+   "ref": {
+    "record_id": "kr_0e5db38f09e54baca54ab410b918b",
+    "kind": "verification_stage"
+   },
+   "detail": {
+    "kind": "verification_stage",
+    "instrument": "BTCUSDT",
+    "timeframe": "H1",
+    "series": "historical"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4yMzQwNTIsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAzMDUuNDY2OTkyMSwzOF0sInIiOlsxNzk3MDYwMzA3LjMxOTg0OSwia3JfMGU1ZGIzOGYwOWU1NGJhY2E1NGFiNDEwYjkxOGIiXX0"
+  },
+  {
+   "id": "record:kr_43a37b13ed7b4441be1cd7317955b",
+   "source": "record",
+   "lane": "evidence",
+   "at": 1797060307.3998225,
+   "title": "holdout access 0 on kr_4ec48b112c19436c96f90e749b324 (evaluated)",
+   "status": "not_graded",
+   "ref": {
+    "record_id": "kr_43a37b13ed7b4441be1cd7317955b",
+    "kind": "holdout_access"
+   },
+   "detail": {
+    "kind": "holdout_access",
+    "instrument": "BTCUSDT",
+    "timeframe": "H1",
+    "series": "historical"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4yMzQwNTIsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAzMDUuNDY2OTkyMSwzOF0sInIiOlsxNzk3MDYwMzA3LjM5OTgyMjUsImtyXzQzYTM3YjEzZWQ3YjQ0NDFiZTFjZDczMTc5NTViIl19"
+  },
+  {
+   "id": "record:kr_9aac68c634e741f795a33c631b4a8",
+   "source": "record",
+   "lane": "experiments",
+   "at": 1797060307.4031827,
+   "title": "holdout for equation:dlog_range:range/atr14 + volume/vol20",
+   "status": "not_graded",
+   "ref": {
+    "record_id": "kr_9aac68c634e741f795a33c631b4a8",
+    "kind": "verification_stage"
+   },
+   "detail": {
+    "kind": "verification_stage",
+    "instrument": "BTCUSDT",
+    "timeframe": "H1",
+    "series": "historical"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4yMzQwNTIsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAzMDUuNDY2OTkyMSwzOF0sInIiOlsxNzk3MDYwMzA3LjQwMzE4MjcsImtyXzlhYWM2OGM2MzRlNzQxZjc5NWEzM2M2MzFiNGE4Il19"
+  },
+  {
+   "id": "record:kr_02232b96d079461a8a1f164adfc35",
+   "source": "record",
+   "lane": "evidence",
+   "at": 1797060307.4117885,
+   "title": "verification of equation:dlog_range:range/atr14 + volume/vol20: robust_under_stress",
+   "status": "robust_under_adversarial_testing",
+   "ref": {
+    "record_id": "kr_02232b96d079461a8a1f164adfc35",
+    "kind": "verification_report"
+   },
+   "detail": {
+    "kind": "verification_report",
+    "instrument": "BTCUSDT",
+    "timeframe": "H1",
+    "series": "historical"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4yMzQwNTIsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAzMDUuNDY2OTkyMSwzOF0sInIiOlsxNzk3MDYwMzA3LjQxMTc4ODUsImtyXzAyMjMyYjk2ZDA3OTQ2MWE4YTFmMTY0YWRmYzM1Il19"
+  },
+  {
+   "id": "record:kr_8e6f53ccf5cf4574a111018d93299",
+   "source": "record",
+   "lane": "evidence",
+   "at": 1797060307.417601,
+   "title": "M9 verification of equation:dlog_range:range/atr14 + volume/vol20 on BTCUSDT H1: robust_under_stress",
+   "status": "robust_under_adversarial_testing",
+   "ref": {
+    "record_id": "kr_8e6f53ccf5cf4574a111018d93299",
+    "kind": "validation_evidence"
+   },
+   "detail": {
+    "kind": "validation_evidence",
+    "instrument": "BTCUSDT",
+    "timeframe": "H1",
+    "series": "historical"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4yMzQwNTIsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAzMDUuNDY2OTkyMSwzOF0sInIiOlsxNzk3MDYwMzA3LjQxNzYwMSwia3JfOGU2ZjUzY2NmNWNmNDU3NGExMTEwMThkOTMyOTkiXX0"
+  },
+  {
+   "id": "record:kr_f04f3bb2ac9b4b38a8b9ffee2ac31",
+   "source": "record",
+   "lane": "experiments",
+   "at": 1797060307.4211788,
+   "title": "verification of a sparse_regression finding: robust_under_stress",
+   "status": "not_graded",
+   "ref": {
+    "record_id": "kr_f04f3bb2ac9b4b38a8b9ffee2ac31",
+    "kind": "method_run"
+   },
+   "detail": {
+    "kind": "method_run",
+    "instrument": "BTCUSDT",
+    "timeframe": "H1",
+    "series": "historical"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4yMzQwNTIsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAzMDUuNDY2OTkyMSwzOF0sInIiOlsxNzk3MDYwMzA3LjQyMTE3ODgsImtyX2YwNGYzYmIyYWM5YjRiMzhhOGI5ZmZlZTJhYzMxIl19"
+  },
+  {
+   "id": "record:kr_878e2d14ee91404e963f376af7321",
+   "source": "record",
+   "lane": "experiments",
+   "at": 1797060307.5515375,
+   "title": "integrity for info:mi:anomaly.abs_ret_z->next_ret:lag0",
+   "status": "not_graded",
+   "ref": {
+    "record_id": "kr_878e2d14ee91404e963f376af7321",
+    "kind": "verification_stage"
+   },
+   "detail": {
+    "kind": "verification_stage",
+    "instrument": "BTCUSDT",
+    "timeframe": "H1",
+    "series": "historical"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4yMzQwNTIsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAzMDUuNDY2OTkyMSwzOF0sInIiOlsxNzk3MDYwMzA3LjU1MTUzNzUsImtyXzg3OGUyZDE0ZWU5MTQwNGU5NjNmMzc2YWY3MzIxIl19"
+  },
+  {
+   "id": "record:kr_1c8985f2b0c046afa7930757a0f9c",
+   "source": "record",
+   "lane": "experiments",
+   "at": 1797060307.7752357,
+   "title": "leakage for info:mi:anomaly.abs_ret_z->next_ret:lag0",
+   "status": "not_graded",
+   "ref": {
+    "record_id": "kr_1c8985f2b0c046afa7930757a0f9c",
+    "kind": "verification_stage"
+   },
+   "detail": {
+    "kind": "verification_stage",
+    "instrument": "BTCUSDT",
+    "timeframe": "H1",
+    "series": "historical"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4yMzQwNTIsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAzMDUuNDY2OTkyMSwzOF0sInIiOlsxNzk3MDYwMzA3Ljc3NTIzNTcsImtyXzFjODk4NWYyYjBjMDQ2YWZhNzkzMDc1N2EwZjljIl19"
+  },
+  {
+   "id": "record:kr_0a46176d72444c28bee9dc2b42352",
+   "source": "record",
+   "lane": "experiments",
+   "at": 1797060307.9161553,
+   "title": "sign for info:mi:anomaly.abs_ret_z->next_ret:lag0",
+   "status": "not_graded",
+   "ref": {
+    "record_id": "kr_0a46176d72444c28bee9dc2b42352",
+    "kind": "verification_stage"
+   },
+   "detail": {
+    "kind": "verification_stage",
+    "instrument": "BTCUSDT",
+    "timeframe": "H1",
+    "series": "historical"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4yMzQwNTIsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAzMDUuNDY2OTkyMSwzOF0sInIiOlsxNzk3MDYwMzA3LjkxNjE1NTMsImtyXzBhNDYxNzZkNzI0NDRjMjhiZWU5ZGMyYjQyMzUyIl19"
+  },
+  {
+   "id": "record:kr_e34a9f0e05564a7ba26e818cb5743",
+   "source": "record",
+   "lane": "experiments",
+   "at": 1797060308.3589108,
+   "title": "sensitivity for info:mi:anomaly.abs_ret_z->next_ret:lag0",
+   "status": "not_graded",
+   "ref": {
+    "record_id": "kr_e34a9f0e05564a7ba26e818cb5743",
+    "kind": "verification_stage"
+   },
+   "detail": {
+    "kind": "verification_stage",
+    "instrument": "BTCUSDT",
+    "timeframe": "H1",
+    "series": "historical"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4yMzQwNTIsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAzMDUuNDY2OTkyMSwzOF0sInIiOlsxNzk3MDYwMzA4LjM1ODkxMDgsImtyX2UzNGE5ZjBlMDU1NjRhN2JhMjZlODE4Y2I1NzQzIl19"
+  },
+  {
+   "id": "record:kr_bbf7afd4bfe64ba8948479a031684",
+   "source": "record",
+   "lane": "experiments",
+   "at": 1797060308.8306475,
+   "title": "purged_cv for info:mi:anomaly.abs_ret_z->next_ret:lag0",
+   "status": "not_graded",
+   "ref": {
+    "record_id": "kr_bbf7afd4bfe64ba8948479a031684",
+    "kind": "verification_stage"
+   },
+   "detail": {
+    "kind": "verification_stage",
+    "instrument": "BTCUSDT",
+    "timeframe": "H1",
+    "series": "historical"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4yMzQwNTIsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAzMDUuNDY2OTkyMSwzOF0sInIiOlsxNzk3MDYwMzA4LjgzMDY0NzUsImtyX2JiZjdhZmQ0YmZlNjRiYTg5NDg0NzlhMDMxNjg0Il19"
+  },
+  {
+   "id": "record:kr_db71e32867bd4b99a80f82d299c98",
+   "source": "record",
+   "lane": "experiments",
+   "at": 1797060308.9031816,
+   "title": "reliability for info:mi:anomaly.abs_ret_z->next_ret:lag0",
+   "status": "not_graded",
+   "ref": {
+    "record_id": "kr_db71e32867bd4b99a80f82d299c98",
+    "kind": "verification_stage"
+   },
+   "detail": {
+    "kind": "verification_stage",
+    "instrument": "BTCUSDT",
+    "timeframe": "H1",
+    "series": "historical"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4yMzQwNTIsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAzMDUuNDY2OTkyMSwzOF0sInIiOlsxNzk3MDYwMzA4LjkwMzE4MTYsImtyX2RiNzFlMzI4NjdiZDRiOTlhODBmODJkMjk5Yzk4Il19"
+  },
+  {
+   "id": "record:kr_9e5d3a5a8a8348968ce18a561f6c1",
+   "source": "record",
+   "lane": "experiments",
+   "at": 1797060308.9599457,
+   "title": "adversarial for info:mi:anomaly.abs_ret_z->next_ret:lag0",
+   "status": "not_graded",
+   "ref": {
+    "record_id": "kr_9e5d3a5a8a8348968ce18a561f6c1",
+    "kind": "verification_stage"
+   },
+   "detail": {
+    "kind": "verification_stage",
+    "instrument": "BTCUSDT",
+    "timeframe": "H1",
+    "series": "historical"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4yMzQwNTIsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAzMDUuNDY2OTkyMSwzOF0sInIiOlsxNzk3MDYwMzA4Ljk1OTk0NTcsImtyXzllNWQzYTVhOGE4MzQ4OTY4Y2UxOGE1NjFmNmMxIl19"
+  },
+  {
+   "id": "record:kr_030bf56b49844c348330af30edd17",
+   "source": "record",
+   "lane": "evidence",
+   "at": 1797060309.1254456,
+   "title": "holdout access 1 on kr_4ec48b112c19436c96f90e749b324 (evaluated)",
+   "status": "not_graded",
+   "ref": {
+    "record_id": "kr_030bf56b49844c348330af30edd17",
+    "kind": "holdout_access"
+   },
+   "detail": {
+    "kind": "holdout_access",
+    "instrument": "BTCUSDT",
+    "timeframe": "H1",
+    "series": "historical"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4yMzQwNTIsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAzMDUuNDY2OTkyMSwzOF0sInIiOlsxNzk3MDYwMzA5LjEyNTQ0NTYsImtyXzAzMGJmNTZiNDk4NDRjMzQ4MzMwYWYzMGVkZDE3Il19"
+  },
+  {
+   "id": "record:kr_1a9d469563aa4487b96cb1bbf7715",
+   "source": "record",
+   "lane": "experiments",
+   "at": 1797060309.1285198,
+   "title": "holdout for info:mi:anomaly.abs_ret_z->next_ret:lag0",
+   "status": "not_graded",
+   "ref": {
+    "record_id": "kr_1a9d469563aa4487b96cb1bbf7715",
+    "kind": "verification_stage"
+   },
+   "detail": {
+    "kind": "verification_stage",
+    "instrument": "BTCUSDT",
+    "timeframe": "H1",
+    "series": "historical"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4yMzQwNTIsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAzMDUuNDY2OTkyMSwzOF0sInIiOlsxNzk3MDYwMzA5LjEyODUxOTgsImtyXzFhOWQ0Njk1NjNhYTQ0ODdiOTZjYjFiYmY3NzE1Il19"
+  },
+  {
+   "id": "record:kr_5c2c206ae57840f1b66f71158c789",
+   "source": "record",
+   "lane": "evidence",
+   "at": 1797060309.137201,
+   "title": "verification of info:mi:anomaly.abs_ret_z->next_ret:lag0: rejected_directional",
+   "status": "rejected",
+   "ref": {
+    "record_id": "kr_5c2c206ae57840f1b66f71158c789",
+    "kind": "verification_report"
+   },
+   "detail": {
+    "kind": "verification_report",
+    "instrument": "BTCUSDT",
+    "timeframe": "H1",
+    "series": "historical"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4yMzQwNTIsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAzMDUuNDY2OTkyMSwzOF0sInIiOlsxNzk3MDYwMzA5LjEzNzIwMSwia3JfNWMyYzIwNmFlNTc4NDBmMWI2NmY3MTE1OGM3ODkiXX0"
+  },
+  {
+   "id": "record:kr_294f92b705dc47a9ab315cda8d63c",
+   "source": "record",
+   "lane": "evidence",
+   "at": 1797060309.1427886,
+   "title": "M9 verification of info:mi:anomaly.abs_ret_z->next_ret:lag0 on BTCUSDT H1: rejected_directional",
+   "status": "rejected",
+   "ref": {
+    "record_id": "kr_294f92b705dc47a9ab315cda8d63c",
+    "kind": "validation_evidence"
+   },
+   "detail": {
+    "kind": "validation_evidence",
+    "instrument": "BTCUSDT",
+    "timeframe": "H1",
+    "series": "historical"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4yMzQwNTIsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAzMDUuNDY2OTkyMSwzOF0sInIiOlsxNzk3MDYwMzA5LjE0Mjc4ODYsImtyXzI5NGY5MmI3MDVkYzQ3YTlhYjMxNWNkYThkNjNjIl19"
+  },
+  {
+   "id": "record:kr_ed651ca339954d458268dac446300",
+   "source": "record",
+   "lane": "evidence",
+   "at": 1797060309.1465106,
+   "title": "contradiction on info:mi:anomaly.abs_ret_z->next_ret:lag0",
+   "status": "not_graded",
+   "ref": {
+    "record_id": "kr_ed651ca339954d458268dac446300",
+    "kind": "contradiction"
+   },
+   "detail": {
+    "kind": "contradiction",
+    "instrument": "BTCUSDT",
+    "timeframe": "H1",
+    "series": "historical"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4yMzQwNTIsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAzMDUuNDY2OTkyMSwzOF0sInIiOlsxNzk3MDYwMzA5LjE0NjUxMDYsImtyX2VkNjUxY2EzMzk5NTRkNDU4MjY4ZGFjNDQ2MzAwIl19"
+  },
+  {
+   "id": "record:kr_4267623370604554b91f328292d16",
+   "source": "record",
+   "lane": "experiments",
+   "at": 1797060309.1492114,
+   "title": "verification of a information_scan finding: rejected_directional",
+   "status": "not_graded",
+   "ref": {
+    "record_id": "kr_4267623370604554b91f328292d16",
+    "kind": "method_run"
+   },
+   "detail": {
+    "kind": "method_run",
+    "instrument": "BTCUSDT",
+    "timeframe": "H1",
+    "series": "historical"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4yMzQwNTIsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAzMDUuNDY2OTkyMSwzOF0sInIiOlsxNzk3MDYwMzA5LjE0OTIxMTQsImtyXzQyNjc2MjMzNzA2MDQ1NTRiOTFmMzI4MjkyZDE2Il19"
+  },
+  {
+   "id": "record:kr_26b6837250c24979b0fc705ba8817",
+   "source": "record",
+   "lane": "experiments",
+   "at": 1797060309.2791023,
+   "title": "integrity for info:te:anomaly.abs_ret_z->next_ret:lag1",
+   "status": "not_graded",
+   "ref": {
+    "record_id": "kr_26b6837250c24979b0fc705ba8817",
+    "kind": "verification_stage"
+   },
+   "detail": {
+    "kind": "verification_stage",
+    "instrument": "BTCUSDT",
+    "timeframe": "H1",
+    "series": "historical"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4yMzQwNTIsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAzMDUuNDY2OTkyMSwzOF0sInIiOlsxNzk3MDYwMzA5LjI3OTEwMjMsImtyXzI2YjY4MzcyNTBjMjQ5NzliMGZjNzA1YmE4ODE3Il19"
+  },
+  {
+   "id": "record:kr_59fa060fc655409a87cc4a12ca976",
+   "source": "record",
+   "lane": "experiments",
+   "at": 1797060309.5045898,
+   "title": "leakage for info:te:anomaly.abs_ret_z->next_ret:lag1",
+   "status": "not_graded",
+   "ref": {
+    "record_id": "kr_59fa060fc655409a87cc4a12ca976",
+    "kind": "verification_stage"
+   },
+   "detail": {
+    "kind": "verification_stage",
+    "instrument": "BTCUSDT",
+    "timeframe": "H1",
+    "series": "historical"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4yMzQwNTIsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAzMDUuNDY2OTkyMSwzOF0sInIiOlsxNzk3MDYwMzA5LjUwNDU4OTgsImtyXzU5ZmEwNjBmYzY1NTQwOWE4N2NjNGExMmNhOTc2Il19"
+  },
+  {
+   "id": "record:kr_89a52687e2ae4cb090240c3636e2b",
+   "source": "record",
+   "lane": "experiments",
+   "at": 1797060309.6485336,
+   "title": "sign for info:te:anomaly.abs_ret_z->next_ret:lag1",
+   "status": "not_graded",
+   "ref": {
+    "record_id": "kr_89a52687e2ae4cb090240c3636e2b",
+    "kind": "verification_stage"
+   },
+   "detail": {
+    "kind": "verification_stage",
+    "instrument": "BTCUSDT",
+    "timeframe": "H1",
+    "series": "historical"
+   },
+   "detail_withheld": false,
+   "cursor": "eyJlIjpbMTc5NzA2MDMwNS4yMzQwNTIsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAzMDUuNDY2OTkyMSwzOF0sInIiOlsxNzk3MDYwMzA5LjY0ODUzMzYsImtyXzg5YTUyNjg3ZTJhZTRjYjA5MDI0MGMzNjM2ZTJiIl19"
+  }
+ ],
+ "cursor": "eyJlIjpbMTc5NzA2MDMwNS4yMzQwNTIsImV2dF93ZnhfZWU2NDRmNTU3NWI2NDY2NjhiMzAyMjZhOnN0YXJ0ZWQiXSwidCI6WzE3OTcwNjAzMDUuNDY2OTkyMSwzOF0sInIiOlsxNzk3MDYwMzA5LjY0ODUzMzYsImtyXzg5YTUyNjg3ZTJhZTRjYjA5MDI0MGMzNjM2ZTJiIl19",
+ "server_time": 1797060311.6733725,
+ "settle_s": 2.0,
+ "sources": {
+  "workflows": "ok",
+  "knowledge": "ok"
+ }
+}

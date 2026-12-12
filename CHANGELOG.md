@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased — THANOS Infinity M25: autonomous research programmes (CP-039)
+
+The sixth milestone of the approved plan for the 13-item request. `APP_VERSION` stays 0.14.0. No migration, no new dependency.
+
+- **Research programmes** (`research/infinity/program.py`): a programme follows one live feed. Each round:
+  1. researches the newest feed snapshot with a cycle charged to the owner's M13 quota;
+  2. pre-registers the first *n* results, with the research end and the holdout start, before any later bar exists in the store;
+  3. waits until enough later bars are recorded;
+  4. registers a forward holdout over them through `HoldoutRegistry` (one read per candidate);
+  5. verifies each candidate once (M9, or the M22 template verifier for template records) and closes the round.
+  - A round is not started while another active holdout covers the feed's data, or when the quota refuses; nothing is written then.
+  - Pause, resume and stop (final), `max_rounds`, one step at a time. The next round starts only after a person retires the holdout. The programme never promotes a strategy and never places an order.
+  - Every step is an idempotent append-only record (`research_program`, `program_event`).
+- **Workflow:** `infinity.program` (task `infinity.program.step`, permission `research_compute`), started by a `quant.feed.snapshot` subscription that the programme creates and pauses, resumes or disables with it; `infinity.program.round` events.
+- **API:** `POST /infinity/programs` (201), `GET /infinity/programs`, `GET /infinity/programs/{id}` (with recent steps), `POST .../pause`, `.../resume`, `.../stop`, `.../step` (202). Writes need `research:write`; 409 policy entries.
+- **Observatory:** lanes `data` (`quant.feed.*`, `quant.dataset.*`) and `programs` (`infinity.program.*` and the programme records).
+- **Android:** a Programmes tab in Infinity Research (rounds, pre-registered candidates, verdicts with reasons, step, pause, resume, stop behind a confirmation, a new-programme form); the Live screen's Data and Programmes lanes.
+- **Real data:** a BTCUSDT H1 programme in a fresh store through the API and the worker. Three candidates were pre-registered on the snapshot ending 2026-09-14 23:00 UTC; 2,119 later bars were fetched afterwards and verified: a bar-range equation `robust_under_stress` (holdout R² 0.23, volatility mean reversion, not direction), one information relation `rejected_directional`, one rejected. See CHECKPOINTS CP-039.
+- **Not built:** the Live price stream, regime band and physics gauges planned for M25 (moved to M26).
+
 ## Unreleased — Keyless web search, changeable provider models and HTTP 429 handling (CP-038)
 
 A user request between M24 and M25: "change brave browser, because I don't have an API key … make provider that can change models … fix http error rate limits". `APP_VERSION` stays 0.14.0. No migration, no new dependency.

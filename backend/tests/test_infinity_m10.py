@@ -326,7 +326,8 @@ def test_m10_adds_no_route_and_keeps_the_cycle_policy(tmp_path):
                                                 "/intelligence/regimes/timeline",
                                                 "/quant/microstructure",
                                                 "/quant/replays", "/quant/costs",
-                                                "/ai/models/selection"))]
+                                                "/ai/models/selection",
+                                                "/infinity/programs"))]
     assert len(POLICY) - len(m12) == 342
     pol = POLICY[("POST", "/infinity/cycles")]
     assert (pol.auth, pol.permission, pol.mutation) == ("authenticated", "research:write",

@@ -20,9 +20,14 @@ import ai.thanos.domain.infinity.TemplateCatalogue
 import ai.thanos.domain.infinity.StrategyBook
 import ai.thanos.core.network.InventRequestBody
 import ai.thanos.core.network.ImprovementDecisionBody
+import ai.thanos.core.network.ProgramControlBody
+import ai.thanos.core.network.ProgramRequestBody
 import ai.thanos.domain.infinity.ImprovementBook
 import ai.thanos.domain.infinity.ImprovementDecision
 import ai.thanos.domain.infinity.ImprovementDetail
+import ai.thanos.domain.infinity.ProgramBook
+import ai.thanos.domain.infinity.ProgramRequest
+import ai.thanos.domain.infinity.ProgramView
 import ai.thanos.domain.infinity.CycleRequest
 import ai.thanos.domain.infinity.CycleSummary
 import ai.thanos.domain.infinity.DatasetOption
@@ -260,6 +265,27 @@ class InfinityRemoteRepository(
 
     override suspend fun decideImprovement(id: String, decision: String, reason: String): ImprovementDecision =
         call { improvementDecision(api.decideImprovement(id, ImprovementDecisionBody(decision, reason)).decision) }
+
+    override suspend fun programs(): ProgramBook = call { programBook(api.programs(limit = 100)) }
+
+    override suspend fun program(id: String): ProgramView = call { programView(api.program(id)) }
+
+    override suspend fun createProgram(request: ProgramRequest): ProgramView = call {
+        programView(api.createProgram(ProgramRequestBody(
+            feedId = request.feedId,
+            candidates = request.candidates,
+            holdoutRows = request.holdoutRows,
+            maxRounds = request.maxRounds,
+        )))
+    }
+
+    override suspend fun controlProgram(id: String, action: String, reason: String): ProgramView =
+        call { programView(api.controlProgram(id, action, ProgramControlBody(reason))) }
+
+    override suspend fun stepProgram(id: String): Started = call {
+        val s = api.stepProgram(id)
+        Started(s.created, s.runId, s.workflowRunId, s.status)
+    }
 
     override suspend fun cycles(): List<CycleSummary> = call { api.cycles(limit = 50).cycles.map(::cycleSummary) }
 

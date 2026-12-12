@@ -96,6 +96,7 @@ def worker_capabilities(settings: Settings) -> Capabilities:
 
     discovery = build_discovery(settings)
     amqi = build_amqi(settings, discovery)
+    quant = build_quant(settings, discovery)
     return Capabilities(
         agents=Orchestrator(RunStore(None), GatewayCaller(settings), Limits()),
         web=build_research(settings, persist=False) if search_configured(settings) else None,
@@ -103,10 +104,10 @@ def worker_capabilities(settings: Settings) -> Capabilities:
         memory=memory,
         engineering=engineering,
         discovery=discovery,
-        quant=build_quant(settings, discovery),
+        quant=quant,
         amqi=amqi,
         trading=build_trading(settings, discovery),
-        infinity=build_infinity(settings, amqi, discovery),
+        infinity=build_infinity(settings, amqi, discovery, quant),
     )
 
 
