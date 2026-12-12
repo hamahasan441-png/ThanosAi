@@ -12,6 +12,14 @@
 10. `THANOS_LIVE_TRADING_ENABLED=true` still fails process startup. There is no MT5 order path.
 11. CI check names confirmed on `3779ed8` are `backend-tests`, `secret-scan`, `compose-config`, `android-jvm`, and `android-assemble`. Action majors were updated after that commit. Run https://github.com/hamahasan441-png/ThanosAi/actions/runs/48101282376 on `228710e` succeeded for the same five checks.
 
+## THANOS M28 signed release APK (CP-042)
+
+1. **R8 is off.** The release APK is not minified or obfuscated (55.6 MB): Hilt, kotlinx.serialization and the Python bridge have no tested keep rules yet.
+2. **Moving from a debug install deletes the data.** The debug and release keys differ, so Android requires an uninstall; the app has no export to the phone's files yet (`allowBackup=false`). The owner, provider keys and research must be recreated once.
+3. **The keystore is the owner's to keep.** Losing it means every later version needs an uninstall, as in item 2.
+4. **The CI release job does not publish the APK** (public repository); it only verifies the signature.
+5. **Not run:** the release APK on a real phone; data acquisition, a cycle and the Live screen on any Android device (the emulator here has no internet).
+
 ## THANOS Infinity M27 research focus, Kraken and the cross-source check (CP-041)
 
 1. **The universe is not complete.** The user asked for the seven majors, gold, silver and indices.

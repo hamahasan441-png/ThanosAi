@@ -86,7 +86,7 @@ In priority order. Repository-wide actions remain in `NEXT_ACTIONS.md`. M16 is d
     - re-run the paced Dukascopy probe when it answers fully; then add NZDUSD, Dukascopy history for USDCHF, AUDUSD and USDCAD, and the six index CFDs with the measured `index_cfd` daily break, each only after its scale check;
     - acquire one week of US 500 to measure the session break;
     - set a target and run a cycle from the picker on a device;
-    - M28 (CP-042): the signed release APK.
+    - M28 (CP-042) is done: the signed release APK; next, run it on the phone.
 19. **M26 follow-ups (market views and navigation, CP-040):**
     - open the Physics section, the Live feed view and the home links on a device;
     - redraw the Live view when a feed records a new snapshot, instead of only when the feed is opened;

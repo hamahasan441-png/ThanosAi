@@ -2,6 +2,10 @@
 
 The repository-wide changelog is `CHANGELOG.md`. This file lists Infinity changes only.
 
+## M28 — 2026-12-12 (CP-042)
+
+- Signed release APK 0.28.0 (versionCode 2), smoke-tested on an emulator (backend, owner, sign-in, target picker, same-key update), sent to the owner only. Fix: a clean Quant Lab load clears an earlier load's error.
+
 ## Infinity M27 — 2026-12-12 (CP-041)
 
 - **Research focus:** the owner picks up to three targets (pair and timeframe) in the app. Autonomous scans need it; with it set, cycles, programmes, AMQI X and multi-market work outside it are refused.

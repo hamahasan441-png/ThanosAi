@@ -39,7 +39,9 @@ THANOS Infinity M1–M16 is merged (PRs #32–#41), with CI fixes in PR #40; all
     Next for it:
     - re-run the Dukascopy probe when it answers fully, then add NZDUSD, Dukascopy history for the three new pairs and the six index CFDs, each only after a verified probe;
     - set a target and run a cycle from the picker on a device.
-  - Then M28 (CP-042): the signed release APK, sent to the user only.
+  - M28 (CP-042) is done: the signed release APK 0.28.0, smoke-tested on an emulator and sent to the owner only. Next for it:
+    - install it on the phone (uninstall the debug build first; see `docs/INFINITY_PHONE.md`), set a target, acquire it and run a cycle;
+    - keep the keystore and `keystore.properties` somewhere safe outside the phone.
   See `docs/INFINITY_MASTER_PLAN.md` and `docs/INFINITY_NEXT_ACTIONS.md` items 13 to 20.
 - Self-improvement follow-ups:
   - build `thanos-sandbox-research:0.16` where Docker runs, and run one real gate on a harmless proposal;

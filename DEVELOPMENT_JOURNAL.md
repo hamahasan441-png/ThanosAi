@@ -1,5 +1,13 @@
 # Development journal
 
+## 2026-12-12 — THANOS M28: signed release APK 0.28.0 (CP-042)
+
+- **Why a release key matters on a phone with no computer.** A debug key changes per build machine, and Android refuses an update signed by another key; the only way out is to uninstall, which deletes the owner, keys and research. One release key, kept by the owner, lets every later version install over the last one. The smoke test checked exactly that: a rebuilt APK installed over the running one kept the owner, the session and the targets.
+- **The key never touches the repository.** It is read from environment variables or an ignored properties file; without them the build is unsigned rather than signed with something guessable. The certificate subject is neutral ("CN=THANOS AI, O=THANOS"); a first key with a guessed country code was discarded before anything was signed with it.
+- **CI cannot hand out the APK.** The repository is public, and an artifact there is downloadable by any signed-in GitHub user. The owner asked for the APK to go to them only, so the CI job proves the release build signs and stops there.
+- **The smoke test found a real bug.** After signing in, Quant Lab still said "unauthenticated", although every request now succeeded: the load before sign-in had written that message, and a clean load kept whatever message was there. JVM tests could not see it, because they never sign in halfway through a session.
+- **What the emulator could not show.** It has no internet in this environment, so the target acquisition failed; the phone backend reported it as a failure and registered nothing. Data acquisition on a phone is therefore still not run, and the report says so.
+
 ## 2026-12-12 — THANOS Infinity M27: research focus, Kraken and the cross-source check (CP-041)
 
 - **The user's correction shaped the design.** The first plan made the target a list of pairs. The user rejected it: the app should let them pick a pair *and a timeframe*, and the rest follows. A target is therefore (instrument, timeframe), and `GET /quant/focus/options` offers only the timeframes that some source actually serves for that pair.
