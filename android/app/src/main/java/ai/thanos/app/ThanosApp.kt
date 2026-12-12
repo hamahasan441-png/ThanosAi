@@ -219,7 +219,7 @@ fun DashboardRoute(onOpen: (String) -> Unit = {}, viewModel: DashboardViewModel 
 fun researchLinkRoute(link: String): String = when (link) {
     "Programmes" -> ProgrammesRoute
     // Navigation decodes path arguments with Uri.decode, which keeps "+": spaces go as %20.
-    else -> "quant/" + URLEncoder.encode(link, Charsets.UTF_8).replace("+", "%20")
+    else -> "quant/" + URLEncoder.encode(link, "UTF-8").replace("+", "%20")
 }
 
 @Composable

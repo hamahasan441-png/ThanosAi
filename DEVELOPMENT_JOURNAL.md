@@ -1,5 +1,15 @@
 # Development journal
 
+## 2026-12-12 — THANOS Infinity M26: market views and navigation on Android (CP-040)
+
+- **Only what the backend computed.** Every number in a gauge or line comes from a route response; the app scales it for drawing and nothing more.
+  - A null z has no marker. A gauge with no marker reads as "not measured"; a marker at zero would read as "measured, ordinary".
+  - The price line needs at least two finite closes, or it is not drawn.
+- **Results are tagged with their dataset.** The Live view shows results for the feed's newest snapshot. Regimes and physics are computed on request, so a result could belong to another dataset picked elsewhere in Quant Lab. Each result therefore carries the label of the dataset it was computed for, and the Live view draws it only when that label matches.
+- **The chart route does not cut the holdout.** `/intelligence/chart` with no families and no outcomes returns bars only, at most 3,000. The view asks for the last 500 rows of the snapshot. It is a picture of prices, not a research input, and it reads no holdout registry.
+- **Lint caught a crash.** `URLEncoder.encode(String, Charset)` exists only from API 33. The JVM route test passed with it, but on a phone with Android 8–12 the home links would have thrown. The `"UTF-8"` overload works on every level. Lint is the check that knows the minSdk, which is why it runs before every commit.
+- **Release moved last.** The user then asked for every major pair, gold, silver and indices from several free sources, with a target pair and timeframe chosen in the app (M27). Signing an APK before that would ship a build without it, so the release is now M28.
+
 ## 2026-12-12 — THANOS Infinity M25: autonomous research programmes (CP-039)
 
 - **Pre-registration is the point.** A programme writes its candidates, the research end and the holdout start before the later bars are in the store. The holdout registry then refuses any holdout that a record already read, so the order cannot be faked afterwards.

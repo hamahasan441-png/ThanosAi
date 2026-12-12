@@ -379,3 +379,11 @@ Not run:
 The fixtures in `core/network/src/test/resources/infinity/m25/` are unedited responses from the CP-039 real-data run, with authentication disabled locally (so `owner` is the client address). The pause, resume, step and refusal responses were captured afterwards from the same store.
 
 Not run: any run on a device or emulator.
+
+## M26: Routes into Research (CP-040)
+
+- Route `infinity/programs` opens the Research screen on its Programmes tab: `ResearchScreen(initialTab = ResearchProgrammesTab)`. The index is derived from the tab list, so it cannot drift from it.
+- The home screen's "Market research" card links there, and to the Quant Lab sections Data, Physics, Liquidity, Regimes and Replay (`quant/{section}`; see `docs/QUANT_LAB.md` §10).
+- Test: `ResearchLinkRouteTest` (`:app`). The Quant Lab market views are tested in `MarketViewTest` (`:core:network`) and `QuantLabScreensTest` (`:feature:command`, Robolectric).
+
+Not run: any run on a device or emulator.

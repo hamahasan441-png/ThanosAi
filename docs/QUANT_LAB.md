@@ -292,6 +292,9 @@ The existing Quant Lab screen has a section selector. There is no new route.
 - **Experiments (D):** choose datasets, kind and spread; create, run (polled) and report.
 - **Reports (E):** the report lines and comparisons.
 - **Liquidity and Regimes (M23):** see §14.
+- **Physics (M26):** pick a stored dataset version and compute its physics profile (`POST /infinity/physics/profile`, 19 surrogates by default; the client waits up to 300 s). Each measurement is a gauge with its z against surrogates. An undefined value has no marker; a measurement the backend marks unreliable is grey, with "not reliable on this series".
+- **Live market view (M26):** opening a feed loads its newest snapshot and draws its last 500 closes. The chart request is bars only: no families, no outcomes, at most 3,000 bars, and no holdout read. "Regime band" and "Physics gauges" compute those results for that snapshot. Each result is drawn only when it was computed for that snapshot's dataset label.
+- **Direct routes (M26):** `quant/{section}` opens a section by name. The home screen's "Market research" card links to Data, Physics, Liquidity, Regimes and Replay, and to Infinity's Programmes tab.
 
 Each list distinguishes loading, empty, offline, error and partial. Backend error codes are shown as sent. JSON parsing stays in `:core:network`, and `:feature:command` receives strings.
 

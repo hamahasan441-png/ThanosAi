@@ -1,5 +1,15 @@
 # THANOS Infinity: execution status
 
+## Checkpoint CP-040 (M26: market views and navigation on Android)
+
+- **Branch.** `claude/m26-release-apk-179706155619771`, from main at `fc96a6a` (PR #49 merged), draft PR #50.
+- **Scope.** Android only:
+  - the Quant Lab Physics section;
+  - the Live feed price line, with the regime band and physics gauges on request;
+  - `quant/{section}` routes, home research links and the `infinity/programs` route (`INFINITY_MASTER_PLAN.md`, "M26").
+- **Tests executed.** See `CHECKPOINTS.md` CP-040.
+- **NOT RUN.** These screens on a device or emulator. CI is not counted until GitHub runs it.
+
 ## Checkpoint CP-039 (M25: autonomous research programmes)
 
 - **Branch.** `claude/keyless-search-models-ratelimits-179705851421687`, on top of the CP-038 commit `0cacb22` (CI 7/7), while PR #49 is open.

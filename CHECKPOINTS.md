@@ -1873,3 +1873,35 @@ Phase 01 stops here.
   - a programme on a phone; a second round (it needs a person to retire the holdout);
   - CI on this commit, until GitHub runs it.
 - **Recovery:** revert the CP-039 commit. There is no migration. Programme records are append-only knowledge records of two new kinds; a reverted build ignores them, and a programme's workflow subscription can be disabled with the existing workflow subscription controls.
+
+## CP-040 — THANOS Infinity M26: market views and navigation on Android (unreleased)
+
+- **Date:** 2026-12-12. **Parent:** `fc96a6a` (main, PR #49 squash-merged; CI 7/7 on the M25 head `2e3615b`). **Branch:** `claude/m26-release-apk-179706155619771`, draft PR #50. Commits: `d2d329d` (Physics section and Live market view), `2f6b90c` (routes, home links, tests), and this checkpoint's commit (lint fix, docs).
+- **Directive.** The seventh milestone of the approved plan. During it the user asked (2026-12-12) for every major pair, gold, silver and indices from several free sources, with a target pair and timeframe chosen in the app. That becomes M27 (CP-041). The release APK moves to M28 (CP-042), so it carries M27.
+- **Changed (Android only; no backend change, no migration, no new runtime dependency):**
+  - `core:network` `MarketView.kt` (new):
+    - physics request, gauges and text: `physicsRequest`, `physicsGauges`, `physicsGaugeText`, `physicsLines`; "undefined" for a null value; "not reliable on this series" when the backend says so;
+    - the snapshot chart: `latestSnapshot`, `snapshotChartRequest` (bars only, 2–3,000 bars, the last 500 by default), `priceLine` (null below two finite closes), `priceLineText`.
+  - `RetrofitInfinityApiFactory.create(baseUrl, callTimeoutSeconds)` (1–600 s; Quant Lab uses 300 s for physics); `QuantSections` gains "Physics".
+  - `QuantLabScreen.kt` / `QuantLabViewModel.kt`:
+    - the Physics section: one gauge per measurement; a marker only for a non-null z; grey when unreliable;
+    - `LiveMarketView` in the feed detail: the newest snapshot's price line, and "Regime band" and "Physics gauges" on request. Each result is drawn only when its tag (`regimesFor`, `physicsFor`) equals the snapshot's dataset label.
+  - Navigation:
+    - `quant/{section}` (`ThanosApp.kt`, `researchLinkRoute`) and `infinity/programs` (`InfinityNavigation.kt`, `ResearchScreen(initialTab)`; the tab index is derived from the tab list);
+    - a "Market research" card on the home screen (`DashboardScreen`, `ResearchLinks`).
+  - Tests:
+    - `MarketViewTest` (6) on unedited M21 physics captures and new captures in `core/network/src/test/resources/quant/m26/` (`m26_feed_detail.json`, `m26_snapshot_chart.json`, `m26_chart_too_wide.json`; from the M25 store through the real API with authentication disabled locally);
+    - `QuantLabScreensTest` (3, Robolectric) — the first tests in `:feature:command`, which gets a Robolectric test setup;
+    - `ResearchLinkRouteTest` (1) in `:app`.
+    - CI `android-assemble` now also runs `:feature:command:testDebugUnitTest :app:testRemoteDebugUnitTest`.
+  - Docs: `QUANT_LAB.md` §10, `android/INFINITY_ANDROID.md`, `android/SCREEN_REGISTRY.md`, `INFINITY_MASTER_PLAN.md` ("M26", M27 and M28 rows), `INFINITY_EXECUTION_STATUS.md`, `INFINITY_CHANGELOG.md`, `INFINITY_NEXT_ACTIONS.md` (item 19), `DEVELOPMENT_STATUS.md`, `CHANGELOG.md`, `DEVELOPMENT_JOURNAL.md`, `NEXT_ACTIONS.md` and `KNOWN_ISSUES.md`.
+- **Android** (local; Gradle 8.14.3, offline):
+  - Tests: domain 50, data 31, core:network 115, feature:infinity 43, feature:embedded 14, feature:command 3, app 1; 0 failures. A first run was cut off by an interruption; its result was not used, and the tests were run again in full.
+  - `:app:assembleRemoteDebug :app:assembleEmbeddedDebug`: `app-embedded-debug.apk` 61,289,824 bytes, `app-remote-debug.apk` 14,139,465 bytes.
+  - Lint (`:app:lintRemoteDebug :app:lintEmbeddedDebug :feature:command:lintDebug :feature:dashboard:lintDebug`):
+    - The first run failed with 1 error: `URLEncoder.encode(String, Charset)` needs API 33, while minSdk is 26. The home links would have crashed on Android 8–12.
+    - Fixed with the `encode(String, "UTF-8")` overload; the route test passes unchanged.
+    - Re-run: 0 errors; the app has the same 2 warnings as CP-039; `feature:command` and `feature:dashboard` have none.
+- **Backend:** not changed and not re-run (CP-039: `825 passed, 1 skipped`).
+- **NOT RUN:** these screens on a device or emulator; CI on these commits until GitHub runs it.
+- **Recovery:** revert the CP-040 commits. No data, migration or backend state is involved.

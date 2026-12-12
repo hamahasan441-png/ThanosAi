@@ -128,7 +128,9 @@ flowchart LR
 | M24 | Tick replay, measured costs and strategy conditions: quote-by-quote replay of a Phase 08 rule on stored Dukascopy quotes, measured spread and latency drift, Strategy DNA measured costs and context filters | beyond the plan (13-item request, 2026-12-11) | **done** (CP-037; real EURUSD replay with a full rebuild match; DNA on real data not run: no record passes the M15 gate) |
 | — | Keyless web search, changeable provider models and HTTP 429 handling | user request between M24 and M25 (2026-12-11) | **done** (CP-038; not an Infinity milestone; NOT RUN on a phone) |
 | M25 | Autonomous research programmes: a programme bound to one live feed runs a budgeted cycle on each new snapshot, pre-registers its candidates, registers a forward holdout over the later bars and verifies them; observatory Data and Programmes lanes; Android Programmes tab | beyond the plan (13-item request, 2026-12-11) | **done** (CP-039; real BTCUSDT H1 programme: 3 candidates pre-registered, verified on 2,119 later bars: 1 `robust_under_stress`, 1 `rejected_directional`, 1 `rejected`; Live price, regime and physics charts not built; NOT RUN on a phone) |
-| M26 | Android integration and a signed release APK | beyond the plan (13-item request, 2026-12-11) | **planned** (approved plan; CP-040) |
+| M26 | Android integration: Quant Lab Physics section, Live feed price line with regime band and physics gauges, section routes and home links | beyond the plan (13-item request, 2026-12-11) | **done** (CP-040; JVM and Robolectric tests; NOT RUN on a device) |
+| M27 | Instrument universe (7 majors, gold, silver, 6 index CFDs), Kraken and ECB as further keyless sources, a cross-source check, and a research focus (pair and timeframe chosen in the app) | user request (2026-12-12) | **planned** (CP-041) |
+| M28 | Signed release APK (former M26 release items), sent to the user only | beyond the plan (13-item request, 2026-12-11) | **planned** (CP-042) |
 | — | The rest of section 12 and anything after it (was numbered M17 until CP-029) | 12+ | **blocked: text not received** |
 
 ## History of this plan
@@ -151,6 +153,7 @@ flowchart LR
 - CP-037: M24 is committed on the same branch, after CI passed 7/7 on the M23 commit `71bb9b3`.
 - CP-038: After CI passed 7/7 on the M24 commit `b5b3458`, the user squash-merged PR #48 (M21–M24) as `d69066d`. They then asked for keyless web search, changeable provider models and HTTP 429 fixes, which is not an Infinity milestone. That work comes first, on a new branch from main, as CP-038. M25 and M26 move to CP-039 and CP-040.
 - CP-039: M25 is committed on the CP-038 branch while its PR (#49) is still open, after CI passed 7/7 on the CP-038 commit `0cacb22`.
+- CP-040: The user squash-merged PR #49 as `fc96a6a`; CI then passed 7/7 on the M25 commit `2e3615b`. M26 starts on a new branch from main. During M26 the user asked (2026-12-12) for every major pair, gold, silver and indices from several free sources, with a target pair and timeframe chosen in the app. That becomes M27, and the release APK moves to M28, so that it carries M27.
 - CP-022: M10 was planned from this file at the user's request after M9 merged (PR #33, `3466995`), and built on branch `claude/infinity-m10-1796880103` (draft PR #34).
 
 ## M10 (CP-022)
@@ -267,6 +270,16 @@ It reuses the app's networking, auth, Hilt and navigation, and adds no runtime d
 | Agent-drafted proposals (needs a configured provider) | NOT BUILT; agent principals are refused | `INFINITY_SELF_IMPROVEMENT.md` |
 | A proposal that passed a real sandbox gate, or an applied patch | NOT PRODUCED | CP-028 |
 
+## M26 (CP-040)
+
+| Item | Status | Where |
+| --- | --- | --- |
+| Quant Lab Physics section: the profile of one stored dataset version, one gauge per measurement (z against surrogates; no marker when undefined; grey and stated when unreliable) | IMPLEMENTED AND VERIFIED on the JVM and Robolectric (unedited M21 captures) | `MarketView.kt`, `QuantLabScreen.kt` (`PhysicsGauges`) |
+| Live feed market view: the newest snapshot's last 500 closes (bars-only chart request); the regime band and physics gauges on request, drawn only for the dataset they were computed for | IMPLEMENTED AND VERIFIED on the JVM and Robolectric (captured feed and chart bodies) | `latestSnapshot`, `snapshotChartRequest`, `priceLine`, `LiveMarketView` |
+| `quant/{section}` route, home "Market research" links, `infinity/programs` route | IMPLEMENTED AND VERIFIED on the JVM (`ResearchLinkRouteTest`); compiled in both debug APKs | `ThanosApp.kt`, `DashboardScreen.kt`, `InfinityNavigation.kt` |
+| A continuously updating price stream | NOT BUILT (the view redraws when the feed is opened) | KNOWN_ISSUES CP-040 |
+| These screens on a device | NOT RUN | CP-040 |
+
 ## M25 (CP-039)
 
 | Item | Status | Where |
@@ -277,7 +290,7 @@ It reuses the app's networking, auth, Hilt and navigation, and adds no runtime d
 | Routes: `POST`/`GET /infinity/programs`, `GET /{id}`, `pause`, `resume`, `stop`, `step`, all `research:read` or `research:write` (409 policy entries) | IMPLEMENTED AND VERIFIED (enforced-auth test: observer 403) | `backend/app/api/v1/infinity.py`, `route_policy.py` |
 | Observatory lanes `data` (feed and dataset events) and `programs` (programme records and events) | IMPLEMENTED AND VERIFIED (real capture has both) | `backend/app/services/observatory.py` |
 | Android: Programmes tab (rounds, pre-registered candidates, verdicts with reasons, step, pause, resume, stop behind a confirmation, a new-programme form); Live lanes Data and Programmes | IMPLEMENTED AND VERIFIED on the JVM (real bodies); not run on a device | `ProgramsTab.kt`, `ProgramModels.kt`, `ProgramMapping.kt`, `LiveScreen.kt` |
-| Live price stream from feed snapshots, the regime band and physics gauges on the Live screen | NOT BUILT (the data exists in the chart, regime timeline and physics routes; the Live screen does not draw it yet) | M26 |
+| Live price stream from feed snapshots, the regime band and physics gauges on the Live screen | NOT BUILT in M25. **Later:** M26 draws the newest snapshot's price line, regime band and physics gauges in Quant Lab's Live feed view | M26 (CP-040) |
 | A programme on a phone, or over several rounds with a retired holdout | NOT RUN | CP-039 |
 
 ## M24 (CP-037)
@@ -323,7 +336,7 @@ It reuses the app's networking, auth, Hilt and navigation, and adds no runtime d
 | Four physics templates with IAAFT placebos and a flat-bar refusal | IMPLEMENTED AND VERIFIED (ten-seed calibration: power 0.8–1.0, 0 false positives on AR(1) and a random walk; real BTC and ETH H1) | `research/infinity/templates.py`, `controls.py` |
 | Descriptive profile on research rows only | IMPLEMENTED AND VERIFIED (tests; real API capture) | `POST /infinity/physics/profile` (393 policy entries) |
 | Forward-holdout verification of physics `model_test` records | IMPLEMENTED AND VERIFIED in M22 (CP-035): the four records are `out_of_sample_supported` | `INFINITY_TEMPLATES.md` |
-| Android profile DTOs and API method | IMPLEMENTED AND VERIFIED on the JVM (real bodies); the screen comes in M26 | `InfinityApi.kt` |
+| Android profile DTOs and API method | IMPLEMENTED AND VERIFIED on the JVM (real bodies); the screen came in M26 (Quant Lab Physics section, CP-040) | `InfinityApi.kt` |
 
 ## M20 (CP-033)
 

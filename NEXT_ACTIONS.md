@@ -26,7 +26,18 @@ THANOS Infinity M1–M16 is merged (PRs #32–#41), with CI fixes in PR #40; all
   - M25 (CP-039) is done on the same branch: research programmes bound to a feed (snapshot-driven rounds, pre-registration, a forward holdout per round, one verification per candidate; pause, resume, stop), the workflow `infinity.program`, seven routes, observatory Data and Programmes lanes, and the Android Programmes tab. Real BTCUSDT H1 programme: 1 of 3 pre-registered candidates `robust_under_stress` (a bar-range equation), 2 rejected. Next for it:
     - a person retires the real programme's holdout (reason ≥ 10 characters), and a second round runs on later bars;
     - run a programme on the phone build.
-  - Next is M26 (CP-040): Android navigation for Physics, Liquidity, Regimes, Replay, Data and Programmes, the Live price, regime and physics charts that M25 did not build, then a signed release APK sent to the user only.
+  - M25 was merged with CP-038 as PR #49 (`fc96a6a`); CI passed 7/7 on `2e3615b`.
+  - M26 (CP-040) is done on `claude/m26-release-apk-…` (draft PR #50):
+    - the Quant Lab Physics section;
+    - the Live feed price line, with the regime band and physics gauges on request;
+    - `quant/{section}` routes, home research links and the Programmes route.
+    Next for it: open these screens on a device.
+  - Next is M27 (CP-041), at the user's request (2026-12-12):
+    - every major pair, gold, silver and six Dukascopy index CFDs, each added only after a real probe;
+    - Kraken as a second keyless source;
+    - ECB reference rates for a cross-source check;
+    - a research focus: the pair and timeframe the user picks in the app. Nothing autonomous runs on all instruments.
+  - Then M28 (CP-042): the signed release APK, sent to the user only.
   See `docs/INFINITY_MASTER_PLAN.md` and `docs/INFINITY_NEXT_ACTIONS.md` items 13 to 18.
 - Self-improvement follow-ups:
   - build `thanos-sandbox-research:0.16` where Docker runs, and run one real gate on a harmless proposal;

@@ -65,7 +65,7 @@ In priority order. Repository-wide actions remain in `NEXT_ACTIONS.md`. M16 is d
     - drop or mark closed-session zero-volume bars in Dukascopy candle datasets (as a new version), then run the physics templates on EURUSD M1;
     - re-run the CP-026 EURUSD M1 template results on that cleaned version: they were computed with the weekend flat bars in the series;
     - a physics condition for M15 invention (M24), only for a template that passed verification;
-    - the Physics screen on Android (M26).
+    - the Physics screen on Android. **Done in M26 (CP-040):** the Quant Lab Physics section.
 15. **M22 follow-ups (symbolic regression and law validation, CP-035):**
     - a stress suite and a cost model for template records, before any of them could be `robust_under_stress`. Until then the M15 gate stays closed to them, by design;
     - verify the other template families (scaling, events, tails, levels, spread) on real forward holdouts. Only the physics family has met real data in the verifier so far; the others are tested on synthetic series;
@@ -77,11 +77,15 @@ In priority order. Repository-wide actions remain in `NEXT_ACTIONS.md`. M16 is d
     - re-express Kyle's λ per unit of quote volume, or per unit of contemporaneous volatility, and test whether its size, not only its sign, carries over (ETH's holdout R² fell from 0.31 to 0.07 with the 2024 scale);
     - regime-conditional findings from the timeline lanes (M10 conditions on PELT or BOCPD states), with the causal lanes only.
 18. **M25 follow-ups (research programmes, CP-039):**
-    - the Live price stream from feed snapshots, the regime band and physics gauges (planned in M25, not built; now M26);
+    - the Live price stream from feed snapshots, the regime band and physics gauges. **Done in M26 (CP-040)** for the newest snapshot, drawn when the feed is opened; not a continuous stream;
     - a second round on the real programme after a person retires its holdout, to see whether the range equation holds again on later bars;
     - a programme on a phone (the embedded backend has the workflow and the routes; NOT RUN on a device);
     - a per-programme choice of which candidates to pre-register (today the cycle's first *n* in its order);
     - an Android picker for the feed instead of a typed id.
+19. **M26 follow-ups (market views and navigation, CP-040):**
+    - open the Physics section, the Live feed view and the home links on a device;
+    - redraw the Live view when a feed records a new snapshot, instead of only when the feed is opened;
+    - M27 (CP-041): the instrument universe, Kraken and ECB, a cross-source check and the research focus; then M28 (CP-042): the signed release APK.
 17. **M24 follow-ups (tick replay, measured costs and strategy conditions, CP-037):**
     - run Strategy DNA with measured costs once a `next_ret` finding on a Dukascopy tick dataset reaches `robust_under_stress`: acquire a longer EURUSD tick history (weeks, not days), run cycles on its research rows, register a forward holdout and verify;
     - a context-filter invention on real data: it needs the seed finding and the `out_of_sample_supported` context record on the same dataset version and store;

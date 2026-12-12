@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — THANOS Infinity M26: market views and navigation on Android (CP-040)
+
+The seventh milestone of the approved plan. Android only: no backend change, no migration, no new runtime dependency. `APP_VERSION` stays 0.14.0. The signed release APK has moved to M28 (CP-042), so that it carries M27.
+
+- **Quant Lab Physics section:** pick a stored dataset version and compute its physics profile (`POST /infinity/physics/profile`). Each measurement is a gauge with its z against surrogates. An undefined value has no marker, and a measurement the backend marks unreliable is grey and says so.
+- **Live feed market view:** for a feed's newest snapshot, the app draws the last 500 closes (`/intelligence/chart`, bars only). On request it adds the regime band and the physics gauges for that same snapshot. A result computed for another dataset is not shown there.
+- **Navigation:**
+  - route `quant/{section}` opens a Quant Lab section directly;
+  - a "Market research" card on the home screen links to Data, Physics, Liquidity, Regimes, Replay and Programmes;
+  - `infinity/programs` opens Infinity Research on its Programmes tab.
+- **Tests:** `MarketViewTest` (6) on unedited captures; Robolectric `QuantLabScreensTest` (3) in `:feature:command`, which had no tests before; `ResearchLinkRouteTest` (1) in `:app`. CI runs the last two modules' unit tests.
+
 ## Unreleased — THANOS Infinity M25: autonomous research programmes (CP-039)
 
 The sixth milestone of the approved plan for the 13-item request. `APP_VERSION` stays 0.14.0. No migration, no new dependency.
