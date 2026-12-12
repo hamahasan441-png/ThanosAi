@@ -91,13 +91,20 @@ THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 09 adds chart int
   - **Secrets.** Never log passwords, tokens, keys or recovery codes. Store tokens as hashes and secrets in the SecretBox. Never store a one-time secret in an idempotency record.
   - **Self-healing.** Only allowlisted, idempotent, bounded recovery actions may run, and none may change security, permissions, audit, code, trading rules or evidence. A real database restore stays manual.
   - **Backups.** Encrypted, verified, and restore-tested in a temporary database. Retention never removes the newest verified backup.
-  - Migration head is `0009_security`.
+  - Migration head was `0009_security` after Phase 14.
 - THANOS Infinity rules (after Phase 14, from the "THANOS ∞" directive):
   - **Reuse:** Infinity (`research/infinity/`, `/api/v1/infinity`, workflow `infinity.cycle`) writes to the AMQI X `KnowledgeStore`. New kinds and relations go into `KINDS` and `LINEAGE_RELATIONS`. Infinity has no tables and no migration of its own.
   - **Evidence:** levels 0–2 only; the directive was truncated after LEVEL 2, so do not invent higher levels. A positive classification needs the method's own validation, cycle-wide BH, no passing negative control, and (for `reproduced` or `independently_validated`) a fixed-structure replication on another dataset. A cycle never assigns `robust_under_stress` or `economically_relevant`, and never writes `fact`.
   - **Records:** a contradiction adds a record linking both claims; no conclusion is overwritten. "Novel" means novel to this store.
   - **Meta-research:** may tune only registered search parameters. Validation thresholds are protected. Every adoption is a version; rollback adds a version. The allocation is a recommendation and is never applied automatically.
   - **Boundaries:** no import of trading, broker, provider or security-policy code from `research/infinity/`.
+
+- Release hardening rules (CP-043, MASTER PROMPT 29):
+  - **Schema parity:** Migration head is `0012_quant_focus`. A server builds its schema from Alembic and the phone from the ORM models; `backend/tests/test_schema_integrity.py` fails if they disagree on a table, column or nullability. A new column needs both a migration and the model change in the same commit.
+  - **Phone upgrades:** every SQLite store opens through `ai.core.schema_upgrade.create_and_upgrade`, which adds only new nullable columns. A required column, a type change or a drop is refused by design: ship a reviewed migration and a phone data export first.
+  - **Docs gate:** `scripts/check_docs_consistency.py` (CI) checks the head claims, the newest checkpoint, the app version and `docs/EXECUTION_JOURNAL.json`. Update them in the same commit as a checkpoint.
+  - **APK gate:** `scripts/verify_apk.py` runs on every CI APK before it is kept.
+  - **Lifecycle:** the strategy lifecycle is the Phase 13 ladder (`research/trading/validation.py`); `docs/MASTER_AUDIT_2026.md` maps the requested states onto it. Do not add a second ladder.
 
 ## Validation remembered from Phase 01
 

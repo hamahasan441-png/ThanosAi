@@ -1,5 +1,7 @@
 # Next actions
 
+**CP-043 (master audit and release hardening) is done.** The short, prioritised release track is `docs/NEXT_ACTIONS.md`; progress is machine-readable in `docs/EXECUTION_JOURNAL.json`. The verdict is PARTIALLY VERIFIED (`docs/RELEASE_READINESS.md`). The milestone history below is kept as written.
+
 THANOS Infinity M1–M16 is merged (PRs #32–#41), with CI fixes in PR #40; all sixteen milestones of `docs/INFINITY_MASTER_PLAN.md` are built. M17, the Live Cognition Observatory (CP-029, beyond the original plan, at the user's request), is on `claude/infinity-m17-1796936655`. See `docs/INFINITY_OBSERVATORY.md` and `docs/INFINITY_NEXT_ACTIONS.md`. Next for Infinity:
 
 - Confirm CI on the M17 commit. The last main run (`f2a42f2`) failed only `android-assemble`, on HTTP 429 from Maven Central while downloading Robolectric, not on the code.

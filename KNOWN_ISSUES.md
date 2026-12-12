@@ -12,6 +12,16 @@
 10. `THANOS_LIVE_TRADING_ENABLED=true` still fails process startup. There is no MT5 order path.
 11. CI check names confirmed on `3779ed8` are `backend-tests`, `secret-scan`, `compose-config`, `android-jvm`, and `android-assemble`. Action majors were updated after that commit. Run https://github.com/hamahasan441-png/ThanosAi/actions/runs/48101282376 on `228710e` succeeded for the same five checks.
 
+## Master audit and release hardening (CP-043)
+
+1. **Not a release candidate.** Verdict PARTIALLY VERIFIED; the open acceptance criteria and their blockers are in `docs/RELEASE_READINESS.md`.
+2. **Phone schema changes must be additive.** `create_and_upgrade` adds nullable columns only. A required column, a type change, a rename or a drop is refused on a phone database, and the app has no data export yet; such a change needs a reviewed migration path and an export first.
+3. **SQLite stores carry no schema version stamp.** Compatibility is inferred from the columns present.
+4. **APK checks on real APKs run only in CI.** This session had no Android SDK: `verify_apk.py`'s `aapt2` and embedded-runtime checks were tested on synthetic archives here; the first real run is the CP-043 pull request's CI.
+5. **Android dependencies are not audited by a tool.** `pip-audit` covers Python only.
+6. **No Monte Carlo, scenario or stress analysis in the risk engine,** and no automatic strategy degradation or retirement event (`docs/MASTER_AUDIT_2026.md` §9, §11).
+7. **Not run in this session:** Android builds (no SDK), the Docker sandbox test and Compose (no daemon), a real phone, an MT5 terminal, any live AI provider call.
+
 ## THANOS M28 signed release APK (CP-042)
 
 1. **R8 is off.** The release APK is not minified or obfuscated (55.6 MB): Hilt, kotlinx.serialization and the Python bridge have no tested keep rules yet.

@@ -22,6 +22,8 @@ from typing import Any
 from sqlalchemy import Float, Integer, String, Text, create_engine, event, or_, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
+from ai.core.schema_upgrade import create_and_upgrade
+
 STATUSES = (
     "draft",
     "backtested",
@@ -207,7 +209,7 @@ class ResearchStore:
     def __init__(self, url: str) -> None:
         connect = {"check_same_thread": False} if url.startswith("sqlite") else {}
         self.engine = create_engine(url, connect_args=connect)
-        ResearchBase.metadata.create_all(self.engine)
+        create_and_upgrade(self.engine, ResearchBase.metadata)
         self._code_version = code_version()
 
     # audit -----------------------------------------------------------------

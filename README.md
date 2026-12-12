@@ -1,10 +1,14 @@
 # THANOS AI
 
-THANOS AI is a modular AI platform. Phase 01 is the foundation only: a FastAPI backend, provider-independent AI contracts, an Android project skeleton, Docker Compose, and the architecture record. It is not a working assistant, trading system, or agent runtime.
+THANOS AI is a modular AI and quantitative-research platform: a FastAPI backend with zero-trust security, provider-independent AI contracts, a workflow engine, offline market research (discovery, chart intelligence, the quant lab, AMQI X and THANOS Infinity), paper trading with a read-only MT5 bridge, and an Android client in two flavours: **Remote** (talks to a backend elsewhere) and **Embedded** (the whole backend runs inside the APK on the phone, SQLite, loopback only).
+
+**Current state (CP-043, 2026-12-12):** app 0.28.0, backend `APP_VERSION` 0.14.0, Alembic head `0012_quant_focus`. Status is **PARTIALLY VERIFIED**, not a verified release candidate: see `docs/RELEASE_READINESS.md`. The single authoritative status table is `docs/DEVELOPMENT_STATUS.md`; the audit is `docs/MASTER_AUDIT_2026.md`. Live trading is hard-disabled. No research result is a claim of profitability.
+
+The sections below were written phase by phase and are kept as history; where a section says something "does not work yet", the status table is the current word.
 
 The GitHub repository previously contained only this README, with the text `# ThanosAi` and `Trading`. That note is kept as product scope for the quantitative modules. No earlier implementation was present to preserve.
 
-## What works in this phase
+## What worked in Phase 01 (history)
 
 - `GET /api/v1/health` returns the process status.
 - `GET /api/v1/ready` reports the database as `not_configured` unless `SELECT 1` succeeds.
@@ -12,7 +16,7 @@ The GitHub repository previously contained only this README, with the text `# Th
 - AI contracts, an in-memory model registry, and a router that only resolves registered metadata. No model provider is called.
 - Secret scan, module-registry check, and Android source-layout check.
 
-## What does not work yet
+## What did not work after Phase 06 (history; see `docs/DEVELOPMENT_STATUS.md`)
 
 Provider adapters are OpenAI-compatible and unverified against a live credential. LangGraph, Qdrant, Graphiti, and Playwright are not installed. Memory is a SQL store when `THANOS_MEMORY_URL` is set, and it does not generate embeddings. RAG does not invent an answer when no model provider is configured. Web search returns no hits unless a Brave key is configured, and that live call is not recorded. AMQI X sentiment and calendar data, MT5 orders, accounts, and tracing are not implemented.
 
@@ -80,10 +84,10 @@ source .venv/bin/activate
 pip install -e "./backend[dev]"
 ruff check backend ai scripts
 cd backend && pytest -q
-uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8000
+uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
 ```
 
-Configuration is process environment only. See `.env.example`. The app does not read that file.
+Configuration is process environment only. See `.env.example`. The app does not read that file. The quickstart binds loopback only; bind another interface only behind TLS and with `THANOS_AUTH_MODE=enforced`.
 
 Phase 01 validation on Python 3.10.22: `pytest -q` reported `29 passed, 2 warnings`, and `ruff check backend ai scripts` reported `All checks passed`. The warnings come from FastAPI and Starlette dependencies, not from a failing assertion.
 
@@ -99,8 +103,12 @@ Postgres is not published on a host port. Redis in this development file has no 
 
 ## Android
 
-The project is `android/`. JVM modules are `:domain` and `:core:network`. The UI modules need Android SDK 35. Gradle and the Android SDK were not installed during Phase 01, so this repository does not claim an Android build result. CI jobs `android-jvm` and `android-assemble` are the first attempt.
+The project is `android/` (modules `:app`, `:domain`, `:data`, `:core:network`, `:core:design`, `:feature:dashboard`, `:feature:command`, `:feature:infinity`, `:feature:embedded`, `:embedded`), SDK 35, minSdk 26.
+
+- `:app:assembleRemoteDebug` (CI `android-assemble`) and `:app:assembleEmbeddedDebug` (CI `android-embedded`, kept as the artifact `thanos-phone-debug-apk` for 14 days) build on every pull request; both APKs are checked by `scripts/verify_apk.py` (ZIP integrity, signing block, manifest flags, the embedded Python runtime).
+- The signed release APK is built only by the manual `android-release` job or locally with the owner's key; it is never committed or published (`docs/INFINITY_PHONE.md`).
+- The release build ran on an x86_64 emulator (CP-042). **Nothing has run on a real phone.**
 
 ## Next phase
 
-Phase 14 is the current line, with THANOS Infinity M1–M10 on top. Phase 15 starts only when its prompt is sent. Read `AGENTS.md` and `NEXT_ACTIONS.md` before changing the repository.
+Phase 14 is the current numbered phase, with THANOS Infinity M1–M28 on top (CP-042) and the CP-043 audit and hardening. Phase 15 starts only when its prompt is sent. Read `AGENTS.md`, `docs/NEXT_ACTIONS.md` and `NEXT_ACTIONS.md` before changing the repository.

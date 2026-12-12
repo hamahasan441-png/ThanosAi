@@ -1,0 +1,126 @@
+{
+  "schema": "thanos.execution_journal.v1",
+  "directive": "MASTER PROMPT 29: full repository audit, autonomous hardening and verified release candidate",
+  "starting_commit": "652ead05798217e94db10576148f649baec0434f",
+  "branch": "ccr-a0119e11-r3txzz",
+  "latest_checkpoint": "CP-043",
+  "verdict": "PARTIALLY_VERIFIED",
+  "resume_rule": "Resume at the first task whose status is not done. Never redo a done task; re-run its verification command only if its files changed.",
+  "tasks": [
+    {
+      "id": "T01-baseline",
+      "title": "Inspect git state, CI runs, pull requests; run lint, repository checks, bandit, pip-audit and the full backend suite at the starting commit",
+      "status": "done",
+      "files": [],
+      "verification": "829 passed, 13 skipped in 624.17s (no PostgreSQL); PostgreSQL-only tests 12 passed on local PostgreSQL 16; ruff, security matrix, secret scan, registry, bandit clean; isolated pip-audit: no known vulnerabilities"
+    },
+    {
+      "id": "T02-sqlite-additive-upgrade",
+      "title": "Additive SQLite schema upgrade for all seven stores (phone databases survive an update that adds a nullable column)",
+      "status": "done",
+      "files": [
+        "ai/core/schema_upgrade.py",
+        "research/quant/store.py",
+        "research/amqi_x/knowledge.py",
+        "research/trading/store.py",
+        "research/discovery/store.py",
+        "backend/app/security/store.py",
+        "ai/workflows/storage.py",
+        "ai/memory/engine.py"
+      ],
+      "verification": "backend/tests/test_schema_integrity.py: 10 passed; the trading case fails on the original store.py"
+    },
+    {
+      "id": "T03-schema-parity",
+      "title": "Test that the Alembic head schema equals every ORM model (tables, columns, nullability)",
+      "status": "done",
+      "files": ["backend/tests/test_schema_integrity.py"],
+      "verification": "test_alembic_head_matches_every_orm_model passed"
+    },
+    {
+      "id": "T04-docs-consistency-gate",
+      "title": "scripts/check_docs_consistency.py in CI: migration head, newest checkpoint, app version, journal, release documents",
+      "status": "done",
+      "files": ["scripts/check_docs_consistency.py", ".github/workflows/ci.yml", "backend/tests/test_release_guards.py"],
+      "verification": "Reported the stale 0009_security head claims on the original tree; passes after the documentation fix; 4 tests"
+    },
+    {
+      "id": "T05-apk-verification",
+      "title": "scripts/verify_apk.py and CI steps after each assemble and in android-release",
+      "status": "done",
+      "files": ["scripts/verify_apk.py", ".github/workflows/ci.yml", "backend/tests/test_release_guards.py"],
+      "verification": "5 tests locally; the aapt2 and embedded-runtime checks on real APKs run only in CI (see CP-043)"
+    },
+    {
+      "id": "T06-docs-sync",
+      "title": "Audit, verification matrix, release readiness, next actions; correct README, development status, project memory, module registry; checkpoint CP-043",
+      "status": "done",
+      "files": [
+        "docs/MASTER_AUDIT_2026.md",
+        "docs/VERIFICATION_MATRIX.md",
+        "docs/RELEASE_READINESS.md",
+        "docs/NEXT_ACTIONS.md",
+        "docs/EXECUTION_JOURNAL.json",
+        "docs/DEVELOPMENT_STATUS.md",
+        "docs/MODULE_REGISTRY.md",
+        "README.md",
+        "PROJECT_MEMORY.md",
+        "NEXT_ACTIONS.md",
+        "KNOWN_ISSUES.md",
+        "CHANGELOG.md",
+        "DEVELOPMENT_JOURNAL.md",
+        "CHECKPOINTS.md"
+      ],
+      "verification": "python scripts/check_docs_consistency.py exits 0"
+    },
+    {
+      "id": "T07-ci-on-pr",
+      "title": "All seven PR jobs green on the CP-043 pull request",
+      "status": "in_progress",
+      "files": [],
+      "verification": "Recorded in CHECKPOINTS CP-043 once GitHub finishes"
+    },
+    {
+      "id": "T08-real-phone-run",
+      "title": "Signed APK on a real phone: setup, target, acquisition, cycle, process death and resume",
+      "status": "blocked",
+      "files": [],
+      "verification": "Blocked: needs the owner's phone"
+    },
+    {
+      "id": "T09-ci-release-job",
+      "title": "android-release CI job with repository signing secrets",
+      "status": "blocked",
+      "files": [],
+      "verification": "Blocked: needs four repository secrets and a manual dispatch by the owner"
+    },
+    {
+      "id": "T10-mt5-demo",
+      "title": "Compile the EA and connect a demo terminal read-only",
+      "status": "blocked",
+      "files": [],
+      "verification": "Blocked: needs MetaTrader 5 and a demo account"
+    },
+    {
+      "id": "T11-phone-data-export",
+      "title": "Export and import of the phone's data directory",
+      "status": "pending",
+      "files": [],
+      "verification": "Not started"
+    },
+    {
+      "id": "T12-second-crypto-source",
+      "title": "Second keyless crypto source with history and an explicit USD/USDT normalisation",
+      "status": "pending",
+      "files": [],
+      "verification": "Not started"
+    },
+    {
+      "id": "T13-risk-stress",
+      "title": "Monte Carlo and scenario stress reports against the immutable risk profile",
+      "status": "pending",
+      "files": [],
+      "verification": "Not started"
+    }
+  ]
+}

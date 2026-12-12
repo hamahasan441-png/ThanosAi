@@ -26,6 +26,8 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, declared_attr, mapped_column
 
+from ai.core.schema_upgrade import create_and_upgrade
+
 
 class StoreError(ValueError):
     pass
@@ -337,7 +339,7 @@ class Store:
         self.dialect = self.engine.dialect.name
         if create:
             # SQLite and tests. A PostgreSQL deployment applies Alembic 0005.
-            WorkflowBase.metadata.create_all(self.engine)
+            create_and_upgrade(self.engine, WorkflowBase.metadata)
 
     @contextmanager
     def tx(self) -> Iterator[Session]:

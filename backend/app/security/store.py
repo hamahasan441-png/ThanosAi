@@ -32,6 +32,7 @@ from sqlalchemy import (
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
+from ai.core.schema_upgrade import create_and_upgrade
 from app.security.crypto import sha256_hex
 
 
@@ -323,7 +324,7 @@ class SecurityStore:
         self.engine = create_engine(url, **kw)
         self.url_kind = url.split(":", 1)[0]
         if create:
-            SecurityBase.metadata.create_all(self.engine)
+            create_and_upgrade(self.engine, SecurityBase.metadata)
         self._sessions = sessionmaker(self.engine, expire_on_commit=False)
         self._audit_lock = threading.Lock()
 

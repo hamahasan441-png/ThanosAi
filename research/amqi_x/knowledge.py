@@ -33,6 +33,8 @@ from sqlalchemy import (
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, declared_attr, mapped_column
 from sqlalchemy.orm.exc import StaleDataError
 
+from ai.core.schema_upgrade import create_and_upgrade
+
 KINDS = (
     "observation",
     "motif",
@@ -370,7 +372,7 @@ class KnowledgeStore:
         self.engine = create_engine(url, connect_args=connect, pool_pre_ping=True)
         self.negative = negative
         if create:
-            AmqiBase.metadata.create_all(self.engine)
+            create_and_upgrade(self.engine, AmqiBase.metadata)
 
     @contextmanager
     def tx(self) -> Iterator[Session]:

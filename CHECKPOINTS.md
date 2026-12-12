@@ -1965,3 +1965,22 @@ Phase 01 stops here.
 - **Delivery.** The APK, the keystore and `keystore.properties` were sent to the owner through the session's file cards only. No GitHub release, no tag, no artifact.
 - **NOT RUN:** the APK on a real phone; data acquisition, a cycle and the Live screen on Android; the `android-release` CI job.
 - **Recovery:** revert the CP-042 commits. Installed copies are unaffected; a reverted build would again be debug-signed and could not update the release install.
+
+## CP-043 — Master audit and release hardening (unreleased)
+
+- **Date:** 2026-12-12. **Parent:** `652ead05798217e94db10576148f649baec0434f` on main (CP-042, PR #51). Branch `ccr-a0119e11-r3txzz`. Directive: MASTER PROMPT 29 (full audit, hardening, verified release candidate). The prompt's baseline `08733e07` / CP-041 was one merge behind the tree; the tree was used.
+- **Audit:** `docs/MASTER_AUDIT_2026.md` (every subsystem, with the prompt's status vocabulary), `docs/VERIFICATION_MATRIX.md`, `docs/RELEASE_READINESS.md` (verdict **PARTIALLY VERIFIED**), `docs/NEXT_ACTIONS.md`, `docs/EXECUTION_JOURNAL.json` (machine-readable tasks and resume rule).
+- **Changed:**
+  - `ai/core/schema_upgrade.py`: `create_and_upgrade` / `add_missing_columns` — additive nullable columns for an existing SQLite database; required columns refused; PostgreSQL untouched. Wired into `SecurityStore`, `ResearchStore`, `KnowledgeStore`, `TradingStore`, `QuantStore` (wrapper keeps `QuantStoreError`), workflow `Store`, `MemoryEngine`.
+  - `backend/tests/test_schema_integrity.py` (10): Alembic head equals the 8 ORM bases on tables, columns and nullability; each of six stores opens a database from an earlier release missing a nullable column; rows kept; required column refused; PostgreSQL no-op. The trading case **fails on the original `research/trading/store.py`** and passes after the fix (checked by reverting that file).
+  - `scripts/check_docs_consistency.py` + CI step in `secret-scan`; `scripts/verify_apk.py` + CI steps after `assembleRemoteDebug`, before the phone-APK upload, and in `android-release`; `backend/tests/test_release_guards.py` (9).
+  - Docs corrected: README current state and loopback quickstart; `docs/DEVELOPMENT_STATUS.md` as the single authoritative status (release-history lines moved verbatim to its end); stale `0009_security` head claims in it and in `PROJECT_MEMORY.md`; Module 01 in the registry; `NEXT_ACTIONS.md`, `KNOWN_ISSUES.md`, `CHANGELOG.md`, `DEVELOPMENT_JOURNAL.md`.
+- **Executed (Python 3.13.18):**
+  - starting commit, no PostgreSQL: `829 passed, 13 skipped in 624.17s`;
+  - starting commit, PostgreSQL-only tests against local PostgreSQL 16 on loopback: `12 passed, 167 deselected in 13.86s`;
+  - CP-043, full suite with `THANOS_TEST_POSTGRES_URL` (local PostgreSQL 16): `860 passed, 1 skipped in 525.05s` (the skip: Docker sandbox, no daemon);
+  - `ruff check backend ai scripts research`: All checks passed; security matrix, secret scan, module registry, docs consistency: clean; bandit with the baseline: no new finding;
+  - `pip-audit` in the container's global Python flagged system setuptools 68.1.2, wheel 0.42.0, soupsieve 2.9.2 (not backend dependencies); in a clean venv with `backend[dev]`: `No known vulnerabilities found`.
+- **CI:** pending at commit time (the pull request's run is recorded below when it finishes).
+- **NOT RUN:** Android Gradle builds locally (no Android SDK in this container; CI builds both flavours); the Docker sandbox test and Compose (no daemon); the APK on a real phone; MT5 terminal; any live AI provider call; the `android-release` job (needs the owner's secrets and a dispatch).
+- **Recovery:** revert the CP-043 commit(s). No migration was added and no data is rewritten; a phone database that gained columns through `create_and_upgrade` keeps them, and the earlier code ignores unknown nullable columns.
