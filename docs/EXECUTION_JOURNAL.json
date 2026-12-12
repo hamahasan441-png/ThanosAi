@@ -3,7 +3,7 @@
   "directive": "MASTER PROMPT 29: full repository audit, autonomous hardening and verified release candidate",
   "starting_commit": "652ead05798217e94db10576148f649baec0434f",
   "branch": "ccr-a0119e11-r3txzz",
-  "latest_checkpoint": "CP-043",
+  "latest_checkpoint": "CP-044",
   "verdict": "PARTIALLY_VERIFIED",
   "resume_rule": "Resume at the first task whose status is not done. Never redo a done task; re-run its verification command only if its files changed.",
   "tasks": [
@@ -123,9 +123,15 @@
     {
       "id": "T11-phone-data-export",
       "title": "Export and import of the phone's data directory",
-      "status": "pending",
-      "files": [],
-      "verification": "Not started"
+      "status": "done",
+      "files": [
+        "backend/app/phone_data.py",
+        "backend/app/embedded.py",
+        "backend/tests/test_pillar1_phone_data.py",
+        "android/feature/embedded/src/main/kotlin/ai/thanos/feature/embedded/EmbeddedSetupScreen.kt",
+        "android/app/src/embedded/java/ai/thanos/app/RuntimeGate.kt"
+      ],
+      "verification": "CP-044: backend test_pillar1_phone_data.py 15 passed; Android PhoneDataControllerTest and DataPanelScreenTest passed locally. Real phone NOT RUN."
     },
     {
       "id": "T12-second-crypto-source",
@@ -140,6 +146,43 @@
       "status": "pending",
       "files": [],
       "verification": "Not started"
+    },
+    {
+      "id": "P1-dead-process-leases",
+      "title": "Pillar 1: hand a killed process's leased steps back on the next start",
+      "status": "done",
+      "files": [
+        "ai/workflows/engine.py",
+        "backend/app/embedded.py",
+        "backend/tests/test_pillar1_recovery.py"
+      ],
+      "verification": "CP-044: test_pillar1_recovery.py passed, including a real SIGKILL mid-step and resume as attempt 2"
+    },
+    {
+      "id": "P1-sticky-service",
+      "title": "Pillar 1: sticky foreground service that restarts the backend, with a Stop action",
+      "status": "done",
+      "files": [
+        "android/embedded/src/main/kotlin/ai/thanos/embedded/EmbeddedService.kt"
+      ],
+      "verification": "CP-044: compiles (:app:compileEmbeddedDebugKotlin, Python packaging skipped); no automated test; real phone NOT RUN"
+    },
+    {
+      "id": "P1-resources",
+      "title": "Pillar 1: measured memory, CPU, data size and free space on the setup screen",
+      "status": "done",
+      "files": [
+        "backend/app/embedded.py",
+        "android/feature/embedded/src/main/kotlin/ai/thanos/feature/embedded/Runtime.kt"
+      ],
+      "verification": "CP-044: backend and Android tests passed; numbers on a real phone NOT RUN"
+    },
+    {
+      "id": "P1-phone-24h",
+      "title": "Pillar 1: 24-hour screen-off run and a forced stop mid-cycle on the owner's phone",
+      "status": "blocked",
+      "files": [],
+      "verification": "Owner action; needs the real phone"
     }
   ]
 }

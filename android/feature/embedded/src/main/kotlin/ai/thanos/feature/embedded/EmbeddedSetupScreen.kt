@@ -39,6 +39,10 @@ class SetupActions(
     val onClearKey: (ProviderKey) -> Unit,
     val onContinue: () -> Unit,
     val onDismissNotice: () -> Unit,
+    /** Pillar 1: passphrase and repeat; the caller asks where to save the file. */
+    val onExport: (CharArray, CharArray) -> Unit = { _, _ -> },
+    /** Pillar 1: the export's passphrase; the caller asks which file to open. */
+    val onImport: (CharArray) -> Unit = { },
 )
 
 /**
@@ -63,6 +67,7 @@ fun EmbeddedSetupScreen(state: EmbeddedUiState, actions: SetupActions) {
         RuntimePanel(state, actions)
         OwnerPanel(state, actions)
         KeysPanel(state, actions)
+        DataPanel(state.busy, actions)
         Button(
             onClick = actions.onContinue,
             enabled = state.ready,
@@ -93,6 +98,9 @@ private fun RuntimePanel(state: EmbeddedUiState, actions: SetupActions) {
     TerminalPanel(title = "Backend", accent = color) {
         StatusChip(label, color, Modifier.testTag("runtime-status"), pulsing = state.busy)
         if (r.running) FactRow("Address", "${r.host}:${r.port} (this phone only)")
+        r.resources?.summary()?.takeIf { it.isNotEmpty() }?.let {
+            Text(it, color = c.textMuted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("runtime-resources"))
+        }
         if (r.error.isNotBlank()) Text(r.error, color = c.red, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("runtime-error"))
         if (!r.running) {
             OutlinedButton(onClick = actions.onStart, enabled = !state.busy, modifier = Modifier.testTag("runtime-start")) {
@@ -143,6 +151,69 @@ private fun OwnerForm(busy: Boolean, onCreate: (String, CharArray, CharArray) ->
             enabled = !busy,
             modifier = Modifier.testTag("owner-create"),
         ) { Text("Create owner") }
+    }
+}
+
+@Composable
+private fun DataPanel(busy: Boolean, actions: SetupActions) {
+    val c = Infinity.colors
+    // Passphrases live only in memory and are cleared after each use.
+    var pass by remember { mutableStateOf("") }
+    var again by remember { mutableStateOf("") }
+    var problem by remember { mutableStateOf<String?>(null) }
+    TerminalPanel(title = "Your data") {
+        Text(
+            "Before you uninstall THANOS or move to another phone, export everything (research, data, the owner account) " +
+                "to one encrypted file. Provider keys are not included: they never leave this phone's keystore.",
+            style = MaterialTheme.typography.bodySmall, color = c.textMuted,
+        )
+        OutlinedTextField(
+            pass, { pass = it; problem = null }, label = { Text("Passphrase (12+ characters)") }, singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            modifier = Modifier.fillMaxWidth().testTag("data-passphrase"),
+        )
+        OutlinedTextField(
+            again, { again = it; problem = null }, label = { Text("Repeat it (export only)") }, singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            modifier = Modifier.fillMaxWidth().testTag("data-repeat"),
+        )
+        problem?.let { Text(it, color = c.red, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("data-problem")) }
+        Row(horizontalArrangement = Arrangement.spacedBy(Infinity.spacing.s)) {
+            OutlinedButton(
+                onClick = {
+                    val p = pass.toCharArray()
+                    val r = again.toCharArray()
+                    val why = checkPassphrase(p, r)
+                    if (why != null) {
+                        p.fill('\u0000'); r.fill('\u0000')
+                        problem = why
+                    } else {
+                        actions.onExport(p, r)
+                        pass = ""; again = ""
+                    }
+                },
+                enabled = !busy,
+                modifier = Modifier.testTag("data-export"),
+            ) { Text("Export…") }
+            OutlinedButton(
+                onClick = {
+                    if (pass.isEmpty()) {
+                        problem = "Enter the export's passphrase"
+                    } else {
+                        actions.onImport(pass.toCharArray())
+                        pass = ""; again = ""
+                    }
+                },
+                enabled = !busy,
+                modifier = Modifier.testTag("data-import"),
+            ) { Text("Import…") }
+        }
+        Text(
+            "Import replaces the data on this phone; the data it replaces is kept, not deleted.",
+            style = MaterialTheme.typography.bodySmall, color = c.textMuted,
+        )
     }
 }
 

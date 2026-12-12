@@ -20,7 +20,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
@@ -1680,6 +1680,40 @@ class WorkflowEngine:
         stats["workers_lost"] = self._mark_lost_workers(now)
         self._prune(now)
         return stats
+
+    def release_dead_process_leases(self, live_worker: str) -> dict[str, Any]:
+        """Expire, now, every lease held by a worker other than ``live_worker``.
+
+        Only for a deployment where one process owns the database and has just
+        started (the phone after Android killed the app): every other lease
+        then belongs to a process that no longer exists, and waiting for it to
+        expire only delays the resume. Each released step goes through the same
+        rules as an expired lease: an idempotent step is retried, a
+        non-idempotent one is failed as ``outcome_uncertain`` and its run goes
+        to ``recovery_required``. Nothing is repeated that could have acted.
+        """
+        now = self.clock()
+        with self.store.tx() as s:
+            rows = s.scalars(
+                select(StepRow).where(
+                    StepRow.status == "running",
+                    or_(StepRow.lease_owner.is_(None), StepRow.lease_owner != live_worker),
+                )
+            ).all()
+            ids = [r.id for r in rows]
+            for r in rows:
+                r.lease_expires_at = now - 0.001
+        released = [
+            rid for rid in ids if self._safe(lambda r=rid: self._lease_lost(r, live_worker))
+        ]
+        uncertain = 0
+        with self.store.tx() as s:
+            for rid in released:
+                row = s.get(StepRow, rid)
+                if row is not None and row.outcome_uncertain:
+                    uncertain += 1
+        return {"released": len(released), "retrying": len(released) - uncertain,
+                "needs_review": uncertain}
 
     def _safe(self, fn: Any) -> int:
         try:

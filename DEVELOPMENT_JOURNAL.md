@@ -1,5 +1,14 @@
 # Development journal
 
+## 2026-12-12 — Pillar 1: surviving Android, export and import (CP-044)
+
+- **The engine already knew how to recover; it was just slow on a phone.** Leases expire after 60 s and reconcile runs every 15 s, so a resumed phone sat idle for up to 75 s, and the lease-lost path was only reached by the next worker's reconcile. A new process knows for certain that every lease in the database belongs to a process that is gone, so it hands them back at once through the same `_lease_lost` path. No new retry rule was invented: idempotent steps retry, the others still wait for review.
+- **Proved with a real kill.** The recovery test starts the embedded backend in a child process, waits until a slow idempotent step is leased, sends `SIGKILL`, and starts a new backend on the same files: the step runs again as attempt 2 well under the lease time.
+- **Export is a whole-directory snapshot, not a database dump.** Copying a live SQLite file can tear it; the export stops the backend and uses the SQLite backup API, and skips `-wal`/`-shm` files. Restoring a dump per store would have been a second persistence path.
+- **The format resists the attacks a file on shared storage meets.** Chunk nonces bind position and the last chunk, so reordering, truncation and appended data fail authentication; tar members are checked against a manifest and must stay under `data/`; nothing is swapped in until every file verified. The old data is moved aside, never deleted.
+- **Provider keys stay behind on purpose.** They are sealed by the Android Keystore; exporting them would mean decrypting them into a file.
+- **Gradle here needed help:** JDK 17 for the toolchain and Google's Maven Central mirror via a local, uncommitted init script, because Maven Central answered 429 for Robolectric. Nothing in the build files changed for this.
+
 ## 2026-12-12 — Master audit and release hardening (CP-043)
 
 - **The baseline in the prompt was one merge behind.** It named `08733e07` / CP-041; `main` was at `652ead0` / CP-042. The tree was taken as the truth, as the prompt itself asked.

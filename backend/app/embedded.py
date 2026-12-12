@@ -136,7 +136,8 @@ class EmbeddedServer:
     """The API, the worker and self-healing in this process. ``start`` returns
     once the socket listens or the start failed; ``status`` says which."""
 
-    def __init__(self, settings: Settings, port: int, host: str = "127.0.0.1") -> None:
+    def __init__(self, settings: Settings, port: int, host: str = "127.0.0.1", *,
+                 recover_dead_process: bool = False) -> None:
         if host not in ("127.0.0.1", "::1"):
             raise EmbeddedError("the embedded server listens on loopback only")
         self.settings = settings
@@ -144,6 +145,12 @@ class EmbeddedServer:
         self.port = port
         self.state = "stopped"
         self.error = ""
+        # Pillar 1 (CP-044): True only for the first start in a new process,
+        # when every step still leased in the database belongs to a process
+        # Android killed. See WorkflowEngine.release_dead_process_leases.
+        self.recover_dead_process = recover_dead_process
+        self.recovered: dict[str, Any] | None = None
+        self.workflows: Any = None
         self._stop = threading.Event()
         self._threads: list[threading.Thread] = []
         self._server: Any = None
@@ -190,6 +197,11 @@ class EmbeddedServer:
             caps.infinity.governor = security.agents
         worker = Worker(runtime.engine, None, concurrency=settings.workflow_concurrency,
                         version=APP_VERSION)
+        self.workflows = runtime
+        if self.recover_dead_process:
+            self.recovered = runtime.engine.release_dead_process_leases(worker.worker_id)
+            if self.recovered["released"]:
+                log.warning("resumed after a process restart: %s", self.recovered)
 
         config = uvicorn.Config(app, host=self.host, port=self.port, log_level="warning",
                                 access_log=False, lifespan="off", server_header=False)
@@ -237,8 +249,11 @@ class EmbeddedServer:
         alive = [t.name for t in self._threads if t.is_alive()]
         if self.state == "running" and "thanos-api" not in alive:
             self.state, self.error = "failed", self.error or "the API thread stopped"
-        return {"state": self.state, "host": self.host, "port": self.port,
-                "error": self.error, "threads": alive}
+        out: dict[str, Any] = {"state": self.state, "host": self.host, "port": self.port,
+                               "error": self.error, "threads": alive}
+        if self.recovered is not None:
+            out["recovered"] = dict(self.recovered)
+        return out
 
 
 def _wait(cond: Any, timeout: float) -> bool:
@@ -270,6 +285,35 @@ def has_owner(settings: Settings) -> bool:
         _release(rt)
 
 
+def resources(home: str | os.PathLike[str]) -> dict[str, Any]:
+    """Pillar 1: what this process and its data use, measured, never estimated.
+    A value the platform does not expose is ``None``, not zero."""
+    import shutil
+
+    rss = None
+    try:
+        for line in Path("/proc/self/status").read_text().splitlines():
+            if line.startswith("VmRSS:"):
+                rss = int(line.split()[1]) * 1024
+                break
+    except (OSError, ValueError):
+        rss = None
+    t = os.times()
+    data = 0
+    for root, _dirs, files in os.walk(home):
+        for name in files:
+            try:
+                data += os.lstat(os.path.join(root, name)).st_size
+            except OSError:
+                pass
+    try:
+        free = shutil.disk_usage(home).free
+    except OSError:
+        free = None
+    return {"memory_bytes": rss, "cpu_seconds": round(t.user + t.system, 2),
+            "threads": threading.active_count(), "data_bytes": data, "disk_free_bytes": free}
+
+
 class Bridge:
     """The surface the Android app calls through Chaquopy: plain arguments in,
     JSON text out, and no exception crosses into Kotlin. Provider keys arrive
@@ -277,6 +321,11 @@ class Bridge:
 
     def __init__(self) -> None:
         self._server: EmbeddedServer | None = None
+        # One Bridge per Python process (``thanos_phone.bridge``): until a
+        # start succeeds, this process has not run a worker, so any lease in
+        # the database was held by a process that is gone.
+        self._fresh_process = True
+        self._home: str | None = None
 
     def start(self, home: str, port: int, provider_keys_json: str = "{}") -> str:
         import json
@@ -290,8 +339,16 @@ class Bridge:
             if self._server is not None:
                 self._server.stop()
             settings = build_settings(home, keys)
-            self._server = EmbeddedServer(settings, int(port))
+            self._home = home
+            self._server = EmbeddedServer(settings, int(port),
+                                          recover_dead_process=self._fresh_process)
             out = self._server.start()
+            if out["state"] == "running":
+                self._fresh_process = False
+                try:
+                    out["resources"] = resources(home)
+                except Exception:
+                    log.exception("resource measurement failed")
             out["providers"] = sorted(k for k in keys if keys[k].strip())
         except Exception as exc:
             out = {"state": "failed", "host": "127.0.0.1", "port": int(port),
@@ -312,7 +369,13 @@ class Bridge:
         if self._server is None:
             return json.dumps({"state": "stopped", "host": "127.0.0.1", "port": 0,
                                "error": "", "threads": []})
-        return json.dumps(self._server.status())
+        out = self._server.status()
+        if self._home is not None:
+            try:
+                out["resources"] = resources(self._home)
+            except Exception:
+                log.exception("resource measurement failed")
+        return json.dumps(out)
 
     def has_owner(self, home: str) -> str:
         import json
@@ -332,6 +395,45 @@ class Bridge:
             return json.dumps({"ok": True, "username": made["created"]})
         except IdentityError as exc:
             return json.dumps({"ok": False, "code": exc.code, "message": exc.message})
+        except Exception as exc:
+            return json.dumps({"ok": False, "code": "error", "message": _safe(exc)})
+
+
+    # Pillar 1 (CP-044): the owner's copy of everything under ``home``.
+    def _quiet(self) -> None:
+        if self._server is not None and self._server.status()["state"] in ("starting",
+                                                                         "running"):
+            raise EmbeddedError("stop THANOS first: data is exported and imported only "
+                                "while the backend is stopped")
+
+    def export_data(self, home: str, dest: str, passphrase: str) -> str:
+        import json
+
+        from app.core.version import APP_VERSION
+        from app.phone_data import PhoneDataError, export_data
+
+        try:
+            self._quiet()
+            return json.dumps(export_data(home, dest, passphrase, app_version=APP_VERSION))
+        except PhoneDataError as exc:
+            return json.dumps({"ok": False, "code": exc.code, "message": exc.message})
+        except EmbeddedError as exc:
+            return json.dumps({"ok": False, "code": "backend_running", "message": str(exc)})
+        except Exception as exc:
+            return json.dumps({"ok": False, "code": "error", "message": _safe(exc)})
+
+    def import_data(self, home: str, src: str, passphrase: str) -> str:
+        import json
+
+        from app.phone_data import PhoneDataError, import_data
+
+        try:
+            self._quiet()
+            return json.dumps(import_data(home, src, passphrase))
+        except PhoneDataError as exc:
+            return json.dumps({"ok": False, "code": exc.code, "message": exc.message})
+        except EmbeddedError as exc:
+            return json.dumps({"ok": False, "code": "backend_running", "message": str(exc)})
         except Exception as exc:
             return json.dumps({"ok": False, "code": "error", "message": _safe(exc)})
 

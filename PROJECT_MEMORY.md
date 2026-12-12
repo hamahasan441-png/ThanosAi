@@ -106,6 +106,11 @@ THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 09 adds chart int
   - **APK gate:** `scripts/verify_apk.py` runs on every CI APK before it is kept.
   - **Lifecycle:** the strategy lifecycle is the Phase 13 ladder (`research/trading/validation.py`); `docs/MASTER_AUDIT_2026.md` maps the requested states onto it. Do not add a second ladder.
 
+- Pillar 1 rules (CP-044, `docs/NEXT_LEVEL_PLAN.md`):
+  - **Fresh-process recovery:** only the first backend start in a new Python process may call `WorkflowEngine.release_dead_process_leases(live_worker)`. It reuses `_lease_lost`; a non-idempotent step is never retried, it becomes `outcome_uncertain`. Do not call it while another worker may share the database (Compose workers).
+  - **Export format** `thanos.phone-data.v1` (`backend/app/phone_data.py`): never weaken scrypt parameters, the 12-character minimum, the position-bound nonces, the manifest checks or the `data/` path rule. Import never deletes the replaced data. Provider keys are never exported.
+  - **Service:** `EmbeddedService` is sticky and starts the backend on a null intent; the Stop action is the owner's way out. Keep both.
+
 ## Validation remembered from Phase 01
 
 - Local, Python 3.10.22: `29 passed, 2 warnings in 0.72s` from `backend` pytest. Ruff clean.

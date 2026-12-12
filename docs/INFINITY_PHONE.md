@@ -62,12 +62,33 @@ From version 0.28.0 (versionCode 2) the app has a release build type, signed wit
 
 The debug APK and the release APK are signed with different keys, so Android will not update one with the other:
 
-1. Note what you need again: the owner name and password, and any provider keys. The app keeps no copy outside its private storage (`allowBackup=false`), and there is no export to the phone's files yet, so **uninstalling deletes the owner, keys, datasets and research records**.
+1. Note what you need again: the owner name and password, and any provider keys. The app keeps no copy outside its private storage (`allowBackup=false`), so **uninstalling deletes the owner, keys, datasets and research records**. Builds up to 0.28.0 have no export. From 0.29.0, export first (see *Your data: export and import* below) and import after reinstalling; provider keys still have to be entered again.
 2. Uninstall the debug THANOS.
 3. Install `thanos-0.28.0-phone-arm64-release.apk`.
 4. Open THANOS, wait for **Backend: running**, create the owner again, add the provider keys, and set the research target.
 
 Later release versions signed with the same key install over this one and keep the data.
+
+## Surviving Android (Pillar 1, 0.29.0)
+
+Android may stop the app's process at any time, even with the foreground notification. What happens then:
+
+- **The service is sticky.** Android restarts it after a kill; with no intent from the app, the service starts the backend itself. The notification has a **Stop** action, which stops the backend and the service.
+- **Leased steps come back at once.** The first start in a new process hands every running step whose lease belonged to the killed process back to the workflow engine (`WorkflowEngine.release_dead_process_leases`), instead of waiting up to 60 s for leases to expire. An idempotent step runs again from its checkpoint; a step that may already have acted (non-idempotent) is marked `outcome_uncertain` and its run waits in **Workflows** for the owner's review. Nothing is retried that could act twice.
+- **The setup screen says so:** "Android stopped THANOS while it worked; it has resumed", with how many steps run again and how many wait for review.
+- **Measured resources:** while the setup screen shows, the Backend panel lists the process's memory (VmRSS), CPU time, the data directory's size and free space, polled every 5 s. A value the phone does not expose is left out, never shown as zero.
+
+Not run on a real phone: the sticky restart, the Stop action and the numbers. Some vendors (aggressive battery savers) never restart sticky services; then THANOS resumes the next time the app is opened.
+
+## Your data: export and import (Pillar 1, 0.29.0)
+
+On the setup screen, **Your data**:
+
+- **Export…** asks for a passphrase twice (12 characters or more), then where to save the file. The backend is stopped for the copy so the databases are consistent (SQLite backup API), then started again. The file holds the whole private data directory: research, datasets, the owner account, sessions and the backend's own secret keys.
+- **Import…** asks for the export's passphrase and the file. Every file is checked (SHA-256 and size against the manifest) before anything is replaced; the data it replaces is moved aside to `files/thanos.before-import`, not deleted. A wrong passphrase, a damaged or truncated file, or a file that names a path outside the data directory is refused and nothing changes.
+- **Provider keys are never exported.** They are sealed by this phone's Android Keystore and cannot leave it; enter them again after an import on a new phone.
+- **Format** `thanos.phone-data.v1`: magic `THANOSX1`, key from scrypt (N=2^15, r=8, p=1, random salt), AES-256-GCM in 1 MiB chunks whose nonce binds the chunk's position and the last chunk, so reordered, dropped or appended chunks fail. Inside: a tar stream with `manifest.json` first. `backend/app/phone_data.py`.
+- **Keep the passphrase.** It is not stored anywhere; without it the file cannot be opened.
 
 ## Build it yourself (where a computer exists)
 
