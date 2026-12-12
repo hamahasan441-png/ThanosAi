@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -13,8 +15,36 @@ android {
         applicationId = "ai.thanos.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.28.0"
+    }
+    // M28: release signing. The key comes from environment variables (CI secrets) or from
+    // an ignored android/keystore.properties; neither is ever committed. Without either,
+    // the release APK is built unsigned and cannot be installed.
+    val keystore = Properties().apply {
+        val file = rootProject.file("keystore.properties")
+        if (file.isFile) file.inputStream().use(::load)
+    }
+    fun secret(env: String, key: String): String? =
+        System.getenv(env)?.takeIf { it.isNotBlank() } ?: keystore.getProperty(key)?.takeIf { it.isNotBlank() }
+    val storePath = secret("THANOS_KEYSTORE_FILE", "storeFile")
+    signingConfigs {
+        if (storePath != null) {
+            create("release") {
+                storeFile = rootProject.file(storePath)
+                storePassword = secret("THANOS_KEYSTORE_PASSWORD", "storePassword")
+                keyAlias = secret("THANOS_KEY_ALIAS", "keyAlias")
+                keyPassword = secret("THANOS_KEY_PASSWORD", "keyPassword")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            // R8 stays off: Hilt, kotlinx.serialization and the embedded Python bridge
+            // have no tested keep rules yet (KNOWN_ISSUES CP-042).
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
+        }
     }
     // Infinity M18. "remote" talks to a THANOS backend elsewhere (unchanged).
     // "embedded" carries the backend inside the APK and talks to it on this

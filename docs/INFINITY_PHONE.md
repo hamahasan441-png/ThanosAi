@@ -49,6 +49,26 @@ CI job `android-embedded` builds the wheel, then `:app:assembleEmbeddedDebug`, a
 
 It is a debug-signed build. A release-signed APK needs a keystore that this repository must never contain; that stays with the owner.
 
+## The signed release APK (M28)
+
+From version 0.28.0 (versionCode 2) the app has a release build type, signed with the owner's key:
+
+- **Where the key comes from.** Environment variables `THANOS_KEYSTORE_FILE`, `THANOS_KEYSTORE_PASSWORD`, `THANOS_KEY_ALIAS`, `THANOS_KEY_PASSWORD`, or an ignored `android/keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`). Neither is ever committed; `.gitignore` covers `*.jks`, `*.keystore` and `keystore.properties`. Without them the release APK is built **unsigned** and cannot be installed.
+- **Build:** `gradle :app:assembleEmbeddedRelease -Pthanos.buildPython=$(which python3.13)`. R8 is off (no tested keep rules yet for Hilt, kotlinx.serialization and the Python bridge).
+- **CI:** the job `android-release` runs only on a manual dispatch and needs the repository secrets `THANOS_KEYSTORE_BASE64`, `THANOS_KEYSTORE_PASSWORD`, `THANOS_KEY_ALIAS`, `THANOS_KEY_PASSWORD`; without them it fails and names the missing ones. The repository is public, so the job does **not** upload the APK: it verifies the signature and prints the certificate digest.
+- **Keep the keystore.** Every later release must be signed with the same key, or Android refuses to install it over the old one. A lost key means uninstalling, which deletes the app's data.
+
+### Moving from a debug install to the release APK
+
+The debug APK and the release APK are signed with different keys, so Android will not update one with the other:
+
+1. Note what you need again: the owner name and password, and any provider keys. The app keeps no copy outside its private storage (`allowBackup=false`), and there is no export to the phone's files yet, so **uninstalling deletes the owner, keys, datasets and research records**.
+2. Uninstall the debug THANOS.
+3. Install `thanos-0.28.0-phone-arm64-release.apk`.
+4. Open THANOS, wait for **Backend: running**, create the owner again, add the provider keys, and set the research target.
+
+Later release versions signed with the same key install over this one and keep the data.
+
 ## Build it yourself (where a computer exists)
 
 ```bash
