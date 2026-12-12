@@ -75,7 +75,21 @@ import ai.thanos.core.network.quantViewState
 import ai.thanos.core.network.reportLines
 import ai.thanos.core.network.statusLines
 import ai.thanos.core.network.workflowErrorMessage
+import ai.thanos.core.network.CrossCheckRequestDto
+import ai.thanos.core.network.FocusAcquireRequestDto
+import ai.thanos.core.network.FocusTargetDto
+import ai.thanos.core.network.QuantDatasetDto
+import ai.thanos.core.network.QuantFocusOptionsDto
+import ai.thanos.core.network.QuantFocusRequestDto
+import ai.thanos.core.network.addFocusTarget
+import ai.thanos.core.network.crossCheckDatasets
+import ai.thanos.core.network.crossCheckLines
+import ai.thanos.core.network.focusAcquireLines
+import ai.thanos.core.network.focusLabel
+import ai.thanos.core.network.focusSourceLines
+import ai.thanos.core.network.focusTimeframes
 import ai.thanos.feature.command.AcquisitionForm
+import ai.thanos.feature.command.FocusState
 import ai.thanos.feature.command.AmqiProgramItem
 import ai.thanos.feature.command.AmqiRecordItem
 import ai.thanos.feature.command.AmqiState
@@ -125,6 +139,10 @@ class QuantLabViewModel @Inject constructor() : ViewModel() {
     private var replayId: String? = null
     private var page: ReplayFramesDto? = null
     private val amqi = RetrofitAmqiApiFactory().create(BuildConfig.API_BASE_URL)
+    // M27: the research focus as the server holds it, its options and the stored datasets.
+    private var focusOptions: QuantFocusOptionsDto? = null
+    private var focusTargets: List<FocusTargetDto> = emptyList()
+    private var quantDatasets: List<QuantDatasetDto> = emptyList()
     private val _state = MutableStateFlow(
         QuantLabUiState(workspace = QuantWorkspaceState(sections = QuantSections, experimentKinds = ExperimentKinds)),
     )
@@ -273,6 +291,11 @@ class QuantLabViewModel @Inject constructor() : ViewModel() {
             val providers = if (configured) attempt { quant.providers().providers } else null
             val instruments = if (configured) attempt { quant.instruments().instruments } else null
             val datasets = if (configured) attempt { quant.datasets().datasets } else null
+            val options = if (configured) attempt { quant.focusOptions() } else null
+            val focus = if (configured) attempt { quant.focus() } else null
+            options?.let { focusOptions = it }
+            focus?.let { focusTargets = it.targets }
+            datasets?.let { quantDatasets = it }
             val acquisitions = if (configured) attempt { quant.acquisitions().acquisitions } else null
             val feeds = if (configured) attempt { quant.feeds().feeds } else null
             val catalogue = if (configured) attempt { quant.catalogue() } else null
@@ -294,6 +317,7 @@ class QuantLabViewModel @Inject constructor() : ViewModel() {
                         partial = failures > 0 && !allFailed,
                     ),
                     status = status?.let(::statusLines).orEmpty(),
+                    focus = focusState(cur.focus),
                     providers = providers.orEmpty().map(::providerLine),
                     instruments = instruments.orEmpty().map(::instrumentLine),
                     datasets = datasets.orEmpty().map {
@@ -528,6 +552,109 @@ class QuantLabViewModel @Inject constructor() : ViewModel() {
             } catch (error: Exception) {
                 ws { it.copy(player = it.player.copy(now = "Page unavailable: ${describe(error)}")) }
             }
+        }
+    }
+
+    // ------------------------------------------------------------ M27 research focus
+    private fun focusState(cur: FocusState): FocusState {
+        val o = focusOptions ?: return cur.copy(loaded = false)
+        val labels = focusTargets.map(::focusLabel)
+        return cur.copy(
+            pairs = o.instruments.map { it.instrument },
+            timeframes = o.instruments.associate { i -> i.instrument to i.timeframes.map { it.timeframe } },
+            maxTargets = o.maxTargets,
+            targets = labels,
+            sources = focusTargets.associate { focusLabel(it) to focusSourceLines(o, it) },
+            loaded = true,
+        )
+    }
+
+    private fun refreshFocus() {
+        ws { it.copy(focus = focusState(it.focus)) }
+    }
+
+    private fun target(label: String): FocusTargetDto? = focusTargets.firstOrNull { focusLabel(it) == label }
+
+    /** The chosen target fills the acquisition, feed and resolve forms. */
+    private fun prefill(t: FocusTargetDto) {
+        ws {
+            it.copy(
+                form = it.form.copy(instrument = t.instrument, timeframe = t.timeframe),
+                feedForm = it.feedForm.copy(instrument = t.instrument, timeframe = t.timeframe),
+                resolveForm = it.resolveForm.copy(instrument = t.instrument, timeframe = t.timeframe),
+            )
+        }
+    }
+
+    fun onFocusPair(pair: String) {
+        ws {
+            val tfs = focusOptions?.let { o -> focusTimeframes(o, pair) }.orEmpty()
+            val keep = it.focus.timeframe.takeIf { tf -> tf in tfs } ?: ""
+            it.copy(focus = it.focus.copy(pair = pair, timeframe = keep))
+        }
+    }
+
+    fun onFocusTimeframe(timeframe: String) {
+        ws { it.copy(focus = it.focus.copy(timeframe = timeframe)) }
+    }
+
+    private fun putFocus(targets: List<FocusTargetDto>, done: String) {
+        viewModelScope.launch {
+            try {
+                focusTargets = quant.setFocus(QuantFocusRequestDto(targets)).targets
+                refreshFocus()
+                ws { it.copy(message = done) }
+            } catch (error: Exception) {
+                ws { it.copy(message = describe(error)) }
+            }
+        }
+    }
+
+    fun addTarget() {
+        val f = _state.value.workspace.focus
+        val t = FocusTargetDto(f.pair, f.timeframe)
+        addFocusTarget(focusTargets, t, f.maxTargets).fold(
+            onSuccess = {
+                prefill(t)
+                putFocus(it, "Target ${focusLabel(t)} set. Research outside the targets is refused.")
+            },
+            onFailure = { e -> ws { it.copy(message = e.message.orEmpty()) } },
+        )
+    }
+
+    fun removeTarget(label: String) {
+        putFocus(focusTargets.filterNot { focusLabel(it) == label }, "Target $label removed.")
+    }
+
+    fun acquireTarget(label: String) {
+        val t = target(label) ?: return
+        prefill(t)
+        viewModelScope.launch {
+            try {
+                val res = quant.acquireTarget(t.instrument, FocusAcquireRequestDto())
+                ws { it.copy(focus = it.focus.copy(acquireLines = focusAcquireLines(res))) }
+                loadWorkspace()
+            } catch (error: Exception) {
+                ws { it.copy(focus = it.focus.copy(acquireLines = listOf(describe(error)))) }
+            }
+        }
+    }
+
+    fun crossCheck(label: String) {
+        val t = target(label) ?: return
+        val refs = crossCheckDatasets(quantDatasets, t.instrument)
+        if (refs.isEmpty()) {
+            ws { it.copy(focus = it.focus.copy(crossCheckFor = label, crossCheck = listOf("No stored ${t.instrument} dataset yet; acquire the target first."))) }
+            return
+        }
+        ws { it.copy(focus = it.focus.copy(crossCheckFor = label, crossCheck = listOf("Comparing ${refs.size} sources..."))) }
+        viewModelScope.launch {
+            val lines = try {
+                crossCheckLines(analysis.crossCheck(CrossCheckRequestDto(t.instrument, refs)))
+            } catch (error: Exception) {
+                listOf(describe(error))
+            }
+            ws { it.copy(focus = it.focus.copy(crossCheck = lines)) }
         }
     }
 

@@ -12,6 +12,18 @@
 10. `THANOS_LIVE_TRADING_ENABLED=true` still fails process startup. There is no MT5 order path.
 11. CI check names confirmed on `3779ed8` are `backend-tests`, `secret-scan`, `compose-config`, `android-jvm`, and `android-assemble`. Action majors were updated after that commit. Run https://github.com/hamahasan441-png/ThanosAi/actions/runs/48101282376 on `228710e` succeeded for the same five checks.
 
+## THANOS Infinity M27 research focus, Kraken and the cross-source check (CP-041)
+
+1. **The universe is not complete.** The user asked for the seven majors, gold, silver and indices.
+   - Acquirable now: EURUSD, GBPUSD, USDJPY, XAUUSD, XAGUSD (Dukascopy) and USDCHF, AUDUSD, USDCAD (Kraken).
+   - **Not added:** NZDUSD (not on Kraken; Dukascopy probe incomplete), Dukascopy history for USDCHF, AUDUSD and USDCAD, and the six index CFDs with their `index_cfd` session. Dukascopy answered 503 during the probe, and no symbol is added without a verified probe and scale check.
+2. **Kraken is a window, not a history.** It serves only the last 720 bars of each interval (H1: about 30 days). Older ranges are refused with the first bar Kraken still serves. Its prices are trades, with no spread.
+3. **USDJPY has no second source.** Kraken's USDJPY market was too thin (286 of 701 H1 bars without a trade; median 96 bp from the ECB fixing), so it is not mapped.
+4. **ECB fixings are a check only.** One fixing a day at 14:15 Frankfurt time; USD pairs are derived from two EUR fixings. The check is not a price source.
+5. **The focus governs autonomous work and explicit requests only while it is set.** With no focus, an explicit cycle, programme or comparison on any instrument behaves as before M27; only the autonomous scan and its schedules are refused.
+6. **Dukascopy throttling.** During the real run Dukascopy answered 503 and slow chunks; the 30-day target acquisitions took longer than the run's first drain window and were resumed. Failed chunks are not filled; partial data is not registered.
+7. **Not run:** the target picker on a device or emulator.
+
 ## THANOS Infinity M26 market views and navigation (CP-040)
 
 1. **The Live market view is not a stream.** It draws the feed's newest snapshot when the feed is opened. A new snapshot appears only when the feed is opened again.

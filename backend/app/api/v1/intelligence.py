@@ -22,6 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.errors import AppError
 from app.security.enforcement import acting_identity
+from app.services import focus_guard
 from app.services.discovery_runtime import DiscoveryRuntime
 from app.services.holdout_view import research_rows
 from research.discovery.bars import TIMEFRAMES, BarsError
@@ -278,11 +279,42 @@ def manual_research(body: ResearchIn, request: Request) -> dict[str, object]:
     }
 
 
+def _scan_focus(request: Request, scan: ScanIn, cfg: dict[str, Any]) -> list[dict[str, str]]:
+    """M27: an autonomous scan reads the research focus, not every stored
+    dataset. An empty ``include`` needs a focus; with a focus set, ``include``
+    may only narrow it. Returns the targets the scan covers now."""
+    targets = focus_guard.targets(request.app.state)
+    if not scan.include and not targets:
+        raise AppError(
+            "no_research_focus",
+            "set a target pair first (PUT /quant/focus); an autonomous scan no longer "
+            "runs on every stored instrument",
+            409,
+        )
+    if targets:
+        names = {t["instrument"] for t in targets}
+        bad = [s for s in scan.include if s.upper() not in names]
+        if bad:
+            raise AppError(
+                "outside_research_focus",
+                f"{', '.join(bad)} is outside the research focus "
+                f"({', '.join(sorted(names))}); change the focus first",
+                409,
+                {"outside": bad, "targets": targets},
+            )
+        cfg["include"] = [s.upper() for s in scan.include]
+        cfg["use_focus"] = True
+    return orchestrator.focus_targets(targets, cfg["include"])
+
+
 @router.post("/autonomous/scan", status_code=201)
 def autonomous_scan(body: ScanIn, request: Request) -> dict[str, object]:
     rt = _rt(request)
     cfg = body.model_dump(exclude={"priority"})
     cfg["timeframes"] = _tfs(body.timeframes)
+    covered = _scan_focus(request, body, cfg)
+    if cfg.get("use_focus"):
+        cfg["focus"] = covered
     with _guard():
         job, created = rt.intelligence.submit(
             "autonomous_scan", cfg, priority=body.priority, requested_by="api"
@@ -355,6 +387,8 @@ def job_control(job_id: str, action: str, request: Request) -> dict[str, object]
 def add_schedule(body: ScheduleIn, request: Request) -> dict[str, object]:
     rt = _rt(request)
     cfg = body.scan.model_dump(exclude={"priority"})
+    # The schedule reads the focus each time it fires (use_focus).
+    _scan_focus(request, body.scan, cfg)
     with _guard():
         sid = rt.intelligence.add_schedule(body.name, "autonomous_scan", cfg, body.interval_s)
     return {"schedule_id": sid}

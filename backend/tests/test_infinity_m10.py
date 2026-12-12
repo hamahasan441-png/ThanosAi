@@ -312,7 +312,7 @@ def test_m10_adds_no_route_and_keeps_the_cycle_policy(tmp_path):
     # M10 added no route; M12's Idea Lab and provider routes and M13's
     # compute route came later, and so did M20's catalogue, resolver and retirement
     # and M21's physics profile, M23's timeline and microstructure routes,
-    # and M24's replay and costs routes.
+    # and M24's replay and costs routes, and M27's focus and cross-check routes.
     m12 = [k for k in POLICY if k[1].startswith(("/infinity/ideas", "/infinity/proposals",
                                                 "/infinity/suggestions", "/infinity/agents",
                                                 "/ai/intelligence", "/infinity/compute",
@@ -327,7 +327,8 @@ def test_m10_adds_no_route_and_keeps_the_cycle_policy(tmp_path):
                                                 "/quant/microstructure",
                                                 "/quant/replays", "/quant/costs",
                                                 "/ai/models/selection",
-                                                "/infinity/programs"))]
+                                                "/infinity/programs",
+                                                "/quant/focus", "/quant/crosscheck"))]
     assert len(POLICY) - len(m12) == 342
     pol = POLICY[("POST", "/infinity/cycles")]
     assert (pol.auth, pol.permission, pol.mutation) == ("authenticated", "research:write",

@@ -33,6 +33,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from ai.workflows.engine import EngineError
 from app.api.v1.workflows import _trusted
 from app.core.errors import AppError
+from app.services import focus_guard
 from app.services.infinity_runtime import AdmissionRefused, InfinityRuntime, ensure_workflows
 from research.amqi_x.knowledge import KnowledgeError
 from research.infinity import hypothesis as hy
@@ -211,6 +212,11 @@ def start_cycle(request: Request, body: CycleIn) -> dict[str, Any]:
     rt = _rt(request)
     with _guard():
         rt.resolve(body.datasets)  # refuse unknown datasets before queueing
+        # M27: the researched datasets must serve the focus; cross_sources only
+        # supply context and may name other instruments.
+        focus_guard.require(request.app.state,
+                            focus_guard.dataset_items(rt.datasets, body.datasets),
+                            "this cycle")
         rt.check_cross(body.datasets, body.kinds, body.cross_sources)
         rt.check_templates(body.kinds, body.templates)
         if body.cross_sources:
@@ -832,6 +838,8 @@ def create_program(request: Request, body: ProgramIn) -> dict[str, Any]:
             raise AppError(exc.code, str(exc), exc.status_code) from exc
         if feed["status"] == "stopped":
             raise AppError("feed_stopped", "a stopped feed takes no new snapshots", 409)
+        focus_guard.require(request.app.state, [(feed["instrument"], feed["timeframe"])],
+                            "this programme's feed")
         kinds = list(dict.fromkeys(body.kinds)) if body.kinds else []
         cfg = pg.ProgramConfig(
             feed_id=body.feed_id, kinds=kinds, templates=body.templates,

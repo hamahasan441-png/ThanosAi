@@ -127,6 +127,12 @@ fun QuantLabRoute(
             onScrub = viewModel::scrub,
             onPage = viewModel::replayPage,
             onPhysics = viewModel::physics,
+            onFocusPair = viewModel::onFocusPair,
+            onFocusTimeframe = viewModel::onFocusTimeframe,
+            onAddTarget = viewModel::addTarget,
+            onRemoveTarget = viewModel::removeTarget,
+            onAcquireTarget = viewModel::acquireTarget,
+            onCrossCheck = viewModel::crossCheck,
         ),
     )
 }

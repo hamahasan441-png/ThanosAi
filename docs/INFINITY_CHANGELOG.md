@@ -2,6 +2,13 @@
 
 The repository-wide changelog is `CHANGELOG.md`. This file lists Infinity changes only.
 
+## Infinity M27 — 2026-12-12 (CP-041)
+
+- **Research focus:** the owner picks up to three targets (pair and timeframe) in the app. Autonomous scans need it; with it set, cycles, programmes, AMQI X and multi-market work outside it are refused.
+- **Sources:** Kraken (keyless, last 720 bars) for EURUSD, GBPUSD, USDCHF, AUDUSD, USDCAD; ECB fixings as a check; `POST /quant/crosscheck`.
+- **Android:** the Research target picker, per-target sources, Acquire target and Cross-check.
+- Migration `0012_quant_focus`. See CHECKPOINTS CP-041.
+
 ## Infinity M26 — 2026-12-12 (CP-040)
 
 - **Android:**

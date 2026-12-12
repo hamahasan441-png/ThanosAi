@@ -1,5 +1,12 @@
 # THANOS Infinity: execution status
 
+## Checkpoint CP-041 (M27: research focus, Kraken and the cross-source check)
+
+- **Branch.** `claude/m26-release-apk-179706155619771`, on top of the CP-040 commit, draft PR #50.
+- **Scope.** The research focus (pair and timeframe chosen in the app) and its enforcement, Kraken as a second keyless source, ECB reference rates and the cross-source check, the Android target picker (`INFINITY_MASTER_PLAN.md`, "M27").
+- **Real data.** Kraken EURUSD H1 (718 bars) against 21 ECB fixings: consistent. Dukascopy 30-day target acquisitions for EURUSD and USDJPY through the focus route. See `CHECKPOINTS.md` CP-041.
+- **NOT RUN.** The target picker on a device; NZDUSD and the index CFDs (not added). CI is not counted until GitHub runs it.
+
 ## Checkpoint CP-040 (M26: market views and navigation on Android)
 
 - **Branch.** `claude/m26-release-apk-179706155619771`, from main at `fc96a6a` (PR #49 merged), draft PR #50.

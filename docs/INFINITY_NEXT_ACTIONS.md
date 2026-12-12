@@ -82,6 +82,11 @@ In priority order. Repository-wide actions remain in `NEXT_ACTIONS.md`. M16 is d
     - a programme on a phone (the embedded backend has the workflow and the routes; NOT RUN on a device);
     - a per-programme choice of which candidates to pre-register (today the cycle's first *n* in its order);
     - an Android picker for the feed instead of a typed id.
+20. **M27 follow-ups (research focus, Kraken and the cross-source check, CP-041):**
+    - re-run the paced Dukascopy probe when it answers fully; then add NZDUSD, Dukascopy history for USDCHF, AUDUSD and USDCAD, and the six index CFDs with the measured `index_cfd` daily break, each only after its scale check;
+    - acquire one week of US 500 to measure the session break;
+    - set a target and run a cycle from the picker on a device;
+    - M28 (CP-042): the signed release APK.
 19. **M26 follow-ups (market views and navigation, CP-040):**
     - open the Physics section, the Live feed view and the home links on a device;
     - redraw the Live view when a feed records a new snapshot, instead of only when the feed is opened;

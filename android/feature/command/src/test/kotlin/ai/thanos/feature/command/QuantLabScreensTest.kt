@@ -1,7 +1,10 @@
 package ai.thanos.feature.command
 
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -99,5 +102,47 @@ class QuantLabScreensTest {
         show(QuantWorkspaceState(sections = sections, section = "Live", view = "ready"))
         rule.onAllNodesWithText("Latest snapshot", substring = true).assertCountEquals(0)
         rule.onAllNodesWithText("Physics gauges").assertCountEquals(0)
+    }
+
+    @Test
+    fun theTargetPickerOffersOnlyServedTimeframesAndRemovesTargets() {
+        val calls = mutableListOf<String>()
+        show(
+            QuantWorkspaceState(
+                sections = sections, section = "Data", view = "ready",
+                focus = FocusState(
+                    pairs = listOf("EURUSD", "USDJPY"),
+                    timeframes = mapOf("EURUSD" to listOf("M1", "H1"), "USDJPY" to listOf("M1")),
+                    pair = "EURUSD", timeframe = "", targets = listOf("USDJPY M1"),
+                    sources = mapOf("USDJPY M1" to listOf("dukascopy: native M1, bid prices")),
+                    loaded = true,
+                ),
+            ),
+            QuantWorkspaceActions(
+                onFocusTimeframe = { calls += "tf:$it" }, onAddTarget = { calls += "add" },
+                onRemoveTarget = { calls += "remove:$it" }, onAcquireTarget = { calls += "acquire:$it" },
+                onCrossCheck = { calls += "check:$it" },
+            ),
+        )
+        rule.onNodeWithText("Research target").assertExists()
+        rule.onNodeWithText("Timeframe: choose").performClick()
+        rule.onNode(hasText("H1") and hasAnyAncestor(isPopup())).performClick()
+        rule.onNodeWithText("dukascopy: native M1, bid prices").assertExists()
+        rule.onNode(hasContentDescription("Remove target USDJPY M1")).performClick()
+        rule.onNodeWithText("Acquire target").performScrollTo().performClick()
+        rule.onNodeWithText("Cross-check").performScrollTo().performClick()
+        assertEquals(listOf("tf:H1", "remove:USDJPY M1", "acquire:USDJPY M1", "check:USDJPY M1"), calls)
+    }
+
+    @Test
+    fun withoutATargetTheScreenSaysScansAreRefused() {
+        show(
+            QuantWorkspaceState(
+                sections = sections, section = "Data", view = "ready",
+                focus = FocusState(pairs = listOf("EURUSD"), timeframes = mapOf("EURUSD" to listOf("H1")), loaded = true),
+            ),
+        )
+        rule.onNodeWithText("No target: autonomous scans are refused", substring = true).assertExists()
+        rule.onAllNodesWithText("Acquire target").assertCountEquals(0)
     }
 }

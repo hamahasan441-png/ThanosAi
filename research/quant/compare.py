@@ -207,6 +207,8 @@ def report(store: QuantStore, datasets_meta: dict[str, Any], experiment_id: str)
         limitations.append("a fixed spread assumption replaces observed spreads")
     if any(s["provider"] == "binance" for s in sources):
         limitations.append("Binance klines are trade prices; no bid/ask or spread data")
+    if any(s["provider"] == "kraken" for s in sources):
+        limitations.append("Kraken bars are trade prices on one venue; no bid/ask or spread data")
     if any(s["provider"] == "dukascopy" for s in sources):
         limitations.append("Dukascopy candles are BID prices only")
     return {

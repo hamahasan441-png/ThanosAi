@@ -15,6 +15,7 @@ from app.security.enforcement import (
     replay_handler,
 )
 from app.security.runtime import build_security, register_runtime_actions
+from app.services import focus_guard
 from app.services.agent_runtime import build_orchestrator
 from app.services.amqi_runtime import build_amqi
 from app.services.discovery_runtime import build_discovery
@@ -49,6 +50,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.discovery = build_discovery(resolved)
     application.state.quant = build_quant(resolved, application.state.discovery)
     application.state.amqi = build_amqi(resolved, application.state.discovery)
+    if application.state.discovery is not None:
+        # M27: scheduled autonomous scans read the research focus when they fire.
+        application.state.discovery.intelligence.focus_source = (
+            lambda: focus_guard.targets(application.state)
+        )
     application.state.trading = build_trading(resolved, application.state.discovery)
     application.state.infinity = build_infinity(
         resolved, application.state.amqi, application.state.discovery, application.state.quant

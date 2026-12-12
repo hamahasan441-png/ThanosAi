@@ -129,7 +129,7 @@ flowchart LR
 | — | Keyless web search, changeable provider models and HTTP 429 handling | user request between M24 and M25 (2026-12-11) | **done** (CP-038; not an Infinity milestone; NOT RUN on a phone) |
 | M25 | Autonomous research programmes: a programme bound to one live feed runs a budgeted cycle on each new snapshot, pre-registers its candidates, registers a forward holdout over the later bars and verifies them; observatory Data and Programmes lanes; Android Programmes tab | beyond the plan (13-item request, 2026-12-11) | **done** (CP-039; real BTCUSDT H1 programme: 3 candidates pre-registered, verified on 2,119 later bars: 1 `robust_under_stress`, 1 `rejected_directional`, 1 `rejected`; Live price, regime and physics charts not built; NOT RUN on a phone) |
 | M26 | Android integration: Quant Lab Physics section, Live feed price line with regime band and physics gauges, section routes and home links | beyond the plan (13-item request, 2026-12-11) | **done** (CP-040; JVM and Robolectric tests; NOT RUN on a device) |
-| M27 | Instrument universe (7 majors, gold, silver, 6 index CFDs), Kraken and ECB as further keyless sources, a cross-source check, and a research focus (pair and timeframe chosen in the app) | user request (2026-12-12) | **planned** (CP-041) |
+| M27 | Instrument universe (7 majors, gold, silver, 6 index CFDs), Kraken and ECB as further keyless sources, a cross-source check, and a research focus (pair and timeframe chosen in the app) | user request (2026-12-12) | **done in part** (CP-041: focus, Kraken, ECB, cross-check, Android picker; NZDUSD, Dukascopy mappings for the new pairs and the index CFDs NOT ADDED — Dukascopy probe throttled) |
 | M28 | Signed release APK (former M26 release items), sent to the user only | beyond the plan (13-item request, 2026-12-11) | **planned** (CP-042) |
 | — | The rest of section 12 and anything after it (was numbered M17 until CP-029) | 12+ | **blocked: text not received** |
 
@@ -154,6 +154,7 @@ flowchart LR
 - CP-038: After CI passed 7/7 on the M24 commit `b5b3458`, the user squash-merged PR #48 (M21–M24) as `d69066d`. They then asked for keyless web search, changeable provider models and HTTP 429 fixes, which is not an Infinity milestone. That work comes first, on a new branch from main, as CP-038. M25 and M26 move to CP-039 and CP-040.
 - CP-039: M25 is committed on the CP-038 branch while its PR (#49) is still open, after CI passed 7/7 on the CP-038 commit `0cacb22`.
 - CP-040: The user squash-merged PR #49 as `fc96a6a`; CI then passed 7/7 on the M25 commit `2e3615b`. M26 starts on a new branch from main. During M26 the user asked (2026-12-12) for every major pair, gold, silver and indices from several free sources, with a target pair and timeframe chosen in the app. That becomes M27, and the release APK moves to M28, so that it carries M27.
+- CP-041: M27 is committed on the M26 branch while PR #50 is open. The user first rejected a plan that made the target a list of pairs: the app should offer the pair and the timeframe, and the rest follows.
 - CP-022: M10 was planned from this file at the user's request after M9 merged (PR #33, `3466995`), and built on branch `claude/infinity-m10-1796880103` (draft PR #34).
 
 ## M10 (CP-022)
@@ -269,6 +270,18 @@ It reuses the app's networking, auth, Hilt and navigation, and adds no runtime d
 | Android Improvements tab: diff, gates, approve and reject behind a reason and a confirmation; no apply button | IMPLEMENTED AND VERIFIED on the JVM; not run on a device | `docs/android/INFINITY_ANDROID.md` |
 | Agent-drafted proposals (needs a configured provider) | NOT BUILT; agent principals are refused | `INFINITY_SELF_IMPROVEMENT.md` |
 | A proposal that passed a real sandbox gate, or an applied patch | NOT PRODUCED | CP-028 |
+
+## M27 (CP-041)
+
+| Item | Status | Where |
+| --- | --- | --- |
+| Research focus: up to 3 targets (instrument, timeframe), options from the timeframes the sources serve, append-only history, audited `PUT` | IMPLEMENTED AND VERIFIED (unit and enforced-route tests; real run) | `research/quant/focus.py`, `store.py` (`quant_focus`), migration `0012_quant_focus` |
+| Enforcement: autonomous scan and schedules need a focus; cycles, programmes, AMQI X and multi-market refused outside it while it is set | IMPLEMENTED AND VERIFIED (API test of every enforced route; real refusals captured) | `focus_guard.py`, `intelligence.py`, `infinity.py`, `amqi.py`, `quant.py`, `orchestrator.py` |
+| Acquire a target (history and optional feed; never research) | IMPLEMENTED AND VERIFIED (real Dukascopy acquisitions through it) | `POST /quant/focus/{symbol}/acquire` |
+| Kraken provider (keyless, trades, last 720 bars, error mapping) | IMPLEMENTED AND VERIFIED (captured bodies; real 718-bar EURUSD H1 window) | `research/quant/providers.py` |
+| ECB reference and cross-source check | IMPLEMENTED AND VERIFIED (hand-built and real series) | `reference.py`, `crosscheck.py`, `POST /quant/crosscheck` |
+| Android target picker, per-target sources, Acquire target, Cross-check | IMPLEMENTED AND VERIFIED on the JVM and Robolectric (real bodies); not run on a device | `QuantApi.kt`, `QuantLabScreen.kt`, `QuantLabViewModel.kt` |
+| NZDUSD, Dukascopy history for USDCHF/AUDUSD/USDCAD, six index CFDs and the `index_cfd` session | NOT ADDED (probe throttled; nothing added unverified) | KNOWN_ISSUES CP-041 |
 
 ## M26 (CP-040)
 

@@ -22,6 +22,7 @@ import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -458,6 +459,147 @@ data class QuantResolveDto(
 @Serializable
 data class QuantComparisonRequestDto(@SerialName("experiment_ids") val experimentIds: List<String>)
 
+// M27 research focus: the pairs and timeframes the owner chose; at most three.
+@Serializable
+data class FocusTargetDto(val instrument: String = "", val timeframe: String = "")
+
+@Serializable
+data class FocusSourceDto(
+    @SerialName("provider_id") val providerId: String = "",
+    val native: Boolean = false,
+    @SerialName("from_timeframe") val fromTimeframe: String = "",
+    @SerialName("price_side") val priceSide: String = "",
+    val configured: Boolean = false,
+    val followable: Boolean = false,
+    val coverage: String = "",
+)
+
+@Serializable
+data class FocusTimeframeDto(val timeframe: String = "", val sources: List<FocusSourceDto> = emptyList())
+
+@Serializable
+data class FocusInstrumentDto(
+    val instrument: String = "",
+    val name: String = "",
+    @SerialName("asset_class") val assetClass: String = "",
+    val timeframes: List<FocusTimeframeDto> = emptyList(),
+)
+
+@Serializable
+data class QuantFocusOptionsDto(
+    @SerialName("max_targets") val maxTargets: Int = 3,
+    val instruments: List<FocusInstrumentDto> = emptyList(),
+)
+
+@Serializable
+data class FocusRecordDto(
+    val seq: Int = 0,
+    val targets: List<FocusTargetDto> = emptyList(),
+    @SerialName("set_by") val setBy: String? = null,
+    @SerialName("set_at") val setAt: Double? = null,
+)
+
+@Serializable
+data class QuantFocusDto(
+    val targets: List<FocusTargetDto> = emptyList(),
+    @SerialName("set_by") val setBy: String? = null,
+    @SerialName("set_at") val setAt: Double? = null,
+    val history: List<FocusRecordDto> = emptyList(),
+)
+
+@Serializable
+data class QuantFocusRequestDto(val targets: List<FocusTargetDto>)
+
+@Serializable
+data class FocusAcquireRequestDto(val days: Int = 90, val follow: Boolean = true)
+
+@Serializable
+data class FocusHistoryDto(
+    val created: Boolean = false,
+    val acquisition: QuantAcquisitionDto = QuantAcquisitionDto(),
+    @SerialName("resample_to") val resampleTo: String? = null,
+)
+
+@Serializable
+data class FocusFollowDto(val created: Boolean = false, val feed: QuantFeedDto = QuantFeedDto())
+
+@Serializable
+data class FocusAcquireDto(
+    val target: FocusTargetDto = FocusTargetDto(),
+    val history: FocusHistoryDto = FocusHistoryDto(),
+    val follow: FocusFollowDto? = null,
+    val notes: List<String> = emptyList(),
+    @SerialName("research_started") val researchStarted: Boolean = false,
+)
+
+// M27 cross-source check: stored datasets of different sources and the ECB reference.
+@Serializable
+data class CrossCheckRequestDto(val instrument: String, val datasets: List<String>, val ecb: Boolean = true)
+
+@Serializable
+data class DiffStatsDto(
+    val median: Double = 0.0,
+    val p95: Double = 0.0,
+    val max: Double = 0.0,
+    @SerialName("max_at") val maxAt: Long = 0,
+)
+
+@Serializable
+data class CrossSourceDto(
+    val label: String = "",
+    val source: String = "",
+    val timeframe: String = "",
+    val bars: Int = 0,
+    val first: Long = 0,
+    val last: Long = 0,
+)
+
+@Serializable
+data class CrossPairDto(
+    val a: String = "",
+    val b: String = "",
+    @SerialName("overlap_bars") val overlapBars: Int = 0,
+    @SerialName("only_in_a") val onlyInA: Int = 0,
+    @SerialName("only_in_b") val onlyInB: Int = 0,
+    @SerialName("close_diff_bp") val closeDiffBp: DiffStatsDto? = null,
+    @SerialName("close_diff_pips") val closeDiffPips: DiffStatsDto? = null,
+    @SerialName("mean_signed_diff_bp") val meanSignedDiffBp: Double? = null,
+    @SerialName("return_correlation") val returnCorrelation: Double? = null,
+    val verdict: String = "",
+    val reasons: List<String> = emptyList(),
+    val reason: String? = null,
+)
+
+@Serializable
+data class EcbSourceDto(
+    val source: String = "",
+    @SerialName("fixings_compared") val fixingsCompared: Int = 0,
+    @SerialName("median_diff_bp") val medianDiffBp: Double? = null,
+    @SerialName("max_diff_bp") val maxDiffBp: Double? = null,
+    @SerialName("in_bar_range_share") val inBarRangeShare: Double? = null,
+    val verdict: String = "",
+    val reason: String? = null,
+)
+
+@Serializable
+data class EcbCheckDto(
+    val method: String = "",
+    val fixing: String = "",
+    @SerialName("by_source") val bySource: List<EcbSourceDto> = emptyList(),
+)
+
+@Serializable
+data class CrossCheckDto(
+    val instrument: String = "",
+    val timeframe: String = "",
+    val sources: List<CrossSourceDto> = emptyList(),
+    val pairs: List<CrossPairDto> = emptyList(),
+    val ecb: EcbCheckDto? = null,
+    @SerialName("ecb_note") val ecbNote: String? = null,
+    val notes: List<String> = emptyList(),
+    @SerialName("holdout_cuts") val holdoutCuts: Map<String, Long?> = emptyMap(),
+)
+
 // -------------------------------------------------------------------- API
 interface QuantApi {
     @GET("quant/status")
@@ -557,6 +699,22 @@ interface QuantApi {
 
     @POST("quant/costs")
     suspend fun costs(@Body body: CostsRequestDto): CostsDto
+
+    // M27: research focus (target pair and timeframe), target acquisition, cross-check.
+    @GET("quant/focus/options")
+    suspend fun focusOptions(): QuantFocusOptionsDto
+
+    @GET("quant/focus")
+    suspend fun focus(): QuantFocusDto
+
+    @PUT("quant/focus")
+    suspend fun setFocus(@Body body: QuantFocusRequestDto): QuantFocusDto
+
+    @POST("quant/focus/{symbol}/acquire")
+    suspend fun acquireTarget(@Path("symbol") symbol: String, @Body body: FocusAcquireRequestDto): FocusAcquireDto
+
+    @POST("quant/crosscheck")
+    suspend fun crossCheck(@Body body: CrossCheckRequestDto): CrossCheckDto
 }
 
 val AcquisitionActions = setOf("cancel", "resume")
@@ -873,6 +1031,83 @@ fun comparisonLines(c: QuantComparisonDto): List<String> = buildList {
             "evidence ${text(obj(row["evidence"])?.get("weakest_label"))}")
     }
     add(c.note)
+}
+
+// ------------------------------------------------------------ M27 focus
+fun focusLabel(t: FocusTargetDto): String = "${t.instrument} ${t.timeframe}"
+
+/** The timeframes some source serves for [instrument], natively or by resampling. */
+fun focusTimeframes(options: QuantFocusOptionsDto, instrument: String): List<String> =
+    options.instruments.firstOrNull { it.instrument == instrument }?.timeframes?.map { it.timeframe }.orEmpty()
+
+/** The targets after adding one, or why it cannot be added. The server checks again. */
+fun addFocusTarget(current: List<FocusTargetDto>, target: FocusTargetDto, max: Int): Result<List<FocusTargetDto>> =
+    when {
+        target.instrument.isBlank() || target.timeframe.isBlank() -> Result.failure(IllegalArgumentException("choose a pair and a timeframe"))
+        target in current -> Result.failure(IllegalArgumentException("${focusLabel(target)} is already a target"))
+        current.size >= max -> Result.failure(IllegalArgumentException("at most $max targets; remove one first"))
+        else -> Result.success(current + target)
+    }
+
+/** Who serves a target and how: native or resampled, which prices, and whether it can be followed. */
+fun focusSourceLines(options: QuantFocusOptionsDto, target: FocusTargetDto): List<String> {
+    val tf = options.instruments.firstOrNull { it.instrument == target.instrument }
+        ?.timeframes?.firstOrNull { it.timeframe == target.timeframe }
+        ?: return listOf("no source serves ${focusLabel(target)}")
+    return tf.sources.map { s ->
+        val how = if (s.native) "native ${target.timeframe}" else "resampled from ${s.fromTimeframe}"
+        val follow = if (s.followable) ", can be followed" else ""
+        val ready = if (s.configured) "" else " (not configured)"
+        "${s.providerId}: $how, ${s.priceSide} prices$follow$ready"
+    }
+}
+
+fun focusAcquireLines(a: FocusAcquireDto): List<String> = buildList {
+    add("Target ${focusLabel(a.target)}")
+    add("History: ${acquisitionLine(a.history.acquisition)}" +
+        (a.history.resampleTo?.let { " (research resamples to $it)" } ?: ""))
+    a.follow?.let { add("Follow: ${feedLine(it.feed)}" + if (it.created) "" else " (already running)") }
+    a.notes.forEach { add(it) }
+    if (!a.researchStarted) add("No research started: start a cycle or programme on the data")
+}
+
+private fun fmt(x: Double?, digits: Int = 2): String = x?.let { "%.${digits}f".format(java.util.Locale.ROOT, it) } ?: "-"
+
+/**
+ * The datasets a cross-check of [instrument] compares: the newest stored version from
+ * each source, at most four. Two versions from one source are never compared.
+ */
+fun crossCheckDatasets(datasets: List<QuantDatasetDto>, instrument: String): List<String> =
+    datasets.filter { it.instrument == instrument }
+        .groupBy { it.provider ?: it.source }
+        .map { (_, versions) -> versions.maxBy { it.end ?: 0L } }
+        .sortedBy { it.provider ?: it.source }
+        .take(4)
+        .map { "${it.datasetId}@${it.version}" }
+
+fun crossCheckLines(c: CrossCheckDto): List<String> = buildList {
+    add("${c.instrument} ${c.timeframe}: ${c.sources.joinToString { "${it.source} ${it.bars} bars" }}")
+    c.pairs.forEach { p ->
+        val head = "${p.a.substringBefore(':')} vs ${p.b.substringBefore(':')}: ${p.verdict.uppercase()}"
+        if (p.closeDiffBp == null) {
+            add("$head - ${p.reason ?: ""}".trimEnd(' ', '-'))
+        } else {
+            add("$head, ${p.overlapBars} common bars, median ${fmt(p.closeDiffBp.median)} bp " +
+                "(max ${fmt(p.closeDiffBp.max)} bp), return correlation ${fmt(p.returnCorrelation, 3)}")
+            if (p.onlyInA + p.onlyInB > 0) add("  missing: ${p.onlyInA} only in first, ${p.onlyInB} only in second")
+            p.reasons.forEach { add("  $it") }
+        }
+    }
+    c.ecb?.let { e ->
+        add("ECB (${e.method})")
+        e.bySource.forEach { s ->
+            add(if (s.medianDiffBp == null) "  ${s.source.substringBefore(':')}: ${s.verdict} - ${s.reason ?: ""}"
+                else "  ${s.source.substringBefore(':')}: ${s.verdict.uppercase()}, ${s.fixingsCompared} fixings, " +
+                    "median ${fmt(s.medianDiffBp)} bp, in bar range ${fmt((s.inBarRangeShare ?: 0.0) * 100, 0)}%")
+        }
+    }
+    c.ecbNote?.let { add(it) }
+    c.notes.forEach { add(it) }
 }
 
 /** The state a section should show, from what the last load returned. */

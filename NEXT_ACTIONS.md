@@ -32,13 +32,15 @@ THANOS Infinity M1–M16 is merged (PRs #32–#41), with CI fixes in PR #40; all
     - the Live feed price line, with the regime band and physics gauges on request;
     - `quant/{section}` routes, home research links and the Programmes route.
     Next for it: open these screens on a device.
-  - Next is M27 (CP-041), at the user's request (2026-12-12):
-    - every major pair, gold, silver and six Dukascopy index CFDs, each added only after a real probe;
-    - Kraken as a second keyless source;
-    - ECB reference rates for a cross-source check;
-    - a research focus: the pair and timeframe the user picks in the app. Nothing autonomous runs on all instruments.
+  - M27 (CP-041) is done in part on the same branch, at the user's request (2026-12-12):
+    - a research focus: up to three targets (pair and timeframe) picked in the app. Autonomous scans need it, and work outside it is refused while it is set;
+    - Kraken as a second keyless source (EURUSD, GBPUSD, USDCHF, AUDUSD, USDCAD; last 720 bars);
+    - ECB reference rates and a cross-source check.
+    Next for it:
+    - re-run the Dukascopy probe when it answers fully, then add NZDUSD, Dukascopy history for the three new pairs and the six index CFDs, each only after a verified probe;
+    - set a target and run a cycle from the picker on a device.
   - Then M28 (CP-042): the signed release APK, sent to the user only.
-  See `docs/INFINITY_MASTER_PLAN.md` and `docs/INFINITY_NEXT_ACTIONS.md` items 13 to 18.
+  See `docs/INFINITY_MASTER_PLAN.md` and `docs/INFINITY_NEXT_ACTIONS.md` items 13 to 20.
 - Self-improvement follow-ups:
   - build `thanos-sandbox-research:0.16` where Docker runs, and run one real gate on a harmless proposal;
   - a second person approves it, and a person applies the patch and runs the full suite.

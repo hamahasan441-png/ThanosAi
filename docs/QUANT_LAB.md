@@ -562,3 +562,57 @@ So on five days of EURUSD minute bars, Corwin–Schultz got the level of the spr
 **Refusals:** costs on `binance_btcusdt_h1` → 400 `no_measured_spread`; a replay on it → 409 `not_tick_data`.
 
 **Strategy DNA with measured costs: not run on real data.** No record in the real M22 store passes the M15 gate (none is `robust_under_stress`). The M9 robust findings exist only on the Binance BTC and ETH H1 datasets, which carry no spread column, and the verified Kyle record is on another dataset version in another store. The measured-cost and context paths are covered by tests on synthetic data (CHECKPOINTS CP-037).
+
+## 16. Research focus, Kraken and the cross-source check (M27)
+
+### Research focus: the target pair and timeframe
+
+The owner chooses what THANOS researches: up to three **targets**, each one registered instrument and one timeframe, for example EURUSD H1. In the app, Quant Lab opens with a **Research target** picker. **Pair** offers the instruments of `GET /quant/focus/options`, and **Timeframe** offers only the timeframes some source serves for that pair, natively or by resampling a lower one. **Set target** sends `PUT /quant/focus` (`research:write`, audited). The table `quant_focus` keeps every change (Alembic `0012_quant_focus`; append-only, never updated).
+
+A dataset **serves** a target when it is the target's instrument and its timeframe divides the target's. M1 data serves an H1 target: research resamples it. H4 data does not serve an H1 target.
+
+What the focus changes:
+
+| Request | No focus | Focus set |
+| --- | --- | --- |
+| Autonomous scan (`/intelligence/autonomous/scan`) and its schedules, empty `include` | refused `no_research_focus` (409) | one dataset per target: the target's own timeframe, else the highest stored timeframe that divides it, resampled to the target |
+| Scan with `include` | as before M27 | allowed only inside the focus (`outside_research_focus`, 409) |
+| Infinity cycle | as before | every researched dataset must serve the focus; `cross_sources` may name other instruments (context only) |
+| Infinity programme (M25) | as before | the feed must serve the focus |
+| AMQI programme | as before | named datasets must serve the focus; an empty list means the focus datasets (`no_focus_data` when none is stored) |
+| Multi-market comparison | as before | at least one series must serve the focus; the others are context |
+
+A scheduled scan reads the focus each time it fires. With no focus at that moment it waits, and queues nothing.
+
+`POST /quant/focus/{symbol}/acquire` (`research:write`, audited) is for focus pairs only. It starts **data acquisition only, never research** (`research_started: false`):
+- history from Dukascopy minutes when the archive has the pair, otherwise from the first source that serves the timeframe natively; the result says which timeframe research resamples to;
+- with `follow`, a feed on a followable source (Kraken H1 for the pairs it lists).
+
+### Kraken (second intraday source)
+
+`KrakenProvider` reads `api.kraken.com/0/public/OHLC` without a key: M1, M5, M15, M30, H1, H4 and D1.
+
+- It serves **only the most recent 720 bars** of each interval (H1: about 30 days). A range older than that is refused with the first bar Kraken still serves. No history is invented.
+- The prices are **trades** on Kraken spot, not bid/ask, and carry no spread. Bars with no trade, and the current uncommitted bar, are not stored. The counts are reported.
+- Kraken's `{"error": [...]}` bodies map to `invalid` (unknown pair), `rate_limited` (rate limit) or `failed` (service down). Pacing is 1.5 s.
+- Mappings: EURUSD `ZEURZUSD`, GBPUSD `ZGBPZUSD`, USDCHF `USDCHF`, AUDUSD `AUDUSD`, USDCAD `ZUSDZCAD`. **USDJPY has no Kraken mapping.** On 2026-12-12, Kraken's `ZUSDZJPY` had no trade in 286 of 701 H1 bars and sat a median 96 bp from the ECB reference. **NZDUSD is not listed on Kraken.**
+
+### ECB reference rates (check only)
+
+`research/quant/reference.py` reads the ECB daily reference rates (`data-api.ecb.europa.eu`, SDMX CSV, no key). Each is one fixing per day at 14:15 Frankfurt time. USD pairs come from two EUR fixings and are labelled **derived from two ECB fixings; check only**. A fixing has no range, so nothing is stored as bars.
+
+### Cross-source check
+
+`POST /quant/crosscheck` (`research:read`, compute, heavy bucket, audited) compares 1–4 stored datasets of one instrument from **different sources**. It reads their research rows (before any active Infinity holdout), at their common timeframe:
+- **pairs of sources:** common bars, bars present in only one source, |Δclose| median, p95 and max in bp and pips with the time of the max, the mean signed difference, and the return correlation. The verdict is `agree` when the median ≤ 5 bp and the correlation ≥ 0.8, `insufficient_overlap` below 30 common bars, otherwise `disagree` with the reasons;
+- **against the ECB:** each fixing against the bar that contains 14:15 Frankfurt time. The verdict is `consistent` when the median difference ≤ 15 bp and ≥ 60 % of fixings lie inside the bar's range (± 5 bp).
+
+No source is blended with, filled from or corrected by another. Dukascopy BID quotes and Kraken last trades differ by about half a spread by construction. ECB rates are cached for an hour.
+
+### Android
+
+The Quant Lab screen has:
+- the **Research target** picker above every section, which also pre-fills the Acquire, Live and Find-a-source forms;
+- in **Data**, per target: the sources that serve it (native or resampled, which prices, followable), **Acquire target** and **Cross-check**. Cross-check takes the newest stored version from each source.
+
+Refusals (`no_research_focus`, `outside_research_focus`, `no_focus_data`) are shown with their code.
