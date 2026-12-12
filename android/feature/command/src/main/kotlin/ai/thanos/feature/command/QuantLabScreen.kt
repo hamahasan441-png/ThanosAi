@@ -152,11 +152,42 @@ data class QuantWorkspaceState(
     val vpin: List<Float> = emptyList(),
     val regimes: List<String> = emptyList(),
     val regimeBands: List<RegimeBand> = emptyList(),
+    // The dataset label the regime and physics results belong to; the Live view shows
+    // them only for its own snapshot, never another dataset's result.
+    val regimesFor: String = "",
     // M24: tick replay of the Backtest rule on stored quotes (paper only) and measured costs.
     val replay: List<String> = emptyList(),
     val replayLatency: String = "250",
     val player: ReplayPlayerState = ReplayPlayerState(),
+    // M26: the physics profile of one dataset's research rows, as gauges and lines.
+    val physics: List<String> = emptyList(),
+    val physicsGauges: List<PhysicsGauge> = emptyList(),
+    val physicsFor: String = "",
+    // M26: the open feed's newest snapshot, its price line and the dataset it names.
+    val liveDataset: QuantDataset? = null,
+    val livePrice: PriceLineView? = null,
+    val livePriceText: String = "",
 )
+
+/**
+ * One physics measurement against its surrogates. [z] is null when the estimator
+ * is undefined on the series; no position is drawn for it then.
+ */
+data class PhysicsGauge(
+    val name: String,
+    val z: Double?,
+    val reliable: Boolean,
+    val text: String,
+    val meaning: String,
+)
+
+/** Closes as fractions of the window (x) and of the price range (y, 0 at the high). */
+data class PriceLineView(val points: List<ReplayPoint>, val description: String)
+
+/** Where a z-score sits on a gauge spanning -[GaugeRange]..+[GaugeRange]; outside values sit at the end. */
+fun gaugeFraction(z: Double): Float = ((z.coerceIn(-GaugeRange, GaugeRange) + GaugeRange) / (2 * GaugeRange)).toFloat()
+
+const val GaugeRange = 4.0
 
 /** A point of the replay chart, as fractions of the page's time (x) and price (y, 0 at the top). */
 data class ReplayPoint(val x: Float, val y: Float)
@@ -244,6 +275,7 @@ class QuantWorkspaceActions(
     val onSpeed: () -> Unit = {},
     val onScrub: (Float) -> Unit = {},
     val onPage: (Int) -> Unit = {},
+    val onPhysics: (QuantDataset) -> Unit = {},
 )
 
 const val DEFAULT_SPEC =
@@ -490,6 +522,78 @@ private fun ReplayPlayer(p: ReplayPlayerState, actions: QuantWorkspaceActions) {
     Lines(p.events)
 }
 
+/**
+ * Each measurement's z-score against its surrogates on a -4..+4 scale; the shaded
+ * middle (|z| < 2) is "within the surrogates". An undefined z draws no marker, and an
+ * unreliable one is grey. The exact numbers are in the text under each gauge.
+ */
+@Composable
+private fun PhysicsGauges(gauges: List<PhysicsGauge>) {
+    if (gauges.isEmpty()) return
+    Text("Distance from the surrogate median, in surrogate standard deviations (scale -4 to +4)",
+        style = MaterialTheme.typography.bodySmall)
+    gauges.forEach { g ->
+        Text(g.name + if (g.reliable) "" else " (not reliable here)", style = MaterialTheme.typography.bodySmall)
+        Canvas(
+            modifier = Modifier.fillMaxWidth().height(18.dp).semantics { contentDescription = g.text },
+        ) {
+            val mid = size.width / 2
+            val band = size.width * (2.0 / (2 * GaugeRange)).toFloat()
+            drawRect(Color(0xFFDEDDDA), Offset(0f, size.height / 3), Size(size.width, size.height / 3))
+            drawRect(Color(0xFFC0BFBC), Offset(mid - band, size.height / 3), Size(2 * band, size.height / 3))
+            drawLine(Color.Black, Offset(mid, 0f), Offset(mid, size.height), 1f)
+            g.z?.let { z ->
+                val x = size.width * gaugeFraction(z)
+                drawCircle(if (!g.reliable) Color(0xFF9A9996) else if (z >= 0) Up else Down, 8f, Offset(x, size.height / 2))
+            }
+        }
+        Text(g.text, fontFamily = Mono, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/**
+ * M26: the open feed's newest snapshot. The price line is every stored closed bar of the
+ * window; the regime band and the physics gauges are computed on request from research
+ * rows only, so an active holdout is not read by them.
+ */
+@Composable
+private fun LiveMarketView(ws: QuantWorkspaceState, actions: QuantWorkspaceActions) {
+    val ds = ws.liveDataset ?: return
+    Heading("Latest snapshot ${ds.label}")
+    ws.livePrice?.let { PriceLineChart(it) }
+    if (ws.livePriceText.isNotEmpty()) {
+        Text(ws.livePriceText, fontFamily = Mono, style = MaterialTheme.typography.bodySmall)
+    }
+    Text(
+        "The line shows stored closed bars, including any inside an active Infinity holdout. " +
+            "The regime band and physics gauges read research rows only and take a minute on a phone.",
+        style = MaterialTheme.typography.bodySmall,
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = { actions.onRegimes(ds) }) { Text("Regime band") }
+        OutlinedButton(onClick = { actions.onPhysics(ds) }) { Text("Physics gauges") }
+    }
+    if (ws.regimesFor == ds.label) {
+        RegimeBands(ws.regimeBands)
+        Lines(ws.regimes)
+    }
+    if (ws.physicsFor == ds.label) {
+        PhysicsGauges(ws.physicsGauges)
+        Lines(ws.physics)
+    }
+}
+
+/** The newest closes of a feed snapshot, drawn as one line; the text carries the numbers. */
+@Composable
+private fun PriceLineChart(line: PriceLineView) {
+    Canvas(
+        modifier = Modifier.fillMaxWidth().height(140.dp).semantics { contentDescription = line.description },
+    ) {
+        fun at(q: ReplayPoint) = Offset(size.width * q.x, size.height * q.y)
+        line.points.zipWithNext().forEach { (a, b) -> drawLine(Line, at(a), at(b), 2f) }
+    }
+}
+
 /** A series already on a 0..1 scale (VPIN), drawn without rescaling. */
 @Composable
 private fun UnitSeriesChart(values: List<Float>, label: String) {
@@ -618,6 +722,19 @@ private fun QuantWorkspace(ws: QuantWorkspaceState, actions: QuantWorkspaceActio
             RegimeBands(ws.regimeBands)
             Lines(ws.regimes)
         }
+        "Physics" -> {
+            Heading("Market physics")
+            Text(
+                "Memory (DFA), multifractality, entropy, nonlinear dependence, time reversal, chaos and " +
+                    "correlation dimension of a dataset's log returns, each read against its own surrogates " +
+                    "(shuffled or IAAFT). Research rows only: bars inside an active Infinity holdout are not read. " +
+                    "Descriptive measurements, not tested claims. Choose a dataset:",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            DatasetChoices(ws, actions.onPhysics)
+            PhysicsGauges(ws.physicsGauges)
+            Lines(ws.physics)
+        }
         "Replay" -> {
             Heading("Tick replay")
             Text(
@@ -706,6 +823,7 @@ private fun QuantWorkspace(ws: QuantWorkspaceState, actions: QuantWorkspaceActio
                 }
             }
             Lines(ws.feedDetail)
+            LiveMarketView(ws, actions)
         }
         "Experiments" -> {
             Heading("D. Experiment center")

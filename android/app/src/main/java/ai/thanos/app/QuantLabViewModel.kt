@@ -56,6 +56,18 @@ import ai.thanos.core.network.microstructureLines
 import ai.thanos.core.network.timelineBands
 import ai.thanos.core.network.timelineLines
 import ai.thanos.core.network.vpinSeries
+import ai.thanos.core.network.RetrofitInfinityApiFactory
+import ai.thanos.core.network.RetrofitIntelligenceApiFactory
+import ai.thanos.core.network.latestSnapshot
+import ai.thanos.core.network.physicsGaugeText
+import ai.thanos.core.network.physicsGauges
+import ai.thanos.core.network.physicsLines
+import ai.thanos.core.network.physicsRequest
+import ai.thanos.core.network.priceLine
+import ai.thanos.core.network.priceLineText
+import ai.thanos.core.network.snapshotChartRequest
+import ai.thanos.feature.command.PhysicsGauge
+import ai.thanos.feature.command.PriceLineView
 import ai.thanos.core.network.providerLine
 import ai.thanos.core.network.qualityLines
 import ai.thanos.core.network.quantSectionOrDefault
@@ -103,6 +115,11 @@ class QuantLabViewModel @Inject constructor() : ViewModel() {
     private val analysis = RetrofitQuantApiFactory().create(BuildConfig.API_BASE_URL, callTimeoutSeconds = 300)
     private var liquidityJob: Job? = null
     private var regimesJob: Job? = null
+    private var physicsJob: Job? = null
+    private var feedJob: Job? = null
+    // M26: the physics profile computes its surrogates synchronously; a chart is bars only.
+    private val infinity = RetrofitInfinityApiFactory().create(BuildConfig.API_BASE_URL, callTimeoutSeconds = 300)
+    private val charts = RetrofitIntelligenceApiFactory().create(BuildConfig.API_BASE_URL)
     private var replayJob: Job? = null
     private var playJob: Job? = null
     private var replayId: String? = null
@@ -363,7 +380,10 @@ class QuantLabViewModel @Inject constructor() : ViewModel() {
     fun regimes(dataset: QuantDataset) {
         regimesJob?.cancel()
         regimesJob = viewModelScope.launch {
-            ws { it.copy(regimes = listOf("Computing on ${dataset.label}; this can take a minute."), regimeBands = emptyList()) }
+            ws {
+                it.copy(regimes = listOf("Computing on ${dataset.label}; this can take a minute."),
+                    regimeBands = emptyList(), regimesFor = dataset.label)
+            }
             val (lines, bands) = try {
                 val t = analysis.regimeTimeline(TimelineRequestDto(dataset.datasetId, dataset.version))
                 timelineLines(t) to timelineBands(t).map { b ->
@@ -375,6 +395,28 @@ class QuantLabViewModel @Inject constructor() : ViewModel() {
                 listOf("Regime timeline unavailable: ${describe(error)}") to emptyList()
             }
             ws { it.copy(regimes = lines, regimeBands = bands) }
+        }
+    }
+
+    // ------------------------------------------------------ M26: market physics
+    fun physics(dataset: QuantDataset) {
+        physicsJob?.cancel()
+        physicsJob = viewModelScope.launch {
+            ws {
+                it.copy(physics = listOf("Computing on ${dataset.label} against 19 surrogates; this can take minutes."),
+                    physicsGauges = emptyList(), physicsFor = dataset.label)
+            }
+            val (lines, gauges) = try {
+                val p = infinity.physicsProfile(physicsRequest(dataset.datasetId, dataset.version))
+                physicsLines(p) to physicsGauges(p).map {
+                    PhysicsGauge(it.name, it.z, it.reliable, physicsGaugeText(it), it.meaning)
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                listOf("Physics profile unavailable: ${describe(error)}") to emptyList()
+            }
+            ws { it.copy(physics = lines, physicsGauges = gauges) }
         }
     }
 
@@ -574,14 +616,38 @@ class QuantLabViewModel @Inject constructor() : ViewModel() {
         }
     }
 
+    /** Opens a feed and, when it has a snapshot, the newest snapshot's price line (M26). */
     fun openFeed(id: String) {
-        viewModelScope.launch {
-            try {
-                val f = quant.feed(id)
-                ws { it.copy(feedDetail = feedDetailLines(f)) }
+        feedJob?.cancel()
+        feedJob = viewModelScope.launch {
+            val f = try {
+                quant.feed(id)
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Exception) {
-                ws { it.copy(feedDetail = listOf("Feed unavailable: ${describe(error)}")) }
+                ws { it.copy(feedDetail = listOf("Feed unavailable: ${describe(error)}"), liveDataset = null,
+                    livePrice = null, livePriceText = "") }
+                return@launch
             }
+            val snap = latestSnapshot(f)
+            val ds = snap?.let { QuantDataset("${it.datasetId}@${it.version}", it.datasetId, it.version) }
+            ws { it.copy(feedDetail = feedDetailLines(f), liveDataset = ds, livePrice = null,
+                livePriceText = if (snap == null) "" else "Loading the price line") }
+            if (snap == null) return@launch
+            val (line, text) = try {
+                val chart = charts.chart(snapshotChartRequest(snap))
+                val pl = priceLine(chart)
+                if (pl == null) {
+                    null to "Fewer than two closed bars in this snapshot; no line is drawn."
+                } else {
+                    PriceLineView(pl.points.map { (x, y) -> ReplayPoint(x, y) }, priceLineText(pl)) to priceLineText(pl)
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                null to "Price line unavailable: ${describe(error)}"
+            }
+            ws { it.copy(livePrice = line, livePriceText = text) }
         }
     }
 

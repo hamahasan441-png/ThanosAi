@@ -568,7 +568,7 @@ val ExperimentKinds = listOf(
 
 /** Workspace sections of the Quant Lab screen, in display order. */
 val QuantSections = listOf(
-    "Backtest", "Data", "Datasets", "Liquidity", "Regimes", "Replay", "Acquire", "Live", "Experiments", "Reports",
+    "Backtest", "Data", "Datasets", "Liquidity", "Regimes", "Physics", "Replay", "Acquire", "Live", "Experiments", "Reports",
     "AMQI X",
 )
 

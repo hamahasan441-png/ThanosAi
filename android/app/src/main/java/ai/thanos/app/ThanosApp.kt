@@ -122,6 +122,7 @@ fun QuantLabRoute(
             onSpeed = viewModel::speed,
             onScrub = viewModel::scrub,
             onPage = viewModel::replayPage,
+            onPhysics = viewModel::physics,
         ),
     )
 }
