@@ -187,7 +187,16 @@ class Settings(BaseSettings):
     # pick a model whose tag the operator declared here.
     declared_model_tags: str = ""
     max_request_cost_usd: float | None = None
+    # Where model lists chosen at runtime are kept (the phone sets one). A
+    # provider listed there uses that list instead of THANOS_<PROVIDER>_MODELS.
+    # Unset: model lists come from the environment only.
+    model_selection_path: str | None = None
     brave_search_api_key: SecretStr | None = None
+    # Keyless search providers, tried in order after Brave (if its key is set):
+    # duckduckgo, wikipedia, openalex. Empty: no keyless search.
+    web_search_providers: str = ""
+    web_search_per_hour: int = Field(default=10, ge=1, le=1000)
+    web_search_wikipedia_lang: str = Field(default="en", pattern=r"^[a-z]{2,3}$")
 
     @field_validator(
         "database_url",
@@ -206,6 +215,7 @@ class Settings(BaseSettings):
         "amqi_model",
         "security_url",
         "backup_path",
+        "model_selection_path",
         mode="before",
     )
     @classmethod
@@ -243,6 +253,13 @@ class Settings(BaseSettings):
                 raise ValueError("THANOS_MT5_BRIDGE_SECRET must be at least 16 characters")
         if self.amqi_mode == "local_ai" and self.amqi_provider not in (None, "ollama", "vllm"):
             raise ValueError("THANOS_AMQI_MODE=local_ai needs THANOS_AMQI_PROVIDER ollama or vllm")
+        from ai.web.search import KEYLESS
+
+        wanted = [p.strip() for p in self.web_search_providers.split(",") if p.strip()]
+        unknown = [p for p in wanted if p not in KEYLESS]
+        if unknown:
+            raise ValueError(f"THANOS_WEB_SEARCH_PROVIDERS has unknown entries {unknown}; "
+                             f"known: {', '.join(KEYLESS)}")
         if self.app_env == "production" and not self.database_url:
             raise ValueError("THANOS_DATABASE_URL is required when THANOS_APP_ENV=production")
         if self.secret_keys is not None and not self.secret_keys.get_secret_value().strip():

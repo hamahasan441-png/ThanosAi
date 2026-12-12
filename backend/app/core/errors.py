@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import math
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -42,6 +43,16 @@ def _validation_details(exc: RequestValidationError) -> list[dict[str, object]]:
     return details
 
 
+def _retry_headers(exc: AppError) -> dict[str, str] | None:
+    """A 429 or 503 that knows the wait says it in ``Retry-After`` (RFC 9110),
+    so any HTTP client can back off without reading the body."""
+    wait = (exc.details or {}).get("retry_after_s")
+    if exc.status_code not in (429, 503) or isinstance(wait, bool) \
+            or not isinstance(wait, (int, float)) or not 0 <= wait <= 86_400:
+        return None
+    return {"Retry-After": str(max(1, math.ceil(wait)))}
+
+
 def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def handle_app_error(request: Request, exc: AppError) -> JSONResponse:
@@ -53,7 +64,8 @@ def install_error_handlers(app: FastAPI) -> None:
         }
         if exc.details:
             error["details"] = exc.details
-        return JSONResponse(status_code=exc.status_code, content={"error": error})
+        return JSONResponse(status_code=exc.status_code, content={"error": error},
+                            headers=_retry_headers(exc))
 
     @app.exception_handler(StarletteHTTPException)
     async def handle_http(request: Request, exc: StarletteHTTPException) -> JSONResponse:

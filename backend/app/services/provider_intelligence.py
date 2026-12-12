@@ -39,12 +39,24 @@ from app.services.ai_gateway import (
     declared_limits,
     declared_prices,
     declared_priorities,
+    model_lists,
+    provider_specs,
 )
 from research.amqi_x.knowledge import KnowledgeStore
 
 CODE = "infinity-m12-providers-1"
 SOURCE = "infinity.providers"
 LIVE_PROMPT = "Reply with the single word: ready"
+
+
+def _blocker(name: str, has_base: bool, credential: str, has_models: bool) -> str:
+    if not has_base:
+        return f"set THANOS_{name.upper()}_BASE_URL"
+    if credential == "missing":
+        return "add its API key"
+    if not has_models:
+        return "choose its models (Discover, then Use)"
+    return "not configured"
 
 
 class ProviderIntelligence:
@@ -117,8 +129,13 @@ class ProviderIntelligence:
         _, lerr = declared_limits(self.settings.declared_model_limits)
         _, qerr = declared_priorities(self.settings.declared_model_priorities)
         tele = {(r["provider"], r["model"]): r for r in TELEMETRY.snapshot()}
+        lists = model_lists(self.settings)
+        creds = {name: (bool(base), bool(key), required)
+                 for name, base, key, _m, required in provider_specs(self.settings)}
         rows = []
         for name in PROVIDERS:
+            has_base, has_key, required = creds[name]
+            credential = ("not_required" if not required else "set" if has_key else "missing")
             models = [m for m in registry.list_models() if m.provider == name]
             live = self._latest_live(name)
             if name not in providers:
@@ -132,8 +149,12 @@ class ProviderIntelligence:
                 "adapter": ADAPTERS.get(name, "openai_compatible") if name in providers else None,
                 "configured": name in providers,
                 "status": label,
-                "blocker": None if name in providers else
-                f"set THANOS_{name.upper()}_MODELS and its credential (or base URL)",
+                "blocker": None if name in providers else _blocker(name, has_base, credential,
+                                                                    bool(lists[name][0])),
+                # Never the key itself: only whether one is set.
+                "credential": credential,
+                "model_source": lists[name][1],
+                "discoverable": has_base and credential != "missing",
                 "last_live_test": live,
                 "health": TELEMETRY.state(name) if name in providers else "not_configured",
                 "circuit": BREAKERS.get(name).state if name in providers else None,
@@ -191,10 +212,12 @@ class ProviderIntelligence:
 
     # ----------------------------------------------------------- discovery
     async def discover(self, provider: str, actor: str) -> dict[str, Any]:
-        registry, providers = self.runtime()
+        # A key is enough to list a provider's models; none of them routes
+        # until the owner chooses it.
+        registry, providers = build_runtime(self.settings, include_unlisted=True)
         prov = providers.get(provider)
         if prov is None:
-            raise ContractError(f"{provider} is not configured")
+            raise ContractError(f"{provider} has no credential or base URL")
         started = time.perf_counter()
         try:
             found = await prov.list_models()
@@ -214,8 +237,9 @@ class ProviderIntelligence:
                            {"purpose": "discovery", "id": uuid.uuid4().hex},
                            f"discovery {provider}: {outcome}", payload)
         return {**payload, "record_id": rec["record_id"] if rec else None,
-                "note": "a discovered model is not available for routing until the operator "
-                        "lists it in THANOS_<PROVIDER>_MODELS"}
+                "note": "a discovered model is not available for routing until it is chosen "
+                        "(PUT /ai/models/selection/{provider}) or listed in "
+                        "THANOS_<PROVIDER>_MODELS"}
 
     # ----------------------------------------------------------- live test
     async def live_test(self, provider: str, model: str, actor: str) -> dict[str, Any]:

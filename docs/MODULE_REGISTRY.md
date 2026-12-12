@@ -51,6 +51,15 @@ Infinity M12 (CP-024) extends this module without a second provider layer. It ad
 
 Every provider test is mocked. No provider was live-tested, because the build environment holds no credential. See `docs/INFINITY_PROVIDER_INTELLIGENCE.md`.
 
+CP-038 adds:
+- the owner's model choice per provider (`backend/app/services/model_selection.py`, `GET`/`PUT /api/v1/ai/models/selection`), which replaces `THANOS_*_MODELS`;
+- discovery with only a key;
+- every provider wait hint: `Retry-After` as seconds or a date, `retry-after-ms`, `x-ratelimit-reset-*`, `anthropic-ratelimit-*-reset`, and Gemini's `RetryInfo`;
+- `insufficient_quota` treated as billing;
+- no call to a provider before its wait ends; chat answers 429 with `Retry-After`.
+
+These are tested with mocked providers only.
+
 Phase 01 code remains: `AIProvider`, `ModelRegistry`, `AIRequest`, `AIResponse`, `InMemoryModelRegistry`, `CapabilityModelRouter`.
 
 
@@ -90,7 +99,11 @@ Depends on: Module 03, Module 07, Module 13 (SSRF and browser isolation).
 
 Phase: 06
 
-HTTP read, robots checks, SSRF refusal, and a Brave adapter tested with a mock are in `ai/web/`. Search without `THANOS_BRAVE_SEARCH_API_KEY` returns no hits. Playwright, Browser Use, and Crawl4AI are not installed. Click, type, and submit are not executed. Backend tests are in `backend/tests/test_phase06.py`. The module is not `VERIFIED`. No live search call is recorded.
+HTTP read, robots checks, SSRF refusal, and a Brave adapter tested with a mock are in `ai/web/`. CP-038 adds keyless search: DuckDuckGo Lite, Wikipedia and OpenAlex, behind a fallback router with per-provider cooldowns.
+- They are tested with mocked transports.
+- Live outcomes from the cloud container varied, and are recorded in `docs/WEB_INTELLIGENCE.md`.
+- The phone turns all three on.
+- With no Brave key and no keyless provider, search returns no hits. Playwright, Browser Use, and Crawl4AI are not installed. Click, type, and submit are not executed. Backend tests are in `backend/tests/test_phase06.py`. The module is not `VERIFIED`. No live search call is recorded.
 
 ## MODULE 06 — Autonomous Software Engineering
 

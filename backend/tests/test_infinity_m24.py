@@ -446,7 +446,8 @@ def test_the_replay_api_reads_stored_quotes_and_cuts_at_the_holdout(tmp_path):
     m24 = {("POST", "/quant/replays"), ("GET", "/quant/replays"),
            ("GET", "/quant/replays/{replay_id}"), ("GET", "/quant/replays/{replay_id}/frames"),
            ("POST", "/quant/costs")}
-    assert m24 <= set(POLICY) and len(POLICY) == 400
+    # The model selection routes add two; test_model_selection holds the count.
+    assert m24 <= set(POLICY) and len(POLICY) >= 400
     assert (POLICY[("POST", "/quant/replays")].permission,
             POLICY[("POST", "/quant/replays")].audit) == ("research:write", True)
     assert POLICY[("POST", "/quant/costs")].mutation == "compute"

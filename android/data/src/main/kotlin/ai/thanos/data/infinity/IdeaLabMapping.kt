@@ -8,6 +8,7 @@ import ai.thanos.core.network.IdeaDto
 import ai.thanos.core.network.IdeaSummaryDto
 import ai.thanos.core.network.InterpretationDto
 import ai.thanos.core.network.ProposalDto
+import ai.thanos.core.network.ModelSelectionDto
 import ai.thanos.core.network.ProviderRowDto
 import ai.thanos.core.network.ProvidersDto
 import ai.thanos.core.network.RoleDto
@@ -31,6 +32,7 @@ import ai.thanos.domain.infinity.IdeaVersion
 import ai.thanos.domain.infinity.Interpretation
 import ai.thanos.domain.infinity.ModelUse
 import ai.thanos.domain.infinity.ProposalView
+import ai.thanos.domain.infinity.ModelSelection
 import ai.thanos.domain.infinity.ProviderModelView
 import ai.thanos.domain.infinity.ProviderOverview
 import ai.thanos.domain.infinity.ProviderView
@@ -298,6 +300,16 @@ fun provider(d: ProviderRowDto) = ProviderView(
             observed = m.observed?.let { jsonText(it) },
         )
     },
+    credential = d.credential,
+    modelSource = d.modelSource,
+    discoverable = d.discoverable,
+)
+
+fun modelSelection(d: ModelSelectionDto) = ModelSelection(
+    configurable = d.configurable,
+    maxModels = d.maxModels,
+    chosen = d.providers.associate { it.provider to it.models },
+    source = d.providers.associate { it.provider to it.source },
 )
 
 fun providerOverview(d: ProvidersDto) = ProviderOverview(d.providers.map(::provider), d.declarationErrors, d.notes, d.strategies)

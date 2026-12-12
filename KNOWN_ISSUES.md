@@ -12,6 +12,15 @@
 10. `THANOS_LIVE_TRADING_ENABLED=true` still fails process startup. There is no MT5 order path.
 11. CI check names confirmed on `3779ed8` are `backend-tests`, `secret-scan`, `compose-config`, `android-jvm`, and `android-assemble`. Action majors were updated after that commit. Run https://github.com/hamahasan441-png/ThanosAi/actions/runs/48101282376 on `228710e` succeeded for the same five checks.
 
+## Keyless web search, changeable provider models and HTTP 429 handling (CP-038)
+
+1. **Keyless search can be refused.** DuckDuckGo may answer with a human check, and Wikipedia rate limits shared addresses. Both happened from this cloud container. THANOS reports the refusal and falls back; it never tries to pass a check. If every provider refuses, the search fails with the wait, and nothing is invented.
+2. **DuckDuckGo Lite is an HTML page, not an API.** A change to its markup can make the parser find no results. The tests use a hand-made page in its current structure, not a captured one.
+3. **Chosen model ids are not checked against the provider.** A typo is stored and fails at the first call. Discovery lists what the provider offers, and a probe tests one model.
+4. **Cooldowns live in memory.** A restart forgets a provider's or a search provider's wait, so the first call after a restart may earn another 429.
+5. **Android retries at most twice and waits at most 10 s.** A longer `Retry-After` is shown on the screen, and the user tries again.
+6. **Not run:** any of this on a phone; a live provider 429; a live chat with a chosen model.
+
 ## THANOS Infinity M24 tick replay, measured costs and strategy conditions (CP-037)
 
 1. **The replay has no order book.** Fills are at Dukascopy's top-of-book bid or ask after a latency. There is no queue position, partial fill, market impact or broker rejection, and a target fills at its price whenever a quote crosses it.

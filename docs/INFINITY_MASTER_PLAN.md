@@ -126,7 +126,8 @@ flowchart LR
 | M22 | Symbolic regression and law validation: GP-2 (Pareto front, PySR score, constant refinement, more operators) and a template verifier with a forward-holdout stage | beyond the plan (13-item request, 2026-12-11) | **done** (CP-035; see "M22" below; the four M21 physics records verified on the forward holdout: all `out_of_sample_supported`) |
 | M23 | Liquidity, order flow and regimes: microstructure measures, PELT and BOCPD, the regime timeline, the Kyle and drift-regime templates and the `structural_break` question kind | beyond the plan (13-item request, 2026-12-11) | **done** (CP-036; Kyle's λ `out_of_sample_supported` on the BTC and ETH H1 forward holdouts; drift regimes rejected) |
 | M24 | Tick replay, measured costs and strategy conditions: quote-by-quote replay of a Phase 08 rule on stored Dukascopy quotes, measured spread and latency drift, Strategy DNA measured costs and context filters | beyond the plan (13-item request, 2026-12-11) | **done** (CP-037; real EURUSD replay with a full rebuild match; DNA on real data not run: no record passes the M15 gate) |
-| M25–M26 | An autonomous research programme with live views; Android integration and a signed release APK | beyond the plan (13-item request, 2026-12-11) | **planned** (approved plan; CP-038 and CP-039) |
+| — | Keyless web search, changeable provider models and HTTP 429 handling | user request between M24 and M25 (2026-12-11) | **done** (CP-038; not an Infinity milestone; NOT RUN on a phone) |
+| M25–M26 | An autonomous research programme with live views; Android integration and a signed release APK | beyond the plan (13-item request, 2026-12-11) | **planned** (approved plan; now CP-039 and CP-040) |
 | — | The rest of section 12 and anything after it (was numbered M17 until CP-029) | 12+ | **blocked: text not received** |
 
 ## History of this plan
@@ -147,6 +148,7 @@ flowchart LR
 - CP-035: M22 is committed on the same branch while its PR (#48, M21) is still open.
 - CP-036: M23 is committed on the same branch, after CI passed 7/7 on the M22 commit `29b60b8`.
 - CP-037: M24 is committed on the same branch, after CI passed 7/7 on the M23 commit `71bb9b3`.
+- CP-038: After CI passed 7/7 on the M24 commit `b5b3458`, the user squash-merged PR #48 (M21–M24) as `d69066d`. They then asked for keyless web search, changeable provider models and HTTP 429 fixes, which is not an Infinity milestone. That work comes first, on a new branch from main, as CP-038. M25 and M26 move to CP-039 and CP-040.
 - CP-022: M10 was planned from this file at the user's request after M9 merged (PR #33, `3466995`), and built on branch `claude/infinity-m10-1796880103` (draft PR #34).
 
 ## M10 (CP-022)

@@ -29,7 +29,9 @@ interface IdeaLabRepository {
     suspend fun roles(): List<RoleView>
     suspend fun providers(): ProviderOverview
     suspend fun route(strategy: String, model: String): RouteView
-    suspend fun discover(provider: String): List<String>
+    suspend fun discover(provider: String): List<DiscoveredModel>
+    suspend fun modelSelection(): ModelSelection
+    suspend fun chooseModels(provider: String, models: List<String>): ModelSelection
     suspend fun probe(provider: String, model: String): String
     suspend fun datasets(): List<DatasetOption>
 }
@@ -57,6 +59,9 @@ data class IdeaLabState(
     val proposal: Section<ProposalView> = Section(),
     val roles: Section<List<RoleView>> = Section(),
     val providers: Section<ProviderOverview> = Section(),
+    val selection: Section<ModelSelection> = Section(),
+    /** The last discovery per provider, kept so its models can be chosen. */
+    val discovered: Map<String, List<DiscoveredModel>> = emptyMap(),
     val route: Section<RouteView> = Section(),
     val participants: List<ModelChoice> = emptyList(),
     val busy: Set<String> = emptySet(),
@@ -333,8 +338,52 @@ class IdeaLabController(
 
     fun discover(provider: String) = act("$ActionDiscover:$provider", {
         val found = repo.discover(provider)
-        "Discovered ${found.size} model id(s) at $provider. Discovered models are not used for routing until the operator lists them." to Tone.Info
+        _state.update { it.copy(discovered = it.discovered + (provider to found)) }
+        (if (found.isEmpty()) "$provider listed no model id."
+        else "$provider listed ${found.size} model id(s). None is used until you choose it (Use).") to Tone.Info
     })
+
+    fun loadSelection() = load({ it.selection }, { s, v -> s.copy(selection = v) }) { repo.modelSelection() }
+
+    /** Add [model] to [provider]'s chosen list. A blank or duplicate id changes nothing. */
+    fun useModel(provider: String, model: String) {
+        val id = model.trim()
+        val current = chosenModels(provider)
+        if (id.isEmpty() || id in current) return
+        val max = _state.value.selection.data?.maxModels ?: 20
+        if (current.size >= max) {
+            _state.update { it.copy(message = Message(++messageId, "At most $max models per provider; remove one first.", Tone.Uncertain)) }
+            return
+        }
+        saveChoice(provider, current + id, "$provider/$id chosen. Routing can now use it.")
+    }
+
+    fun dropModel(provider: String, model: String) {
+        val current = chosenModels(provider)
+        if (model !in current) return
+        saveChoice(provider, current - model,
+            if (current.size == 1) "$provider has no chosen model now; the server's list (if any) applies." else "$provider/$model removed.")
+    }
+
+    private fun chosenModels(provider: String): List<String> {
+        val sel = _state.value.selection.data
+        if (sel?.source?.get(provider) == "selection") return sel.chosen[provider].orEmpty()
+        return emptyList()
+    }
+
+    private fun saveChoice(provider: String, models: List<String>, done: String) = act("$ActionChoose:$provider", {
+        val v = repo.chooseModels(provider, models)
+        _state.update { s ->
+            val chosen = v.chosen[provider].orEmpty().toSet()
+            s.copy(
+                selection = Section(v, false, null, now()),
+                discovered = s.discovered[provider]?.let { list ->
+                    s.discovered + (provider to list.map { it.copy(chosen = it.modelId in chosen) })
+                } ?: s.discovered,
+            )
+        }
+        done to Tone.Info
+    }) { _state.update { it.copy(providers = it.providers.copy(loading = false)) }; loadProviders() }
 
     fun probe(provider: String, model: String) = act("$ActionProbe:$provider/$model", {
         val outcome = repo.probe(provider, model)
@@ -354,6 +403,7 @@ class IdeaLabController(
         const val ActionReview = "review"
         const val ActionSuggest = "suggest"
         const val ActionDiscover = "discover"
+        const val ActionChoose = "choose"
         const val ActionProbe = "probe"
         private val StopPolling = setOf(ProblemKind.SignedOut, ProblemKind.Forbidden, ProblemKind.NotFound, ProblemKind.NotConfigured)
     }

@@ -65,6 +65,8 @@ class ResearchStore:
             return _public(record)
         hits = found["hits"]
         record["hits"] = hits
+        record["search"] = {"provider": found.get("provider"), "cached": found.get("cached"),
+                            "fallback": found.get("fallback")}
         record["status"] = "sources_listed" if hits else "no_hits"
         if not hits:
             record["gaps"] = ["no_search_hits"]
@@ -226,4 +228,5 @@ def _public(record: dict[str, object]) -> dict[str, object]:
         "evidence_count": len(record["evidence"]) if isinstance(record["evidence"], list) else 0,
         "gaps": record["gaps"],
         "roles": record["roles"],
+        "search": record.get("search"),
     }

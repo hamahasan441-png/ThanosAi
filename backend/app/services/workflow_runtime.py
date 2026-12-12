@@ -25,8 +25,6 @@ from typing import Any
 from ai.agents.engine import Limits, Orchestrator
 from ai.agents.store import RunStore
 from ai.web.fetch import fetch_page
-from ai.web.research import ResearchStore
-from ai.web.search import router_from_key
 from ai.workflows.adapters import Capabilities, build_registry
 from ai.workflows.engine import WorkflowEngine
 from ai.workflows.queue import QueueUnavailable, RedisStreamQueue, relay
@@ -42,6 +40,7 @@ from app.services.infinity_runtime import build_infinity
 from app.services.memory_runtime import build_memory
 from app.services.quant_runtime import build_quant
 from app.services.trading_runtime import build_trading
+from app.services.web_runtime import build_research, search_configured
 
 
 @dataclass
@@ -68,10 +67,6 @@ def workflow_url(settings: Settings) -> str | None:
     return settings.workflow_url or settings.database_url
 
 
-def _search_key(settings: Settings) -> str | None:
-    if settings.brave_search_api_key is None:
-        return None
-    return settings.brave_search_api_key.get_secret_value()
 
 
 def api_capabilities(settings: Settings, state: Any) -> Capabilities:
@@ -79,7 +74,7 @@ def api_capabilities(settings: Settings, state: Any) -> Capabilities:
     only reads ``configured`` from these; it never executes them."""
     return Capabilities(
         agents=state.agents,
-        web=state.web if _search_key(settings) else None,
+        web=state.web if search_configured(settings) else None,
         fetch=fetch_page,
         memory=state.memory,
         engineering=(lambda: state.engineering) if settings.engineering_roots.strip() else None,
@@ -93,7 +88,6 @@ def api_capabilities(settings: Settings, state: Any) -> Capabilities:
 
 def worker_capabilities(settings: Settings) -> Capabilities:
     memory = build_memory(settings)
-    key = _search_key(settings)
     engineering = None
     if settings.engineering_roots.strip():
 
@@ -104,7 +98,7 @@ def worker_capabilities(settings: Settings) -> Capabilities:
     amqi = build_amqi(settings, discovery)
     return Capabilities(
         agents=Orchestrator(RunStore(None), GatewayCaller(settings), Limits()),
-        web=ResearchStore(router_from_key(key), fetch_page, None) if key else None,
+        web=build_research(settings, persist=False) if search_configured(settings) else None,
         fetch=fetch_page,
         memory=memory,
         engineering=engineering,

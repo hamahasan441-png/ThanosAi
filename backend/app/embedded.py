@@ -94,6 +94,13 @@ def build_settings(home: str | Path, provider_keys: Mapping[str, str] | None = N
         "workflow_concurrency": 2,
         "research_parallel": 2,
         "research_max_jobs": 1,
+        # No paid search key on the phone: keyless providers, in this order.
+        "web_search_providers": "duckduckgo,wikipedia,openalex",
+        "web_search_per_hour": 60,
+        # OpenAI has no server default base URL; a key on the phone needs one.
+        "openai_base_url": "https://api.openai.com/v1",
+        # Model lists the owner chooses in the app (Providers screen).
+        "model_selection_path": str(root / "state" / "models.json"),
         **keys,
     }
     values.update(overrides)

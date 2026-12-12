@@ -6,6 +6,7 @@ import ai.thanos.domain.infinity.Clarification
 import ai.thanos.domain.infinity.ContributionView
 import ai.thanos.domain.infinity.DatasetOption
 import ai.thanos.domain.infinity.DebateView
+import ai.thanos.domain.infinity.DiscoveredModel
 import ai.thanos.domain.infinity.Fact
 import ai.thanos.domain.infinity.Idea
 import ai.thanos.domain.infinity.IdeaChanges
@@ -19,6 +20,7 @@ import ai.thanos.domain.infinity.IdentityView
 import ai.thanos.domain.infinity.InfinityException
 import ai.thanos.domain.infinity.Interpretation
 import ai.thanos.domain.infinity.ModelChoice
+import ai.thanos.domain.infinity.ModelSelection
 import ai.thanos.domain.infinity.ModelUse
 import ai.thanos.domain.infinity.Problem
 import ai.thanos.domain.infinity.ProblemKind
@@ -46,6 +48,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -139,18 +142,26 @@ class FakeLabRepo : IdeaLabRepository {
         return ProviderOverview(
             listOf(
                 ProviderView("anthropic", "anthropic_native", true, "configured_not_live_tested", null, "passed · claude-test · MOCKED",
-                    "unknown", "closed", listOf(
+                    "unknown", "closed", credential = "set", modelSource = "selection", discoverable = true, models = listOf(
                         ProviderModelView("claude-test", "operator_declared", listOf(Fact("Context window", "unknown")),
                             "3 / 15 USD per million tokens · vendor pricing page (retrieved 2026-12-01)", null),
                         ProviderModelView("claude-two", "unknown", emptyList(), "unknown (no sourced price)", null),
                     )),
-                ProviderView("gemini", null, false, "not_configured", "set THANOS_GEMINI_MODELS and its credential", null, "not_configured", null, emptyList()),
+                ProviderView("gemini", null, false, "not_configured", "add its API key", null, "not_configured", null, emptyList(),
+                    credential = "missing"),
             ),
             emptyList(), listOf("capabilities are operator-declared or unknown"), listOf("cost", "pinned"),
         )
     }
     override suspend fun route(strategy: String, model: String) = RouteView(strategy, "anthropic/claude-test", "lowest known cost", emptyList(), emptyList(), "unknown", emptyList())
-    override suspend fun discover(provider: String) = listOf("m")
+    override suspend fun discover(provider: String) = listOf(DiscoveredModel("claude-new", 200_000, false))
+    val choices = mutableListOf<Pair<String, List<String>>>()
+    override suspend fun modelSelection() = ModelSelection(true, 20, mapOf("anthropic" to listOf("claude-test")),
+        mapOf("anthropic" to "selection", "gemini" to null))
+    override suspend fun chooseModels(provider: String, models: List<String>): ModelSelection {
+        choices += provider to models
+        return ModelSelection(true, 20, mapOf(provider to models), mapOf(provider to "selection"))
+    }
     override suspend fun probe(provider: String, model: String): String {
         probes += "$provider/$model"
         return "passed · MOCKED"
@@ -277,7 +288,7 @@ class IdeaLabScreensTest {
         rule.onNodeWithText("passed · claude-test · MOCKED", substring = true).assertExists()
         scrollTo("unknown (no sourced price)")
         scrollTo("vendor pricing page (retrieved 2026-12-01)")
-        scrollTo("Blocker: set THANOS_GEMINI_MODELS")
+        scrollTo("Blocker: add its API key")
         rule.onAllNodesWithText("online", substring = true, ignoreCase = true).fetchSemanticsNodes()
             .forEach { n -> assertTrue(n.config.getOrNull(SemanticsProperties.Text)!!.joinToString().contains("not an online indicator")) }
     }
@@ -291,6 +302,26 @@ class IdeaLabScreensTest {
         assertTrue(repo.probes.isEmpty())
         rule.onNodeWithText("Send probe").performClick()
         assertEquals(listOf("anthropic/claude-test"), repo.probes)
+    }
+
+    @Test
+    fun a_discovered_model_is_chosen_with_use_and_a_typed_id_with_add() {
+        show { ProvidersScreen(it, identity, c, nav.base) }
+        scrollToTag("discover-anthropic")
+        rule.onNodeWithTag("discover-anthropic").performClick()
+        scrollToTag("use-anthropic-claude-new")
+        rule.onNodeWithTag("use-anthropic-claude-new").performClick()
+        assertEquals(listOf("anthropic" to listOf("claude-test", "claude-new")), repo.choices)
+        scrollToTag("model-id-anthropic")
+        rule.onNodeWithTag("model-id-anthropic").performTextInput("claude-typed")
+        rule.onNodeWithTag("add-model-anthropic").performClick()
+        assertEquals(listOf("claude-test", "claude-new", "claude-typed"), repo.choices.last().second)
+        scrollToTag("drop-anthropic-claude-test")
+        rule.onNodeWithTag("drop-anthropic-claude-test").performClick()
+        assertEquals(listOf("claude-new", "claude-typed"), repo.choices.last().second)
+        // No key: no Discover and no choice panel.
+        rule.onAllNodesWithTag("discover-gemini").assertCountEquals(0)
+        rule.onAllNodesWithTag("model-id-gemini").assertCountEquals(0)
     }
 
     @Test

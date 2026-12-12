@@ -52,6 +52,8 @@ POLICY: dict[tuple[str, str], R] = {
     ("GET", "/ready"): R("public", None, "read", "default", False),
     ("GET", "/ai/providers"): R("authenticated", "system:read", "read", "default", False),
     ("GET", "/ai/models"): R("authenticated", "system:read", "read", "default", False),
+    ("GET", "/ai/models/selection"): R("authenticated", "system:read", "read", "default", False),
+    ("PUT", "/ai/models/selection/{provider}"): R("authenticated", "agents:configure", "write", "default", True),
     ("POST", "/ai/chat"): R("authenticated", "ai:invoke", "compute", "heavy", True),
     ("POST", "/ai/chat/stream"): R("authenticated", "ai:invoke", "compute", "heavy", True),
     ("GET", "/market/candles"): R("authenticated", "system:read", "read", "default", False),

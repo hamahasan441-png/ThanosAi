@@ -53,8 +53,13 @@ class AuthInterceptor(private val source: () -> TokenSource? = { AuthTokens.sour
     }
 }
 
-/** Every Retrofit factory starts from this builder. */
+/**
+ * Every Retrofit factory starts from this builder. The retry interceptor
+ * comes after the auth one, so a repeated call carries the same token and
+ * Idempotency-Key as the first.
+ */
 fun secureClientBuilder(): OkHttpClient.Builder =
     OkHttpClient.Builder()
         .cookieJar(CookieJar.NO_COOKIES)
         .addInterceptor(AuthInterceptor())
+        .addInterceptor(RateLimitRetryInterceptor())

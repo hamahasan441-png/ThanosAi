@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 import time
 from collections.abc import AsyncIterator
@@ -16,10 +17,11 @@ from ai.providers.gemini import GeminiProvider
 from ai.providers.openai_compatible import OpenAICompatibleProvider
 from ai.routing.engine import RoutingPreferences, StrategyRouter
 from ai.routing.fallback import ProviderCallError, complete_with_fallback
-from ai.routing.telemetry import Telemetry
+from ai.routing.telemetry import DEFAULT_COOLDOWN_S, Telemetry
 from app.config.settings import Settings
 from app.core.errors import AppError
 from app.security.provider_guard import BREAKERS, sanitize_outbound
+from app.services import model_selection
 
 
 def _ids(raw: str) -> tuple[str, ...]:
@@ -137,9 +139,28 @@ def make_provider(name: str, base_url: str, api_key: str | None) -> object:
     return OpenAICompatibleProvider(name, base_url=base_url, api_key=api_key)
 
 
+def model_lists(settings: Settings) -> dict[str, tuple[tuple[str, ...], str | None]]:
+    """Provider -> (model ids, where they come from): the owner's choice
+    (``selection``) replaces the ``THANOS_<PROVIDER>_MODELS`` list (``settings``)."""
+    chosen = model_selection.load(settings.model_selection_path)
+    out: dict[str, tuple[tuple[str, ...], str | None]] = {}
+    for name, _base, _key, models, _req in provider_specs(settings):
+        if name in chosen:
+            out[name] = (chosen[name], "selection")
+        else:
+            ids = _ids(models)
+            out[name] = (ids, "settings" if ids else None)
+    return out
+
+
 def build_runtime(
     settings: Settings,
+    *,
+    include_unlisted: bool = False,
 ) -> tuple[InMemoryModelRegistry, dict[str, OpenAICompatibleProvider]]:
+    """Registry and adapters. ``include_unlisted`` also returns the adapter of
+    a provider that has its credential but no model yet, for discovery only;
+    such a provider registers no model, so nothing routes to it."""
     streaming = set(_ids(settings.declared_streaming_models))
     tags = _tags(settings.declared_model_tags)
     prices, _ = declared_prices(settings.declared_model_prices)
@@ -148,9 +169,10 @@ def build_runtime(
     registry = InMemoryModelRegistry()
     providers: dict[str, OpenAICompatibleProvider] = {}
     specs = provider_specs(settings)
-    for name, base_url, api_key, models, key_required in specs:
-        model_ids = _ids(models)
-        if not base_url or not model_ids:
+    lists = model_lists(settings)
+    for name, base_url, api_key, _models, key_required in specs:
+        model_ids = lists[name][0]
+        if not base_url or not (model_ids or include_unlisted):
             continue
         if key_required and not api_key:
             continue
@@ -220,7 +242,8 @@ def _prepare(
     if not registry.list_models():
         raise AppError(
             "provider_not_configured",
-            "No provider model is configured. Set a THANOS_*_MODELS list and its credential.",
+            "No provider model is configured. Set a provider key and choose its models "
+            "(Providers screen), or set a THANOS_*_MODELS list.",
             status_code=409,
         )
     # Phase 14: credential-shaped values never leave the process in a prompt.
@@ -292,6 +315,19 @@ def _prepare(
             "every eligible provider is cooling down after repeated failures",
             status_code=503,
         )
+    # A provider that rate limited us is not called again before the wait it
+    # asked for: calling early only earns another 429 and a longer block.
+    waits = {p: TELEMETRY.cooldown_remaining(p) for p, _m in open_chain}
+    ready = [c for c in open_chain if waits[c[0]] is None]
+    if not ready:
+        wait = min(w for w in waits.values() if w is not None)
+        raise AppError(
+            "provider_rate_limited",
+            f"every eligible provider asked us to wait; retry in {math.ceil(wait)}s",
+            status_code=429,
+            details={"retry_after_s": math.ceil(wait)},
+        )
+    open_chain = ready
     if open_chain[0] != chain[0]:
         provider = providers[open_chain[0][0]]
         outbound = AIRequest(
@@ -350,6 +386,13 @@ async def complete_chat(
     if result.response is None:
         last = result.steps[-1] if result.steps else None
         kind = last.outcome if last is not None and last.outcome != "error" else "provider_error"
+        if result.steps and all(step.outcome == "rate_limit" for step in result.steps):
+            waits = [w for w in (TELEMETRY.cooldown_remaining(s.provider) for s in result.steps)
+                     if w is not None]
+            wait = math.ceil(min(waits)) if waits else int(DEFAULT_COOLDOWN_S)
+            raise AppError("provider_rate_limited",
+                           f"the provider rate limited the request; retry in {wait}s",
+                           status_code=429, details={"retry_after_s": wait})
         raise AppError(kind, result.error or "all providers failed", status_code=502)
     response = result.response
     return {

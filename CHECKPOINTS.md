@@ -1783,4 +1783,46 @@ Phase 01 stops here.
   - the Replay player, a replay or the costs call on a phone;
   - Strategy DNA with measured costs or a context filter on real data (above);
   - CI on this commit, until GitHub runs it (PR #48).
+- **CI** on `b5b3458` (PR #48): all seven checks passed: `backend-tests`, `android-jvm`, `android-assemble`, `android-embedded`, `secret-scan`, `security-scan` and `compose-config`. The user squash-merged PR #48 (M21–M24) into main as `d69066d`.
 - **Recovery:** revert the M24 commit. There is no migration. Replay files under `quant/replays/` are inert JSON that a reverted build does not read. Strategy DNA records made with `cost_source` or `context` stay as immutable records; a reverted build lists them but cannot re-run them.
+
+## CP-038 — Keyless web search, changeable provider models and HTTP 429 handling (unreleased)
+
+- **Date:** 2026-12-12. **Parent:** `d69066d` (main; M21–M24, squash-merged as PR #48). **Branch:** `claude/keyless-search-models-ratelimits-179705851421687`, cut from `origin/main`.
+- **Directive.** The user's request, between M24 and M25: replace the Brave search requirement with free search that needs no API key; let the phone choose which models each provider uses; fix HTTP rate-limit errors. This is not an Infinity milestone. M25 and M26 move to CP-039 and CP-040.
+- **Changed:**
+  - **Web search** (`ai/web/search.py`):
+    - providers: `BraveSearch` (optional, keyed), `DuckDuckGoLite` (the HTML Lite page, parsed with the standard library `HTMLParser`; result links unwrapped from `uddg`; a human-check page is `search_blocked`, never parsed as results), `WikipediaSearch` (MediaWiki search API, language from settings) and `OpenAlexSearch` (scholarly works);
+    - `SearchRouter`: tries providers in order and falls back on failure. A provider that answers 429 or blocks rests for its `Retry-After`, otherwise 60 s, up to 900 s. When all are resting, the error is `rate_limited` 429 with `retry_after`. A per-owner hourly window gives the same error with the wait until the oldest search leaves the window;
+    - one fixed User-Agent, `Mozilla/5.0 (compatible; THANOS-research/1.0)`; no rotation and no attempt to pass bot checks;
+    - `ai/web/research.py` records which provider answered, whether the answer was cached, and whether a fallback was used.
+  - **Settings:** `THANOS_WEB_SEARCH_PROVIDERS` (from `duckduckgo`, `wikipedia`, `openalex`; validated), `THANOS_WEB_SEARCH_PER_HOUR` (default 10), `THANOS_WEB_SEARCH_WIKIPEDIA_LANG`, `THANOS_MODEL_SELECTION_PATH`. A Brave key, when set, is tried first. The phone build (`backend/app/embedded.py`) enables the three keyless providers with 60 searches an hour, keeps the model selection in `state/models.json`, and sets the OpenAI base URL that the server leaves unset.
+  - **Model selection:**
+    - `backend/app/services/model_selection.py` (new): validated model ids (at most 20 per provider), an atomic JSON store, and an mtime-keyed cache;
+    - `ai_gateway.build_runtime` takes a provider's models from the selection first, then from settings; `include_unlisted` lets discovery reach a keyed provider that has no models yet;
+    - `GET /ai/models/selection` (`system:read`) and `PUT /ai/models/selection/{provider}` (`agents:configure`, audited). Unknown provider 404, no store 409, invalid ids 422; an empty list clears the choice;
+    - the Provider Intelligence status row adds `credential`, `model_source` and `discoverable`; the blocker says what to do (base URL, key, or Discover then Use).
+  - **HTTP 429:**
+    - `ai/providers/openai_compatible.py`: the wait is read from `Retry-After` (seconds or an HTTP date), `retry-after-ms`, the OpenAI `x-ratelimit-reset-*` durations and the Anthropic `anthropic-ratelimit-*-reset` times, else from a Gemini `RetryInfo.retryDelay`, bounded to 3600 s. A 429 for `insufficient_quota` is a billing error and is not retried. Response bodies are not copied into error messages;
+    - `ai_gateway`: a provider in rate-limit cooldown is skipped; when every route is resting or rate-limited, chat answers 429 `provider_rate_limited` with `retry_after_s`;
+    - `backend/app/core/errors.py`: a 429 or 503 with `retry_after_s` carries a `Retry-After` header (at least 1 s); web routes pass the search wait through.
+  - **Policy:** 402 entries (+2: 395 authenticated, 6 public, 1 bridge; read 223, compute 35, write 95, admin 49). `docs/PHASE14_API_SECURITY_MATRIX.md` regenerated from the policy; its "By area" table had been stale since M11 and is now correct.
+  - **Android:**
+    - `core/network/RateLimitRetry.kt` (new): `RateLimitRetryInterceptor` in the shared secure client. It retries a 429 or 503 at most twice, only for GET, HEAD and OPTIONS or a 429 with code `rate_limited`, and only when the wait is 10 s or less. It stops when the call is cancelled;
+    - Research Center shows the search providers and the hourly limit;
+    - Providers screen: Discover appears for every discoverable provider; a model panel lists discovered models with Use and Drop, a manual id field, and Save (`ModelChoicePanel`);
+    - the Brave key on the setup screen is labelled optional.
+  - **Tests:** `test_web_search_keyless.py` (11), `test_model_selection.py` (6), `test_rate_limits.py` (6), all with mocked transports; count and prefix assertions in `test_infinity_m10`, `m20` and `m24` allow the two new routes. Android: `RateLimitRetryTest.kt` (4), and one new test each in `ResearchApiTest`, `IdeaLabControllerTest` and `IdeaLabScreensTest`; `IdeaLabApiTest` counts the PUT route.
+  - **Docs:** `docs/WEB_INTELLIGENCE.md`, `API_CONTRACTS.md`, `MODULE_REGISTRY.md`, `DEVELOPMENT_STATUS.md`, `android/SCREEN_REGISTRY.md`, `INFINITY_MASTER_PLAN.md`, the security matrix, `.env.example`, `CHANGELOG.md`, `DEVELOPMENT_JOURNAL.md`, `NEXT_ACTIONS.md` and `KNOWN_ISSUES.md`.
+- **Live search from this container** (2026-12-12, one query each, no retry loops): DuckDuckGo Lite returned 5 results once and a human-check page once; Wikipedia answered 429; OpenAlex answered 200. The router's fallback is what keeps search usable when one source refuses. Results from a phone network may differ.
+- **Backend tests** (local, Python 3.13, PostgreSQL 16): `THANOS_TEST_POSTGRES_URL=postgresql+psycopg://thanos@127.0.0.1:55432/wftest pytest -q` (in `backend/`): `806 passed, 1 skipped, 1 warning in 693.62s (0:11:33)`. The skip is the Docker sandbox test (no Docker here). Two new tests failed on their first run and were fixed in the tests: the owner-window wait expectation (3601 → 3501, counted from the first search) and a model-order assertion (the registry lists models sorted).
+- **Checks:** `ruff check backend ai scripts research` clean; module registry ok (15 modules); secret scan clean; Android structure present; bandit exit 0; `git diff --check` clean.
+- **Android** (local; Gradle 8.14.3, offline):
+  - Tests: domain 49, core:network 107, data 28, feature:infinity 41, feature:embedded 14; 0 failures.
+  - `:app:assembleRemoteDebug :app:assembleEmbeddedDebug`: `app-embedded-debug.apk` 61,266,251 bytes, `app-remote-debug.apk` 14,095,619 bytes. The first compile failed once: the shared `Body` text composable takes no modifier, so the model row uses `Text` with a weight.
+  - `:app:lintRemoteDebug :app:lintEmbeddedDebug :feature:command:lintDebug`: 0 errors; the same 11 app warnings as CP-037; `feature:command` none.
+- **NOT RUN:**
+  - search, discovery, model choice or a rate-limited call on a phone;
+  - a live provider call or a real provider 429 (all provider tests use mocked transports; no paid key is used in tests or CI);
+  - CI on this commit, until GitHub runs it.
+- **Recovery:** revert the CP-038 commit. There is no migration. A `state/models.json` written by this build is ignored by a reverted build, which falls back to the models in settings. With the revert, search again needs a Brave key.

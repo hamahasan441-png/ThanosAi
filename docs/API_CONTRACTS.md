@@ -64,9 +64,31 @@ WebSocket is not the token channel (ADR 006).
 
 `GET /api/v1/ai/providers` — configuration flags only. `live_tested` is false. No secrets.
 
-`GET /api/v1/ai/models` — registered models. Empty when no `THANOS_*_MODELS` list is set.
+`GET /api/v1/ai/models` — registered models. Empty when no provider has both its credential and a model list (the owner's choice or `THANOS_*_MODELS`).
 
-`POST /api/v1/ai/chat` — body `{model, messages, strategy, task, requires_vision}`. HTTP 409 `provider_not_configured` or `no_eligible_model` when nothing can be called. HTTP 402 when a known estimate exceeds `THANOS_MAX_REQUEST_COST_USD`. HTTP 502 on provider failure. The assistant text is the provider payload, never a local placeholder.
+`GET /api/v1/ai/models/selection` (CP-038, `system:read`) — per provider:
+- `models`: the ids in use;
+- `source`: `selection` (chosen by the owner), `settings` (`THANOS_<PROVIDER>_MODELS`) or null;
+- `credential`: `set`, `missing` or `not_required`. The key itself is never returned.
+
+The response also has `configurable` (false when `THANOS_MODEL_SELECTION_PATH` is unset) and `max_models` (20).
+
+`PUT /api/v1/ai/models/selection/{provider}` (CP-038, `agents:configure`, write, audited) — body `{models: [id, ...]}`. It replaces that provider's chosen list; an empty list clears it, and the settings list applies again.
+- An id is 1–100 characters of letters, digits and `. _ : / @ + -`; at most 20 per provider.
+- 404 `unknown_provider`; 409 `model_selection_not_configured`; 422 `invalid_model_selection`.
+- The response is the same as the GET.
+
+`POST /api/v1/ai/intelligence/discovery` lists a provider's models when only its key is set (CP-038). A listed model does not route until it is chosen.
+
+`POST /api/v1/ai/chat` — body `{model, messages, strategy, task, requires_vision}`.
+- HTTP 409 `provider_not_configured` or `no_eligible_model` when nothing can be called.
+- HTTP 402 when a known estimate exceeds `THANOS_MAX_REQUEST_COST_USD`.
+- HTTP 429 `provider_rate_limited`, with `Retry-After`, when the provider rate limited the request or every eligible provider is still in the wait it asked for. Such a provider is not called again before that wait ends (CP-038).
+- HTTP 502 on other provider failures.
+
+The assistant text is the provider payload, never a local placeholder.
+
+**Rate limits (CP-038).** Every 429 or 503 that knows the wait sends `Retry-After` in seconds, and the same value as `error.details.retry_after_s`. This covers the API limiter (`rate_limited`), search (`rate_limited`, `search_rate_limited`) and chat (`provider_rate_limited`).
 
 `POST /api/v1/ai/chat/stream` — `text/event-stream` with `routing.completed`, `response.delta`, `response.completed`, `response.failed`. HTTP 409 when streaming is not declared for the selected model.
 
@@ -106,9 +128,13 @@ These routes are unauthenticated, like the rest of v1. They do not return system
 
 ## Phase 06 web routes
 
-`GET /api/v1/web/health` reports `search=not_configured` when no Brave key is set, and `playwright=not_installed`.
+`GET /api/v1/web/health` reports `search=not_configured` when no Brave key and no keyless provider is set, and `playwright=not_installed`.
+- Otherwise `search` names the providers in order, for example `duckduckgo,wikipedia,openalex`.
+- `search_providers` gives each one's `cooldown_s` (CP-038), and `searches_per_hour` the per-owner limit.
 
-`POST /api/v1/web/search` then returns HTTP 409 `search_not_configured`. It does not include hits.
+`POST /api/v1/web/search` with no provider returns HTTP 409 `search_not_configured`. It does not include hits.
+- Otherwise it returns `{provider, cached, hits, fallback}`. `fallback` lists the providers skipped, with their codes (`cooling_down`, `search_rate_limited`, `search_blocked`, `search_failed`, `no_hits`), or is null.
+- 429 `rate_limited` above the per-owner window; 429 `search_rate_limited` when every provider is rate limited; 502 `search_failed` when every provider failed. A 429 carries `Retry-After`.
 
 `POST /api/v1/web/fetch` reads one public URL or refuses it. Redirects are not followed. See `docs/WEB_INTELLIGENCE.md`.
 

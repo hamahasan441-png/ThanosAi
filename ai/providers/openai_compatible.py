@@ -8,7 +8,11 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import time
 from collections.abc import AsyncIterator
+from datetime import datetime
+from email.utils import parsedate_to_datetime
 
 import httpx
 
@@ -190,17 +194,109 @@ class OpenAICompatibleProvider:
         return parsed
 
 
-def retry_after_seconds(headers: object) -> float | None:
-    """Parse a Retry-After header given in seconds; dates and junk are ignored."""
+_DURATION = re.compile(r"(\d+(?:\.\d+)?)(ms|h|m|s)")
+MAX_RETRY_AFTER_S = 3600.0
+
+
+def _duration_s(text: str) -> float | None:
+    """'37s', '1.5s', '6m0s', '20ms', '1h2m' -> seconds; anything else -> None."""
+    text = text.strip()
+    if not text or len(text) > 32:
+        return None
+    parts = _DURATION.findall(text)
+    if not parts or "".join(n + u for n, u in parts) != text:
+        return None
+    scale = {"ms": 0.001, "s": 1.0, "m": 60.0, "h": 3600.0}
+    return sum(float(n) * scale[u] for n, u in parts)
+
+
+def _bounded(value: float | None) -> float | None:
+    return value if value is not None and 0 <= value <= MAX_RETRY_AFTER_S else None
+
+
+def retry_after_seconds(headers: object, now: float | None = None) -> float | None:
+    """The wait a provider asked for, from its headers: ``Retry-After`` (seconds
+    or an HTTP date), ``retry-after-ms``, or the ``x-ratelimit-reset-*`` and
+    ``anthropic-ratelimit-*-reset`` hints. Junk and waits over an hour are ignored."""
     getter = getattr(headers, "get", None)
-    raw = getter("retry-after") if callable(getter) else None
-    if not raw:
+    if not callable(getter):
         return None
+
+    def get(name: str) -> str | None:
+        raw = getter(name)
+        return str(raw).strip() if raw else None
+
+    raw = get("retry-after")
+    if raw:
+        try:
+            return _bounded(float(raw))
+        except ValueError:
+            try:
+                when = parsedate_to_datetime(raw)
+            except (TypeError, ValueError, IndexError):
+                when = None
+            if when is not None and when.tzinfo is not None:
+                current = time.time() if now is None else now
+                return _bounded(max(0.0, when.timestamp() - current))
+    raw = get("retry-after-ms")
+    if raw:
+        try:
+            return _bounded(float(raw) / 1000.0)
+        except ValueError:
+            pass
+    resets = [_duration_s(v) for v in (get("x-ratelimit-reset-requests"),
+                                        get("x-ratelimit-reset-tokens")) if v]
+    found = [r for r in resets if r is not None]
+    if found:
+        return _bounded(max(found))
+    stamps = [get(f"anthropic-ratelimit-{k}-reset")
+              for k in ("requests", "tokens", "input-tokens", "output-tokens")]
+    current = time.time() if now is None else now
+    waits = []
+    for stamp in stamps:
+        if not stamp:
+            continue
+        try:
+            when = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if when.tzinfo is not None:
+            waits.append(max(0.0, when.timestamp() - current))
+    return _bounded(max(waits)) if waits else None
+
+
+def _error_json(body: bytes) -> dict[str, object]:
+    if not body or len(body) > 65_536:
+        return {}
     try:
-        value = float(str(raw).strip())
-    except ValueError:
+        data = json.loads(body)
+    except (ValueError, UnicodeDecodeError):
+        return {}
+    err = data.get("error") if isinstance(data, dict) else None
+    if isinstance(err, list) and err and isinstance(err[0], dict):
+        err = err[0].get("error", err[0])
+    return err if isinstance(err, dict) else {}
+
+
+def retry_delay_from_body(body: bytes) -> float | None:
+    """Gemini puts the wait in the body (``google.rpc.RetryInfo.retryDelay``,
+    e.g. "37s"). Only that one field is read; nothing else is kept."""
+    details = _error_json(body).get("details")
+    if not isinstance(details, list):
         return None
-    return value if 0 <= value <= 3600 else None
+    for item in details:
+        if isinstance(item, dict) and str(item.get("@type", "")).endswith("RetryInfo"):
+            delay = item.get("retryDelay")
+            if isinstance(delay, str):
+                return _bounded(_duration_s(delay))
+    return None
+
+
+def _quota_exhausted(body: bytes) -> bool:
+    """OpenAI answers 429 ``insufficient_quota`` when the account has no
+    credit: waiting does not help, so it is a billing error, not a rate limit."""
+    err = _error_json(body)
+    return "insufficient_quota" in (str(err.get("code", "")), str(err.get("type", "")))
 
 
 def _http_error(status: int, body: bytes, headers: object = None) -> ProviderCallError:
@@ -214,11 +310,16 @@ def _http_error(status: int, body: bytes, headers: object = None) -> ProviderCal
             "model or endpoint was not found", retryable=False, kind="capability"
         )
     if status == 429:
+        if _quota_exhausted(body):
+            return ProviderCallError(
+                "provider says the account's quota is used up", retryable=False, kind="billing"
+            )
+        wait = retry_after_seconds(headers)
         return ProviderCallError(
             "provider rate limited the request",
             retryable=True,
             kind="rate_limit",
-            retry_after=retry_after_seconds(headers),
+            retry_after=wait if wait is not None else retry_delay_from_body(body),
         )
     if status == 402:
         return ProviderCallError(

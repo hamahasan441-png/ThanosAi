@@ -167,6 +167,7 @@ private fun KeyRow(key: ProviderKey, configured: Boolean, busy: Boolean, actions
             Text(key.label, color = c.text, modifier = Modifier.weight(1f))
             StatusChip(if (configured) "configured" else "not set", if (configured) c.emerald else c.neutral)
         }
+        key.hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = c.textMuted) }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Infinity.spacing.s)) {
             OutlinedTextField(
                 value, { value = it }, singleLine = true, placeholder = { Text(if (configured) "replace key" else "paste key") },

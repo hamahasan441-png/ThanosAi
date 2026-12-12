@@ -89,7 +89,19 @@ private class FakeLab : IdeaLabRepository {
         return ProviderOverview(emptyList(), emptyList(), listOf("n$providerCalls"), listOf("cost"))
     }
     override suspend fun route(strategy: String, model: String) = RouteView(strategy, null, "none", emptyList(), emptyList(), "unknown", emptyList())
-    override suspend fun discover(provider: String) = listOf("m")
+    override suspend fun discover(provider: String) =
+        listOf(DiscoveredModel("gemini-2.5-flash", 1_048_576, false), DiscoveredModel("gemini-2.5-pro", null, false))
+    var selection = ModelSelection(true, 3, emptyMap(), mapOf("gemini" to null))
+    val choices = mutableListOf<Pair<String, List<String>>>()
+    override suspend fun modelSelection() = selection
+    override suspend fun chooseModels(provider: String, models: List<String>): ModelSelection {
+        choices += provider to models
+        selection = selection.copy(
+            chosen = if (models.isEmpty()) selection.chosen - provider else selection.chosen + (provider to models),
+            source = selection.source + (provider to if (models.isEmpty()) null else "selection"),
+        )
+        return selection
+    }
     override suspend fun probe(provider: String, model: String) = "passed · 12 ms · MOCKED"
     override suspend fun datasets() = listOf(DatasetOption("a@1", "BTCUSDT", "H1", 3000))
 }
@@ -213,6 +225,30 @@ class IdeaLabControllerTest {
         assertEquals(ProblemKind.Offline, s.providers.problem!!.kind)
         assertTrue(s.message!!.text.contains("MOCKED"))
         assertFalse(s.providers.loading)
+    }
+
+    @Test
+    fun discoveredModelsAreKeptAndChoosingOneSavesTheWholeList() {
+        c.loadSelection()
+        c.discover("gemini")
+        assertEquals(listOf("gemini-2.5-flash", "gemini-2.5-pro"), c.state.value.discovered["gemini"]!!.map { it.modelId })
+        assertTrue(c.state.value.message!!.text.contains("None is used until you choose it"))
+        c.useModel("gemini", "gemini-2.5-flash")
+        c.useModel("gemini", " gemini-2.5-pro ")
+        c.useModel("gemini", "gemini-2.5-pro") // already chosen: nothing is sent
+        c.useModel("gemini", "  ")
+        assertEquals(listOf("gemini" to listOf("gemini-2.5-flash"), "gemini" to listOf("gemini-2.5-flash", "gemini-2.5-pro")), repo.choices)
+        val s = c.state.value
+        assertEquals(listOf("gemini-2.5-flash", "gemini-2.5-pro"), s.selection.data!!.chosen["gemini"])
+        assertTrue(s.discovered["gemini"]!!.all { it.chosen })
+        c.useModel("gemini", "gemini-x")
+        c.useModel("gemini", "gemini-y") // the limit (3) is reached: refused here, not sent
+        assertEquals(3, repo.choices.size)
+        assertTrue(c.state.value.message!!.text.contains("At most 3"))
+        c.dropModel("gemini", "gemini-2.5-pro")
+        assertEquals(listOf("gemini-2.5-flash", "gemini-x"), repo.choices.last().second)
+        assertEquals(listOf("gemini-2.5-flash", "gemini-x"), c.state.value.selection.data!!.chosen["gemini"])
+        assertFalse(c.state.value.discovered["gemini"]!!.single { it.modelId == "gemini-2.5-pro" }.chosen)
     }
 
     @Test
