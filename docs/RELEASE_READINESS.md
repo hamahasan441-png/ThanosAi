@@ -7,7 +7,7 @@ The prompt allows "VERIFIED RELEASE CANDIDATE" only when all fourteen acceptance
 | # | Criterion | State | Evidence or blocker |
 | --- | --- | --- | --- |
 | 1 | Critical repository inconsistencies resolved | Met | Stale migration head, stale current line, stale README and Module 01 corrected; `check_docs_consistency.py` in CI |
-| 2 | All required CI jobs pass | Met on `0bcc0cc` | 7/7 `success`, run https://github.com/hamahasan441-png/ThanosAi/actions/runs/49016112179 (`android-release` needs a manual dispatch). That run also exposed 3 Redis tests skipped on the runner; the follow-up commit installs `redis-server` and its run is on PR #52 |
+| 2 | All required CI jobs pass | Met on `0bcc0cc` | 7/7 `success`, run https://github.com/hamahasan441-png/ThanosAi/actions/runs/49016112179 (`android-release` needs a manual dispatch). That run exposed 3 Redis tests skipped on the runner; on `ad5504e` (run https://github.com/hamahasan441-png/ThanosAi/actions/runs/49017543199) the job installs `redis-server`: `860 passed, 1 skipped` (Docker sandbox only), 7/7 `success` |
 | 3 | No critical or high security vulnerability unresolved | Met for what was scanned | bandit (baseline), isolated pip-audit clean, secret scan clean, route policy complete. Android dependencies have no vulnerability scanner |
 | 4 | Database migrations verified | Met | Single head `0012_quant_focus`; upgrade/downgrade on PostgreSQL 16 (CI and local); Alembic head equals the ORM models (`test_schema_integrity`); additive phone upgrade tested for all seven stores |
 | 5 | Embedded and Remote builds reproducible | Met in CI | `assembleRemoteDebug` and `assembleEmbeddedDebug` on every PR, both checked by `verify_apk.py`. Not built locally in this session (no Android SDK here) |
