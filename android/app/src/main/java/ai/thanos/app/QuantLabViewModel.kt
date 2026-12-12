@@ -141,6 +141,8 @@ class QuantLabViewModel @Inject constructor() : ViewModel() {
     private val amqi = RetrofitAmqiApiFactory().create(BuildConfig.API_BASE_URL)
     // M27: the research focus as the server holds it, its options and the stored datasets.
     private var focusOptions: QuantFocusOptionsDto? = null
+    /** The message the last workspace load put on screen, so a later clean load can clear it. */
+    private var loadMessage = ""
     private var focusTargets: List<FocusTargetDto> = emptyList()
     private var quantDatasets: List<QuantDatasetDto> = emptyList()
     private val _state = MutableStateFlow(
@@ -356,11 +358,8 @@ class QuantLabViewModel @Inject constructor() : ViewModel() {
                         },
                         calibration = calibrations.orEmpty().take(1).map(::calibrationLine),
                     ),
-                    message = when {
-                        offline && allFailed -> ""
-                        firstError != null -> firstError.orEmpty()
-                        else -> cur.message
-                    },
+                    message = nextWorkspaceMessage(cur.message, loadMessage, firstError, offline && allFailed)
+                        .also { loadMessage = if (firstError != null) it else "" },
                 )
             }
         }
@@ -911,3 +910,16 @@ class QuantLabViewModel @Inject constructor() : ViewModel() {
         else -> error.message ?: "The research request failed."
     }
 }
+
+/**
+ * The workspace message after a load. A load error replaces it; a clean load clears an error
+ * that an earlier load put there (an "unauthenticated" from before sign-in must not stay on
+ * screen), and keeps a message that an action wrote.
+ */
+internal fun nextWorkspaceMessage(current: String, lastLoadMessage: String, loadError: String?, allOffline: Boolean): String =
+    when {
+        allOffline -> ""
+        loadError != null -> loadError
+        lastLoadMessage.isNotEmpty() && current == lastLoadMessage -> ""
+        else -> current
+    }
