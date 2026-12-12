@@ -1943,7 +1943,7 @@ Phase 01 stops here.
 
 ## CP-042 — THANOS M28: signed release APK 0.28.0 (unreleased)
 
-- **Date:** 2026-12-12. **Parent:** the CP-041 commits on `claude/m26-release-apk-179706155619771`, draft PR #50 (open). Commits: `60d7c6b` (signing, version, CI job, phone doc) and this checkpoint's commit (stale-message fix, docs).
+- **Date:** 2026-12-12. **Parent:** `08733e0` on main (PR #50, merged by the user, includes `60d7c6b`: signing, version, CI job, phone doc). This checkpoint's commit (stale-message fix, docs) is on `claude/m28-release-apk-17970905769183`, draft PR #51.
 - **Directive.** The release APK planned since CP-033, moved last so that it carries M27. The user chose that the agent creates the signing key, and that the APK goes to them only.
 - **Changed:**
   - `android/app/build.gradle.kts`: versionCode 2, versionName 0.28.0; `signingConfigs.release` only when `THANOS_KEYSTORE_FILE` (env) or `storeFile` (in the ignored `android/keystore.properties`) is set, with password, alias and key password from the same source; `buildTypes.release`: `isMinifyEnabled = false`. Without a key the release APK is built unsigned (`:app:assembleRemoteRelease` checked: `app-remote-release-unsigned.apk`).
