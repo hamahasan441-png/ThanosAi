@@ -4,13 +4,16 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /** The provider keys the embedded backend accepts (`app.embedded.PROVIDER_KEYS`). */
-enum class ProviderKey(val setting: String, val label: String) {
+enum class ProviderKey(val setting: String, val label: String, val hint: String? = null) {
     Anthropic("anthropic_api_key", "Anthropic"),
     OpenAI("openai_api_key", "OpenAI"),
     Gemini("gemini_api_key", "Google Gemini"),
     XAI("xai_api_key", "xAI"),
     OpenRouter("openrouter_api_key", "OpenRouter"),
-    BraveSearch("brave_search_api_key", "Brave Search"),
+    BraveSearch(
+        "brave_search_api_key", "Brave Search",
+        "Optional. Web search already works without a key (DuckDuckGo, Wikipedia, OpenAlex); a Brave key is tried first when set.",
+    ),
 }
 
 /** Encrypts and decrypts one value. On the phone: AES-256-GCM in the Android Keystore. */

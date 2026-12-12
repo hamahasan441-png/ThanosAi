@@ -51,6 +51,15 @@ Infinity M12 (CP-024) extends this module without a second provider layer. It ad
 
 Every provider test is mocked. No provider was live-tested, because the build environment holds no credential. See `docs/INFINITY_PROVIDER_INTELLIGENCE.md`.
 
+CP-038 adds:
+- the owner's model choice per provider (`backend/app/services/model_selection.py`, `GET`/`PUT /api/v1/ai/models/selection`), which replaces `THANOS_*_MODELS`;
+- discovery with only a key;
+- every provider wait hint: `Retry-After` as seconds or a date, `retry-after-ms`, `x-ratelimit-reset-*`, `anthropic-ratelimit-*-reset`, and Gemini's `RetryInfo`;
+- `insufficient_quota` treated as billing;
+- no call to a provider before its wait ends; chat answers 429 with `Retry-After`.
+
+These are tested with mocked providers only.
+
 Phase 01 code remains: `AIProvider`, `ModelRegistry`, `AIRequest`, `AIResponse`, `InMemoryModelRegistry`, `CapabilityModelRouter`.
 
 
@@ -90,7 +99,11 @@ Depends on: Module 03, Module 07, Module 13 (SSRF and browser isolation).
 
 Phase: 06
 
-HTTP read, robots checks, SSRF refusal, and a Brave adapter tested with a mock are in `ai/web/`. Search without `THANOS_BRAVE_SEARCH_API_KEY` returns no hits. Playwright, Browser Use, and Crawl4AI are not installed. Click, type, and submit are not executed. Backend tests are in `backend/tests/test_phase06.py`. The module is not `VERIFIED`. No live search call is recorded.
+HTTP read, robots checks, SSRF refusal, and a Brave adapter tested with a mock are in `ai/web/`. CP-038 adds keyless search: DuckDuckGo Lite, Wikipedia and OpenAlex, behind a fallback router with per-provider cooldowns.
+- They are tested with mocked transports.
+- Live outcomes from the cloud container varied, and are recorded in `docs/WEB_INTELLIGENCE.md`.
+- The phone turns all three on.
+- With no Brave key and no keyless provider, search returns no hits. Playwright, Browser Use, and Crawl4AI are not installed. Click, type, and submit are not executed. Backend tests are in `backend/tests/test_phase06.py`. The module is not `VERIFIED`. No live search call is recorded.
 
 ## MODULE 06 — Autonomous Software Engineering
 
@@ -296,6 +309,9 @@ Infinity M9 (CHECKPOINTS CP-021) adds a verification suite for those candidates:
 - tick replay, measured costs and strategy conditions (M24, CP-037): `research/trading/replay.py` replays a Phase 08 rule quote by quote on the stored raw Dukascopy files after a field-for-field rebuild check (paper only, `simulator.fill_quote`), compares it with the bar backtester, pages frames for a player and measures the spread and latency drift; `research/discovery/series.py` adds the Phase 08 `series` condition.
   - Strategy DNA 15.1 takes measured costs (observed spread, Dukascopy tick datasets only) and a context filter from an `out_of_sample_supported` template record; the M9 gate is unchanged.
   - Five authenticated routes under `/quant/replays` and `/quant/costs`, cut at the first active holdout; the Android Quant Lab Replay player.
+- autonomous research programmes (M25, CP-039): `research/infinity/program.py` binds a programme to one live feed. Each round researches a new snapshot within the M13 quota, pre-registers its candidates, registers a forward holdout over the later bars through `HoldoutRegistry` and verifies each candidate once.
+  - Workflow `infinity.program`, started by a `quant.feed.snapshot` subscription; seven routes under `/infinity/programs` (`research:read`/`research:write`); observatory lanes `data` and `programs`; the Android Programmes tab.
+  - Real BTCUSDT H1 run: 3 candidates verified on 2,119 later bars (one bar-range equation `robust_under_stress`, two rejected). Never promotes and never orders; the next round waits for a person to retire the holdout.
 
 Infinity M12 (CP-024) adds the Idea & Hypothesis Lab and a governed council (`research/infinity/ideas.py`, `ideabuilder.py`, `agents.py`; `docs/INFINITY_IDEA_LAB.md`):
 - human, AI-suggested and imported ideas with versions and decisions;

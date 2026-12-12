@@ -76,6 +76,12 @@ In priority order. Repository-wide actions remain in `NEXT_ACTIONS.md`. M16 is d
     - a *lagged* flow question (does net taker buying in one bar say anything about the next?), which would be a forecast claim and needs the full M9 treatment;
     - re-express Kyle's λ per unit of quote volume, or per unit of contemporaneous volatility, and test whether its size, not only its sign, carries over (ETH's holdout R² fell from 0.31 to 0.07 with the 2024 scale);
     - regime-conditional findings from the timeline lanes (M10 conditions on PELT or BOCPD states), with the causal lanes only.
+18. **M25 follow-ups (research programmes, CP-039):**
+    - the Live price stream from feed snapshots, the regime band and physics gauges (planned in M25, not built; now M26);
+    - a second round on the real programme after a person retires its holdout, to see whether the range equation holds again on later bars;
+    - a programme on a phone (the embedded backend has the workflow and the routes; NOT RUN on a device);
+    - a per-programme choice of which candidates to pre-register (today the cycle's first *n* in its order);
+    - an Android picker for the feed instead of a typed id.
 17. **M24 follow-ups (tick replay, measured costs and strategy conditions, CP-037):**
     - run Strategy DNA with measured costs once a `next_ret` finding on a Dukascopy tick dataset reaches `robust_under_stress`: acquire a longer EURUSD tick history (weeks, not days), run cycles on its research rows, register a forward holdout and verify;
     - a context-filter invention on real data: it needs the seed finding and the `out_of_sample_supported` context record on the same dataset version and store;

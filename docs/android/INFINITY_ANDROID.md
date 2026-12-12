@@ -354,3 +354,28 @@ Not run:
   - `EmbeddedService`, a foreground service of type `specialUse` while the backend runs;
   - `EmbeddedRuntime`, one controller per process with data in `files/thanos`.
 - **Tests:** `ProviderKeyVaultTest` (4), `EmbeddedControllerTest` (7) and `EmbeddedSetupScreenTest` (3, Robolectric). `:embedded` itself has no JVM tests: its classes are thin wrappers over Chaquopy, the Keystore and the service, which need a device. NOT RUN on a device.
+
+## M25: Research programmes (CP-039)
+
+`InfinityApi` gained `GET infinity/programs`, `GET infinity/programs/{id}`, `POST infinity/programs`, `POST infinity/programs/{id}/{pause|resume|stop}` and `POST infinity/programs/{id}/step`. No dependency was added.
+
+- **Research section, tab "Programmes".**
+  - An intro says what a round does, that cycles use the caller's compute quota, that the next round waits for a person to retire the holdout, and that nothing is promoted or traded.
+  - A new-programme form: feed id, candidates per round (1–5), forward holdout rows (200–20,000) and rounds (1–50). Values outside those ranges are not sent. Kinds are the backend's single-feed defaults.
+  - Each programme shows its status, phase in words, feed, rounds closed, kinds and per-round settings.
+- **Programme page.** Each round shows the researched snapshot, the research end and holdout start in UTC, the holdout and its status, the candidates pre-registered before the later bars existed, and each verdict with its meaning, reasons and holdout read. Recent steps and the backend's limitations follow.
+- **Controls.** Step now, Pause and Resume follow the programme's status; Stop needs a confirmation and is final. Every result message waits for the backend's answer.
+- **Live.** Two lanes, Data (feed and dataset events) and Programmes (programme records and events). There is no price, regime or physics chart on the Live screen yet.
+
+### Tests (executed for CP-039)
+
+| Module | Tests (all) | New in M25 | Failures |
+| --- | --- | --- | --- |
+| `:domain` | 50 | `InfinityControllerTest.aProgrammeRequestIsCheckedFirstAndControlsWaitForTheBackend` | 0 |
+| `:core:network` | 109 | `ProgramApiTest` (2) | 0 |
+| `:data` | 31 | `ProgramMappingTest` (3, one on the observatory lanes) | 0 |
+| `:feature:infinity` | 43 | `InfinityScreensTest.programmes_tab_shows_preregistered_candidates_verdicts_and_stop_needs_confirmation`, `a_programme_without_a_feed_id_cannot_be_submitted` | 0 |
+
+The fixtures in `core/network/src/test/resources/infinity/m25/` are unedited responses from the CP-039 real-data run, with authentication disabled locally (so `owner` is the client address). The pause, resume, step and refusal responses were captured afterwards from the same store.
+
+Not run: any run on a device or emulator.

@@ -11,13 +11,30 @@ import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import retrofit2.http.GET
 
 @Serializable
+data class SearchProviderStatusDto(
+    val provider: String = "",
+    @SerialName("cooldown_s") val cooldownS: Int = 0,
+)
+
+@Serializable
 data class WebHealthDto(
     val search: String = "",
+    @SerialName("search_providers") val searchProviders: List<SearchProviderStatusDto> = emptyList(),
+    @SerialName("searches_per_hour") val searchesPerHour: Int = 0,
     val browser: String = "",
     val playwright: String = "",
     val crawl4ai: String = "",
     @SerialName("live_search_tested") val liveSearchTested: Boolean = false,
 )
+
+/** "duckduckgo (cooling down 45s), wikipedia" or "not_configured". */
+fun WebHealthDto.searchLine(): String {
+    if (searchProviders.isEmpty()) return search.ifBlank { "not_configured" }
+    val names = searchProviders.joinToString(", ") {
+        if (it.cooldownS > 0) "${it.provider} (cooling down ${it.cooldownS}s)" else it.provider
+    }
+    return if (searchesPerHour > 0) "$names; $searchesPerHour searches an hour" else names
+}
 
 interface ResearchApi {
     @GET("web/health")

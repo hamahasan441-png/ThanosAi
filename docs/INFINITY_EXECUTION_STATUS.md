@@ -1,5 +1,15 @@
 # THANOS Infinity: execution status
 
+## Checkpoint CP-039 (M25: autonomous research programmes)
+
+- **Branch.** `claude/keyless-search-models-ratelimits-179705851421687`, on top of the CP-038 commit `0cacb22` (CI 7/7), while PR #49 is open.
+- **Scope.** `research/infinity/program.py` (rounds, pre-registration, forward holdout, verification), the `infinity.program` workflow started by feed snapshots, seven `/infinity/programs` routes, the observatory `data` and `programs` lanes (`INFINITY_MASTER_PLAN.md`, "M25").
+  - Android: the Research Programmes tab and the Live Data and Programmes lanes.
+- **Beyond the master plan.** The sixth milestone of the approved plan for the user's thirteen-item request.
+- **Real data.** A Binance BTCUSDT H1 programme in a fresh store, through the API and the worker. Candidates were pre-registered on the snapshot ending 2026-09-14 23:00 UTC; the later 2,119 bars (to 2026-12-12 07:00 UTC) were fetched only afterwards. Verdicts: 1 `robust_under_stress` (a bar-range equation: magnitude, not direction), 1 `rejected_directional`, 1 `rejected`.
+- **Tests executed.** See `CHECKPOINTS.md` CP-039.
+- **NOT RUN.** A programme on a phone; a second round (it needs a person to retire the holdout); the Live price, regime and physics charts (not built; M26); CI until GitHub runs it.
+
 ## Checkpoint CP-037 (M24: tick replay, measured costs and strategy conditions)
 
 - **Branch.** `claude/m21-market-physics-179700660320631`, on top of the M23 commit `71bb9b3`, while PR #48 is open.

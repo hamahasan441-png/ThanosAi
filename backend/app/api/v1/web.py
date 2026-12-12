@@ -66,15 +66,19 @@ class MonitorIn(BaseModel):
 
 
 def _guard(exc: WebError) -> None:
-    raise AppError(exc.code, str(exc), status_code=exc.status_code) from exc
+    wait = getattr(exc, "retry_after", None)
+    details = {"retry_after_s": round(wait)} if isinstance(wait, (int, float)) else None
+    raise AppError(exc.code, str(exc), status_code=exc.status_code, details=details) from exc
 
 
 @router.get("/health")
 def health(request: Request) -> dict[str, object]:
     store = request.app.state.web
-    configured = bool(store.router.providers)
+    names = store.router.names()
     return {
-        "search": "brave" if configured else "not_configured",
+        "search": ",".join(names) if names else "not_configured",
+        "search_providers": store.router.status(),
+        "searches_per_hour": store.router.per_window,
         "browser": "http_read",
         "playwright": "not_installed",
         "crawl4ai": "not_integrated",

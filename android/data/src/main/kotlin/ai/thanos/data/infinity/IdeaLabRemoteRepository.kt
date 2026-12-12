@@ -8,6 +8,7 @@ import ai.thanos.core.network.IdeaLabApi
 import ai.thanos.core.network.IdeaRequestBody
 import ai.thanos.core.network.ProposalDecisionBody
 import ai.thanos.core.network.ProposalRequestBody
+import ai.thanos.core.network.ModelSelectionBody
 import ai.thanos.core.network.ProviderRequestBody
 import ai.thanos.core.network.ReviewRequestBody
 import ai.thanos.core.network.RouteRequestBody
@@ -27,6 +28,8 @@ import ai.thanos.domain.infinity.InfinityException
 import ai.thanos.domain.infinity.Interpretation
 import ai.thanos.domain.infinity.ModelChoice
 import ai.thanos.domain.infinity.ProposalView
+import ai.thanos.domain.infinity.DiscoveredModel
+import ai.thanos.domain.infinity.ModelSelection
 import ai.thanos.domain.infinity.ProviderOverview
 import ai.thanos.domain.infinity.ReviewStart
 import ai.thanos.domain.infinity.RoleView
@@ -124,12 +127,18 @@ class IdeaLabRemoteRepository(
         routeView(api.route(RouteRequestBody(strategy = strategy, model = model)))
     }
 
-    override suspend fun discover(provider: String): List<String> = call {
+    override suspend fun discover(provider: String): List<DiscoveredModel> = call {
         val d = api.discover(ProviderRequestBody(provider))
         if (d.outcome != "succeeded") throw InfinityException(
             ai.thanos.domain.infinity.Problem(ai.thanos.domain.infinity.ProblemKind.Server, "Discovery failed", d.errorKind ?: d.outcome),
         )
-        d.models.map { it.modelId + if (it.registered) " (registered)" else " (discovered only)" }
+        d.models.map { DiscoveredModel(it.modelId, it.contextWindow, chosen = it.registered) }
+    }
+
+    override suspend fun modelSelection(): ModelSelection = call { modelSelection(api.modelSelection()) }
+
+    override suspend fun chooseModels(provider: String, models: List<String>): ModelSelection = call {
+        modelSelection(api.chooseModels(provider, ModelSelectionBody(models)))
     }
 
     override suspend fun probe(provider: String, model: String): String = call {

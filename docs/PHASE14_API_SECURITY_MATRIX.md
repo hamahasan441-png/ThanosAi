@@ -1,14 +1,14 @@
 # Phase 14 API security matrix
 
-Updated for THANOS Infinity M24: the twenty `/infinity` routes of M1–M9 are included (M10 and M11 added none), plus the 25 M12 routes: 17 for the Idea Lab (`/infinity/ideas`, `/infinity/proposals`, `/infinity/suggestions`, `/infinity/agents`) and 8 for provider intelligence (`/ai/intelligence`), the M13 route `GET /infinity/compute`, the M14 route `GET /infinity/templates`, and the four M15 Strategy DNA routes (`POST` and `GET /infinity/strategies`, `GET /infinity/strategies/{dna_id}`, `GET /infinity/strategies/{dna_id}/package`), the six M16 self-improvement routes under `/infinity/improvements` (list, propose, detail, `evaluate`, `decision`, `patch`), the three read-only M17 observatory routes (`GET /observatory/snapshot`, `/observatory/feed` and `/observatory/stream`), the seven M19 live-feed routes under `/quant/feeds` (create, list, detail, `pause`, `resume`, `stop`, `snapshot`), and the three M20 routes: the read-only data catalogue and resolver (`GET /quant/catalogue`, `GET /quant/resolve`) and holdout retirement (`POST /infinity/holdouts/{holdout_id}/retire`, `research:write`, audited), the M21 physics profile (`POST /infinity/physics/profile`, `research:read`, compute, heavy bucket, audited), and the two M23 routes: the regime timeline (`POST /intelligence/regimes/timeline`) and microstructure (`POST /quant/microstructure`), both `research:read`, compute, heavy bucket, audited, and both reading only a dataset's research rows before any active Infinity holdout, and the five M24 routes: tick replay (`POST /quant/replays`, `research:write`, write, heavy bucket, audited; `GET /quant/replays`, `GET /quant/replays/{replay_id}` and `GET /quant/replays/{replay_id}/frames`, `research:read`, the frames in the heavy bucket) and measured costs (`POST /quant/costs`, `research:read`, compute, heavy bucket, audited). Replays are paper only, read only research rows, and a stored replay that a later holdout covers is withheld.
+Updated for THANOS Infinity M24: the twenty `/infinity` routes of M1–M9 are included (M10 and M11 added none), plus the 25 M12 routes: 17 for the Idea Lab (`/infinity/ideas`, `/infinity/proposals`, `/infinity/suggestions`, `/infinity/agents`) and 8 for provider intelligence (`/ai/intelligence`), the M13 route `GET /infinity/compute`, the M14 route `GET /infinity/templates`, and the four M15 Strategy DNA routes (`POST` and `GET /infinity/strategies`, `GET /infinity/strategies/{dna_id}`, `GET /infinity/strategies/{dna_id}/package`), the six M16 self-improvement routes under `/infinity/improvements` (list, propose, detail, `evaluate`, `decision`, `patch`), the three read-only M17 observatory routes (`GET /observatory/snapshot`, `/observatory/feed` and `/observatory/stream`), the seven M19 live-feed routes under `/quant/feeds` (create, list, detail, `pause`, `resume`, `stop`, `snapshot`), and the three M20 routes: the read-only data catalogue and resolver (`GET /quant/catalogue`, `GET /quant/resolve`) and holdout retirement (`POST /infinity/holdouts/{holdout_id}/retire`, `research:write`, audited), the M21 physics profile (`POST /infinity/physics/profile`, `research:read`, compute, heavy bucket, audited), and the two M23 routes: the regime timeline (`POST /intelligence/regimes/timeline`) and microstructure (`POST /quant/microstructure`), both `research:read`, compute, heavy bucket, audited, and both reading only a dataset's research rows before any active Infinity holdout, and the five M24 routes: tick replay (`POST /quant/replays`, `research:write`, write, heavy bucket, audited; `GET /quant/replays`, `GET /quant/replays/{replay_id}` and `GET /quant/replays/{replay_id}/frames`, `research:read`, the frames in the heavy bucket) and measured costs (`POST /quant/costs`, `research:read`, compute, heavy bucket, audited). Replays are paper only, read only research rows, and a stored replay that a later holdout covers is withheld. After M24, the two model selection routes: `GET /ai/models/selection` (`system:read`) and `PUT /ai/models/selection/{provider}` (`agents:configure`, write, audited), which store model ids only, never a key. The "By area" table is now generated from the policy too; before this change it still showed the M11 counts for `/ai`, `/quant` and `/infinity`.
 
 This file is generated from `backend/app/security/route_policy.py`, the table the server enforces. A test (`test_route_inventory_equals_the_policy_table` in `backend/tests/test_phase14_api.py`) fails when a served route has no entry, or when an entry names no served route. Regenerate this file whenever the table changes.
 
 ## Totals
 
-- **400 policy entries:** 399 served routes under `/api/v1` plus `/docs/oauth2-redirect`.
-  - By auth: 393 `authenticated`, 6 `public`, 1 `bridge`.
-  - By kind: 222 `read`, 35 `compute`, 94 `write`, 49 `admin`.
+- **409 policy entries:** 408 served routes under `/api/v1` plus `/docs/oauth2-redirect`.
+  - By auth: 402 `authenticated`, 6 `public`, 1 `bridge`.
+  - By kind: 225 `read`, 36 `compute`, 99 `write`, 49 `admin`.
 - **Public routes:**
   - `GET /health` and `GET /ready`;
   - `POST /identity/login`, which is rate-limited in the `auth` bucket;
@@ -44,14 +44,14 @@ This file is generated from `backend/app/security/route_policy.py`, the table th
 | `/docs` | 3 | 0 | 0 |
 | `/health` | 1 | 0 | 0 |
 | `/ready` | 1 | 0 | 0 |
-| `/ai` | 4 | 0 | 0 |
+| `/ai` | 14 | 1 | 0 |
 | `/market` | 1 | 0 | 0 |
 | `/agents` | 12 | 5 | 2 |
 | `/memory` | 16 | 8 | 3 |
 | `/web` | 10 | 0 | 0 |
 | `/engineering` | 34 | 17 | 6 |
 | `/discovery` | 28 | 15 | 1 |
-| `/intelligence` | 32 | 10 | 0 |
+| `/intelligence` | 33 | 10 | 0 |
 | `/workflow-system` | 1 | 0 | 0 |
 | `/workflow-tasks` | 1 | 0 | 0 |
 | `/workflows` | 7 | 3 | 2 |
@@ -61,9 +61,10 @@ This file is generated from `backend/app/security/route_policy.py`, the table th
 | `/workflow-events` | 3 | 1 | 0 |
 | `/workflow-subscriptions` | 3 | 2 | 2 |
 | `/workflow-dead-letters` | 1 | 0 | 0 |
-| `/quant` | 38 | 13 | 0 |
+| `/quant` | 44 | 14 | 0 |
 | `/amqi` | 24 | 8 | 0 |
-| `/infinity` | 22 | 6 | 0 |
+| `/infinity` | 58 | 20 | 2 |
+| `/observatory` | 3 | 0 | 0 |
 | `/trading` | 46 | 14 | 9 |
 | `/identity` | 18 | 12 | 5 |
 | `/security` | 11 | 4 | 4 |
@@ -83,6 +84,8 @@ This file is generated from `backend/app/security/route_policy.py`, the table th
 | GET | `/ready` | public | - | read | default | denials | anyone |
 | GET | `/ai/providers` | authenticated | system:read | read | default | denials | Obs Res Op Adm Own, svc |
 | GET | `/ai/models` | authenticated | system:read | read | default | denials | Obs Res Op Adm Own, svc |
+| GET | `/ai/models/selection` | authenticated | system:read | read | default | denials | Obs Res Op Adm Own, svc |
+| PUT | `/ai/models/selection/{provider}` | authenticated | agents:configure | write | default | yes | Adm Own, svc |
 | POST | `/ai/chat` | authenticated | ai:invoke | compute | heavy | yes | Res Adm Own, svc |
 | POST | `/ai/chat/stream` | authenticated | ai:invoke | compute | heavy | yes | Res Adm Own, svc |
 | GET | `/market/candles` | authenticated | system:read | read | default | denials | Obs Res Op Adm Own, svc |
@@ -268,7 +271,13 @@ This file is generated from `backend/app/security/route_policy.py`, the table th
 | POST | `/quant/feeds/{feed_id}/stop` | authenticated | data:acquire | write | heavy | yes | Res Adm Own, svc |
 | POST | `/quant/feeds/{feed_id}/snapshot` | authenticated | data:acquire | write | heavy | yes | Res Adm Own, svc |
 | GET | `/quant/catalogue` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| POST | `/quant/microstructure` | authenticated | research:read | compute | heavy | yes | Obs Res Op Adm Own, svc |
 | GET | `/quant/resolve` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| POST | `/quant/replays` | authenticated | research:write | write | heavy | yes | Res Adm Own, svc |
+| GET | `/quant/replays` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| GET | `/quant/replays/{replay_id}` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| GET | `/quant/replays/{replay_id}/frames` | authenticated | research:read | read | heavy | denials | Obs Res Op Adm Own, svc |
+| POST | `/quant/costs` | authenticated | research:read | compute | heavy | yes | Obs Res Op Adm Own, svc |
 | GET | `/quant/datasets` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | GET | `/quant/datasets/{dataset_id}/{version}` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | GET | `/quant/datasets/{dataset_id}/{version}/quality` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
@@ -286,12 +295,6 @@ This file is generated from `backend/app/security/route_policy.py`, the table th
 | POST | `/quant/comparisons` | authenticated | research:write | write | heavy | yes | Res Adm Own, svc |
 | GET | `/quant/comparisons/{comparison_id}` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | POST | `/quant/multimarket` | authenticated | research:write | write | heavy | yes | Res Adm Own, svc |
-| POST | `/quant/microstructure` | authenticated | research:read | compute | heavy | yes | Obs Res Op Adm Own, svc |
-| POST | `/quant/replays` | authenticated | research:write | write | heavy | yes | Res Adm Own, svc |
-| GET | `/quant/replays` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
-| GET | `/quant/replays/{replay_id}` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
-| GET | `/quant/replays/{replay_id}/frames` | authenticated | research:read | read | heavy | denials | Obs Res Op Adm Own, svc |
-| POST | `/quant/costs` | authenticated | research:read | compute | heavy | yes | Obs Res Op Adm Own, svc |
 | GET | `/amqi/status` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | GET | `/amqi/policy` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | GET | `/amqi/opportunities` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
@@ -336,10 +339,17 @@ This file is generated from `backend/app/security/route_policy.py`, the table th
 | POST | `/infinity/verifications/{report_id}/reproduce` | authenticated | research:write | write | heavy | yes | Res Adm Own, svc |
 | POST | `/infinity/calibrations` | authenticated | research:write | write | heavy | yes | Res Adm Own, svc |
 | GET | `/infinity/calibrations` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| POST | `/infinity/programs` | authenticated | research:write | write | heavy | yes | Res Adm Own, svc |
+| GET | `/infinity/programs` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| GET | `/infinity/programs/{program_id}` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| POST | `/infinity/programs/{program_id}/pause` | authenticated | research:write | write | default | yes | Res Adm Own, svc |
+| POST | `/infinity/programs/{program_id}/resume` | authenticated | research:write | write | default | yes | Res Adm Own, svc |
+| POST | `/infinity/programs/{program_id}/stop` | authenticated | research:write | write | default | yes | Res Adm Own, svc |
+| POST | `/infinity/programs/{program_id}/step` | authenticated | research:write | compute | heavy | yes | Res Adm Own, svc |
 | POST | `/infinity/holdouts` | authenticated | research:write | write | default | yes | Res Adm Own, svc |
+| POST | `/infinity/holdouts/{holdout_id}/retire` | authenticated | research:write | write | default | yes | Res Adm Own, svc |
 | GET | `/infinity/holdouts` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | GET | `/infinity/holdouts/{holdout_id}` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
-| POST | `/infinity/holdouts/{holdout_id}/retire` | authenticated | research:write | write | default | yes | Res Adm Own, svc |
 | POST | `/infinity/strategies` | authenticated | research:write | compute | heavy | yes | Res Adm Own, svc |
 | GET | `/infinity/strategies` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | GET | `/infinity/strategies/{dna_id}` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |

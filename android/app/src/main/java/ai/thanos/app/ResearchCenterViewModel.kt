@@ -1,6 +1,7 @@
 package ai.thanos.app
 
 import ai.thanos.core.network.RetrofitResearchApiFactory
+import ai.thanos.core.network.searchLine
 import ai.thanos.feature.command.ResearchCenterUiState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -23,7 +24,7 @@ class ResearchCenterViewModel @Inject constructor() : ViewModel() {
                 val health = api.health()
                 _state.value = ResearchCenterUiState(
                     loading = false,
-                    health = "search ${health.search}; browser ${health.browser}; " +
+                    health = "search ${health.searchLine()}; browser ${health.browser}; " +
                         "playwright ${health.playwright}; crawl4ai ${health.crawl4ai}; " +
                         "live_search_tested ${health.liveSearchTested}",
                 )

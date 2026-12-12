@@ -1,0 +1,116 @@
+{
+ "programs": [
+  {
+   "program_id": "kr_31d99bf5314c460fb2587eff75ff4",
+   "feed_id": "qf_f21269788f0e4799a2b324a5",
+   "instrument": "BTCUSDT",
+   "timeframe": "H1",
+   "owner": "127.0.0.1",
+   "created_at": 1797060222.5292594,
+   "config": {
+    "candidates": 3,
+    "feed_id": "qf_f21269788f0e4799a2b324a5",
+    "holdout_rows": 500,
+    "kinds": [
+     "information",
+     "dynamics",
+     "regime",
+     "anomaly"
+    ],
+    "max_questions": 6,
+    "max_rounds": 3,
+    "seed": 25,
+    "templates": []
+   },
+   "status": "active",
+   "phase": "awaiting_retirement",
+   "rounds_closed": 1,
+   "rounds": [
+    {
+     "round": 1,
+     "phase": "closed",
+     "snapshot": "binance_btcusdt_h1@4e910c6415913203b09c",
+     "cycle_id": "ic_5a7cdd243f5848c78e7a",
+     "research_end": 1789426800,
+     "holdout_start": 1789430400,
+     "candidates": [
+      {
+       "evidence_grade": "statistically_supported",
+       "method": "sparse_regression",
+       "record_id": "kr_8b05d46211c945bb9beeda76b6af5",
+       "subject": "equation:dlog_range:range/atr14 + volume/vol20"
+      },
+      {
+       "evidence_grade": "statistically_supported",
+       "method": "information_scan",
+       "record_id": "kr_5e99edd84fda4110bc38e264e5005",
+       "subject": "info:mi:anomaly.abs_ret_z->next_ret:lag0"
+      },
+      {
+       "evidence_grade": "statistically_supported",
+       "method": "information_scan",
+       "record_id": "kr_054a581785f24a1e82c9f9f12d9c1",
+       "subject": "info:te:anomaly.abs_ret_z->next_ret:lag1"
+      }
+     ],
+     "charge_cpu_s": 45.0,
+     "preregistered_at": 1797060239.992353,
+     "preregistration_id": "kr_6f3171954331472ebb0ec4b2f72a0",
+     "holdout_id": "kr_4ec48b112c19436c96f90e749b324",
+     "holdout_dataset": "binance_btcusdt_h1@10b61134d1276205cdf3",
+     "holdout_registered_at": 1797060305.481362,
+     "outcome": "verified",
+     "reason": null,
+     "verdicts": [
+      {
+       "holdout": "evaluated",
+       "reasons": [
+        "every required stage passed"
+       ],
+       "record_id": "kr_8b05d46211c945bb9beeda76b6af5",
+       "report_id": "kr_02232b96d079461a8a1f164adfc35",
+       "run_id": "pg-kr_31d99bf5314c460fb2587eff75ff4-r1-c0",
+       "verdict": "robust_under_stress"
+      },
+      {
+       "holdout": "evaluated",
+       "reasons": [
+        "only magnitude dependence: no direction can be claimed",
+        "signed association not established (rho=-0.0035, p=0.84, fit rho=0.0089)"
+       ],
+       "record_id": "kr_5e99edd84fda4110bc38e264e5005",
+       "report_id": "kr_5c2c206ae57840f1b66f71158c789",
+       "run_id": "pg-kr_31d99bf5314c460fb2587eff75ff4-r1-c1",
+       "verdict": "rejected_directional"
+      },
+      {
+       "holdout": "evaluated",
+       "reasons": [
+        "rejected on the untouched holdout"
+       ],
+       "record_id": "kr_054a581785f24a1e82c9f9f12d9c1",
+       "report_id": "kr_9563c2a122d341c0a10c01f0bb391",
+       "run_id": "pg-kr_31d99bf5314c460fb2587eff75ff4-r1-c2",
+       "verdict": "rejected"
+      }
+     ],
+     "closed_at": 1797060311.3583493,
+     "holdout_status": "active"
+    }
+   ],
+   "subscription_id": "sub_66d24fbc0c88421e8f7489f3",
+   "code_version": "infinity-program-1",
+   "limitations": [
+    "a programme verifies only what its own cycles found; a verdict describes those candidates on this feed's bars, not a law",
+    "the next round starts only after a person retires the round's holdout"
+   ]
+  }
+ ],
+ "phases": [
+  "research",
+  "waiting",
+  "verifying",
+  "awaiting_retirement",
+  "finished"
+ ]
+}

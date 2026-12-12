@@ -47,6 +47,7 @@ from research.amqi_x.knowledge import KnowledgeStore
 from research.discovery.bars import Bars
 from research.discovery.datasets import DatasetStore
 from research.infinity import improve as im
+from research.infinity import program as pg
 from research.infinity import strategy_dna as sd
 from research.infinity import templates as tp
 from research.infinity.calibration import Calibration, CalibrationConfig
@@ -188,6 +189,32 @@ IMPROVE_WORKFLOW: dict[str, Any] = {
     "outputs": {"result": "$steps.gate.output"},
     "timeout_s": IMPROVE_STEP_TIMEOUT_S + 60,
 }
+# M25: one step of a research programme on a live feed, started by the
+# programme's subscription to its feed's snapshots (or POST
+# /infinity/programs/{id}/step). Resumable like verification: a round in
+# verification continues at its next stage on the next poll.
+PROGRAM_WORKFLOW: dict[str, Any] = {
+    "id": "infinity.program",
+    "name": "THANOS Infinity research programme step",
+    "description": "Built in (Infinity M25). One step of a research programme on a live feed: "
+    "a discovery cycle and a pre-registration of its candidates, a forward holdout once enough "
+    "later bars exist, then verification. Never promotes, invents a strategy, retires a "
+    "holdout or trades.",
+    "input_schema": {"program_id": {"type": "string"},
+                     "dataset": {"type": "string", "required": False}},
+    "steps": [
+        {
+            "id": "step",
+            "type": "task",
+            "task": "infinity.program.step",
+            "inputs": {"program_id": "$input.program_id", "dataset": "$input.dataset"},
+            "timeout_s": STEP_TIMEOUT_S,
+            "retry": {"max_attempts": 3, "retry_on": ["timeout", "database", "worker_lost"]},
+        }
+    ],
+    "outputs": {"result": "$steps.step.output"},
+    "timeout_s": STEP_TIMEOUT_S,
+}
 from app.services.idea_runtime import (  # noqa: E402 - after the M9 specs it extends
     BENCHMARK_WORKFLOW,
     IDEA_REVIEW_WORKFLOW,
@@ -204,7 +231,7 @@ class AdmissionRefused(Exception):
 
 
 WORKFLOWS = (CYCLE_WORKFLOW, VERIFY_WORKFLOW, CALIBRATE_WORKFLOW, IDEA_REVIEW_WORKFLOW,
-             BENCHMARK_WORKFLOW, INVENT_WORKFLOW, IMPROVE_WORKFLOW)
+             BENCHMARK_WORKFLOW, INVENT_WORKFLOW, IMPROVE_WORKFLOW, PROGRAM_WORKFLOW)
 
 
 @dataclass
@@ -223,6 +250,11 @@ class InfinityRuntime:
     # M16: the sandbox runner for improvement gates; built from settings when
     # None (tests inject one that records runs without executing them).
     improvement_runner: Any = None
+    # M25: the Phase 11 feed service (programmes follow a feed) and the
+    # workflow engine (its cycle ledger counts toward the same quota); None
+    # when not configured or not attached.
+    feeds: Any = None
+    workflows: Any = None
 
     def ideas(self) -> IdeaService:
         if self.settings is None:
@@ -466,6 +498,8 @@ class InfinityRuntime:
         if any(e["admission"] == admission for e in entries):
             return record
         policy = self.quota()
+        # M25: programme cycles of the same principal count toward the same quota.
+        entries += self.programs().ledger()
         decision = admit(policy, usage_of(entries, principal[:200], time.time()), charge)
         if not decision.admitted:
             raise AdmissionRefused(decision.code, decision.reason, 429,
@@ -496,7 +530,8 @@ class InfinityRuntime:
             out["ledger"] = "not_configured"
             return out
         entries = self.ledger(engine)
-        out["usage"] = usage_of(entries, principal[:200], time.time()).as_dict()
+        out["usage"] = usage_of(entries + self.programs().ledger(), principal[:200],
+                                time.time()).as_dict()
         out["ledger"] = f"the {LEDGER_ROWS} most recent infinity.cycle executions"
         recent = []
         for e in entries:
@@ -542,8 +577,51 @@ class InfinityRuntime:
         return run_cycle(self.store, self.resolve(datasets), cfg, cross=cross, compute=compute)
 
 
+    # ---------------------------------------------------------------- M25
+    def programs(self) -> pg.Programs:
+        return pg.Programs(self.store)
+
+    def require_feeds(self) -> Any:
+        if self.feeds is None:
+            raise pg.ProgramError(
+                "feeds_not_configured",
+                "research programmes follow a Phase 11 feed; the quant lab is not configured "
+                "(THANOS_RESEARCH_DATA_PATH)", 503)
+        return self.feeds
+
+    def admit_program(self, principal: str, charge_cpu_s: float) -> None:
+        """M13 admission of one programme cycle: the principal's infinity.cycle
+        executions (when the workflow engine is attached) and programme
+        cycles share one policy."""
+        entries = (self.ledger(self.workflows) if self.workflows is not None else [])
+        entries += self.programs().ledger()
+        policy = self.quota()
+        decision = admit(policy, usage_of(entries, principal[:200], time.time()), charge_cpu_s)
+        if not decision.admitted:
+            raise AdmissionRefused(decision.code, decision.reason, 429,
+                                   {"usage": decision.usage.as_dict(),
+                                    "quota": policy.as_dict(), "charge_cpu_s": charge_cpu_s})
+
+    def program_hooks(self) -> pg.Hooks:
+        feeds = self.require_feeds()
+        return pg.Hooks(
+            feed=feeds.get,
+            snapshots=lambda fid: feeds.snapshots(fid, limit=1),
+            load=self.load,
+            cycle=lambda label, **kw: self.cycle([label], **kw),
+            verifier_for=self.verifier_for,
+            verify_config=self.verify_config,
+            admit=self.admit_program,
+            charge_cpu_s=self.charge(1, 1, "none"),
+        )
+
+    def program_step(self, program_id: str, actor: str = "system:infinity") -> dict[str, Any]:
+        return self.programs().step(program_id, self.program_hooks(),
+                                    budget_s=self.stage_seconds, actor=actor)
+
+
 def build_infinity(settings: Settings, amqi: AmqiRuntime | None,
-                   discovery: Any = None) -> InfinityRuntime | None:
+                   discovery: Any = None, quant: Any = None) -> InfinityRuntime | None:
     if amqi is None:
         return None
     return InfinityRuntime(
@@ -554,6 +632,7 @@ def build_infinity(settings: Settings, amqi: AmqiRuntime | None,
         stage_seconds=settings.infinity_verify_stage_seconds,
         settings=settings,
         research=getattr(discovery, "store", None),
+        feeds=getattr(quant, "feeds", None),
     )
 
 

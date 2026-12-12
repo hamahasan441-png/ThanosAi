@@ -1,5 +1,36 @@
 # Development journal
 
+## 2026-12-12 — THANOS Infinity M25: autonomous research programmes (CP-039)
+
+- **Pre-registration is the point.** A programme writes its candidates, the research end and the holdout start before the later bars are in the store. The holdout registry then refuses any holdout that a record already read, so the order cannot be faked afterwards.
+- **One holdout at a time.** A round is blocked while another active holdout covers the feed's data, and a new round waits for a person to retire the last one. A programme therefore does not run unattended for many rounds. That is deliberate: retiring a holdout is a human decision (M20).
+- **Driven by the feed, not by a timer.** The programme creates a workflow subscription on its feed's `quant.feed.snapshot` events. Pausing or stopping the programme pauses or disables that subscription. A step in progress holds a per-programme lock, so two snapshots arriving together cannot start the same round twice.
+- **The real run used a clock.** Waiting weeks for 500 new hourly bars was not possible in one session. The feed's clock therefore started on 2026-09-15 and was then set to real time. The later bars are historical Binance data, but they were fetched only after the pre-registration record existed. Both times are in the evidence. A programme left on a live feed waits for bars that do not exist yet.
+- **What held.** The candidate that survived describes the bar range, not price direction. A range that is large relative to ATR is followed by a smaller one; this is volatility mean reversion, a known stylised fact. The information relation was magnitude-only (`rejected_directional`), and the transfer-entropy relation failed the holdout.
+- **The Live charts were not built.** The plan put a price stream, a regime band and physics gauges on the Live screen in M25. The routes that compute them exist (`/intelligence/chart`, `/intelligence/regimes/timeline`, `/infinity/physics/profile`), but the screen does not draw them yet. They move to M26 and are not claimed here.
+
+## 2026-12-12 — Keyless web search, changeable provider models and HTTP 429 handling (CP-038)
+
+- **Why now.** The user has no Brave key, no server and no PC, only provider keys on the phone. That exposed three real gaps:
+  - search on the phone was never configured;
+  - no AI model was ever registered on the phone, because the phone passes keys only and `build_runtime` registers models from `THANOS_*_MODELS` lists alone;
+  - a provider's 429 surfaced as a 502 with no wait.
+  The OpenAI key on the phone was also dead: OpenAI has no default base URL.
+- **Free search that says what it is.** DuckDuckGo's HTML page, Wikipedia and OpenAlex need no key, and each covers different ground: the web, encyclopedic pages, papers. They are tried in order, and the answer names the provider that gave it.
+  - DuckDuckGo sometimes answers with a human check. That is reported as `search_blocked` and the next provider answers.
+  - THANOS does not rotate User-Agents or try to pass the check. An earlier probe that cycled User-Agents was refused by this session's own guard, and that was the right call.
+- **Live outcomes vary.** From this container DuckDuckGo gave real hits once and a human check once, Wikipedia gave 429 (a shared cloud address), and OpenAlex answered. The router exists for exactly this. A phone's own address will fare differently, and that was not tested.
+- **Model choice instead of model lists.**
+  - The owner's chosen list replaces the settings list for that provider. A key alone lets discovery run, and nothing routes until a model is chosen.
+  - Ids are validated, not checked against the provider: discovery shows what is real, and a probe tests it.
+  - Changing the list needs `agents:configure` (owner and administrator), which the RBAC table already described as "change an agent's model strategy". A new permission was not added.
+- **Rate limits: wait as asked, and do not call early.**
+  - Gemini puts the wait in the body (`RetryInfo`), OpenAI in reset headers, Anthropic in reset timestamps. All of them are read; only the one wait field is taken from a body.
+  - Calling a limited provider again before its wait only earns another 429, so the gateway refuses with 429 and `Retry-After` until the cooldown ends.
+  - OpenAI's `insufficient_quota` arrives as a 429 but is a billing state, so it is no longer retried.
+- **Android retries only what is safe to repeat.** That means GET, HEAD and OPTIONS, plus calls THANOS's limiter refused before doing anything. A chat call refused because the provider is cooling down is not retried: the screen shows the wait.
+- **A stale table found.** Regenerating the security matrix showed that its "By area" counts had not changed since M11. It is now generated with the route table.
+
 ## 2026-12-11 — THANOS Infinity M24: tick replay, measured costs and strategy conditions (CP-037)
 
 - **Replay what was stored, and prove it.** The M19 tick provider kept every raw hourly file in the content-addressed store, so replay needs no download. Before a replay, the quotes are rebuilt into minute bars with the same function that built the dataset. If one bar differs, the replay is refused. On real EURUSD all 7,053 bars matched.

@@ -314,6 +314,38 @@ class InfinityScreensTest {
     }
 
     @Test
+    fun programmes_tab_shows_preregistered_candidates_verdicts_and_stop_needs_confirmation() {
+        show { ResearchScreen(it, c, nav) }
+        rule.onNodeWithTag("tab-Programmes").performClick()
+        rule.waitForIdle()
+        scrollToTag("program-kr_prog")
+        scrollTo("a person must retire the holdout before the next round")
+        scrollToTag("open-kr_prog")
+        rule.onNodeWithTag("open-kr_prog").performClick()
+        rule.waitForIdle()
+        scrollTo("Pre-registered before the later bars existed:")
+        scrollTo("only magnitude dependence: no direction can be claimed")
+        scrollToTag("pg-stop-kr_prog")
+        rule.onNodeWithTag("pg-stop-kr_prog").performClick()
+        rule.waitForIdle()
+        assertTrue(repo.programControls.isEmpty()) // only the confirmation dialog is open
+        rule.onNodeWithText("Yes, stop").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("kr_prog" to "stop"), repo.programControls)
+        rule.onNodeWithText("now stopped (backend confirmed)", substring = true).assertExists()
+        rule.onAllNodes(hasText("Promote", substring = true)).assertCountEquals(0)
+    }
+
+    @Test
+    fun a_programme_without_a_feed_id_cannot_be_submitted() {
+        show { ResearchScreen(it, c, nav) }
+        rule.onNodeWithTag("tab-Programmes").performClick()
+        rule.waitForIdle()
+        scrollToTag("pg-create")
+        rule.onNodeWithTag("pg-create").assertIsNotEnabled()
+    }
+
+    @Test
     fun invent_is_not_offered_on_an_information_relation() {
         show { FindingScreen("rec-1", it, c, nav) }
         rule.waitForIdle()

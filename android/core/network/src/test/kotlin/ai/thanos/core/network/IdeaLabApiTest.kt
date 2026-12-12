@@ -11,6 +11,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.PUT
 
 // The bodies in src/test/resources/infinity/idealab are unedited responses of
 // the M12 backend (backend/app/api/v1/idealab.py) captured from the chain in
@@ -162,11 +163,12 @@ class IdeaLabApiTest {
     fun everyPathIsRelativeAndNoneNamesLiveExecution() {
         var checked = 0
         IdeaLabApi::class.java.declaredMethods.forEach { m ->
-            val path = m.getAnnotation(GET::class.java)?.value ?: m.getAnnotation(POST::class.java)?.value ?: return@forEach
+            val path = m.getAnnotation(GET::class.java)?.value ?: m.getAnnotation(POST::class.java)?.value
+                ?: m.getAnnotation(PUT::class.java)?.value ?: return@forEach
             assertFalse(path, path.startsWith("/") || path.startsWith("api/"))
             assertFalse(path, Regex("live|order_send|execute_order").containsMatchIn(path))
             checked++
         }
-        assertEquals(21, checked)
+        assertEquals(23, checked)
     }
 }

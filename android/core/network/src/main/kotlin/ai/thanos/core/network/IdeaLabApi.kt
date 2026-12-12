@@ -11,6 +11,7 @@ import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -436,6 +437,11 @@ data class ProviderRowDto(
     val circuit: String? = null,
     @SerialName("cooldown_remaining_s") val cooldownRemainingS: Double? = null,
     val models: List<ProviderModelDto> = emptyList(),
+    /** "set", "missing" or "not_required"; never the key. */
+    val credential: String = "",
+    /** "selection" (chosen in the app), "settings" (THANOS_*_MODELS) or null. */
+    @SerialName("model_source") val modelSource: String? = null,
+    val discoverable: Boolean = false,
 )
 
 @Serializable
@@ -500,6 +506,24 @@ data class DiscoveryDto(
     @SerialName("not_listed_but_registered") val notListedButRegistered: List<String> = emptyList(),
     val note: String = "",
 )
+
+@Serializable
+data class ModelChoiceDto(
+    val provider: String = "",
+    val models: List<String> = emptyList(),
+    val source: String? = null,
+    val credential: String = "",
+)
+
+@Serializable
+data class ModelSelectionDto(
+    val configurable: Boolean = false,
+    @SerialName("max_models") val maxModels: Int = 20,
+    val providers: List<ModelChoiceDto> = emptyList(),
+)
+
+@Serializable
+data class ModelSelectionBody(val models: List<String>)
 
 @Serializable
 data class ProbeDto(
@@ -585,6 +609,12 @@ interface IdeaLabApi {
 
     @POST("ai/intelligence/probes")
     suspend fun probe(@Body body: TargetBody): ProbeDto
+
+    @GET("ai/models/selection")
+    suspend fun modelSelection(): ModelSelectionDto
+
+    @PUT("ai/models/selection/{provider}")
+    suspend fun chooseModels(@Path("provider") provider: String, @Body body: ModelSelectionBody): ModelSelectionDto
 }
 
 class RetrofitIdeaLabApiFactory {

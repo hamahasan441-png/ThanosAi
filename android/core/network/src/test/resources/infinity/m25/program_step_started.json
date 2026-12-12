@@ -1,0 +1,10 @@
+{
+ "created": true,
+ "workflow_run_id": "wfx_2e6cb8ba813342b49ba4f936",
+ "status": "queued",
+ "controls": {
+  "pause": "/api/v1/workflow-runs/wfx_2e6cb8ba813342b49ba4f936/pause",
+  "resume": "/api/v1/workflow-runs/wfx_2e6cb8ba813342b49ba4f936/resume",
+  "cancel": "/api/v1/workflow-runs/wfx_2e6cb8ba813342b49ba4f936/cancel"
+ }
+}

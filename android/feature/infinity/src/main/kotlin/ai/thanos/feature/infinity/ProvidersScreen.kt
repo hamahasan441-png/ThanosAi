@@ -23,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,7 +43,7 @@ import androidx.compose.ui.unit.dp
  */
 @Composable
 fun ProvidersScreen(state: IdeaLabState, identity: Section<IdentityView>, c: IdeaLabController, nav: InfinityNav) {
-    LaunchedEffect(Unit) { c.loadProviders() }
+    LaunchedEffect(Unit) { c.loadProviders(); c.loadSelection() }
     var probe by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
     InfinityShell(InfinitySection.Providers, "Provider intelligence", identity, state.message, nav, c::dismissMessage) {
         item("providers-note") {
@@ -93,15 +94,61 @@ private fun ProviderPanel(p: ProviderView, state: IdeaLabState, identity: Sectio
         )
         p.blocker?.let { Body("Blocker: $it", Infinity.colors.amber) }
         p.models.forEach { m -> ModelRow(p, m, state, identity, onProbe) }
-        if (p.configured) {
+        if (p.discoverable) {
             val busy = "${IdeaLabController.ActionDiscover}:${p.id}" in state.busy
             OutlinedButton(onClick = { c.discover(p.id) }, enabled = !busy && identity.data != null,
                 modifier = Modifier.fillMaxWidth().testTag("discover-${p.id}")) {
-                Text(if (busy) "Discovering…" else "Discover models (listed only, not used for routing)")
+                Text(if (busy) "Discovering…" else "Discover models (listed only until you choose one)")
             }
         }
+        ModelChoicePanel(p, state, identity, c)
     }
 }
+
+/** The provider's chosen models, the last discovery, and a field for an id typed by hand. */
+@Composable
+private fun ModelChoicePanel(p: ProviderView, state: IdeaLabState, identity: Section<IdentityView>, c: IdeaLabController) {
+    val sel = state.selection.data ?: return
+    if (!sel.configurable || p.credential == "missing") return
+    val chosen = if (sel.source[p.id] == "selection") sel.chosen[p.id].orEmpty() else emptyList()
+    val busy = "${IdeaLabController.ActionChoose}:${p.id}" in state.busy || identity.data == null
+    var typed by rememberSaveable(p.id) { mutableStateOf("") }
+    Text("Your models", style = MaterialTheme.typography.titleSmall, color = Infinity.colors.text)
+    when {
+        chosen.isNotEmpty() -> chosen.forEach { id ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(id, style = MaterialTheme.typography.bodyMedium, color = Infinity.colors.text, modifier = Modifier.weight(1f))
+                TextButton(onClick = { c.dropModel(p.id, id) }, enabled = !busy,
+                    modifier = Modifier.testTag("drop-${p.id}-$id")) { Text("Remove") }
+            }
+        }
+        sel.source[p.id] == "settings" -> Muted("Using the server's list (THANOS_${p.id.uppercase()}_MODELS). Choosing a model here replaces it.")
+        else -> Muted("None chosen. Discover the provider's models and tap Use, or type a model id.")
+    }
+    state.discovered[p.id]?.let { found ->
+        Muted("Discovered (${found.size}):")
+        found.take(MaxDiscoveredShown).forEach { m ->
+            val isChosen = m.modelId in chosen
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(m.modelId + (m.contextWindow?.let { " · $it tokens" } ?: ""), style = MaterialTheme.typography.bodyMedium,
+                    color = if (isChosen) Infinity.colors.textMuted else Infinity.colors.text, modifier = Modifier.weight(1f))
+                TextButton(onClick = { c.useModel(p.id, m.modelId) }, enabled = !busy && !isChosen,
+                    modifier = Modifier.testTag("use-${p.id}-${m.modelId}")) { Text(if (isChosen) "Chosen" else "Use") }
+            }
+        }
+        if (found.size > MaxDiscoveredShown) Muted("… ${found.size - MaxDiscoveredShown} more; type an id below to choose one of them.")
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        OutlinedTextField(
+            value = typed, onValueChange = { typed = it.take(100) }, singleLine = true,
+            label = { Text("Model id") }, modifier = Modifier.weight(1f).testTag("model-id-${p.id}"),
+        )
+        OutlinedButton(onClick = { c.useModel(p.id, typed); typed = "" }, enabled = !busy && typed.isNotBlank(),
+            modifier = Modifier.testTag("add-model-${p.id}")) { Text("Add") }
+    }
+}
+
+private const val MaxDiscoveredShown = 40
 
 @Composable
 private fun ModelRow(p: ProviderView, m: ProviderModelView, state: IdeaLabState, identity: Section<IdentityView>, onProbe: (String) -> Unit) {

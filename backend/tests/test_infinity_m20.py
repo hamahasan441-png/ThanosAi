@@ -393,7 +393,7 @@ def test_m20_routes_are_in_the_policy_and_retire_needs_research_write(tmp_path: 
            ("POST", "/infinity/holdouts/{holdout_id}/retire")}
     assert m20 <= set(POLICY)
     later = ("/infinity/physics", "/intelligence/regimes/timeline", "/quant/microstructure",
-             "/quant/replays", "/quant/costs")
+             "/quant/replays", "/quant/costs", "/ai/models/selection", "/infinity/programs")
     assert len(POLICY) - len([k for k in POLICY if k[1].startswith(later)]) == 392
     pol = POLICY[("POST", "/infinity/holdouts/{holdout_id}/retire")]
     assert (pol.permission, pol.mutation, pol.audit) == ("research:write", "write", True)

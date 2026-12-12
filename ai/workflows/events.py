@@ -47,6 +47,8 @@ EVENT_TYPES: dict[str, tuple[str, ...]] = {
     "infinity.strategy.finished": ("run_id", "dna_id", "outcome"),
     # Infinity M16: one sandbox gate of a self-improvement proposal.
     "infinity.improvement.finished": ("proposal_id", "evaluation_id", "status"),
+    # Infinity M25: a research programme round changed (pre-registered, closed).
+    "infinity.program.round": ("program_id", "round", "action"),
     "trading.paper.finished": ("account_id", "status"),
     "provider.unavailable": ("component", "reason"),
     "system.health.degraded": ("component", "reason"),

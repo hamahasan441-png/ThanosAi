@@ -1,5 +1,64 @@
 # Changelog
 
+## Unreleased — THANOS Infinity M25: autonomous research programmes (CP-039)
+
+The sixth milestone of the approved plan for the 13-item request. `APP_VERSION` stays 0.14.0. No migration, no new dependency.
+
+- **Research programmes** (`research/infinity/program.py`): a programme follows one live feed. Each round:
+  1. researches the newest feed snapshot with a cycle charged to the owner's M13 quota;
+  2. pre-registers the first *n* results, with the research end and the holdout start, before any later bar exists in the store;
+  3. waits until enough later bars are recorded;
+  4. registers a forward holdout over them through `HoldoutRegistry` (one read per candidate);
+  5. verifies each candidate once (M9, or the M22 template verifier for template records) and closes the round.
+  - A round is not started while another active holdout covers the feed's data, or when the quota refuses; nothing is written then.
+  - Pause, resume and stop (final), `max_rounds`, one step at a time. The next round starts only after a person retires the holdout. The programme never promotes a strategy and never places an order.
+  - Every step is an idempotent append-only record (`research_program`, `program_event`).
+- **Workflow:** `infinity.program` (task `infinity.program.step`, permission `research_compute`), started by a `quant.feed.snapshot` subscription that the programme creates and pauses, resumes or disables with it; `infinity.program.round` events.
+- **API:** `POST /infinity/programs` (201), `GET /infinity/programs`, `GET /infinity/programs/{id}` (with recent steps), `POST .../pause`, `.../resume`, `.../stop`, `.../step` (202). Writes need `research:write`; 409 policy entries.
+- **Observatory:** lanes `data` (`quant.feed.*`, `quant.dataset.*`) and `programs` (`infinity.program.*` and the programme records).
+- **Android:** a Programmes tab in Infinity Research (rounds, pre-registered candidates, verdicts with reasons, step, pause, resume, stop behind a confirmation, a new-programme form); the Live screen's Data and Programmes lanes.
+- **Real data:** a BTCUSDT H1 programme in a fresh store through the API and the worker. Three candidates were pre-registered on the snapshot ending 2026-09-14 23:00 UTC; 2,119 later bars were fetched afterwards and verified: a bar-range equation `robust_under_stress` (holdout R² 0.23, volatility mean reversion, not direction), one information relation `rejected_directional`, one rejected. See CHECKPOINTS CP-039.
+- **Not built:** the Live price stream, regime band and physics gauges planned for M25 (moved to M26).
+
+## Unreleased — Keyless web search, changeable provider models and HTTP 429 handling (CP-038)
+
+A user request between M24 and M25: "change brave browser, because I don't have an API key … make provider that can change models … fix http error rate limits". `APP_VERSION` stays 0.14.0. No migration, no new dependency.
+
+- **Web search without a key** (`ai/web/search.py`):
+  - three new providers, all needing no key: DuckDuckGo Lite (HTML results, redirect links unwrapped), Wikipedia (search API) and OpenAlex (scholarly works);
+  - Brave is kept and tried first when its key is set;
+  - a fallback router skips a provider that fails, is rate limited, or asks for a human check. It stays skipped for the wait it asked for (60 s by default, at most 15 min);
+  - every answer names its provider and lists the providers it skipped;
+  - when all providers are limited, the answer is 429 with the wait;
+  - a human check is reported as `search_blocked`, never read as "no results", and is never worked around.
+- **Search settings:** `THANOS_WEB_SEARCH_PROVIDERS`, `THANOS_WEB_SEARCH_PER_HOUR` (default 10) and `THANOS_WEB_SEARCH_WIKIPEDIA_LANG`; unknown provider names are refused at start.
+  - The phone turns on all three keyless providers, at 60 searches an hour.
+  - `GET /web/health` lists each provider with its cooldown.
+  - A research run records which provider answered.
+- **Changeable provider models:**
+  - `GET /ai/models/selection` and `PUT /ai/models/selection/{provider}`. The PUT needs `agents:configure`, is a write, and is audited. Policy: 402 entries (+2).
+  - The owner's chosen list replaces `THANOS_<PROVIDER>_MODELS`.
+  - A key alone is now enough to discover a provider's models, and none of them routes until it is chosen.
+  - Model ids are validated (at most 20 per provider) and written atomically to `THANOS_MODEL_SELECTION_PATH`. They are only ids, never a key.
+  - Provider status shows whether a key is set (never the key), where the models come from, and the next step.
+  - On the phone, keys were the only thing that reached the backend, so no model was ever registered there and every AI call failed with `provider_not_configured`. The phone now has a selection store.
+  - The phone also sets the OpenAI base URL: before this, an OpenAI key entered on the phone was never used.
+- **HTTP 429:**
+  - Provider wait hints are read:
+    - `Retry-After` (seconds or an HTTP date), `retry-after-ms`;
+    - OpenAI's `x-ratelimit-reset-*`, Anthropic's `anthropic-ratelimit-*-reset`;
+    - Gemini's `RetryInfo.retryDelay`, from the body (only that one field; the body is never copied into an error).
+  - OpenAI's 429 `insufficient_quota` is now a billing error, not a rate limit to retry.
+  - A provider that rate limited THANOS is not called again before its wait. Chat answers 429 `provider_rate_limited` with the wait, instead of 502.
+  - Every THANOS 429 or 503 that knows the wait now sends `Retry-After`: the API limiter, search and chat.
+- **Android:**
+  - every API client retries a GET, HEAD or OPTIONS, or a call THANOS's own limiter refused (`rate_limited`), after `Retry-After`. It waits at most 10 s and retries at most twice; a longer wait is returned to the screen, not slept through;
+  - the Providers screen can Discover with only a key, Use a discovered model, Add a typed id, and Remove one;
+  - the Research Center shows the active search providers and their cooldowns;
+  - the Brave key is marked optional.
+- **The security matrix's "By area" table** is now generated from the policy too. It had still shown M11 counts for `/ai`, `/quant` and `/infinity`.
+- **Live checks** from this cloud container: DuckDuckGo returned 5 real hits once and a human check another time; Wikipedia answered 429 (shared address); OpenAlex answered 200. Nothing was run on a phone, and no live provider 429 was seen.
+
 ## Unreleased — THANOS Infinity M24: tick replay, measured costs and strategy conditions (CP-037)
 
 The fifth milestone of the approved plan for the thirteen-item request. `APP_VERSION` stays 0.14.0. No migration, no new dependency. Nothing here places an order: replays are paper simulations on stored quotes.

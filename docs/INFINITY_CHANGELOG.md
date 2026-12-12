@@ -2,6 +2,15 @@
 
 The repository-wide changelog is `CHANGELOG.md`. This file lists Infinity changes only.
 
+## Infinity M25 — 2026-12-12 (CP-039)
+
+- **Research programmes** (`research/infinity/program.py`, `infinity-program-1`): a programme bound to one live feed. On each new snapshot it runs a budgeted cycle (M13 quota), pre-registers the first *n* results, waits for the later bars, registers a forward holdout over them through `HoldoutRegistry` and verifies each candidate once (M9 or the M22 template verifier). Pause, resume, stop and `max_rounds`; the next round only after a person retires the holdout. Never promotes, never orders.
+- **Workflow:** `infinity.program` (task `infinity.program.step`), started by a `quant.feed.snapshot` subscription; `infinity.program.round` events.
+- **API:** `POST`/`GET /infinity/programs`, `GET /infinity/programs/{id}`, `pause`, `resume`, `stop`, `step` (409 policy entries).
+- **Observatory:** lanes `data` and `programs`.
+- **Android:** a Research Programmes tab and the Live Data and Programmes lanes.
+- **Real data:** BTCUSDT H1, 3 candidates pre-registered and verified on 2,119 later bars: a bar-range equation `robust_under_stress` (holdout R² 0.23; volatility mean reversion, not direction), one information relation `rejected_directional`, one rejected. See CHECKPOINTS CP-039.
+
 ## Infinity M24 — 2026-12-11 (CP-037)
 
 - **Tick replay** (`research/trading/replay.py`, `replay-1`): a Phase 08 rule replayed on the stored Dukascopy quotes, quote by quote, after a field-for-field rebuild check of the bars; a comparison with the bar backtester; paged frames; a deterministic result hash. Paper only.

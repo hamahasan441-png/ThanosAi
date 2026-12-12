@@ -1783,4 +1783,93 @@ Phase 01 stops here.
   - the Replay player, a replay or the costs call on a phone;
   - Strategy DNA with measured costs or a context filter on real data (above);
   - CI on this commit, until GitHub runs it (PR #48).
+- **CI** on `b5b3458` (PR #48): all seven checks passed: `backend-tests`, `android-jvm`, `android-assemble`, `android-embedded`, `secret-scan`, `security-scan` and `compose-config`. The user squash-merged PR #48 (M21–M24) into main as `d69066d`.
 - **Recovery:** revert the M24 commit. There is no migration. Replay files under `quant/replays/` are inert JSON that a reverted build does not read. Strategy DNA records made with `cost_source` or `context` stay as immutable records; a reverted build lists them but cannot re-run them.
+
+## CP-038 — Keyless web search, changeable provider models and HTTP 429 handling (unreleased)
+
+- **Date:** 2026-12-12. **Parent:** `d69066d` (main; M21–M24, squash-merged as PR #48). **Branch:** `claude/keyless-search-models-ratelimits-179705851421687`, cut from `origin/main`.
+- **Directive.** The user's request, between M24 and M25: replace the Brave search requirement with free search that needs no API key; let the phone choose which models each provider uses; fix HTTP rate-limit errors. This is not an Infinity milestone. M25 and M26 move to CP-039 and CP-040.
+- **Changed:**
+  - **Web search** (`ai/web/search.py`):
+    - providers: `BraveSearch` (optional, keyed), `DuckDuckGoLite` (the HTML Lite page, parsed with the standard library `HTMLParser`; result links unwrapped from `uddg`; a human-check page is `search_blocked`, never parsed as results), `WikipediaSearch` (MediaWiki search API, language from settings) and `OpenAlexSearch` (scholarly works);
+    - `SearchRouter`: tries providers in order and falls back on failure. A provider that answers 429 or blocks rests for its `Retry-After`, otherwise 60 s, up to 900 s. When all are resting, the error is `rate_limited` 429 with `retry_after`. A per-owner hourly window gives the same error with the wait until the oldest search leaves the window;
+    - one fixed User-Agent, `Mozilla/5.0 (compatible; THANOS-research/1.0)`; no rotation and no attempt to pass bot checks;
+    - `ai/web/research.py` records which provider answered, whether the answer was cached, and whether a fallback was used.
+  - **Settings:** `THANOS_WEB_SEARCH_PROVIDERS` (from `duckduckgo`, `wikipedia`, `openalex`; validated), `THANOS_WEB_SEARCH_PER_HOUR` (default 10), `THANOS_WEB_SEARCH_WIKIPEDIA_LANG`, `THANOS_MODEL_SELECTION_PATH`. A Brave key, when set, is tried first. The phone build (`backend/app/embedded.py`) enables the three keyless providers with 60 searches an hour, keeps the model selection in `state/models.json`, and sets the OpenAI base URL that the server leaves unset.
+  - **Model selection:**
+    - `backend/app/services/model_selection.py` (new): validated model ids (at most 20 per provider), an atomic JSON store, and an mtime-keyed cache;
+    - `ai_gateway.build_runtime` takes a provider's models from the selection first, then from settings; `include_unlisted` lets discovery reach a keyed provider that has no models yet;
+    - `GET /ai/models/selection` (`system:read`) and `PUT /ai/models/selection/{provider}` (`agents:configure`, audited). Unknown provider 404, no store 409, invalid ids 422; an empty list clears the choice;
+    - the Provider Intelligence status row adds `credential`, `model_source` and `discoverable`; the blocker says what to do (base URL, key, or Discover then Use).
+  - **HTTP 429:**
+    - `ai/providers/openai_compatible.py`: the wait is read from `Retry-After` (seconds or an HTTP date), `retry-after-ms`, the OpenAI `x-ratelimit-reset-*` durations and the Anthropic `anthropic-ratelimit-*-reset` times, else from a Gemini `RetryInfo.retryDelay`, bounded to 3600 s. A 429 for `insufficient_quota` is a billing error and is not retried. Response bodies are not copied into error messages;
+    - `ai_gateway`: a provider in rate-limit cooldown is skipped; when every route is resting or rate-limited, chat answers 429 `provider_rate_limited` with `retry_after_s`;
+    - `backend/app/core/errors.py`: a 429 or 503 with `retry_after_s` carries a `Retry-After` header (at least 1 s); web routes pass the search wait through.
+  - **Policy:** 402 entries (+2: 395 authenticated, 6 public, 1 bridge; read 223, compute 35, write 95, admin 49). `docs/PHASE14_API_SECURITY_MATRIX.md` regenerated from the policy; its "By area" table had been stale since M11 and is now correct.
+  - **Android:**
+    - `core/network/RateLimitRetry.kt` (new): `RateLimitRetryInterceptor` in the shared secure client. It retries a 429 or 503 at most twice, only for GET, HEAD and OPTIONS or a 429 with code `rate_limited`, and only when the wait is 10 s or less. It stops when the call is cancelled;
+    - Research Center shows the search providers and the hourly limit;
+    - Providers screen: Discover appears for every discoverable provider; a model panel lists discovered models with Use and Drop, a manual id field, and Save (`ModelChoicePanel`);
+    - the Brave key on the setup screen is labelled optional.
+  - **Tests:** `test_web_search_keyless.py` (11), `test_model_selection.py` (6), `test_rate_limits.py` (6), all with mocked transports; count and prefix assertions in `test_infinity_m10`, `m20` and `m24` allow the two new routes. Android: `RateLimitRetryTest.kt` (4), and one new test each in `ResearchApiTest`, `IdeaLabControllerTest` and `IdeaLabScreensTest`; `IdeaLabApiTest` counts the PUT route.
+  - **Docs:** `docs/WEB_INTELLIGENCE.md`, `API_CONTRACTS.md`, `MODULE_REGISTRY.md`, `DEVELOPMENT_STATUS.md`, `android/SCREEN_REGISTRY.md`, `INFINITY_MASTER_PLAN.md`, the security matrix, `.env.example`, `CHANGELOG.md`, `DEVELOPMENT_JOURNAL.md`, `NEXT_ACTIONS.md` and `KNOWN_ISSUES.md`.
+- **Live search from this container** (2026-12-12, one query each, no retry loops): DuckDuckGo Lite returned 5 results once and a human-check page once; Wikipedia answered 429; OpenAlex answered 200. The router's fallback is what keeps search usable when one source refuses. Results from a phone network may differ.
+- **Backend tests** (local, Python 3.13, PostgreSQL 16): `THANOS_TEST_POSTGRES_URL=postgresql+psycopg://thanos@127.0.0.1:55432/wftest pytest -q` (in `backend/`): `806 passed, 1 skipped, 1 warning in 693.62s (0:11:33)`. The skip is the Docker sandbox test (no Docker here). Two new tests failed on their first run and were fixed in the tests: the owner-window wait expectation (3601 → 3501, counted from the first search) and a model-order assertion (the registry lists models sorted).
+- **Checks:** `ruff check backend ai scripts research` clean; module registry ok (15 modules); secret scan clean; Android structure present; bandit exit 0; `git diff --check` clean.
+- **Android** (local; Gradle 8.14.3, offline):
+  - Tests: domain 49, core:network 107, data 28, feature:infinity 41, feature:embedded 14; 0 failures.
+  - `:app:assembleRemoteDebug :app:assembleEmbeddedDebug`: `app-embedded-debug.apk` 61,266,251 bytes, `app-remote-debug.apk` 14,095,619 bytes. The first compile failed once: the shared `Body` text composable takes no modifier, so the model row uses `Text` with a weight.
+  - `:app:lintRemoteDebug :app:lintEmbeddedDebug :feature:command:lintDebug`: 0 errors; the same 11 app warnings as CP-037; `feature:command` none.
+- **NOT RUN:**
+  - search, discovery, model choice or a rate-limited call on a phone;
+  - a live provider call or a real provider 429 (all provider tests use mocked transports; no paid key is used in tests or CI);
+  - CI on this commit, until GitHub runs it. **Later:** CI passed 7/7 on `0cacb22` (compose-config, secret-scan, security-scan, backend-tests, android-jvm, android-assemble, android-embedded).
+- **Recovery:** revert the CP-038 commit. There is no migration. A `state/models.json` written by this build is ignored by a reverted build, which falls back to the models in settings. With the revert, search again needs a Brave key.
+
+## CP-039 — THANOS Infinity M25: autonomous research programmes (unreleased)
+
+- **Date:** 2026-12-12. **Parent:** `0cacb22` (CP-038; CI 7/7). **Branch:** `claude/keyless-search-models-ratelimits-179705851421687`, while draft PR #49 is open.
+- **Directive.** The sixth milestone of the approved plan for the user's 13-item request: an autonomous research programme bound to a feed, driven by its snapshots, with budgeted verification, pause and stop; it never promotes and never orders. Plus observatory lanes and Android Live views.
+- **Changed:**
+  - **Programmes** (`research/infinity/program.py`, new, `infinity-program-1`):
+    - `ProgramConfig` (feed, kinds without `cross_asset`, templates, max questions, seed, candidates 1–5, holdout rows 200–20,000, rounds 1–50) and `Programs` over the knowledge store; two new record kinds, `research_program` and `program_event`, append-only and idempotent per (event, round);
+    - a round: research the newest snapshot (M13 admission first; refused while another active holdout covers the instrument and timeframe), pre-register the first *n* results with the research end and the holdout start, wait for `holdout_rows` later bars, register the holdout through `HoldoutRegistry` (budget = candidates, actor `program:{id}`), verify each candidate once (`Verifier.step` or the M22 template verifier through `verifier_for`), and close the round with the verdicts;
+    - after a round the programme is `awaiting_retirement` until a person retires the holdout; pause, resume and stop (final) are events; a per-programme lock makes a concurrent step return `busy`; `max_rounds` stops it.
+  - **Runtime** (`backend/app/services/infinity_runtime.py`): `programs()`, the hooks (feed snapshots, dataset load, cycle, verifier, M13 admission with the owner's ledger), `program_step`; programme cycles enter the same M13 ledger as the caller's own. `build_infinity` takes the quant runtime's feed service; `main.py`, `workers/main.py`, `workflow_runtime.py` and `embedded.py` attach the workflow engine.
+  - **Workflow:** `infinity.program` (task `infinity.program.step`, `research_compute`, poll, idempotent, 12 h timeout), started by a `quant.feed.snapshot` subscription the programme creates (`payload.feed_id` filter, 12 per hour); event `infinity.program.round` (`ai/workflows/events.py`).
+  - **API** (`backend/app/api/v1/infinity.py`): `POST /infinity/programs` (201), `GET /infinity/programs`, `GET /infinity/programs/{id}` (with `recent_steps`), `POST .../pause`, `.../resume`, `.../stop` (each toggles the subscription), `POST .../step` (202). Errors: 404 `unknown_feed`, 409 `feed_stopped`, `program_stopped`, `program_not_active`, 400 `invalid_program`, 503 `workflows_not_configured`.
+  - **Policy:** 409 entries (+7: 402 authenticated, 6 public, 1 bridge; read 225, compute 36, write 99, admin 49). `docs/PHASE14_API_SECURITY_MATRIX.md` regenerated.
+  - **Observatory** (`backend/app/services/observatory.py`): lanes `data` (`quant.feed.*`, `quant.dataset.*`) and `programs` (`infinity.program.*`, the two programme record kinds).
+  - **Android:**
+    - `InfinityApi` programme DTOs and routes; `ProgramModels.kt`, `ProgramMapping.kt`, repository and controller methods (`loadPrograms`, `openProgram`, `createProgram` checked locally first, `controlProgram`, `stepProgram`);
+    - a Programmes tab in Infinity Research (`ProgramsTab.kt`), with Stop behind a confirmation;
+    - Live lanes Data and Programmes (`Lane`, `LiveScreen.laneColor`).
+  - **Tests:** `test_infinity_m25_program.py` (14) and `test_infinity_m25_api.py` (5); route counts and prefixes in `test_infinity_m10`, `m17`, `m20` and `test_model_selection`. Android: `ProgramApiTest` (2), `ProgramMappingTest` (3), one controller test and two screen tests.
+  - **Docs:** `INFINITY_MASTER_PLAN.md` ("M25"), `INFINITY_EXECUTION_STATUS.md`, `INFINITY_CHANGELOG.md`, `INFINITY_NEXT_ACTIONS.md` (item 18), `INFINITY_KNOWN_LIMITATIONS.md`, `INFINITY_OBSERVATORY.md`, `INFINITY_ARCHITECTURE.md`, `INFINITY_VALIDATION_STANDARD.md`, `android/INFINITY_ANDROID.md`, `android/SCREEN_REGISTRY.md`, `QUANT_LAB.md`, `MODULE_REGISTRY.md`, `DEVELOPMENT_STATUS.md`, the security matrix, `CHANGELOG.md`, `DEVELOPMENT_JOURNAL.md`, `NEXT_ACTIONS.md` and `KNOWN_ISSUES.md`.
+- **Real data** (`$S/m25_real.py`, evidence `$S/m25real/m25_evidence.json`; a fresh store, the real API through `TestClient` with authentication disabled locally, and the real worker):
+  - base: Binance BTCUSDT H1 2025-10-01 to 2026-09-01, 8,040 rows (`binance_btcusdt_h1@0514fd25bc5c1c8acfa6`);
+  - the acquisition and feed services read a clock set to 2026-09-15 00:30 UTC. The extension feed recorded bars to that time, and its first snapshot (`@4e910c6415913203b09c`, 8,376 rows, research end 2026-09-14 23:00 UTC) started the programme (kinds information, dynamics, regime, anomaly; 6 questions; 3 candidates; 500 holdout rows);
+  - the step pre-registered 3 candidates at 07:23:59 UTC (wall clock);
+  - the clock was then set to real time. The feed fetched the later bars from Binance, and its snapshot (`@10b61134d1276205cdf3`, 10,495 rows, to 2026-12-12 07:00 UTC) started the next step: holdout `kr_4ec48b112c19436c96f90e749b324` registered over 2,119 bars at 07:25:05 UTC, then three verifications. These bars are historical, but they were fetched only after the pre-registration record existed;
+  - verdicts, all with the holdout read once (`evaluated`):
+
+    | Candidate | Verdict | Holdout |
+    | --- | --- | --- |
+    | `dlog_range = 0.44 − 0.64·range/atr14 + 0.18·volume/vol20` (sparse regression; research test R² 0.20) | `robust_under_stress` (all 8 stages) | R² 0.229 on 2,119 bars, coefficients −0.62 and +0.17, same signs |
+    | MI `anomaly.abs_ret_z → next_ret`, lag 0 | `rejected_directional` | magnitude only; signed ρ = −0.0035, p = 0.84 |
+    | TE `anomaly.abs_ret_z → next_ret`, lag 1 | `rejected` | rejected on the untouched holdout |
+
+  - The supported equation describes the bar range, not price direction: a range that is large relative to ATR is followed by a smaller one (volatility mean reversion, a known stylised fact). It is not a trading signal. The programme now waits at `awaiting_retirement`. 45 CPU seconds were charged to the M13 ledger, and the observatory feed showed items in the `data` and `programs` lanes.
+  - The control responses (pause, resume, a refused and a started step, `unknown_feed`, `invalid_program`) were captured afterwards from the same store for the Android fixtures.
+- **Backend tests** (local, Python 3.13, PostgreSQL 16): `THANOS_TEST_POSTGRES_URL=postgresql+psycopg://thanos@127.0.0.1:55432/wftest pytest -q` (in `backend/`): `825 passed, 1 skipped, 1 warning in 533.84s (0:08:53)`. The skip is the Docker sandbox test (no Docker here). Before the full run, five test mistakes were fixed in the new tests: a retirement reason under 10 characters, two wrong field names (`charged_cpu_seconds_24h`, `unknown_feed`), an assertion made while the execution was still running, and an E501 line.
+- **Checks:** `ruff check backend ai scripts research` clean; module registry ok (15 modules); secret scan clean; Android structure present; bandit exit 0; `git diff --check` clean.
+- **Android** (local; Gradle 8.14.3, offline):
+  - Tests: domain 50, core:network 109, data 31, feature:infinity 43, feature:embedded 14; 0 failures.
+  - `:app:assembleRemoteDebug :app:assembleEmbeddedDebug`: `app-embedded-debug.apk` 61,289,824 bytes, `app-remote-debug.apk` 14,131,789 bytes.
+  - `:app:lintRemoteDebug :app:lintEmbeddedDebug :feature:command:lintDebug`: 0 errors. The app reported 2 warnings (a newer kotlinx-serialization, ChromeOS ABI) and 2 hints, where CP-038 reported 11 warnings; no dependency changed, and the difference in the version checks was not investigated. `feature:command` has none.
+- **NOT RUN / NOT BUILT:**
+  - the Live price stream, regime band and physics gauges planned for M25 (NOT BUILT; moved to M26);
+  - a programme on a phone; a second round (it needs a person to retire the holdout);
+  - CI on this commit, until GitHub runs it.
+- **Recovery:** revert the CP-039 commit. There is no migration. Programme records are append-only knowledge records of two new kinds; a reverted build ignores them, and a programme's workflow subscription can be disabled with the existing workflow subscription controls.

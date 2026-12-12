@@ -17,9 +17,17 @@ THANOS Infinity M1–M16 is merged (PRs #32–#41), with CI fixes in PR #40; all
   - M22 (CP-035) is done on the same branch (CI passed 7/7 on `29b60b8`): GP-2 (Pareto front, PySR score, constant refinement) and the template verifier. The four M21 physics records are `out_of_sample_supported` on the forward holdout.
   - M23 (CP-036) is done on the same branch: order flow (Kyle λ with HAC errors, Amihud, Roll and Corwin–Schultz, VPIN), PELT and BOCPD, the regime timeline, the `structural_break` kind, two compute routes, and the Quant Lab Liquidity and Regimes sections. Kyle λ is `out_of_sample_supported` on the BTC and ETH forward holdouts (a positive control); drift regimes were rejected. See CHECKPOINTS CP-036.
   - M24 (CP-037) is done on the same branch (CI passed 7/7 on the M23 commit `71bb9b3`): tick replay from the stored raw Dukascopy files (paper only, a full rebuild check, `simulator.fill_quote`), measured costs, the Phase 08 `series` condition, Strategy DNA measured costs and context filters, five routes, and the Quant Lab Replay player. Real EURUSD replay done; Strategy DNA on real data not run (no record passes the M15 gate). See CHECKPOINTS CP-037.
-  - Next is M25: a research programme bound to a feed (driven by snapshots, budgeted verification, pause and stop; it never promotes or orders), the workflow `infinity.program.step`, observatory lanes and Android Live charts.
-  - M26 ends with a signed release APK, sent to the user only.
-  See `docs/INFINITY_MASTER_PLAN.md` and `docs/INFINITY_NEXT_ACTIONS.md` items 13 to 17.
+  - M24 was merged with M21–M23 as PR #48 (`d69066d`); CI passed 7/7 on `b5b3458`.
+  - CP-038 (user request, between M24 and M25, branch `claude/keyless-search-models-ratelimits-…`): keyless web search with fallback, changeable provider models, and HTTP 429 handling. Next for it:
+    - on the phone, search once and record which provider answered;
+    - add a provider key, Discover, Use one model, and send one chat; record the outcome as live only if the request succeeded;
+    - watch for a real provider 429 and check that the wait shown matches the provider's hint.
+  - CP-038's CI passed 7/7 on `0cacb22` (draft PR #49).
+  - M25 (CP-039) is done on the same branch: research programmes bound to a feed (snapshot-driven rounds, pre-registration, a forward holdout per round, one verification per candidate; pause, resume, stop), the workflow `infinity.program`, seven routes, observatory Data and Programmes lanes, and the Android Programmes tab. Real BTCUSDT H1 programme: 1 of 3 pre-registered candidates `robust_under_stress` (a bar-range equation), 2 rejected. Next for it:
+    - a person retires the real programme's holdout (reason ≥ 10 characters), and a second round runs on later bars;
+    - run a programme on the phone build.
+  - Next is M26 (CP-040): Android navigation for Physics, Liquidity, Regimes, Replay, Data and Programmes, the Live price, regime and physics charts that M25 did not build, then a signed release APK sent to the user only.
+  See `docs/INFINITY_MASTER_PLAN.md` and `docs/INFINITY_NEXT_ACTIONS.md` items 13 to 18.
 - Self-improvement follow-ups:
   - build `thanos-sandbox-research:0.16` where Docker runs, and run one real gate on a harmless proposal;
   - a second person approves it, and a person applies the patch and runs the full suite.

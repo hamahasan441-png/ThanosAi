@@ -179,6 +179,22 @@ data class ProviderView(
     val health: String,
     val circuit: String?,
     val models: List<ProviderModelView>,
+    /** "set", "missing" or "not_required"; the key itself never reaches the app UI. */
+    val credential: String = "",
+    /** "selection" (chosen here), "settings" (server THANOS_*_MODELS) or null. */
+    val modelSource: String? = null,
+    val discoverable: Boolean = false,
+)
+
+/** A model id a provider listed; [chosen] when it is in this provider's chosen list. */
+data class DiscoveredModel(val modelId: String, val contextWindow: Int?, val chosen: Boolean)
+
+/** The models chosen per provider. [configurable] is false when the server has no store for it. */
+data class ModelSelection(
+    val configurable: Boolean,
+    val maxModels: Int,
+    val chosen: Map<String, List<String>>,
+    val source: Map<String, String?>,
 )
 
 data class ProviderOverview(val providers: List<ProviderView>, val declarationErrors: List<String>, val notes: List<String>, val strategies: List<String>)

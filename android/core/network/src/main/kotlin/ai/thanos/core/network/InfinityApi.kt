@@ -1061,6 +1061,122 @@ data class ImprovementDecisionDto(
     @SerialName("applied_by_system") val appliedBySystem: Boolean = false,
 )
 
+// ----------------------------------------------- Research programmes (M25)
+/** The configuration a programme was created with (its research_program record). */
+@Serializable
+data class ProgramConfigDto(
+    @SerialName("feed_id") val feedId: String = "",
+    val kinds: List<String> = emptyList(),
+    val templates: List<String> = emptyList(),
+    @SerialName("max_questions") val maxQuestions: Int = 0,
+    val seed: Long = 0,
+    val candidates: Int = 0,
+    @SerialName("holdout_rows") val holdoutRows: Int = 0,
+    @SerialName("max_rounds") val maxRounds: Int = 0,
+)
+
+/** One result pre-registered before the forward bars existed. */
+@Serializable
+data class ProgramCandidateDto(
+    @SerialName("record_id") val recordId: String = "",
+    val subject: String? = null,
+    val method: String? = null,
+    @SerialName("evidence_grade") val evidenceGrade: String? = null,
+)
+
+/** The M9 (or M22 template) verdict on one candidate, read once on the forward holdout. */
+@Serializable
+data class ProgramVerdictDto(
+    @SerialName("record_id") val recordId: String = "",
+    @SerialName("run_id") val runId: String = "",
+    val verdict: String = "",
+    @SerialName("report_id") val reportId: String? = null,
+    val holdout: String? = null,
+    val reasons: List<String> = emptyList(),
+)
+
+/** One round: research, pre-registration, the wait for later bars, the holdout and the verdicts. */
+@Serializable
+data class ProgramRoundDto(
+    val round: Int = 0,
+    val phase: String = "",
+    val snapshot: String? = null,
+    @SerialName("cycle_id") val cycleId: String? = null,
+    @SerialName("research_end") val researchEnd: Long? = null,
+    @SerialName("holdout_start") val holdoutStart: Long? = null,
+    val candidates: List<ProgramCandidateDto> = emptyList(),
+    @SerialName("preregistered_at") val preregisteredAt: Double? = null,
+    @SerialName("preregistration_id") val preregistrationId: String? = null,
+    @SerialName("holdout_id") val holdoutId: String? = null,
+    @SerialName("holdout_dataset") val holdoutDataset: String? = null,
+    @SerialName("holdout_registered_at") val holdoutRegisteredAt: Double? = null,
+    @SerialName("holdout_status") val holdoutStatus: String? = null,
+    val outcome: String? = null,
+    val reason: String? = null,
+    val verdicts: List<ProgramVerdictDto> = emptyList(),
+    @SerialName("closed_at") val closedAt: Double? = null,
+)
+
+@Serializable
+data class ProgramStepResultDto(
+    val action: String = "",
+    val phase: String? = null,
+    val round: Int? = null,
+    val dataset: String? = null,
+    val reason: String? = null,
+    @SerialName("bars_after") val barsAfter: Int? = null,
+    val needed: Int? = null,
+)
+
+/** One programme workflow execution (GET /infinity/programs/{id} recent_steps). */
+@Serializable
+data class ProgramStepDto(
+    @SerialName("workflow_run_id") val workflowRunId: String = "",
+    val status: String = "",
+    @SerialName("created_at") val createdAt: Double = 0.0,
+    val result: ProgramStepResultDto? = null,
+)
+
+/** GET /infinity/programs/{id}; the list and the control routes return the same view without recent_steps. */
+@Serializable
+data class ProgramDto(
+    @SerialName("program_id") val programId: String = "",
+    @SerialName("feed_id") val feedId: String = "",
+    val instrument: String = "",
+    val timeframe: String = "",
+    val owner: String = "",
+    @SerialName("created_at") val createdAt: Double = 0.0,
+    val config: ProgramConfigDto = ProgramConfigDto(),
+    val status: String = "",
+    val phase: String = "",
+    @SerialName("rounds_closed") val roundsClosed: Int = 0,
+    val rounds: List<ProgramRoundDto> = emptyList(),
+    @SerialName("subscription_id") val subscriptionId: String? = null,
+    @SerialName("code_version") val codeVersion: String = "",
+    val limitations: List<String> = emptyList(),
+    @SerialName("recent_steps") val recentSteps: List<ProgramStepDto> = emptyList(),
+)
+
+@Serializable
+data class ProgramListDto(
+    val programs: List<ProgramDto> = emptyList(),
+    val phases: List<String> = emptyList(),
+)
+
+/** POST /infinity/programs. Null kinds lets the backend use every kind that fits one feed. */
+@Serializable
+data class ProgramRequestBody(
+    @SerialName("feed_id") val feedId: String,
+    val kinds: List<String>? = null,
+    @SerialName("max_questions") val maxQuestions: Int = 4,
+    val candidates: Int = 3,
+    @SerialName("holdout_rows") val holdoutRows: Int = 500,
+    @SerialName("max_rounds") val maxRounds: Int = 10,
+)
+
+@Serializable
+data class ProgramControlBody(val reason: String = "")
+
 // ------------------------------------------------------------------ API
 interface InfinityApi {
     @GET("infinity/status")
@@ -1150,6 +1266,28 @@ interface InfinityApi {
         @Path("proposalId") proposalId: String,
         @Body body: ImprovementDecisionBody,
     ): ImprovementDecisionDto
+
+    /** M25: autonomous research programmes over one live feed. */
+    @GET("infinity/programs")
+    suspend fun programs(@Query("limit") limit: Int = 50): ProgramListDto
+
+    @GET("infinity/programs/{programId}")
+    suspend fun program(@Path("programId") programId: String): ProgramDto
+
+    @POST("infinity/programs")
+    suspend fun createProgram(@Body body: ProgramRequestBody): ProgramDto
+
+    /** M25: pause, resume or stop; [action] is checked by the caller. Stop is final. */
+    @POST("infinity/programs/{programId}/{action}")
+    suspend fun controlProgram(
+        @Path("programId") programId: String,
+        @Path("action") action: String,
+        @Body body: ProgramControlBody,
+    ): ProgramDto
+
+    /** M25: ask for one step now (409 program_not_active unless the programme is active). */
+    @POST("infinity/programs/{programId}/step")
+    suspend fun stepProgram(@Path("programId") programId: String): StartedDto
 
     @GET("infinity/calibrations")
     suspend fun calibrations(@Query("limit") limit: Int = 20): CalibrationListDto

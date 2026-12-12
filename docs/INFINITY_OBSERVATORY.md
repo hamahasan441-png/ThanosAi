@@ -14,7 +14,7 @@ Every item is a row that already exists in the database. The observatory adds no
 | Workflow transitions | `wf_transitions` | each state change of a run or a step, with its reason (redacted, at most 200 characters), attempt and worker |
 | Knowledge records | `amqi_records` | each record's title, kind, grade, instrument, timeframe and series. **The payload is never sent**, so no holdout value or model output leaves through the feed |
 
-Each item is placed in one of five lanes by its kind or event type:
+Each item is placed in one of seven lanes by its kind or event type (`data` and `programs` since M25, CP-039):
 
 | Lane | Record kinds | Event types |
 | --- | --- | --- |
@@ -23,6 +23,8 @@ Each item is placed in one of five lanes by its kind or event type:
 | `experiments` | every other kind (method runs, cycles, templates, strategy DNA, improvement proposals and evaluations, …) | `infinity.cycle.*`, `infinity.strategy.*`, `infinity.improvement.*`, `quant.experiment.*`, `research.job.*`, `amqi.*` |
 | `evidence` | equations, information relations, findings and rejected findings, hypotheses, verification reports and reproductions, validation evidence, contradictions, causal and cross-market results, calibration reports, holdout access, challenges | `infinity.verification.*`, `infinity.calibration.*` |
 | `decisions` | `idea_decision`, `improvement_decision`, `research_proposal`, holdout registration and invalidation, `retirement_proposal` | `approval.*` |
+| `data` | none | `quant.feed.*`, `quant.dataset.*` |
+| `programs` | `research_program`, `program_event` | `infinity.program.*` |
 
 `backend/app/services/observatory.py` holds the mapping (`record_lane`, `event_lane`). A test checks that every known record kind and every registered event type has a lane.
 

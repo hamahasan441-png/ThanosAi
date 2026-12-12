@@ -110,6 +110,12 @@ M23 adds two holdout tests. **Flow** (Kyle's λ): the research intercept, λ and
   - If an active holdout starts earlier than the named one, the holdout stage does not run (`not_run_earlier_holdout_active`) and neither registry is touched: the named holdout's rows run to the end of its version, so it would read the earlier one. Verify against the earlier holdout, or retire it with a recorded reason first.
   - Active holdouts that start later bound the test rows (`stops_before_later_holdouts`). A holdout with the same start, on another dataset of the instrument, bounds nothing.
 - **Version substitution (M20).** The candidate's own version must be an exact prefix of the version verified on. It is compared on the columns the candidate's version carried: a later version that adds observed spread or taker-buy volume is still a substitution, and the added columns are listed in the evidence (`version_substitution.columns_added_by_later_version`). A rejection at integrity now names its cause; gaps are reported but never fail the stage.
+- **Research programmes (M25).** A programme (`research/infinity/program.py`) runs the protocol above round by round on one feed:
+  - It pre-registers the candidates (record ids, the snapshot, the research end and the holdout start) in a `program_event` record before any later bar is in the store.
+  - Once at least `holdout_rows` later bars exist (200 to 20,000, default 500), it registers the holdout from the research end plus one bar, with a budget of one configuration per candidate, as `program:{id}`. A refusal closes the round as `holdout_refused`.
+  - It verifies each candidate once on the holdout's dataset version (M9, or the M22 template verifier for template records), with run ids `pg-{program}-r{n}-c{i}`.
+  - It does not start research while another active holdout covers the feed's instrument and timeframe, and does not start a new round until a person retires the round's holdout.
+  - Routes: `POST /infinity/programs` (201; 404 `unknown_feed`, 409 `feed_stopped`, 400 `invalid_program`, 503 without workflows), `GET /infinity/programs` (`status`, `limit`; with the phase vocabulary), `GET /infinity/programs/{id}` (with `recent_steps`), `POST /infinity/programs/{id}/pause|resume|stop` (body `{reason}`; 409 `program_stopped` once stopped) and `POST /infinity/programs/{id}/step` (202; 409 `program_not_active`). Reads need `research:read`; writes `research:write`, audited.
 
 ### Calibration
 

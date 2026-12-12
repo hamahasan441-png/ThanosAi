@@ -40,6 +40,14 @@ interface InfinityRepository {
     suspend fun evaluateImprovement(id: String): Started
     /** M16: approve or reject. The backend refuses the proposer and an approval without a passed gate. */
     suspend fun decideImprovement(id: String, decision: String, reason: String): ImprovementDecision
+    /** M25: autonomous research programmes over one live feed. */
+    suspend fun programs(): ProgramBook
+    suspend fun program(id: String): ProgramView
+    suspend fun createProgram(request: ProgramRequest): ProgramView
+    /** M25: pause, resume or stop. Stop is final; the backend refuses a resume after it. */
+    suspend fun controlProgram(id: String, action: String, reason: String): ProgramView
+    /** M25: one step now; the backend refuses (409) unless the programme is active. */
+    suspend fun stepProgram(id: String): Started
     suspend fun reproduce(reportId: String): Reproduction
     suspend fun holdouts(): List<HoldoutView>
     suspend fun contradictions(): List<ContradictionRow>
@@ -68,6 +76,9 @@ data class InfinityState(
     /** M16: self-improvement proposals and the one opened. */
     val improvements: Section<ImprovementBook> = Section(),
     val improvement: Section<ImprovementDetail> = Section(),
+    /** M25: research programmes and the one opened. */
+    val programs: Section<ProgramBook> = Section(),
+    val program: Section<ProgramView> = Section(),
     val cycles: Section<List<CycleSummary>> = Section(),
     val questions: Section<List<QuestionRow>> = Section(),
     val hypotheses: Section<List<HypothesisRow>> = Section(),
@@ -182,6 +193,8 @@ class InfinityController(
     fun loadStrategies() = load({ it.strategies }, { s, v -> s.copy(strategies = v) }) { repo.strategies(null) }
     fun loadImprovements() = load({ it.improvements }, { s, v -> s.copy(improvements = v) }) { repo.improvements() }
     fun openImprovement(id: String) = load({ it.improvement }, { s, v -> s.copy(improvement = v) }) { repo.improvement(id) }
+    fun loadPrograms() = load({ it.programs }, { s, v -> s.copy(programs = v) }) { repo.programs() }
+    fun openProgram(id: String) = load({ it.program }, { s, v -> s.copy(program = v) }) { repo.program(id) }
     fun loadQuestions() = load({ it.questions }, { s, v -> s.copy(questions = v) }) { repo.questions() }
 
     fun loadHypotheses(classification: String? = _state.value.hypothesisFilter) {
@@ -399,6 +412,48 @@ class InfinityController(
         }
     }
 
+    /** M25: the backend checks the feed and every field again; nothing runs until a feed snapshot arrives. */
+    fun createProgram(request: ProgramRequest) {
+        val problems = request.problems()
+        if (problems.isNotEmpty()) {
+            _state.update { it.copy(message = Message(++messageId, problems.joinToString(" "), Tone.Failure)) }
+            return
+        }
+        act(ActionProgramCreate, {
+            val p = repo.createProgram(request.copy(feedId = request.feedId.trim()))
+            "Programme ${p.id} created on feed ${p.feedId} (${p.instrument} ${p.timeframe}). It runs a round when " +
+                "the feed records a new snapshot." to Tone.Info
+        }) {
+            loadPrograms()
+        }
+    }
+
+    /** M25: pause, resume or stop (the UI confirms stop, which is final). */
+    fun controlProgram(id: String, action: String, reason: String = "") {
+        if (action !in ProgramActions) return
+        act("$ActionProgram:$id", {
+            val p = repo.controlProgram(id, action, reason.trim().take(300))
+            "Programme ${p.id} is now ${p.status} (backend confirmed)." to Tone.Info
+        }) {
+            reloadProgram(id)
+        }
+    }
+
+    /** M25: one step now; what it did shows in the programme once the worker finishes. */
+    fun stepProgram(id: String) = act("$ActionProgram:$id", {
+        val s = repo.stepProgram(id)
+        startedText("Programme step", s) to Tone.Info
+    }) {
+        loadRuns()
+        reloadProgram(id)
+    }
+
+    private fun reloadProgram(id: String) {
+        _state.update { it.copy(programs = it.programs.copy(loading = false), program = it.program.copy(loading = false)) }
+        loadPrograms()
+        openProgram(id)
+    }
+
     fun reproduce(reportId: String) = act("$ActionReproduce:$reportId", {
         val r = repo.reproduce(reportId)
         val tone = if (r.verdict == "reproduced") Tone.Verified else Tone.Uncertain
@@ -441,6 +496,9 @@ class InfinityController(
         const val ActionGate = "gate"
         const val ActionDecide = "decide"
         val ImprovementDecisions = setOf("approve", "reject")
+        const val ActionProgram = "program"
+        const val ActionProgramCreate = "program-create"
+        val ProgramActions = setOf("pause", "resume", "stop")
         const val ActionControl = "control"
         val RunActions = setOf("pause", "resume", "cancel")
         private val StopPolling = setOf(ProblemKind.SignedOut, ProblemKind.Forbidden, ProblemKind.NotFound, ProblemKind.NotConfigured)

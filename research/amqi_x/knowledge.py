@@ -88,6 +88,10 @@ KINDS = (
     "debate_round",
     "provider_execution",
     "provider_evaluation",
+    # THANOS Infinity M25: research programmes over a live feed and their
+    # append-only protocol events (pre-registration, holdout, verdicts).
+    "research_program",
+    "program_event",
 )
 # Evidence grades reuse the Phase 09 ladder; descriptive records are not graded.
 GRADES = (
