@@ -78,6 +78,7 @@ dependencies {
     implementation(libs.hilt.navigation.compose)
     ksp(libs.hilt.compiler)
     debugImplementation(libs.androidx.ui.tooling)
+    testImplementation(libs.junit)
     "embeddedImplementation"(project(":embedded"))
     "embeddedImplementation"(project(":feature:embedded"))
 }

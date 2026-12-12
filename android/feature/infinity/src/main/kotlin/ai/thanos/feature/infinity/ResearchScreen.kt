@@ -39,8 +39,8 @@ fun isTemplate(h: HypothesisRow) = h.kind == "template"
  * regime timeline, an anomaly event list) is stated as unavailable.
  */
 @Composable
-fun ResearchScreen(state: InfinityState, c: InfinityController, nav: InfinityNav) {
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+fun ResearchScreen(state: InfinityState, c: InfinityController, nav: InfinityNav, initialTab: Int = 0) {
+    var tab by rememberSaveable { mutableIntStateOf(initialTab.coerceIn(0, ResearchTabCount - 1)) }
     var sortByQ by rememberSaveable { mutableStateOf(true) }
     var selectedProposal by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedProgram by rememberSaveable { mutableStateOf<String?>(null) }
@@ -256,3 +256,7 @@ private fun StrategyPanel(r: StrategyDnaRow, nav: InfinityNav) {
         r.recordId?.let { id -> OutlinedButton(onClick = { nav.onOpen(Target.Finding(id)) }) { Text("Open finding") } }
     }
 }
+
+/** The number of Research tabs; [ResearchProgrammesTab] opens Programmes (M25) directly (M26). */
+val ResearchTabCount: Int = researchTabs.size
+val ResearchProgrammesTab: Int = researchTabs.indexOf("Programmes")

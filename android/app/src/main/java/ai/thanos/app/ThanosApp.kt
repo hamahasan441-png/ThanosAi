@@ -32,12 +32,16 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
+import java.net.URLEncoder
 
 // "chat" stays registered as a route; its slot in the bar now opens the Infinity command center.
 private val primaryRoutes = listOf("home", InfinityGraphRoute, "agents", "research", "quant", "security")
 
 private fun isSelected(current: String, route: String) =
-    current == route || (route == InfinityGraphRoute && current.startsWith("$InfinityGraphRoute/"))
+    current == route || (route == InfinityGraphRoute && current.startsWith("$InfinityGraphRoute/")) ||
+        (route == "quant" && current.startsWith("quant/"))
 
 @Composable
 fun ResearchCenterRoute(viewModel: ResearchCenterViewModel = hiltViewModel()) {
@@ -206,9 +210,16 @@ fun MemoryCenterRoute(viewModel: MemoryCenterViewModel = hiltViewModel()) {
 }
 
 @Composable
-fun DashboardRoute(viewModel: DashboardViewModel = hiltViewModel()) {
+fun DashboardRoute(onOpen: (String) -> Unit = {}, viewModel: DashboardViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    DashboardScreen(state)
+    DashboardScreen(state, onOpen = onOpen)
+}
+
+/** M26: the route a home-screen link opens; Quant Lab sections carry their name. */
+fun researchLinkRoute(link: String): String = when (link) {
+    "Programmes" -> ProgrammesRoute
+    // Navigation decodes path arguments with Uri.decode, which keeps "+": spaces go as %20.
+    else -> "quant/" + URLEncoder.encode(link, Charsets.UTF_8).replace("+", "%20")
 }
 
 @Composable
@@ -245,7 +256,7 @@ fun ThanosApp() {
                 startDestination = "home",
                 modifier = Modifier.padding(padding),
             ) {
-                composable("home") { DashboardRoute() }
+                composable("home") { DashboardRoute(onOpen = { navController.navigate(researchLinkRoute(it)) }) }
                 composable("chat") { PendingScreen("chat") }
                 infinityGraph(navController)
                 composable("agents") { AgentCenterRoute() }
@@ -254,6 +265,16 @@ fun ThanosApp() {
                     QuantLabRoute(
                         onOpenIntelligence = { navController.navigate("intelligence") },
                         onOpenTrading = { navController.navigate("trading") },
+                    )
+                }
+                composable(
+                    "quant/{section}",
+                    arguments = listOf(navArgument("section") { type = NavType.StringType }),
+                ) { e ->
+                    QuantLabRoute(
+                        onOpenIntelligence = { navController.navigate("intelligence") },
+                        onOpenTrading = { navController.navigate("trading") },
+                        section = e.arguments?.getString("section"),
                     )
                 }
                 composable("intelligence") { MarketIntelligenceRoute() }

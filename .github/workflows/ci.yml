@@ -123,7 +123,7 @@ jobs:
         run: gradle :app:assembleRemoteDebug --no-daemon
       - name: Infinity and phone-setup Compose UI tests (Robolectric, JVM)
         working-directory: android
-        run: gradle :feature:infinity:testDebugUnitTest :feature:embedded:testDebugUnitTest --no-daemon
+        run: gradle :feature:infinity:testDebugUnitTest :feature:command:testDebugUnitTest :feature:embedded:testDebugUnitTest :app:testRemoteDebugUnitTest --no-daemon
 
   # Infinity M18: THANOS inside the APK for a phone with no server. Builds
   # pydantic-core for Android from its pinned source release, then the
