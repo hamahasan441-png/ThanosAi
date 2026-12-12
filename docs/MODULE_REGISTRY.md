@@ -235,6 +235,12 @@ THANOS Infinity M20 (CP-033) adds to this module (`docs/QUANT_LAB.md` §13):
 - a read-only catalogue and resolver (`research/quant/engine.py`, `GET /quant/catalogue`, `GET /quant/resolve`);
 - Alembic `0011_feed_extends` and an additive SQLite column upgrade.
 
+THANOS Infinity M27 (CP-041) adds to this module (`docs/QUANT_LAB.md` §16):
+- a research focus (`research/quant/focus.py`, table `quant_focus`, Alembic `0012_quant_focus`): up to three targets (instrument, timeframe) chosen in the app; the autonomous scan needs it, and with it set, work outside it is refused (`backend/app/services/focus_guard.py`);
+- `KrakenProvider` (keyless, trades, last 720 bars) for EURUSD, GBPUSD, USDCHF, AUDUSD and USDCAD;
+- ECB reference rates as a check (`research/quant/reference.py`) and a cross-source check (`research/quant/crosscheck.py`, `POST /quant/crosscheck`) that never blends sources;
+- five routes: `/quant/focus/options`, `/quant/focus` (GET, PUT), `/quant/focus/{symbol}/acquire`, `/quant/crosscheck`.
+
 Status stays IMPLEMENTED, not VERIFIED:
 - authentication exists since Phase 14, but no deployment has been tested;
 - bid/ask comes only from Dukascopy tick files (FX and metals); crypto has no spread, and no dataset supports tick execution research;

@@ -12,9 +12,28 @@
 10. `THANOS_LIVE_TRADING_ENABLED=true` still fails process startup. There is no MT5 order path.
 11. CI check names confirmed on `3779ed8` are `backend-tests`, `secret-scan`, `compose-config`, `android-jvm`, and `android-assemble`. Action majors were updated after that commit. Run https://github.com/hamahasan441-png/ThanosAi/actions/runs/48101282376 on `228710e` succeeded for the same five checks.
 
+## THANOS Infinity M27 research focus, Kraken and the cross-source check (CP-041)
+
+1. **The universe is not complete.** The user asked for the seven majors, gold, silver and indices.
+   - Acquirable now: EURUSD, GBPUSD, USDJPY, XAUUSD, XAGUSD (Dukascopy) and USDCHF, AUDUSD, USDCAD (Kraken).
+   - **Not added:** NZDUSD (not on Kraken; Dukascopy probe incomplete), Dukascopy history for USDCHF, AUDUSD and USDCAD, and the six index CFDs with their `index_cfd` session. Dukascopy answered 503 during the probe, and no symbol is added without a verified probe and scale check.
+2. **Kraken is a window, not a history.** It serves only the last 720 bars of each interval (H1: about 30 days). Older ranges are refused with the first bar Kraken still serves. Its prices are trades, with no spread.
+3. **USDJPY has no second source.** Kraken's USDJPY market was too thin (286 of 701 H1 bars without a trade; median 96 bp from the ECB fixing), so it is not mapped.
+4. **ECB fixings are a check only.** One fixing a day at 14:15 Frankfurt time; USD pairs are derived from two EUR fixings. The check is not a price source.
+5. **The focus governs autonomous work and explicit requests only while it is set.** With no focus, an explicit cycle, programme or comparison on any instrument behaves as before M27; only the autonomous scan and its schedules are refused.
+6. **Dukascopy throttling.** During the real run Dukascopy answered 503 and slow chunks. The 30-day target acquisitions ended `partial` at first and needed three `resume` passes to complete. Nothing resumes a partial acquisition by itself: the owner presses resume. Failed chunks are not filled; partial data is not registered.
+7. **Not run:** the target picker on a device or emulator.
+
+## THANOS Infinity M26 market views and navigation (CP-040)
+
+1. **The Live market view is not a stream.** It draws the feed's newest snapshot when the feed is opened. A new snapshot appears only when the feed is opened again.
+2. **The physics profile is slow on large datasets.** It runs surrogates on the server, so the Quant Lab client waits up to 300 s; the default is 19 surrogates.
+3. **The regime band and physics gauges are computed on request**, never by themselves, so as not to spend compute on every view.
+4. **Not run:** any of these screens on a device or emulator.
+
 ## THANOS Infinity M25 autonomous research programmes (CP-039)
 
-1. **The Live charts planned for M25 are not built.** The Live screen has the Data and Programmes lanes but no price stream, regime band or physics gauge. They move to M26.
+1. **The Live charts planned for M25 are not built.** The Live screen has the Data and Programmes lanes but no price stream, regime band or physics gauge. **Later:** M26 (CP-040) draws them in Quant Lab's Live feed view, for the newest snapshot.
 2. **A programme stops after each round until a person retires the holdout.** This is by design (holdout retirement is a human decision), so a programme does not run many rounds on its own.
 3. **The real run's later bars were historical.** The feed's clock started at 2026-09-15 and was then set to real time; the bars were fetched only after pre-registration. On a live feed a programme waits for new bars.
 4. **The Android form takes a typed feed id.** There is no feed picker yet.

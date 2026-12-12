@@ -1,5 +1,25 @@
 # Development journal
 
+## 2026-12-12 — THANOS Infinity M27: research focus, Kraken and the cross-source check (CP-041)
+
+- **The user's correction shaped the design.** The first plan made the target a list of pairs. The user rejected it: the app should let them pick a pair *and a timeframe*, and the rest follows. A target is therefore (instrument, timeframe), and `GET /quant/focus/options` offers only the timeframes that some source actually serves for that pair.
+- **What "serves" means.** A dataset serves a target when it is the same instrument and its timeframe divides the target's. M1 data serves an H1 target, because research resamples it; H4 data does not. Without this rule a target of EURUSD H1 would refuse the Dukascopy minute history it was built from.
+- **Nothing autonomous on everything.** Before M27 an autonomous scan with an empty `include` took every stored dataset. Now it needs a focus. Explicit single requests with no focus behave as before, so existing work and tests are unchanged. Context reads (`cross_sources`, the other series of a multi-market comparison) may still name other instruments; they are inputs, not research targets.
+- **Free sources, checked honestly.** Of the sources probed, only Kraken's public OHLC and the ECB reference rates answered without a key (Stooq returned nothing, FXCM's archive 404; Yahoo, HistData, TrueFX and Alpha Vantage were excluded for terms, form tokens, logins or keys). Kraken serves only its last 720 bars, so it is a recent window, not a history; that limit is refused with a reason rather than papered over.
+- **A source can be wrong for one pair.** Kraken EURUSD sat a median 6.6 bp from the ECB fixing, inside the bar's range every day. Kraken USDJPY sat 96 bp away and was inside the range on only 8 % of days: 286 of its 701 hourly bars had no trade. The mapping was removed instead of shipping a source that would mislead research.
+- **The probe was not forced.** Dukascopy answered 503 for much of the afternoon. The probe paced itself and backed off; it did not retry harder or disguise itself. NZDUSD, the Dukascopy mappings for the three new pairs, and the six index CFDs therefore wait for a probe that completes, and are listed in KNOWN_ISSUES.
+- **The security matrix became generated.** Five more routes would have meant hand-editing three tables again. `scripts/generate_security_matrix.py` reproduced the existing document exactly before it was trusted, and CI now fails when the document and the policy disagree.
+
+## 2026-12-12 — THANOS Infinity M26: market views and navigation on Android (CP-040)
+
+- **Only what the backend computed.** Every number in a gauge or line comes from a route response; the app scales it for drawing and nothing more.
+  - A null z has no marker. A gauge with no marker reads as "not measured"; a marker at zero would read as "measured, ordinary".
+  - The price line needs at least two finite closes, or it is not drawn.
+- **Results are tagged with their dataset.** The Live view shows results for the feed's newest snapshot. Regimes and physics are computed on request, so a result could belong to another dataset picked elsewhere in Quant Lab. Each result therefore carries the label of the dataset it was computed for, and the Live view draws it only when that label matches.
+- **The chart route does not cut the holdout.** `/intelligence/chart` with no families and no outcomes returns bars only, at most 3,000. The view asks for the last 500 rows of the snapshot. It is a picture of prices, not a research input, and it reads no holdout registry.
+- **Lint caught a crash.** `URLEncoder.encode(String, Charset)` exists only from API 33. The JVM route test passed with it, but on a phone with Android 8–12 the home links would have thrown. The `"UTF-8"` overload works on every level. Lint is the check that knows the minSdk, which is why it runs before every commit.
+- **Release moved last.** The user then asked for every major pair, gold, silver and indices from several free sources, with a target pair and timeframe chosen in the app (M27). Signing an APK before that would ship a build without it, so the release is now M28.
+
 ## 2026-12-12 — THANOS Infinity M25: autonomous research programmes (CP-039)
 
 - **Pre-registration is the point.** A programme writes its candidates, the research end and the holdout start before the later bars are in the store. The holdout registry then refuses any holdout that a record already read, so the order cannot be faked afterwards.

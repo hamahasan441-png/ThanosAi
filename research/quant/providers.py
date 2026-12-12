@@ -13,6 +13,8 @@ Implemented providers:
   quotes), aggregated to BID minute bars with the spread measured at each
   minute's first quote. The raw tick files are kept as acquired.
 - ``binance``: public spot klines (``data-api.binance.vision``), trade OHLCV.
+- ``kraken``: public OHLC of Kraken's spot FX pairs (``api.kraken.com``), trade
+  OHLCV, only the most recent 720 bars of each interval (M27).
 - ``mt5_export``: an operator-exported MetaTrader 5 history file read from
   ``THANOS_QUANT_IMPORT_PATH``. Times are broker server time, so the caller
   must give the UTC offset; nothing is guessed. There is no MT5 terminal or
@@ -26,6 +28,7 @@ import io
 import json
 import lzma
 import math
+import time
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -496,6 +499,153 @@ class BinanceProvider(Provider):
         return out
 
 
+_KRAKEN_INTERVAL = {"M1": 1, "M5": 5, "M15": 15, "M30": 30, "H1": 60, "H4": 240, "D1": 1440}
+KRAKEN_ORIGIN = "https://api.kraken.com"
+# Kraken's OHLC endpoint returns at most this many of the most recent bars;
+# older bars are not served at all, so no range before them can be acquired.
+KRAKEN_WINDOW = 720
+
+
+class KrakenProvider(Provider):
+    id = "kraken"
+    name = "Kraken public OHLC (spot FX pairs)"
+    asset_classes = ("forex",)
+    data_types = ("ohlcv_candles", "trade_count")
+    timeframes = tuple(_KRAKEN_INTERVAL)
+    network_hosts = ("api.kraken.com",)
+    pace_s = 1.5
+    followable = True
+    feed_settle_s = 60
+    coverage = (
+        f"only the most recent {KRAKEN_WINDOW} bars of each interval (H1: about 30 days); "
+        "older history is not served"
+    )
+    rate_limit = (
+        "public endpoints, about one call per second; a rate limit answers HTTP 429 or an "
+        "'EAPI:Rate limit exceeded' error body"
+    )
+    notes = (
+        "Trade prices on Kraken spot (last-trade OHLC, base-currency volume, trade count). "
+        "No bid/ask or spread. Bars with no trades and the uncommitted current bar are not "
+        "stored. NZDUSD is not listed on Kraken."
+    )
+
+    def __init__(self, clock: Callable[[], float] = time.time) -> None:
+        self._clock = clock
+
+    def oldest_start(self, timeframe: str) -> int:
+        """The first bar open still inside Kraken's window (one bar of margin)."""
+        step = timeframe_seconds(timeframe)
+        now = int(self._clock())
+        return now - now % step - (KRAKEN_WINDOW - 1) * step
+
+    def chunks(self, mapping, timeframe, start, end, opts):  # type: ignore[no-untyped-def]
+        if timeframe not in _KRAKEN_INTERVAL:
+            raise ProviderError(f"Kraken has no {timeframe} interval")
+        step = timeframe_seconds(timeframe)
+        first = start - start % step
+        oldest = self.oldest_start(timeframe)
+        if first < oldest:
+            when = datetime.fromtimestamp(oldest, tz=timezone.utc).isoformat()
+            raise ProviderError(
+                f"Kraken serves only the most recent {KRAKEN_WINDOW} {timeframe} bars "
+                f"(from {when}); the requested start is older"
+            )
+        return [Chunk(0, first, end, f"{first}-{end}")]
+
+    def fetch(self, client, mapping, timeframe, chunk, opts):  # type: ignore[no-untyped-def]
+        url = (
+            f"{KRAKEN_ORIGIN}/0/public/OHLC?pair={mapping.symbol}"
+            f"&interval={_KRAKEN_INTERVAL[timeframe]}&since={chunk.start - 1}"
+        )
+        res = _http(client, url)
+        if res.status != "ok":
+            return res
+        try:
+            body = json.loads(res.payload)
+        except ValueError:
+            return FetchResult(
+                "invalid", http_status=200, reason="response is not JSON", meta=res.meta
+            )
+        errors = body.get("error") if isinstance(body, dict) else None
+        if errors:
+            text = "; ".join(str(e) for e in errors)[:200]
+            if any("Rate limit" in str(e) or "Too many requests" in str(e) for e in errors):
+                return FetchResult("rate_limited", http_status=200, reason=text, meta=res.meta)
+            if any(str(e).startswith("EService:") for e in errors):
+                return FetchResult("failed", http_status=200, reason=text, meta=res.meta)
+            return FetchResult("invalid", http_status=200, reason=text, meta=res.meta)
+        rows = _kraken_rows(body)
+        if rows is None:
+            return FetchResult("invalid", http_status=200, reason="no OHLC result", meta=res.meta)
+        if not any(chunk.start <= _row_time(r) < chunk.end for r in rows):
+            return FetchResult("no_data", http_status=200, reason="no bars in range", meta=res.meta)
+        return res
+
+    def parse(self, payload, mapping, timeframe, chunk, opts):  # type: ignore[no-untyped-def]
+        out = Parsed()
+        try:
+            body = json.loads(payload)
+        except ValueError as exc:
+            raise ProviderError("OHLC response is not JSON") from exc
+        rows = _kraken_rows(body)
+        if rows is None:
+            raise ProviderError("OHLC response has no result")
+        try:
+            last = int(body["result"]["last"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ProviderError("OHLC response has no 'last' cursor") from exc
+        step = timeframe_seconds(timeframe)
+        trades = no_trade = uncommitted = 0
+        for row in rows:
+            try:
+                t = int(row[0])
+                vals = [float(row[k]) for k in (1, 2, 3, 4, 6)]
+                count = int(row[7])
+            except (TypeError, ValueError, IndexError):
+                out.bad(json.dumps(row)[:120])
+                continue
+            if t > last:
+                # Kraken's newest entry is the current, not yet committed bar.
+                uncommitted += 1
+                continue
+            if not all(math.isfinite(v) for v in vals) or t % step:
+                out.bad(json.dumps(row)[:120])
+                continue
+            if not chunk.start <= t < chunk.end:
+                out.out_of_range += 1
+                continue
+            if count == 0:
+                # A bar with no trade repeats the last price; it is not an observation.
+                no_trade += 1
+                continue
+            trades += count
+            out.t.append(t)
+            for name, v in zip(("open", "high", "low", "close", "volume"), vals, strict=True):
+                getattr(out, name).append(v)
+        out.notes.append(f"trades={trades}")
+        out.notes.append(f"no_trade_bars_not_stored={no_trade}")
+        out.notes.append(f"uncommitted_bars_not_stored={uncommitted}")
+        return out
+
+
+def _kraken_rows(body: Any) -> list[Any] | None:
+    result = body.get("result") if isinstance(body, dict) else None
+    if not isinstance(result, dict):
+        return None
+    keys = [k for k in result if k != "last"]
+    if len(keys) != 1 or not isinstance(result[keys[0]], list):
+        return None
+    return result[keys[0]]
+
+
+def _row_time(row: Any) -> int:
+    try:
+        return int(row[0])
+    except (TypeError, ValueError, IndexError):
+        return -1
+
+
 class Mt5ExportProvider(Provider):
     id = "mt5_export"
     name = "MetaTrader 5 history export (file import)"
@@ -603,6 +753,7 @@ def default_providers(import_root: str | None = None) -> dict[str, Provider]:
             DukascopyProvider(),
             DukascopyTicksProvider(),
             BinanceProvider(),
+            KrakenProvider(),
             Mt5ExportProvider(import_root),
         )
     }

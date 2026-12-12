@@ -329,4 +329,9 @@ private class CapturingQuantApi : QuantApi {
     override suspend fun replay(replayId: String) = error("unused")
     override suspend fun replayFrames(replayId: String, fromMs: Long?, spanMs: Long, maxFrames: Int) = error("unused")
     override suspend fun costs(body: CostsRequestDto) = error("unused")
+    override suspend fun focusOptions() = error("unused")
+    override suspend fun focus() = error("unused")
+    override suspend fun setFocus(body: QuantFocusRequestDto) = error("unused")
+    override suspend fun acquireTarget(symbol: String, body: FocusAcquireRequestDto) = error("unused")
+    override suspend fun crossCheck(body: CrossCheckRequestDto) = error("unused")
 }

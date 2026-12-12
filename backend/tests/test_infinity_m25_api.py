@@ -180,7 +180,7 @@ def test_programme_workflow_task_and_policy_are_declared() -> None:
             assert r.permission == "research:read" and not r.audit
         else:
             assert r.permission == "research:write" and r.audit, (method, path)
-    assert len(POLICY) == 409
+    assert len(POLICY) >= 409  # M27 adds five; its test holds the exact count
 
 
 def test_programme_routes_need_research_write(tmp_path: Path) -> None:

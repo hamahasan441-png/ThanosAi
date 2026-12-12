@@ -1873,3 +1873,70 @@ Phase 01 stops here.
   - a programme on a phone; a second round (it needs a person to retire the holdout);
   - CI on this commit, until GitHub runs it.
 - **Recovery:** revert the CP-039 commit. There is no migration. Programme records are append-only knowledge records of two new kinds; a reverted build ignores them, and a programme's workflow subscription can be disabled with the existing workflow subscription controls.
+
+## CP-040 — THANOS Infinity M26: market views and navigation on Android (unreleased)
+
+- **Date:** 2026-12-12. **Parent:** `fc96a6a` (main, PR #49 squash-merged; CI 7/7 on the M25 head `2e3615b`). **Branch:** `claude/m26-release-apk-179706155619771`, draft PR #50. Commits: `d2d329d` (Physics section and Live market view), `2f6b90c` (routes, home links, tests), and this checkpoint's commit (lint fix, docs).
+- **Directive.** The seventh milestone of the approved plan. During it the user asked (2026-12-12) for every major pair, gold, silver and indices from several free sources, with a target pair and timeframe chosen in the app. That becomes M27 (CP-041). The release APK moves to M28 (CP-042), so it carries M27.
+- **Changed (Android only; no backend change, no migration, no new runtime dependency):**
+  - `core:network` `MarketView.kt` (new):
+    - physics request, gauges and text: `physicsRequest`, `physicsGauges`, `physicsGaugeText`, `physicsLines`; "undefined" for a null value; "not reliable on this series" when the backend says so;
+    - the snapshot chart: `latestSnapshot`, `snapshotChartRequest` (bars only, 2–3,000 bars, the last 500 by default), `priceLine` (null below two finite closes), `priceLineText`.
+  - `RetrofitInfinityApiFactory.create(baseUrl, callTimeoutSeconds)` (1–600 s; Quant Lab uses 300 s for physics); `QuantSections` gains "Physics".
+  - `QuantLabScreen.kt` / `QuantLabViewModel.kt`:
+    - the Physics section: one gauge per measurement; a marker only for a non-null z; grey when unreliable;
+    - `LiveMarketView` in the feed detail: the newest snapshot's price line, and "Regime band" and "Physics gauges" on request. Each result is drawn only when its tag (`regimesFor`, `physicsFor`) equals the snapshot's dataset label.
+  - Navigation:
+    - `quant/{section}` (`ThanosApp.kt`, `researchLinkRoute`) and `infinity/programs` (`InfinityNavigation.kt`, `ResearchScreen(initialTab)`; the tab index is derived from the tab list);
+    - a "Market research" card on the home screen (`DashboardScreen`, `ResearchLinks`).
+  - Tests:
+    - `MarketViewTest` (6) on unedited M21 physics captures and new captures in `core/network/src/test/resources/quant/m26/` (`m26_feed_detail.json`, `m26_snapshot_chart.json`, `m26_chart_too_wide.json`; from the M25 store through the real API with authentication disabled locally);
+    - `QuantLabScreensTest` (3, Robolectric) — the first tests in `:feature:command`, which gets a Robolectric test setup;
+    - `ResearchLinkRouteTest` (1) in `:app`.
+    - CI `android-assemble` now also runs `:feature:command:testDebugUnitTest :app:testRemoteDebugUnitTest`.
+  - Docs: `QUANT_LAB.md` §10, `android/INFINITY_ANDROID.md`, `android/SCREEN_REGISTRY.md`, `INFINITY_MASTER_PLAN.md` ("M26", M27 and M28 rows), `INFINITY_EXECUTION_STATUS.md`, `INFINITY_CHANGELOG.md`, `INFINITY_NEXT_ACTIONS.md` (item 19), `DEVELOPMENT_STATUS.md`, `CHANGELOG.md`, `DEVELOPMENT_JOURNAL.md`, `NEXT_ACTIONS.md` and `KNOWN_ISSUES.md`.
+- **Android** (local; Gradle 8.14.3, offline):
+  - Tests: domain 50, data 31, core:network 115, feature:infinity 43, feature:embedded 14, feature:command 3, app 1; 0 failures. A first run was cut off by an interruption; its result was not used, and the tests were run again in full.
+  - `:app:assembleRemoteDebug :app:assembleEmbeddedDebug`: `app-embedded-debug.apk` 61,289,824 bytes, `app-remote-debug.apk` 14,139,465 bytes.
+  - Lint (`:app:lintRemoteDebug :app:lintEmbeddedDebug :feature:command:lintDebug :feature:dashboard:lintDebug`):
+    - The first run failed with 1 error: `URLEncoder.encode(String, Charset)` needs API 33, while minSdk is 26. The home links would have crashed on Android 8–12.
+    - Fixed with the `encode(String, "UTF-8")` overload; the route test passes unchanged.
+    - Re-run: 0 errors; the app has the same 2 warnings as CP-039; `feature:command` and `feature:dashboard` have none.
+- **Backend:** not changed and not re-run (CP-039: `825 passed, 1 skipped`).
+- **NOT RUN:** these screens on a device or emulator; CI on these commits until GitHub runs it.
+- **Recovery:** revert the CP-040 commits. No data, migration or backend state is involved.
+
+## CP-041 — THANOS Infinity M27: research focus, Kraken and the cross-source check (unreleased)
+
+- **Date:** 2026-12-12. **Parent:** the CP-040 commit on `claude/m26-release-apk-179706155619771`, draft PR #50 (still open). Commits: `c1c7154` (code, tests and docs) and this checkpoint's commit.
+- **Directive.** The user asked (in Sorani) for data on every pair they care about from several free sources, not only Dukascopy, and for a target to be given so that research does not start on every instrument at once. Answers: the target is a pair; the universe is the seven majors, gold, silver and indices. The user rejected the first plan: the app must offer the **pair and the timeframe**, and the rest follows from that choice.
+- **Changed:**
+  - Research focus: `research/quant/focus.py` (`options`, `normalize`, `serves`, `outside`, `require`, at most 3 targets); `QuantStore` table `quant_focus` (append-only); Alembic `0012_quant_focus`; `backend/app/services/focus_guard.py`.
+  - Routes (policy 414 entries, 413 served): `GET /quant/focus/options`, `GET /quant/focus`, `PUT /quant/focus` (`research:write`, audited), `POST /quant/focus/{symbol}/acquire` (`research:write`; data only, `research_started: false`), `POST /quant/crosscheck` (`research:read`, compute).
+  - Enforcement:
+    - autonomous scan and schedules: no focus → 409 `no_research_focus`; `include` outside the focus → 409 `outside_research_focus`; the orchestrator's universe is one dataset per target (`focus_universe`, resampled when needed) and records `targets_without_data`; a schedule with no focus at fire time queues nothing;
+    - while a focus is set: Infinity cycles, programmes, AMQI X programmes (empty list → focus datasets, else `no_focus_data`) and multi-market comparisons (at least one series in the focus) are refused outside it. `cross_sources` and context series may name other instruments.
+  - `KrakenProvider` (`research/quant/providers.py`): keyless OHLC, trades, M1–D1, the last 720 bars; error bodies mapped; uncommitted and no-trade bars dropped and counted. Mappings EURUSD, GBPUSD, USDCHF, AUDUSD, USDCAD. New instruments USDCHF, AUDUSD, USDCAD (Kraken and MT5 only).
+  - `research/quant/reference.py` (ECB SDMX CSV) and `research/quant/crosscheck.py` (pairs and ECB, thresholds in the response; never blends).
+  - `scripts/generate_security_matrix.py` writes `docs/PHASE14_API_SECURITY_MATRIX.md` from the policy; it reproduced the previous document exactly before the new rows. CI step "Security matrix matches the route policy" runs `--check`.
+  - Android: DTOs, API methods and helpers in `QuantApi.kt`; the Research target picker (pair, then the timeframes its sources serve; at most 3 targets, removable), per-target sources, Acquire target and Cross-check in `QuantLabScreen.kt` / `QuantLabViewModel.kt`; the target pre-fills the acquisition, feed and resolve forms.
+  - Tests: `backend/tests/test_infinity_m27.py` (16, on captured Kraken and ECB bodies in `backend/tests/fixtures/m27/`); `FocusTest` (8, on unedited real bodies in `core/network/src/test/resources/quant/m27/`); `QuantLabScreensTest` +2 (Robolectric). Updated expectations: migration head `0012_quant_focus`; the M10 policy count excludes the M27 routes; Kraken is a followable provider in the M19 status test.
+- **Real run** (2026-12-12, real network and clock, through the API with authentication disabled locally; `m27_capture.py`, then resume passes; bodies saved unedited):
+  1. With no focus the autonomous scan was refused: 409 `no_research_focus`. Four targets: 422 (at most 3).
+  2. Focus set to EURUSD H1 and USDJPY H1 through `PUT /quant/focus` (the picker's route).
+  3. Kraken EURUSD H1: **718 bars** (2026-11-12 14:00 to 2026-12-12 UTC); a start 30 days older was refused with the first bar Kraken serves.
+  4. `POST /quant/focus/{EURUSD,USDJPY}/acquire` (30 days, Dukascopy M1, research resamples to H1): 202; GBPUSD: 409 `outside_research_focus`.
+  5. Cross-check of the Kraken window against the ECB: **21 fixings, median 6.56 bp, max 27.5 bp, 100 % inside the bar range → consistent**. Probe of all Kraken pairs against ECB (2026-11-12 to 12-12): EURUSD 6.56 bp, GBPUSD 4.71, USDCHF 6.70 (95 % in range), AUDUSD 5.50, USDCAD 7.93 (86 %): consistent; USDJPY 96 bp (8 %): inconsistent, 286 of 701 bars without a trade, so not mapped.
+  6. The scan with the focus completed on **EURUSD H1 only** and reported `targets_without_data: ["USDJPY H1"]`; an `include` of GBPUSD was refused 409.
+  7. After moving the focus to USDJPY H1, a cycle on the Kraken EURUSD dataset was refused 409 `outside_research_focus`.
+  8. Dukascopy answered 503 and slowly during the run. The 30-day acquisitions did not finish in the first 420 s drain. A resumed worker ran them to `partial` (EURUSD 26/30 chunks, USDJPY 22/30; the failed chunks had 8 attempts each, HTTP 503 or read timeouts). Partial data was not registered. Three passes through `POST /quant/acquisitions/{id}/resume` then completed both: USDJPY 30/30 and EURUSD 30/30, 43,200 M1 rows each (2026-11-12 to 2026-12-12).
+  9. Cross-check, Dukascopy against Kraken, EURUSD at H1: **`agree`**. 705 common bars, 0 missing on either side, median |Δclose| 3.89 bp (p95 32.1, max 48.9 bp), mean signed difference 7.6 bp, return correlation 0.948. Against the ECB: Dukascopy 22 fixings, median 6.29 bp, 100 % in range; Kraken as above. Both consistent.
+  10. Dukascopy USDJPY against the ECB: 22 fixings, median 1.46 bp, max 15.7 bp, 95 % in range → consistent. USDJPY therefore has one verified intraday source (Dukascopy) and the ECB check.
+- **Backend** (local, PostgreSQL 16 for the Postgres tests): `ruff check backend ai scripts research` passed; `python scripts/generate_security_matrix.py --check` "security matrix ok"; bandit on the new modules: no medium or high issue (one pre-existing `assert` in `providers.py`).
+  - First full run: `2 failed, 839 passed, 1 skipped` — both stale expectations caused by M27 (the M10 policy count, the M19 followable list); fixed.
+  - Re-run: **`841 passed, 1 skipped, 1 warning in 706.96s (0:11:46)`**.
+  - `check_secrets`, `check_module_registry` (15 modules), `check_android_structure`, `git diff --check`: clean.
+- **Android** (local; Gradle 8.14.3, offline): domain 50, data 31, core:network 123 (FocusTest 8; a ninth FocusTest on the completed Dukascopy cross-checks was added afterwards and passes, 9/9), feature:infinity 43, feature:embedded 14, feature:command 5, app 1; 0 failures. `:app:assembleRemoteDebug :app:assembleEmbeddedDebug`: `app-embedded-debug.apk` 61,325,329 bytes, `app-remote-debug.apk` 14,180,791 bytes. Lint (`:app:lintRemoteDebug :app:lintEmbeddedDebug :feature:command:lintDebug`): 0 errors; the app has the same 2 warnings as CP-040; `feature:command` none.
+- **NOT ADDED:** NZDUSD; Dukascopy history for USDCHF, AUDUSD, USDCAD; the six index CFDs and the `index_cfd` session (Dukascopy throttled the paced probe; nothing is added unverified).
+- **NOT RUN:** the picker on a device or emulator; one week of US 500; CI until GitHub runs it.
+- **Recovery:** revert the CP-041 commits. On PostgreSQL, `alembic downgrade 0011_feed_extends` drops `quant_focus` (only if `0012` was applied). SQLite stores keep an unused `quant_focus` table, which is harmless.

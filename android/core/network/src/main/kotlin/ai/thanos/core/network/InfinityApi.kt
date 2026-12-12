@@ -1300,10 +1300,12 @@ interface InfinityApi {
 }
 
 class RetrofitInfinityApiFactory {
-    fun create(baseUrl: String): InfinityApi {
-        // Reproduction re-runs every verification stage synchronously.
+    // Reproduction re-runs every verification stage synchronously; a physics
+    // profile (M26 caller) computes its surrogates synchronously too.
+    fun create(baseUrl: String, callTimeoutSeconds: Long = 120): InfinityApi {
+        require(callTimeoutSeconds in 1..600) { "call timeout must be 1..600 seconds" }
         val client = secureClientBuilder()
-            .callTimeout(Duration.ofSeconds(120))
+            .callTimeout(Duration.ofSeconds(callTimeoutSeconds))
             .build()
         val normalized = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
         validateBaseUrl(normalized)

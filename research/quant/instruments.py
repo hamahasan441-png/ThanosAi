@@ -132,6 +132,29 @@ def _binance(symbol: str) -> ProviderSymbol:
     )
 
 
+_KRAKEN_TF = ("M1", "M5", "M15", "M30", "H1", "H4", "D1")
+
+
+def _kraken(symbol: str, increment: float) -> ProviderSymbol:
+    return ProviderSymbol(
+        "kraken",
+        symbol,
+        increment,
+        "trade",
+        _KRAKEN_TF,
+        ("ohlcv_candles", "trade_count"),
+        "Kraken spot OHLC; trade prices, no bid/ask; only the last 720 bars per interval; "
+        "pair and tick size from AssetPairs (Dec 2026)",
+    )
+
+
+def _fx(symbol: str, name: str, digits: int, providers: tuple[ProviderSymbol, ...]) -> Instrument:
+    return Instrument(
+        symbol, name, "forex", symbol[:3], symbol[3:], digits, 10.0**-digits, "fx_24x5",
+        providers=providers,
+    )
+
+
 INSTRUMENTS: dict[str, Instrument] = {
     i.symbol: i
     for i in (
@@ -177,6 +200,7 @@ INSTRUMENTS: dict[str, Instrument] = {
             providers=(
                 _duka("EURUSD", 0.00001),
                 _duka_ticks("EURUSD", 0.00001),
+                _kraken("ZEURZUSD", 0.00001),
                 _mt5("EURUSD", 0.00001),
             ),
         ),
@@ -192,6 +216,7 @@ INSTRUMENTS: dict[str, Instrument] = {
             providers=(
                 _duka("GBPUSD", 0.00001),
                 _duka_ticks("GBPUSD", 0.00001),
+                _kraken("ZGBPZUSD", 0.00001),
                 _mt5("GBPUSD", 0.00001),
             ),
         ),
@@ -207,8 +232,29 @@ INSTRUMENTS: dict[str, Instrument] = {
             providers=(
                 _duka("USDJPY", 0.001),
                 _duka_ticks("USDJPY", 0.001),
+                # No Kraken mapping: on 2026-12-12 Kraken's ZUSDZJPY had no trade in 286 of
+                # 701 H1 bars and sat a median 96 bp from the ECB reference (CHECKPOINTS
+                # CP-041), so its bars do not describe the USDJPY market.
                 _mt5("USDJPY", 0.001),
             ),
+        ),
+        _fx(
+            "USDCHF",
+            "US dollar / Swiss franc",
+            5,
+            (_kraken("USDCHF", 0.00001), _mt5("USDCHF", 0.00001)),
+        ),
+        _fx(
+            "AUDUSD",
+            "Australian dollar / US dollar",
+            5,
+            (_kraken("AUDUSD", 0.00001), _mt5("AUDUSD", 0.00001)),
+        ),
+        _fx(
+            "USDCAD",
+            "US dollar / Canadian dollar",
+            5,
+            (_kraken("ZUSDZCAD", 0.00001), _mt5("USDCAD", 0.00001)),
         ),
         Instrument(
             "BTCUSDT",

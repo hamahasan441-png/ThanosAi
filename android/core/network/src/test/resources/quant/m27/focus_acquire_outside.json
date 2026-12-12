@@ -1,0 +1,1 @@
+{"error":{"code":"outside_research_focus","message":"GBPUSD is not in the research focus; set it as a target first","request_id":"e4f09cf7-08c1-4af1-9abe-53624e1dee95","details":{"targets":[{"instrument":"EURUSD","timeframe":"H1"},{"instrument":"USDJPY","timeframe":"H1"}]}}}

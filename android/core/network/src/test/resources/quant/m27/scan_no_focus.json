@@ -1,0 +1,1 @@
+{"error":{"code":"no_research_focus","message":"set a target pair first (PUT /quant/focus); an autonomous scan no longer runs on every stored instrument","request_id":"b48e52ec-76dc-4297-b18c-5525e98bcd69"}}

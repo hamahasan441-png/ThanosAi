@@ -108,7 +108,8 @@ class ReplayTest {
             """{"dataset_id":"d","version":"v"}""",
             discoveryJson.encodeToString(CostsRequestDto.serializer(), CostsRequestDto("d", "v")),
         )
-        assertEquals(QuantSections.indexOf("Regimes") + 1, QuantSections.indexOf("Replay"))
+        assertEquals(QuantSections.indexOf("Regimes") + 1, QuantSections.indexOf("Physics"))
+        assertEquals(QuantSections.indexOf("Physics") + 1, QuantSections.indexOf("Replay"))
         assertEquals(QuantSections.indexOf("Acquire") + 1, QuantSections.indexOf("Live"))
         assertEquals(2, nextSpeed(1))
         assertEquals(1, nextSpeed(16))

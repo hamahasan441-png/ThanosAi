@@ -345,7 +345,8 @@ def test_api_feed_runs_in_the_worker_on_its_schedule(tmp_path: Path) -> None:
     app = _app(tmp_path)
     client = TestClient(app, client=LOCAL)
     st = client.get("/api/v1/quant/status").json()
-    assert st["followable_providers"] == ["binance", "dukascopy_ticks"]
+    # M27 adds Kraken H1 (and its other intervals) as a followable source.
+    assert st["followable_providers"] == ["binance", "dukascopy_ticks", "kraken"]
     body = {"provider_id": "binance", "instrument": "BTCUSDT", "timeframe": "M5",
             "backfill_days": 1, "poll_s": 600}
     res = client.post("/api/v1/quant/feeds", json=body)

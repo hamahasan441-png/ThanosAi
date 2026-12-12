@@ -1,0 +1,1 @@
+{"error":{"code":"outside_research_focus","message":"this cycle uses EURUSD H1, outside the research focus (USDJPY H1); change the focus first","request_id":"2b78b6ee-dcd7-41cb-885d-105d27022a70","details":{"outside":["EURUSD H1"],"targets":[{"instrument":"USDJPY","timeframe":"H1"}]}}}

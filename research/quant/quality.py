@@ -57,6 +57,7 @@ TASKS = (
 MAX_INTERVALS = 200
 VOLUME_SEMANTICS = {
     "binance": "base-asset volume traded on Binance spot in the bar",
+    "kraken": "base-currency volume traded on Kraken spot in the bar (one venue only)",
     "dukascopy": "Dukascopy candle volume field; units are not documented by the archive and it is "
     "not exchange traded volume",
     "dukascopy_ticks": "number of Dukascopy quotes in the bar (tick count), not traded size",

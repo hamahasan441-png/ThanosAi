@@ -15,7 +15,10 @@ is a bounded historical fetch: it gets one follow execution and no schedule.
 estimators and VPIN on one dataset's research rows. ``/quant/replays`` (M24)
 replays a Phase 08 rule on the stored Dukascopy quotes of a tick dataset's
 research rows, in paper only; ``/quant/costs`` measures its spread and the
-price drift during an order's latency.
+price drift during an order's latency. ``/quant/focus`` (M27) holds the
+research focus (at most three pair and timeframe targets); ``/quant/crosscheck``
+compares one instrument's datasets from different sources, and the ECB
+reference rate, without blending them.
 """
 
 from __future__ import annotations
@@ -31,13 +34,22 @@ from pydantic import BaseModel, ConfigDict, Field
 from ai.workflows.engine import EngineError
 from app.api.v1.workflows import _trusted
 from app.core.errors import AppError
+from app.services import focus_guard
 from app.services.holdout_view import research_rows
 from app.services.quant_runtime import QuantRuntime, ensure_workflows
-from research.discovery.bars import BarsError
+from research.discovery.bars import BarsError, timeframe_seconds
 from research.discovery.datasets import DatasetError
 from research.discovery.engine import jsonable
 from research.discovery.strategy import StrategyError
-from research.quant import compare, instruments, microstructure, multimarket
+from research.quant import (
+    compare,
+    crosscheck,
+    focus,
+    instruments,
+    microstructure,
+    multimarket,
+    reference,
+)
 from research.quant.acquisition import AcquisitionError, provider_state
 from research.quant.engine import NEEDS, MarketDataEngine
 from research.quant.engine import EngineError as DataEngineError
@@ -450,18 +462,24 @@ def create_feed(request: Request, body: FeedIn) -> dict[str, Any]:
         # Bounded history: one follow execution runs it to ``until``; nothing repeats.
         _follow_now(wf, feed["feed_id"], "bounded", f"quant@{actor}")
     elif created:
-        with _guard():
-            sch = wf.scheduler.create(
-                name=f"quant feed {feed['feed_id']} {feed['instrument']} {feed['timeframe']}",
-                workflow_id="quant.follow",
-                kind="interval",
-                interval_s=feed["poll_s"],
-                missed_policy="skip",
-                inputs={"feed_id": feed["feed_id"]},
-            )
-        feed = rt.feeds.attach_schedule(feed["feed_id"], sch["id"])
-        _follow_now(wf, feed["feed_id"], "start", f"quant@{actor}")
+        feed = _schedule_feed(rt, wf, feed, actor)
     return {"created": created, "feed": feed}
+
+
+def _schedule_feed(rt: QuantRuntime, wf: Any, feed: dict[str, Any], actor: str) -> dict[str, Any]:
+    """Poll a new open-ended feed on its interval, and poll it once now."""
+    with _guard():
+        sch = wf.scheduler.create(
+            name=f"quant feed {feed['feed_id']} {feed['instrument']} {feed['timeframe']}",
+            workflow_id="quant.follow",
+            kind="interval",
+            interval_s=feed["poll_s"],
+            missed_policy="skip",
+            inputs={"feed_id": feed["feed_id"]},
+        )
+    feed = rt.feeds.attach_schedule(feed["feed_id"], sch["id"])
+    _follow_now(wf, feed["feed_id"], "start", f"quant@{actor}")
+    return feed
 
 
 @router.get("/feeds")
@@ -938,6 +956,17 @@ def measured_costs(request: Request, body: CostsIn) -> dict[str, Any]:
 
 
 # ------------------------------------------------------------ multi-market
+def _focus_any(request: Request, items: list[tuple[str, str]], what: str) -> None:
+    """M27: a comparison across markets needs one series that serves the focus;
+    the other series are its context."""
+    targets = focus_guard.targets(request.app.state)
+    if targets and not any(focus.serves(targets, i, tf) for i, tf in items):
+        names = ", ".join(f"{t['instrument']} {t['timeframe']}" for t in targets)
+        raise AppError("outside_research_focus",
+                       f"{what} has no series in the research focus ({names})", 409,
+                       {"outside": [f"{i} {tf}" for i, tf in items], "targets": targets})
+
+
 @router.post("/multimarket")
 def multi_market(request: Request, body: MultiMarketIn) -> dict[str, Any]:
     """Bounded and synchronous: at most six series of at most 100,000 bars each
@@ -948,6 +977,9 @@ def multi_market(request: Request, body: MultiMarketIn) -> dict[str, Any]:
         for d in body.datasets:
             if not d.get("dataset_id") or not d.get("version"):
                 raise AppError("invalid_request", "each dataset needs dataset_id and version", 400)
+        refs = [f"{d['dataset_id']}@{d['version']}" for d in body.datasets]
+        _focus_any(request, focus_guard.dataset_items(rt.datasets, refs), "this comparison")
+        for d in body.datasets:
             qa = rt.store.latest_assessment(d["dataset_id"], d["version"])
             if qa is None:
                 qa = rt.experiments._assess_existing(d["dataset_id"], d["version"])
@@ -973,3 +1005,231 @@ def multi_market(request: Request, body: MultiMarketIn) -> dict[str, Any]:
                     413,
                 )
         return multimarket.analyze(series, target)
+
+
+# ------------------------------------------------------ research focus (M27)
+FOCUS = "research focus changes and target acquisitions are"
+FOCUS_HISTORY_DAYS = 90
+
+
+class FocusTargetIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    instrument: str = Field(min_length=1, max_length=32)
+    timeframe: str = Field(min_length=2, max_length=4)
+
+
+class FocusIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    # Empty clears the focus.
+    targets: list[FocusTargetIn] = Field(max_length=focus.MAX_TARGETS)
+
+
+class FocusAcquireIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    days: int = Field(default=FOCUS_HISTORY_DAYS, ge=1, le=366)
+    follow: bool = True
+
+
+def _focus_error(exc: focus.FocusError) -> AppError:
+    return AppError(exc.code, str(exc), exc.status_code, exc.details)
+
+
+@router.get("/focus/options")
+def focus_options(request: Request) -> dict[str, Any]:
+    """Every registered instrument with the timeframes its sources can serve,
+    natively or by resampling a lower timeframe."""
+    rt = _rt(request)
+    return {"max_targets": focus.MAX_TARGETS, "instruments": focus.options(rt.providers)}
+
+
+@router.get("/focus")
+def get_focus(request: Request) -> dict[str, Any]:
+    rt = _rt(request)
+    current = rt.store.focus()
+    return {
+        "targets": current["targets"] if current else [],
+        "set_by": current["set_by"] if current else None,
+        "set_at": current["set_at"] if current else None,
+        "history": rt.store.focus_history(10),
+    }
+
+
+@router.put("/focus")
+def set_focus(request: Request, body: FocusIn) -> dict[str, Any]:
+    """Replace the research focus (at most three pair and timeframe targets).
+    Autonomous scans then read only the focus, and research on other
+    instruments is refused until the focus changes."""
+    actor = _trusted(request, FOCUS)
+    rt = _rt(request)
+    try:
+        targets = focus.normalize([t.model_dump() for t in body.targets])
+    except focus.FocusError as exc:
+        raise _focus_error(exc) from exc
+    rec = rt.store.add_focus(targets, actor)
+    return {"targets": rec["targets"], "set_by": rec["set_by"], "set_at": rec["set_at"],
+            "seq": rec["seq"]}
+
+
+def _history_source(inst: instruments.Instrument, timeframe: str) -> instruments.ProviderSymbol:
+    """Dukascopy minutes when the archive has the instrument (years of history),
+    otherwise the first source that serves the timeframe natively."""
+    for pid in ("dukascopy", "kraken", "binance"):
+        m = inst.provider(pid)
+        if m is not None and (pid == "dukascopy" or timeframe in m.timeframes):
+            return m
+    raise AppError("no_history_source", f"no keyless source holds {inst.symbol} history", 409)
+
+
+def _feed_source(rt: QuantRuntime, inst: instruments.Instrument,
+                 timeframe: str) -> instruments.ProviderSymbol | None:
+    for m in inst.providers:
+        p = rt.providers.get(m.provider_id)
+        if p is not None and p.followable and timeframe in m.timeframes:
+            return m
+    for m in inst.providers:
+        p = rt.providers.get(m.provider_id)
+        if p is not None and p.followable:
+            return m
+    return None
+
+
+@router.post("/focus/{symbol}/acquire", status_code=202)
+def acquire_target(request: Request, symbol: str, body: FocusAcquireIn) -> dict[str, Any]:
+    """Acquire history for a focus pair and, if asked, follow it. Starts no
+    research: the owner starts cycles or programmes on the data afterwards."""
+    actor = _trusted(request, FOCUS)
+    rt = _rt(request)
+    wf = _workflows(request)
+    current = rt.store.focus()
+    targets = current["targets"] if current else []
+    with _guard():
+        inst = instruments.get(symbol)
+    target = next((t for t in targets if t["instrument"] == inst.symbol), None)
+    if target is None:
+        raise AppError("outside_research_focus",
+                       f"{inst.symbol} is not in the research focus; set it as a target first",
+                       409, {"targets": targets})
+    tf = target["timeframe"]
+    hist = _history_source(inst, tf)
+    hist_tf = tf if tf in hist.timeframes else hist.timeframes[0]
+    prov = rt.providers[hist.provider_id]
+    now = int(time.time())
+    end = now - now % 86400 if hist.provider_id == "dukascopy" else now - now % 3600
+    start = end - body.days * 86400
+    notes = []
+    if hasattr(prov, "oldest_start"):
+        oldest = prov.oldest_start(hist_tf)
+        if start < oldest:
+            start = oldest
+            notes.append(f"{hist.provider_id} serves only its most recent bars; "
+                         f"history starts at {oldest}")
+    with _guard():
+        acq, created = rt.acquisitions.create(
+            provider_id=hist.provider_id, instrument=inst.symbol, timeframe=hist_tf,
+            start=start, end=end, requested_by=f"focus:{actor}")
+    if created:
+        run_id = _start(wf, "quant.acquire", {"acquisition_id": acq["acquisition_id"]},
+                        f"quant-acquire:{acq['acquisition_id']}:0", f"quant@{actor}")
+        rt.acquisitions.attach_workflow(acq["acquisition_id"], run_id)
+        acq = rt.acquisitions.get(acq["acquisition_id"])
+    feed_out: dict[str, Any] | None = None
+    if body.follow:
+        src = _feed_source(rt, inst, tf)
+        if src is None:
+            notes.append(f"no followable keyless source for {inst.symbol}; no feed started")
+        else:
+            ftf = tf if tf in src.timeframes else src.timeframes[0]
+            with _guard():
+                feed, fcreated = rt.feeds.create(
+                    provider_id=src.provider_id, instrument=inst.symbol, timeframe=ftf,
+                    backfill_days=1.0, poll_s=max(900.0, float(timeframe_seconds(ftf))),
+                    snapshot_every_s=86_400.0, requested_by=f"focus:{actor}")
+            if fcreated:
+                feed = _schedule_feed(rt, wf, feed, actor)
+            feed_out = {"created": fcreated, "feed": feed}
+    return {
+        "target": target,
+        "history": {"created": created, "acquisition": acq,
+                    "resample_to": tf if hist_tf != tf else None},
+        "follow": feed_out,
+        "notes": notes,
+        "research_started": False,
+    }
+
+
+# ------------------------------------------------------- cross-source check (M27)
+class CrossCheckIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    instrument: str = Field(min_length=1, max_length=32)
+    datasets: list[str] = Field(
+        min_length=1, max_length=crosscheck.MAX_SOURCES,
+        description="dataset_id@version of stored datasets of this instrument")
+    ecb: bool = True
+
+
+ECB_CACHE_S = 3600.0
+
+
+def _ecb_rates(request: Request, symbol: str, first: int, last: int) -> dict[str, Any] | None:
+    """ECB reference rates over the datasets' span, cached for an hour per range."""
+    from datetime import datetime, timezone
+
+    import httpx
+
+    if not reference.supported(symbol):
+        return None
+    a = datetime.fromtimestamp(first, tz=timezone.utc).date()
+    b = datetime.fromtimestamp(last, tz=timezone.utc).date()
+    ccy = tuple(c for c in reference.pair_rates(symbol, {})["currencies"])
+    key = (ccy, a.isoformat(), b.isoformat())
+    cache = getattr(request.app.state, "ecb_cache", None)
+    if cache is None:
+        cache = request.app.state.ecb_cache = {}
+    hit = cache.get(key)
+    if hit is None or time.time() - hit[0] > ECB_CACHE_S:
+        headers = {"User-Agent": "Mozilla/5.0 (compatible; THANOS-research/1.0)"}
+        try:
+            with httpx.Client(timeout=20.0, headers=headers, follow_redirects=False) as c:
+                payload = reference.fetch(c, ccy, a, b)
+            fixings = reference.parse_csv(payload) if payload else {}
+        except reference.ReferenceRateError as exc:
+            raise AppError("reference_unavailable", str(exc), 502) from exc
+        hit = (time.time(), fixings)
+        cache.clear()
+        cache[key] = hit
+    return reference.pair_rates(symbol, hit[1])
+
+
+@router.post("/crosscheck")
+def cross_check(request: Request, body: CrossCheckIn) -> dict[str, Any]:
+    """Compare one instrument's stored datasets from different sources bar by
+    bar, and with the ECB reference rate of each day, on their research rows
+    (before any active Infinity holdout). Never blends or fills one source
+    from another."""
+    rt = _rt(request)
+    with _guard():
+        sym = instruments.get(body.instrument).symbol
+        series = []
+        cuts = {}
+        for ref in body.datasets:
+            dataset_id, _, version = ref.partition("@")
+            if not version:
+                raise AppError("invalid_request", f"{ref} is not dataset_id@version", 400)
+            bars = rt.datasets.load(dataset_id, version)
+            rows, cut = research_rows(request.app.state, bars)
+            cuts[ref] = cut
+            series.append((f"{bars.source}:{ref}", rows))
+        if len({lbl.split(":", 1)[0] for lbl, _ in series}) < len(series):
+            raise AppError("invalid_request", "each dataset must come from a different source", 400)
+        ecb = None
+        if body.ecb:
+            first = min(int(b.t[0]) for _, b in series if len(b))
+            last = max(int(b.t[-1]) for _, b in series if len(b))
+            ecb = _ecb_rates(request, sym, first, last)
+        try:
+            out = crosscheck.check(sym, series, ecb)
+        except crosscheck.CrossCheckError as exc:
+            raise AppError("invalid_request", str(exc), 400) from exc
+    if body.ecb and ecb is None:
+        out["ecb_note"] = f"the ECB publishes no reference rate for {sym}"
+    return jsonable({**out, "holdout_cuts": cuts})

@@ -479,6 +479,14 @@ POLICY: dict[tuple[str, str], R] = {
         "authenticated", "research:read", "read", "heavy", False
     ),
     ("POST", "/quant/costs"): R("authenticated", "research:read", "compute", "heavy", True),
+    # M27: research focus (target pairs and timeframes) and the cross-source check.
+    ("GET", "/quant/focus/options"): R("authenticated", "research:read", "read", "default", False),
+    ("GET", "/quant/focus"): R("authenticated", "research:read", "read", "default", False),
+    ("PUT", "/quant/focus"): R("authenticated", "research:write", "write", "default", True),
+    ("POST", "/quant/focus/{symbol}/acquire"): R(
+        "authenticated", "research:write", "write", "heavy", True
+    ),
+    ("POST", "/quant/crosscheck"): R("authenticated", "research:read", "compute", "heavy", True),
     ("GET", "/quant/datasets"): R("authenticated", "research:read", "read", "default", False),
     ("GET", "/quant/datasets/{dataset_id}/{version}"): R(
         "authenticated", "research:read", "read", "default", False

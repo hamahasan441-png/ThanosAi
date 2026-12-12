@@ -172,6 +172,16 @@ def manual_config(
     }
 
 
+def focus_targets(
+    targets: list[dict[str, str]], include: list[str] | None
+) -> list[dict[str, str]]:
+    """The focus targets a scan covers: all of them, or those whose instrument
+    is in ``include``."""
+    if not include:
+        return list(targets)
+    return [t for t in targets if t["instrument"] in include]
+
+
 class Orchestrator:
     def __init__(
         self,
@@ -192,6 +202,9 @@ class Orchestrator:
         self._paused = False
         self.recovered = store.recover_jobs()
         self._stage_hook: Callable[[str, str], None] | None = None  # tests
+        # M27: the research focus (pair and timeframe targets), read when a
+        # scheduled scan with ``use_focus`` fires. None means no focus store.
+        self.focus_source: Callable[[], list[dict[str, str]]] | None = None
 
     # control ---------------------------------------------------------------------
     def submit(
@@ -287,8 +300,20 @@ class Orchestrator:
         queued = []
         for s in self.store.schedules():
             if s["enabled"] and s["next_run"] <= now:
+                config = s["config"]
+                if config.get("use_focus"):
+                    targets = focus_targets(
+                        self.focus_source() if self.focus_source else [],
+                        config.get("include"),
+                    )
+                    if not targets:
+                        # No focus now: the schedule waits for one instead of
+                        # scanning every stored instrument.
+                        self.store.set_schedule(s["schedule_id"], ran_at=now)
+                        continue
+                    config = {**config, "focus": targets}
                 job, created = self.submit(
-                    s["kind"], s["config"], requested_by=f"schedule:{s['name']}"
+                    s["kind"], config, requested_by=f"schedule:{s['name']}"
                 )
                 if created:
                     queued.append(job["job_id"])
@@ -753,6 +778,34 @@ class Orchestrator:
                 latest[key] = d
         return sorted(latest.values(), key=lambda d: (str(d["instrument"]), str(d["timeframe"])))
 
+    def focus_universe(
+        self, targets: list[dict[str, str]], exclude: list[str] | None = None
+    ) -> tuple[list[dict[str, Any]], list[str]]:
+        """One stored dataset per focus target: the target's own timeframe when
+        stored, otherwise the highest stored timeframe that divides it, which
+        the research job then resamples to the target's timeframe."""
+        stored = self.availability(None, exclude)
+        chosen, missing = [], []
+        for t in targets:
+            step = timeframe_seconds(t["timeframe"])
+            fits = []
+            for d in stored:
+                if d["instrument"] != t["instrument"]:
+                    continue
+                try:
+                    s = timeframe_seconds(str(d["timeframe"]))
+                except BarsError:
+                    continue
+                if s <= step and step % s == 0:
+                    fits.append((s, d))
+            if not fits:
+                missing.append(f"{t['instrument']} {t['timeframe']}")
+                continue
+            s, d = max(fits, key=lambda x: x[0])
+            chosen.append({**d, "target": f"{t['instrument']} {t['timeframe']}",
+                           "research_timeframe": None if s == step else t["timeframe"]})
+        return chosen, missing
+
     def _scan(self, job: dict, done: list[str], result: dict, started: float) -> None:
         cfg = job["config"]
         cap = min(
@@ -765,10 +818,14 @@ class Orchestrator:
                 continue
             self._boundary(job["job_id"], started)
             if stage == "universe":
-                avail = self.availability(cfg.get("include"), cfg.get("exclude"))
-                tfs = cfg.get("timeframes")
-                if tfs:
-                    avail = [d for d in avail if d["timeframe"] in tfs]
+                if cfg.get("focus"):
+                    avail, missing = self.focus_universe(cfg["focus"], cfg.get("exclude"))
+                else:
+                    avail = self.availability(cfg.get("include"), cfg.get("exclude"))
+                    missing = []
+                    tfs = cfg.get("timeframes")
+                    if tfs:
+                        avail = [d for d in avail if d["timeframe"] in tfs]
                 chosen = avail[:cap]
                 st[stage] = {
                     "status": "ok",
@@ -776,12 +833,16 @@ class Orchestrator:
                     "chosen": chosen,
                     "dropped_by_limit": max(0, len(avail) - cap),
                 }
+                if cfg.get("focus"):
+                    st[stage]["focus"] = cfg["focus"]
+                    st[stage]["targets_without_data"] = missing
             elif stage == "queue_research":
                 children = []
                 for d in st["universe"]["chosen"]:
                     c = manual_config(
                         dataset_id=d["dataset_id"],
                         version=d["version"],
+                        timeframe=d.get("research_timeframe"),
                         depth=cfg.get("depth", "quick"),
                         horizon=cfg.get("horizon", 10),
                         seed=cfg.get("seed", 0),

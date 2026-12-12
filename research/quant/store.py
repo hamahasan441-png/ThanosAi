@@ -2,10 +2,12 @@
 
 Tables live in the research database next to the Phase 08/09 tables
 (Alembic ``0006_quant``; the M19 feed tables come from ``0010_quant_feeds``
-and the M20 extension columns from ``0011_feed_extends``).
+the M20 extension columns from ``0011_feed_extends`` and the M27 research
+focus from ``0012_quant_focus``).
 Evidence rows (provider events, instrument versions, raw objects,
 provenance, assessments, experiments, dependencies, results, comparisons,
-feed segments, feed gaps, feed snapshots) refuse update and delete.
+feed segments, feed gaps, feed snapshots, research focus changes) refuse
+update and delete.
 Acquisitions, chunks, runs and feeds are operational and mutable, with
 optimistic concurrency.
 """
@@ -34,6 +36,7 @@ from sqlalchemy import (
     select,
     text,
 )
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, declared_attr, mapped_column
 from sqlalchemy.orm.exc import StaleDataError
 
@@ -334,7 +337,19 @@ class FeedSnapshotRow(QuantBase):
     created_at: Mapped[float] = mapped_column(Float)
 
 
+class FocusRow(QuantBase):
+    """M27: one change of the research focus; the newest row is the focus in force."""
+
+    __tablename__ = "quant_focus"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    seq: Mapped[int] = mapped_column(Integer, unique=True)
+    targets: Mapped[str] = mapped_column(Text)
+    actor: Mapped[str] = mapped_column(String(80))
+    created_at: Mapped[float] = mapped_column(Float)
+
+
 IMMUTABLE = (
+    FocusRow,
     FeedSegmentRow,
     FeedGapRow,
     FeedSnapshotRow,
@@ -1050,6 +1065,40 @@ class QuantStore:
                 "created_at": r.created_at,
                 **loads(r.record),
             }
+
+    # research focus (M27) ------------------------------------------------------
+    @staticmethod
+    def _focus(r: FocusRow) -> dict[str, Any]:
+        return {"seq": r.seq, "targets": loads(r.targets), "set_by": r.actor,
+                "set_at": r.created_at}
+
+    def add_focus(self, targets: list[dict[str, str]], actor: str) -> dict[str, Any]:
+        for attempt in range(5):
+            try:
+                with self.tx() as s:
+                    last = s.scalar(select(func.max(FocusRow.seq))) or 0
+                    row = FocusRow(id=new_id("qf_"), seq=last + 1, targets=dumps(targets),
+                                   actor=actor[:80], created_at=time.time())
+                    s.add(row)
+                    s.flush()
+                    out = self._focus(row)
+                return out
+            except IntegrityError:
+                # Two changes took the same sequence number; the later one tries again.
+                if attempt == 4:
+                    raise
+                time.sleep(0.01 * (attempt + 1))
+        raise QuantStoreError("focus change was not recorded")
+
+    def focus(self) -> dict[str, Any] | None:
+        with self.tx() as s:
+            r = s.scalars(select(FocusRow).order_by(FocusRow.seq.desc()).limit(1)).first()
+            return self._focus(r) if r is not None else None
+
+    def focus_history(self, limit: int = 20) -> list[dict[str, Any]]:
+        with self.tx() as s:
+            rows = s.scalars(select(FocusRow).order_by(FocusRow.seq.desc()).limit(limit))
+            return [self._focus(r) for r in rows]
 
     # chunk creation (used once per acquisition) ----------------------------------
     def create_acquisition(

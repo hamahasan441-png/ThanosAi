@@ -26,11 +26,13 @@ from pydantic import BaseModel, ConfigDict, Field
 from ai.workflows.engine import EngineError
 from app.api.v1.workflows import _trusted
 from app.core.errors import AppError
+from app.services import focus_guard
 from app.services.amqi_runtime import AmqiRuntime, ensure_workflows
 from research.amqi_x import director, genome, modes, synthetic, time_machine
 from research.amqi_x.knowledge import GRADES, KINDS, KnowledgeError
 from research.discovery.bars import BarsError
 from research.discovery.datasets import DatasetError
+from research.quant import focus as qfocus
 
 router = APIRouter(prefix="/amqi")
 CONTROL = "AMQI X programs and dataset writes are"
@@ -90,6 +92,26 @@ def _datasets(rt: AmqiRuntime, wanted: list[str] | None) -> list[dict[str, Any]]
     if missing:
         raise AppError("unknown_dataset", f"not stored or not accepted: {missing}", 404)
     return [keys[w] for w in wanted]
+
+
+def _focus_datasets(request: Request, rows: list[dict[str, Any]],
+                    explicit: bool) -> list[dict[str, Any]]:
+    """M27: with a research focus, named datasets must serve it and an empty
+    list means the focus datasets, not every stored dataset."""
+    targets = focus_guard.targets(request.app.state)
+    if not targets:
+        return rows
+    items = [(str(d["instrument"]), str(d["timeframe"])) for d in rows]
+    if explicit:
+        focus_guard.require(request.app.state, items, "this programme")
+        return rows
+    kept = [d for d, (i, tf) in zip(rows, items, strict=True) if qfocus.serves(targets, i, tf)]
+    if not kept:
+        names = ", ".join(f"{t['instrument']} {t['timeframe']}" for t in targets)
+        raise AppError("no_focus_data",
+                       f"no stored dataset serves the research focus ({names}); "
+                       "acquire the target first", 409, {"targets": targets})
+    return kept
 
 
 # ------------------------------------------------------------------ models
@@ -214,7 +236,8 @@ def create_program(request: Request, body: ProgramIn) -> dict[str, Any]:
             f"{rt.max_programs} programs are already queued or running",
             429,
         )
-    datasets = _datasets(rt, body.datasets or None)
+    datasets = _focus_datasets(request, _datasets(rt, body.datasets or None),
+                               explicit=bool(body.datasets))
     with _guard():
         prog, created = director.create_program(
             rt.store,

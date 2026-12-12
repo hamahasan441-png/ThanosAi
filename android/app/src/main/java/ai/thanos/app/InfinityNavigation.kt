@@ -21,6 +21,7 @@ import ai.thanos.feature.infinity.InfinitySection
 import ai.thanos.feature.infinity.LiveScreen
 import ai.thanos.feature.infinity.rememberNowMs
 import ai.thanos.feature.infinity.OverviewScreen
+import ai.thanos.feature.infinity.ResearchProgrammesTab
 import ai.thanos.feature.infinity.ResearchScreen
 import ai.thanos.feature.infinity.VerificationScreen
 import androidx.compose.runtime.Composable
@@ -45,6 +46,8 @@ private const val VerificationRoute = "infinity/verification/{runId}"
 private const val IdeaRoute = "infinity/idea/{ideaId}"
 private const val DebateRoute = "infinity/idea/{ideaId}/review/{sessionId}"
 private const val ProposalRoute = "infinity/proposal/{proposalId}"
+/** M26: the Research screen opened on its Programmes tab, e.g. from the home screen. */
+const val ProgrammesRoute = "infinity/programs"
 
 /** One ViewModel for the whole nested graph: scoped to the graph's back-stack entry. */
 @Composable
@@ -139,6 +142,12 @@ fun NavGraphBuilder.infinityGraph(nav: NavController) {
             InfinityPage(nav, e) { vm, n ->
                 val state by vm.controller.state.collectAsStateWithLifecycle()
                 ResearchScreen(state, vm.controller, n)
+            }
+        }
+        composable(ProgrammesRoute) { e ->
+            InfinityPage(nav, e) { vm, n ->
+                val state by vm.controller.state.collectAsStateWithLifecycle()
+                ResearchScreen(state, vm.controller, n, initialTab = ResearchProgrammesTab)
             }
         }
         composable(InfinitySection.Evidence.route) { e ->

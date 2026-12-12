@@ -2,6 +2,21 @@
 
 The repository-wide changelog is `CHANGELOG.md`. This file lists Infinity changes only.
 
+## Infinity M27 — 2026-12-12 (CP-041)
+
+- **Research focus:** the owner picks up to three targets (pair and timeframe) in the app. Autonomous scans need it; with it set, cycles, programmes, AMQI X and multi-market work outside it are refused.
+- **Sources:** Kraken (keyless, last 720 bars) for EURUSD, GBPUSD, USDCHF, AUDUSD, USDCAD; ECB fixings as a check; `POST /quant/crosscheck`.
+- **Android:** the Research target picker, per-target sources, Acquire target and Cross-check.
+- Migration `0012_quant_focus`. See CHECKPOINTS CP-041.
+
+## Infinity M26 — 2026-12-12 (CP-040)
+
+- **Android:**
+  - a Quant Lab Physics section (one gauge per measurement, with its z against surrogates);
+  - a Live feed market view: the newest snapshot's price line, with the regime band and physics gauges on request, each drawn only for its own dataset;
+  - routes `quant/{section}` and `infinity/programs`, and research links on the home screen.
+- No backend change. The release APK moved to M28.
+
 ## Infinity M25 — 2026-12-12 (CP-039)
 
 - **Research programmes** (`research/infinity/program.py`, `infinity-program-1`): a programme bound to one live feed. On each new snapshot it runs a budgeted cycle (M13 quota), pre-registers the first *n* results, waits for the later bars, registers a forward holdout over them through `HoldoutRegistry` and verifies each candidate once (M9 or the M22 template verifier). Pause, resume, stop and `max_rounds`; the next round only after a person retires the holdout. Never promotes, never orders.

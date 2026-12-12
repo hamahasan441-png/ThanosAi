@@ -38,6 +38,8 @@ jobs:
         run: python -m pip install -e "./backend[dev]"
       - name: Lint
         run: ruff check backend ai scripts research
+      - name: Security matrix matches the route policy
+        run: python scripts/generate_security_matrix.py --check
       - name: Test
         working-directory: backend
         run: pytest -q
@@ -123,7 +125,7 @@ jobs:
         run: gradle :app:assembleRemoteDebug --no-daemon
       - name: Infinity and phone-setup Compose UI tests (Robolectric, JVM)
         working-directory: android
-        run: gradle :feature:infinity:testDebugUnitTest :feature:embedded:testDebugUnitTest --no-daemon
+        run: gradle :feature:infinity:testDebugUnitTest :feature:command:testDebugUnitTest :feature:embedded:testDebugUnitTest :app:testRemoteDebugUnitTest --no-daemon
 
   # Infinity M18: THANOS inside the APK for a phone with no server. Builds
   # pydantic-core for Android from its pinned source release, then the
@@ -173,3 +175,80 @@ jobs:
           name: thanos-phone-debug-apk
           path: android/app/build/outputs/apk/embedded/debug/app-embedded-debug.apk
           retention-days: 14
+
+  # M28: the signed release APK, on manual dispatch only. The key comes from
+  # repository secrets and exists only in the runner's temp directory. The
+  # repository is public, so the APK is NOT uploaded: the job proves that the
+  # release build signs and prints the certificate digest. The APK reaches the
+  # owner privately (CHECKPOINTS CP-042).
+  android-release:
+    name: android-release
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    env:
+      NDK_VERSION: "27.2.12479018"
+    steps:
+      - name: Signing secrets are present
+        env:
+          KS: ${{ secrets.THANOS_KEYSTORE_BASE64 }}
+          KSP: ${{ secrets.THANOS_KEYSTORE_PASSWORD }}
+          KA: ${{ secrets.THANOS_KEY_ALIAS }}
+          KP: ${{ secrets.THANOS_KEY_PASSWORD }}
+        run: |
+          missing=""
+          [ -n "$KS" ] || missing="$missing THANOS_KEYSTORE_BASE64"
+          [ -n "$KSP" ] || missing="$missing THANOS_KEYSTORE_PASSWORD"
+          [ -n "$KA" ] || missing="$missing THANOS_KEY_ALIAS"
+          [ -n "$KP" ] || missing="$missing THANOS_KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::release signing needs repository secrets:$missing"
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install compile SDK and NDK
+        run: |
+          set -euo pipefail
+          sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          manager="$(find "$sdk_root/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+          test -n "$manager"
+          yes | "$manager" --sdk_root="$sdk_root" --licenses >/dev/null || true
+          "$manager" --sdk_root="$sdk_root" "platforms;android-35" "build-tools;35.0.0" "ndk;$NDK_VERSION"
+          echo "ANDROID_NDK_HOME=$sdk_root/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+          echo "APKSIGNER=$sdk_root/build-tools/35.0.0/apksigner" >> "$GITHUB_ENV"
+      - name: Rust target for Android arm64
+        run: rustup target add aarch64-linux-android
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            android/build/android-wheels
+          key: android-wheels-${{ hashFiles('scripts/android/*') }}
+      - name: Build pydantic-core for Android
+        run: scripts/android/build_pydantic_core_wheel.sh android/build/android-wheels
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "8.11.1"
+      - name: Assemble and verify the signed release APK (embedded flavor)
+        working-directory: android
+        env:
+          KS: ${{ secrets.THANOS_KEYSTORE_BASE64 }}
+          THANOS_KEYSTORE_PASSWORD: ${{ secrets.THANOS_KEYSTORE_PASSWORD }}
+          THANOS_KEY_ALIAS: ${{ secrets.THANOS_KEY_ALIAS }}
+          THANOS_KEY_PASSWORD: ${{ secrets.THANOS_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          ks="$RUNNER_TEMP/thanos-release.jks"
+          printf '%s' "$KS" | base64 -d > "$ks"
+          export THANOS_KEYSTORE_FILE="$ks"
+          gradle :app:assembleEmbeddedRelease -Pthanos.buildPython="$(which python3.13)" --no-daemon
+          rm -f "$ks"
+          apk=app/build/outputs/apk/embedded/release/app-embedded-release.apk
+          "$APKSIGNER" verify --print-certs "$apk" | grep -E "Signer #1 certificate (DN|SHA-256)"
+          ls -l "$apk"

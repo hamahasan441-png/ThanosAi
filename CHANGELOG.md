@@ -1,5 +1,34 @@
 # Changelog
 
+## Unreleased — THANOS Infinity M27: research focus, Kraken and the cross-source check (CP-041)
+
+At the user's request (2026-12-12): data for the pairs they care about from more than one free source, and a **target pair and timeframe chosen in the app**, so that research does not start on every instrument at once. `APP_VERSION` stays 0.14.0. Migration `0012_quant_focus`. No new dependency.
+
+- **Research focus** (`research/quant/focus.py`, table `quant_focus`): up to 3 targets, each a registered instrument and a timeframe that some source serves.
+  - Routes: `GET /quant/focus/options`, `GET /quant/focus`, `PUT /quant/focus` (`research:write`, audited, append-only history).
+  - The autonomous scan and its schedules no longer take every stored instrument: with no focus they are refused (`no_research_focus`), and with one they research one dataset per target.
+  - With a focus set, Infinity cycles, programmes, AMQI X programmes and multi-market comparisons outside it are refused (`outside_research_focus`). With no focus, explicit single requests behave as before.
+  - `POST /quant/focus/{symbol}/acquire` starts data acquisition for a target (history, and optionally a followed feed). It never starts research.
+- **Kraken** (`KrakenProvider`): a second keyless intraday source, trade prices, M1–D1, only the most recent 720 bars of each interval. Mapped for EURUSD, GBPUSD, USDCHF, AUDUSD and USDCAD. USDJPY is not mapped: Kraken's market was too thin (286 of 701 H1 bars had no trade). NZDUSD is not listed on Kraken.
+- **New instruments:** USDCHF, AUDUSD and USDCAD, from Kraken (and MT5 exports). Dukascopy mappings for them, NZDUSD and the six index CFDs were **not added**: Dukascopy throttled the probe (503) and no symbol was added without a verified probe.
+- **ECB reference rates** (`research/quant/reference.py`): daily fixings, keyless, used only as a check and never stored as bars.
+- **Cross-source check** (`research/quant/crosscheck.py`, `POST /quant/crosscheck`): compares 1–4 stored datasets of one instrument from different sources, and each against the ECB fixings, with stated thresholds. It never blends or fills one source from another.
+- **Android:** a Research target picker (pair, then only the timeframes its sources serve) above every Quant Lab section; per-target sources, Acquire target and Cross-check in Data; the target pre-fills the acquisition, feed and resolve forms.
+- **Security matrix:** `scripts/generate_security_matrix.py` now writes `docs/PHASE14_API_SECURITY_MATRIX.md` from the route policy, and CI checks that it is current (414 policy entries).
+- **Real run:** Dukascopy and Kraken EURUSD H1 agree (705 common bars, median 3.89 bp, return correlation 0.948); both are consistent with the ECB; Kraken USDJPY was rejected as too thin. See CHECKPOINTS CP-041.
+
+## Unreleased — THANOS Infinity M26: market views and navigation on Android (CP-040)
+
+The seventh milestone of the approved plan. Android only: no backend change, no migration, no new runtime dependency. `APP_VERSION` stays 0.14.0. The signed release APK has moved to M28 (CP-042), so that it carries M27.
+
+- **Quant Lab Physics section:** pick a stored dataset version and compute its physics profile (`POST /infinity/physics/profile`). Each measurement is a gauge with its z against surrogates. An undefined value has no marker, and a measurement the backend marks unreliable is grey and says so.
+- **Live feed market view:** for a feed's newest snapshot, the app draws the last 500 closes (`/intelligence/chart`, bars only). On request it adds the regime band and the physics gauges for that same snapshot. A result computed for another dataset is not shown there.
+- **Navigation:**
+  - route `quant/{section}` opens a Quant Lab section directly;
+  - a "Market research" card on the home screen links to Data, Physics, Liquidity, Regimes, Replay and Programmes;
+  - `infinity/programs` opens Infinity Research on its Programmes tab.
+- **Tests:** `MarketViewTest` (6) on unedited captures; Robolectric `QuantLabScreensTest` (3) in `:feature:command`, which had no tests before; `ResearchLinkRouteTest` (1) in `:app`. CI runs the last two modules' unit tests.
+
 ## Unreleased — THANOS Infinity M25: autonomous research programmes (CP-039)
 
 The sixth milestone of the approved plan for the 13-item request. `APP_VERSION` stays 0.14.0. No migration, no new dependency.
