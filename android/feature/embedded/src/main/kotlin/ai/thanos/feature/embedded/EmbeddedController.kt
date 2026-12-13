@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -25,12 +26,21 @@ internal fun megabytes(bytes: Long): String = "%.1f MB".format(java.util.Locale.
 data class EmbeddedUiState(
     val runtime: RuntimeStatus = RuntimeStatus(state = "stopped"),
     val owner: OwnerState = OwnerState.Unknown,
+    /** WP0: a session token for the owner has been minted and stored (no password typed). */
+    val sessionReady: Boolean = false,
     val providers: Set<ProviderKey> = emptySet(),
     val busy: Boolean = false,
     val notice: String? = null,
 ) {
-    /** The app may go on to THANOS only when its own backend answers and has an owner to sign in as. */
-    val ready: Boolean get() = runtime.running && owner == OwnerState.Present
+    /** The app goes on to THANOS once its own backend answers and the owner is signed in. */
+    val ready: Boolean get() = runtime.running && sessionReady
+
+    /**
+     * WP0: the backend runs and an owner exists, but a session could not be minted
+     * automatically (MFA, or more than one account). The owner must sign in by hand.
+     */
+    val needsManualSignIn: Boolean
+        get() = runtime.running && !sessionReady && owner == OwnerState.Present
 }
 
 /**
@@ -46,6 +56,13 @@ class EmbeddedController(
     private val io: CoroutineDispatcher,
     private val onRunningChanged: (Boolean) -> Unit = {},
 ) {
+    /**
+     * WP0: where a freshly minted owner session token is delivered, to be stored
+     * in the Android Keystore. Set by the app layer (it owns the token store);
+     * never logged. Left null in tests that do not need the token.
+     */
+    var tokenSink: ((String) -> Unit)? = null
+
     private val lock = Mutex()
     private val _state = MutableStateFlow(EmbeddedUiState(providers = vault.configured()))
     val state: StateFlow<EmbeddedUiState> = _state.asStateFlow()
@@ -53,24 +70,71 @@ class EmbeddedController(
     suspend fun start() = op { startLocked() }
 
     private fun startLocked(extra: String? = null) {
-        val owner = readOwner()
         val (keys, dropped) = vault.forRuntime()
         val status = decodeStatus(bridge.start(home, port, keys))
         publish(status)
+        // WP0: on a running backend, sign the owner in at once, with no typed password.
+        val sessionNotice = if (status.running) mintLocked() else null
         _state.update {
             it.copy(
-                owner = owner,
                 providers = vault.configured(),
                 notice = listOfNotNull(
                     extra,
                     when {
                         dropped.isNotEmpty() -> "Enter again: ${dropped.joinToString { k -> k.label }} (the stored key could not be opened)"
                         !status.running -> "THANOS did not start: ${status.error.ifBlank { status.state }}"
-                        else -> recoveryNotice(status.recovered)
+                        else -> listOfNotNull(recoveryNotice(status.recovered), sessionNotice)
+                            .joinToString(" ").ifBlank { null }
                     },
                 ).joinToString(" ").ifBlank { null },
             )
         }
+    }
+
+    /**
+     * WP0: ask the backend for the owner's session and store the token. Returns a
+     * notice when it could not (so the caller can show it), or null on success.
+     * The bridge call and state update run under the caller's held [lock].
+     */
+    private fun mintLocked(): String? {
+        val reply = doMintLocked()
+        return if (reply.ok && reply.token != null) null else sessionFailureNotice(reply)
+    }
+
+    /** The one place the session is minted: bridge call, token store and state. */
+    private fun doMintLocked(): LocalSessionReply {
+        val reply = decodeLocalSession(bridge.localSession(home))
+        if (reply.ok && reply.token != null) {
+            tokenSink?.invoke(reply.token)
+            _state.update { it.copy(sessionReady = true, owner = OwnerState.Present) }
+        } else {
+            // Both fallbacks mean an owner already exists; show the manual sign-in.
+            val ownerExists = reply.code == "mfa_enabled" || reply.code == "not_single_owner"
+            _state.update {
+                it.copy(
+                    sessionReady = false,
+                    owner = if (ownerExists) OwnerState.Present else it.owner,
+                )
+            }
+        }
+        return reply
+    }
+
+    private fun sessionFailureNotice(r: LocalSessionReply): String = when (r.code) {
+        "mfa_enabled" ->
+            "This owner uses two-factor sign-in. Open THANOS and sign in with the password and code."
+        "not_single_owner" ->
+            "This install has more than one account. Open THANOS and sign in."
+        else -> "Could not sign in automatically: ${r.message ?: r.code ?: "unknown"}"
+    }
+
+    /**
+     * WP0: re-mint the session when a request got 401 (the auth interceptor calls
+     * this on a background thread). Blocking, thread-safe through the bridge lock.
+     * Returns the new token, or null if the session could not be minted.
+     */
+    fun refreshToken(): String? = runBlocking {
+        lock.withLock { withContext(io) { doMintLocked().token.takeIf { _state.value.sessionReady } } }
     }
 
     /**
@@ -164,7 +228,12 @@ class EmbeddedController(
             op {
                 val reply = decodeOwner(bridge.createOwner(home, name, String(password)))
                 if (reply.ok) {
-                    _state.update { it.copy(owner = OwnerState.Present, notice = "Owner ${reply.username} created. Sign in with it.") }
+                    // WP0 fallback path: with an owner now present, sign in at once.
+                    val fail = mintLocked()
+                    _state.update {
+                        it.copy(owner = OwnerState.Present,
+                                notice = fail ?: "Owner ${reply.username} created.")
+                    }
                 } else {
                     val owner = if (reply.code == "already_bootstrapped") OwnerState.Present else _state.value.owner
                     _state.update { it.copy(owner = owner, notice = reply.message ?: "The owner was not created") }
@@ -207,15 +276,6 @@ class EmbeddedController(
     }
 
     private fun note(text: String) = _state.update { it.copy(notice = text) }
-
-    private fun readOwner(): OwnerState {
-        val reply = decodeOwner(bridge.hasOwner(home))
-        return when {
-            !reply.ok -> OwnerState.Unknown
-            reply.owner == true -> OwnerState.Present
-            else -> OwnerState.Missing
-        }
-    }
 
     private fun publish(status: RuntimeStatus) {
         val was = _state.value.runtime.running

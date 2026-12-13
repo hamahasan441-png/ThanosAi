@@ -1,6 +1,6 @@
 # Next actions
 
-**Master plan v1.0 (THANOS Command, owner's directive 2026-12-12) is planned, not started.** Execute `docs/MASTER_PLAN_V1_EXECUTION.md` (WP0 → WP10, CP-045 … CP-055; tasks `MP1-WP*` in `docs/EXECUTION_JOURNAL.json`). The owner's original is `docs/MASTER_PLAN_V1.md`. The newest checkpoint is still CP-044.
+**Master plan v1.0 (THANOS Command, owner's directive 2026-12-12) is in progress.** Execute `docs/MASTER_PLAN_V1_EXECUTION.md` (WP0 → WP10, CP-045 … CP-055; tasks `MP1-WP*` in `docs/EXECUTION_JOURNAL.json`). The owner's original is `docs/MASTER_PLAN_V1.md`. **WP0 is done (CP-045, the newest checkpoint):** the embedded phone app opens with no login (the backend signs the sole owner in through the in-process bridge; loopback stays 401 unauthenticated) and the five-tab `Cmd | Data | Lab | Graph | Improve` skeleton with a **More** sheet keeps every old screen. App 0.30.0 (versionCode 4). Next: WP1 (source ranker + `acquire-best`, CP-046), then draft PR A (WP0+WP1).
 
 **CP-044 (Pillar 1: surviving Android, export and import, app 0.29.0) is done in code; the real-phone run is the owner's.** The plan after the release track is `docs/NEXT_LEVEL_PLAN.md`.
 

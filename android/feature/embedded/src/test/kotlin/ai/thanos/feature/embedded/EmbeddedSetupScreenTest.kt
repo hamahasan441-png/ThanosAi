@@ -15,7 +15,6 @@ import androidx.compose.ui.test.performTextInput
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -34,7 +33,7 @@ class EmbeddedSetupScreenTest {
     private val controller = EmbeddedController(bridge, ProviderKeyVault(store, FakeBox()), "/h", 8765, Dispatchers.Unconfined)
     private var continued = false
 
-    private fun show() {
+    private fun showGate() {
         rule.setContent {
             val scope = rememberCoroutineScope()
             val state by controller.state.collectAsState()
@@ -43,7 +42,7 @@ class EmbeddedSetupScreenTest {
                     state,
                     SetupActions(
                         onStart = { scope.launch { controller.start() } },
-                        onCreateOwner = { u, p, r -> scope.launch { controller.createOwner(u, p, r) } },
+                        onCreateOwner = { _, _, _ -> },
                         onSaveKey = { k, v -> scope.launch { controller.saveKey(k, v) } },
                         onClearKey = { k -> scope.launch { controller.clearKey(k) } },
                         onContinue = { continued = true },
@@ -54,26 +53,53 @@ class EmbeddedSetupScreenTest {
         }
     }
 
-    @Test fun firstRunCreatesTheOwnerThenOpensThanos() {
+    private fun showSettings() {
+        rule.setContent {
+            val scope = rememberCoroutineScope()
+            val state by controller.state.collectAsState()
+            InfinityTheme {
+                EmbeddedSettingsScreen(
+                    state,
+                    SetupActions(
+                        onStart = { scope.launch { controller.start() } },
+                        onCreateOwner = { _, _, _ -> },
+                        onSaveKey = { k, v -> scope.launch { controller.saveKey(k, v) } },
+                        onClearKey = { k -> scope.launch { controller.clearKey(k) } },
+                        onContinue = { continued = true },
+                        onDismissNotice = controller::dismissNotice,
+                    ),
+                )
+            }
+        }
+    }
+
+    @Test fun aRunningBackendOpensThanosWithNoLogin() {
         runBlocking { controller.start() }
-        show()
+        showGate()
         rule.onNodeWithTag("runtime-status").assertExists()
         rule.onNodeWithText("running").assertExists()
-        rule.onNodeWithTag("continue").assertIsNotEnabled()
-        rule.onNodeWithTag("owner-username").performTextInput("owner")
-        rule.onNodeWithTag("owner-password").performTextInput("correct horse 42")
-        rule.onNodeWithTag("owner-repeat").performTextInput("correct horse 42")
-        rule.onNodeWithTag("owner-create").performClick()
-        rule.waitForIdle()
-        rule.onNodeWithTag("owner-present").assertExists()
+        // WP0: no username, no password, no sign-in anywhere on the gate.
+        rule.onNodeWithText("Username", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("Password", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("Sign in", substring = true).assertDoesNotExist()
         rule.onNodeWithTag("continue").performScrollTo().assertIsEnabled().performClick()
         assertTrue(continued)
     }
 
-    @Test fun aFailedBackendShowsItsErrorAndCanBeRetried() {
+    @Test fun anOwnerWithTwoFactorShowsAManualSignInButton() {
+        bridge.localSessionReply = { """{"ok":false,"code":"mfa_enabled","message":"this owner has MFA"}""" }
+        runBlocking { controller.start() }
+        showGate()
+        rule.onNodeWithText("two-factor", substring = true).assertExists()
+        rule.onNodeWithText("Open THANOS to sign in").assertExists()
+        rule.onNodeWithTag("continue").performScrollTo().assertIsEnabled().performClick()
+        assertTrue(continued)
+    }
+
+    @Test fun aFailedBackendShowsItsErrorAndCannotBeOpenedUntilRetried() {
         bridge.startReply = { """{"state":"failed","port":$it,"error":"the API could not listen on 127.0.0.1:$it (exit 3)"}""" }
         runBlocking { controller.start() }
-        show()
+        showGate()
         rule.onNodeWithText("failed").assertExists()
         rule.onNodeWithTag("runtime-error").assertExists()
         rule.onNodeWithTag("continue").assertIsNotEnabled()
@@ -81,12 +107,12 @@ class EmbeddedSetupScreenTest {
         rule.onNodeWithTag("runtime-start").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("running").assertExists()
+        rule.onNodeWithTag("continue").performScrollTo().assertIsEnabled()
     }
 
-    @Test fun aSavedKeyIsNeverShownBack() {
-        bridge.owner = true
+    @Test fun providerKeysLiveInSettingsAndAreNeverShownBack() {
         runBlocking { controller.start() }
-        show()
+        showSettings()
         val tag = ProviderKey.Anthropic.setting
         rule.onNodeWithTag("key-input-$tag").performScrollTo().performTextInput("sk-visible-123")
         rule.onNodeWithTag("key-save-$tag").performClick()
@@ -94,6 +120,5 @@ class EmbeddedSetupScreenTest {
         rule.onNodeWithText("configured").assertExists()
         rule.onNodeWithText("sk-visible-123", substring = true).assertDoesNotExist()
         assertFalse(store.map.values.any { it.contains("sk-visible-123") })
-        assertEquals(2, bridge.calls.count { it == "start" })
     }
 }

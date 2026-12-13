@@ -31,6 +31,9 @@ class ChaquopyBridge(context: Context) : PythonBridge {
     override fun createOwner(home: String, username: String, password: String): String =
         bridge.callAttr("create_owner", home, username, password).toString()
 
+    override fun localSession(home: String): String =
+        bridge.callAttr("local_session", home).toString()
+
     override fun exportData(home: String, dest: String, passphrase: String): String =
         bridge.callAttr("export_data", home, dest, passphrase).toString()
 

@@ -16,15 +16,28 @@ import ai.thanos.feature.command.ResearchCenterScreen
 import ai.thanos.feature.command.SecurityActions
 import ai.thanos.feature.command.SecurityCenterScreen
 import ai.thanos.feature.dashboard.DashboardScreen
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -36,12 +49,37 @@ import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import java.net.URLEncoder
 
-// "chat" stays registered as a route; its slot in the bar now opens the Infinity command center.
-private val primaryRoutes = listOf("home", InfinityGraphRoute, "agents", "research", "quant", "security")
+/**
+ * WP0: the THANOS Command bottom bar — five tabs. Each points at an existing
+ * screen for now; later work packages fill Lab (the test bench), Graph and
+ * Improve. Every old route stays registered and reachable from "More".
+ */
+internal data class CommandTab(val route: String, val label: String)
 
-private fun isSelected(current: String, route: String) =
-    current == route || (route == InfinityGraphRoute && current.startsWith("$InfinityGraphRoute/")) ||
-        (route == "quant" && current.startsWith("quant/"))
+/** WP0: the app opens on the Command tab. */
+internal const val StartDestination = "home"
+
+internal val commandTabs = listOf(
+    CommandTab("home", "Cmd"),
+    CommandTab("quant", "Data"),
+    CommandTab("lab", "Lab"),
+    CommandTab(InfinitySection.Graph.route, "Graph"),
+    CommandTab(InfinitySection.Research.route, "Improve"),
+)
+
+/**
+ * WP0: the embedded flavour injects its own Settings UI (provider keys, data
+ * export/import, backend status) here; the remote flavour leaves it null and the
+ * Settings route shows a placeholder.
+ */
+val LocalEmbeddedSettings = staticCompositionLocalOf<(@Composable () -> Unit)?> { null }
+
+internal fun isSelected(current: String, route: String) = when (route) {
+    "home" -> current == "home"
+    "quant" -> current == "quant" || current.startsWith("quant/")
+    "lab" -> current == "lab"
+    else -> current == route
+}
 
 @Composable
 fun ResearchCenterRoute(viewModel: ResearchCenterViewModel = hiltViewModel()) {
@@ -228,21 +266,81 @@ fun researchLinkRoute(link: String): String = when (link) {
     else -> "quant/" + URLEncoder.encode(link, "UTF-8").replace("+", "%20")
 }
 
+/**
+ * WP0: "More" lists every screen that is not a primary tab, so nothing built
+ * before this work package becomes unreachable (plan D2: nothing is deleted).
+ */
+internal data class MoreEntry(val route: String, val label: String)
+
+internal val moreEntries = listOf(
+    MoreEntry("intelligence", "Market Intelligence"),
+    MoreEntry("trading", "Trading"),
+    MoreEntry("security", "Security Center"),
+    MoreEntry("workflows", "Workflows"),
+    MoreEntry("agents", "Agents"),
+    MoreEntry("memory", "Memory"),
+    MoreEntry("coding", "Engineering"),
+    MoreEntry("research", "Research Center"),
+    MoreEntry("amqi", "AMQI X"),
+    MoreEntry(InfinitySection.Ideas.route, "Idea Lab"),
+    MoreEntry(InfinitySection.Overview.route, "Infinity Overview"),
+    MoreEntry(InfinitySection.Discovery.route, "Discovery"),
+    MoreEntry(InfinitySection.Evidence.route, "Evidence"),
+    MoreEntry(InfinitySection.Activity.route, "Activity"),
+    MoreEntry(InfinitySection.Live.route, "Live"),
+    MoreEntry(InfinitySection.Providers.route, "Providers"),
+    MoreEntry("settings", "Settings"),
+)
+
+@Composable
+private fun MoreScreen(onOpen: (String) -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("More", modifier = Modifier.testTag("more-title"))
+        moreEntries.forEach { entry ->
+            OutlinedButton(
+                onClick = { onOpen(entry.route) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("more-${entry.route}"),
+            ) { Text(entry.label) }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ThanosApp() {
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
     val current = backStack?.destination?.route ?: "home"
+    val title = commandTabs.firstOrNull { isSelected(current, it.route) }?.label ?: "THANOS"
 
     ThanosTheme {
         Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text(title) },
+                    actions = {
+                        TextButton(
+                            onClick = { navController.navigate("more") { launchSingleTop = true } },
+                            modifier = Modifier.testTag("more-action"),
+                        ) { Text("More") }
+                    },
+                )
+            },
             bottomBar = {
                 NavigationBar {
-                    primaryRoutes.forEach { route ->
+                    commandTabs.forEach { tab ->
                         NavigationBarItem(
-                            selected = isSelected(current, route),
+                            selected = isSelected(current, tab.route),
                             onClick = {
-                                navController.navigate(route) {
+                                navController.navigate(tab.route) {
                                     popUpTo(navController.graph.findStartDestination().id) {
                                         saveState = true
                                     }
@@ -250,8 +348,9 @@ fun ThanosApp() {
                                     restoreState = true
                                 }
                             },
-                            label = { Text(route.replaceFirstChar { it.uppercase() }) },
+                            label = { Text(tab.label) },
                             icon = {},
+                            modifier = Modifier.testTag("tab-${tab.route}"),
                         )
                     }
                 }
@@ -259,7 +358,7 @@ fun ThanosApp() {
         ) { padding ->
             NavHost(
                 navController = navController,
-                startDestination = "home",
+                startDestination = StartDestination,
                 modifier = Modifier.padding(padding),
             ) {
                 composable("home") { DashboardRoute(onOpen = { navController.navigate(researchLinkRoute(it)) }) }
@@ -283,6 +382,17 @@ fun ThanosApp() {
                         section = e.arguments?.getString("section"),
                     )
                 }
+                // WP0: the Lab tab opens the experiment workspace directly; WP2–WP4
+                // turn it into the test bench. The section name is an existing
+                // QuantLab section (core/network QuantSections).
+                composable("lab") {
+                    QuantLabRoute(
+                        onOpenIntelligence = { navController.navigate("intelligence") },
+                        onOpenTrading = { navController.navigate("trading") },
+                        section = "Experiments",
+                    )
+                }
+                composable("more") { MoreScreen(onOpen = { navController.navigate(it) { launchSingleTop = true } }) }
                 composable("intelligence") { MarketIntelligenceRoute() }
                 composable("trading") { TradingCenterRoute() }
                 composable("models") { PendingScreen("models") }
@@ -294,7 +404,9 @@ fun ThanosApp() {
                 composable("amqi") { QuantLabRoute(section = "AMQI X") }
                 composable("security") { SecurityCenterRoute() }
                 composable("system") { PendingScreen("system") }
-                composable("settings") { PendingScreen("settings") }
+                // WP0: the embedded flavour injects provider keys, data export/import
+                // and backend status here; remote shows a placeholder.
+                composable("settings") { LocalEmbeddedSettings.current?.invoke() ?: PendingScreen("settings") }
             }
         }
     }

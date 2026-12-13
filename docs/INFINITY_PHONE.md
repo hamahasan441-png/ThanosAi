@@ -7,19 +7,27 @@ The user has no server, no Windows computer and does not want Termux. They have 
 | Part | Where | What it does |
 | --- | --- | --- |
 | In-process runtime | `backend/app/embedded.py` | Production settings rooted in the app's private directory. The API (uvicorn), the workflow worker and self-healing run as threads of one process. SQLite stores; no Redis (the worker reads the outbox table). |
-| Bridge | `app.embedded.Bridge`, `android/embedded/src/main/python/thanos_phone.py` | `start`, `stop`, `status`, `has_owner` and `create_owner`. Plain arguments in, JSON text out, no exception crosses into Kotlin. |
+| Bridge | `app.embedded.Bridge`, `android/embedded/src/main/python/thanos_phone.py` | `start`, `stop`, `status`, `has_owner`, `create_owner`, `local_session` (WP0: the owner's session with no typed password), export/import. Plain arguments in, JSON text out, no exception crosses into Kotlin; the session token is never logged. |
 | Python in the APK | `android/embedded` (Chaquopy 17.2, Python 3.13) | Packages `android/embedded/requirements.txt` and copies `backend/app`, `ai` and `research` at build time (tests and caches excluded). arm64-v8a only. |
 | pydantic-core | `scripts/android/build_pydantic_core_wheel.sh` | Compiled from the PyPI source release with the NDK against Chaquopy's Python. Both downloads are pinned by SHA-256. Nothing built is committed. |
-| Phone logic and setup screen | `android/feature/embedded` | `EmbeddedController` reports what Python said; `ProviderKeyVault` keeps keys sealed; `EmbeddedSetupScreen` shows the backend, the owner account and the keys. |
+| Phone logic and setup screen | `android/feature/embedded` | `EmbeddedController` reports what Python said and signs the owner in (WP0); `ProviderKeyVault` keeps keys sealed; `EmbeddedSetupScreen` is the WP0 gate (backend status only, no login) and `EmbeddedSettingsScreen` holds the keys and the data export/import inside the app. |
 | Android pieces | `android/embedded` | `ChaquopyBridge`, `KeystoreSecretBox` (AES-256-GCM, key in the Android Keystore), `EmbeddedService` (foreground service while the backend runs). |
 | App flavors | `android/app` | `remote` is the previous app, unchanged. `embedded` (`ai.thanos.app.phone`) talks to `http://127.0.0.1:8765/api/v1/` and opens on the setup screen. |
 
 ## What stays exactly as strict as on a server
 
 - **Production settings.** `THANOS_APP_ENV=production`, enforced authentication and AES keys required. The same validator refuses live trading, and nothing on the phone can set it: the app passes provider keys only, from an allowlist (`PROVIDER_KEYS`), and any other name is refused.
-- **Loopback still needs a session.** The API listens on `127.0.0.1` only (`EmbeddedServer` refuses any other host). Other apps on the same phone can reach loopback, so every route still needs a login, exactly as on a server.
+- **Loopback still needs a session.** The API listens on `127.0.0.1` only (`EmbeddedServer` refuses any other host). Other apps on the same phone can reach loopback, so every route still needs a session, exactly as on a server. An unauthenticated call to loopback is 401.
 - **Cleartext.** The `embedded` flavor allows cleartext to `127.0.0.1` only. Every other host is HTTPS with system trust anchors.
-- **Owner.** Created once with `create_owner`, the same call and audit entry as `python -m app.security.cli bootstrap-owner`. It is refused once any user exists.
+- **Owner.** Created once and refused once any user exists. On a fresh phone the owner is created automatically (see *No login* below); the `create_owner` call and its audit entry are unchanged and still used as the two-factor fallback.
+
+## No login on the phone (Master plan v1 WP0, 0.30.0)
+
+The phone has one user — the person holding it — so it has no login screen, yet HTTP stays authenticated.
+
+- **The backend signs the owner in, in process.** On first use the Chaquopy bridge calls `embedded.local_session`, which bootstraps the sole owner through `IdentityService.bootstrap_local_owner` (username `owner`, a random `secrets.token_urlsafe(48)` password that is hashed and immediately discarded — never stored, shown or logged) and then mints a normal `SecSession` through `issue_local_session`. That method shares the private `_new_session` with `login`, so the session is in every way an ordinary one; `login` itself is unchanged.
+- **The token lives in the Keystore.** `Bridge.local_session` returns the token once as JSON (and never writes it to a log); Kotlin stores it in `KeystoreTokenStore`. On a 401 the client re-mints once through the bridge and retries the request (`TokenSource.refresh` + `AuthInterceptor`). The remote flavour has no bridge, so it still sends the user to sign in.
+- **Nothing is weakened.** The settings validator is untouched (`auth_mode` stays `enforced`); there is **no** HTTP route that mints a session without credentials — only the in-process bridge can. If the owner has two-factor sign-in, or an imported install has more than one account, the local session is refused (`mfa_enabled` / `not_single_owner`) and the app falls back to the in-app Security Center sign-in.
 
 ## Secrets on the phone
 
@@ -45,7 +53,7 @@ CI job `android-embedded` builds the wheel, then `:app:assembleEmbeddedDebug`, a
 
 1. Open the repository's **Actions** tab in a phone browser (signed in to GitHub), choose a green **CI** run, and download **thanos-phone-debug-apk**.
 2. Unzip it (Android's Files app can), open `app-embedded-debug.apk`, and allow installing from that source.
-3. Open **THANOS**. Wait for **Backend: running**, create the owner, optionally add provider keys, then **Open THANOS** and sign in with the owner.
+3. Open **THANOS**. Wait for **Backend: running**; from 0.30.0 the app signs you in and opens straight to THANOS Command — there is no login. Add provider keys in **Settings**. (On a build before 0.30.0, you create the owner on the setup screen and sign in.)
 
 It is a debug-signed build. A release-signed APK needs a keystore that this repository must never contain; that stays with the owner.
 

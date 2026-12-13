@@ -1,5 +1,14 @@
 # Development journal
 
+## 2026-12-13 — Master plan v1 WP0: embedded without login + five-tab skeleton (CP-045)
+
+- **"No login" was made by adding a session, not by taking authentication away.** The master plan floated disabling auth on loopback. The embedded docstring already warns that other apps on the phone can reach `127.0.0.1`, and AGENTS.md forbids weakening the validator. So the backend signs the sole owner in **in process**: `bootstrap_local_owner` creates the owner with a random, discarded password and `issue_local_session` mints a normal session. `auth_mode` stays `enforced`, no HTTP route mints a session without credentials, and an unauthenticated loopback call is still 401 (a backend test asserts it).
+- **`login` was not duplicated.** The session-creation code was extracted into a private `_new_session`; `login` and `issue_local_session` both call it, so the local session is identical to a password one and `login`'s behaviour is unchanged.
+- **The token never touches a log.** `Bridge.local_session` returns it once as JSON and the Kotlin `LocalSessionReply.toString()` redacts it (`hasToken=…`); a `caplog` test checks no record contains it. On a 401 the client re-mints once through the bridge and retries (`TokenSource.refresh` + `AuthInterceptor`), bounded so it cannot loop.
+- **Two-factor and multi-account owners keep the password path.** An imported install can have MFA or more than one account; `issue_local_session` refuses those (`mfa_enabled` / `not_single_owner`) and the app falls back to the in-app Security Center sign-in. The in-process path never bypasses MFA.
+- **Nothing was deleted for the five tabs.** `ThanosApp` now shows `Cmd | Data | Lab | Graph | Improve`, but every pre-WP0 NavHost route stays registered and is reachable from a **More** sheet; provider keys and export/import moved from the first-run gate into the app's Settings route. A plain unit test pins the five tabs, the start destination and that More covers the old screens.
+- **Android NOT RUN here (no SDK); CI builds both flavours.** Backend ruff clean and `test_wp0_local_owner.py` (7) pass locally.
+
 ## 2026-12-12 — Pillar 1: surviving Android, export and import (CP-044)
 
 - **The engine already knew how to recover; it was just slow on a phone.** Leases expire after 60 s and reconcile runs every 15 s, so a resumed phone sat idle for up to 75 s, and the lease-lost path was only reached by the next worker's reconcile. A new process knows for certain that every lease in the database belongs to a process that is gone, so it hands them back at once through the same `_lease_lost` path. No new retry rule was invented: idempotent steps retry, the others still wait for review.

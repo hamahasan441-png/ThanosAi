@@ -12,6 +12,13 @@
 10. `THANOS_LIVE_TRADING_ENABLED=true` still fails process startup. There is no MT5 order path.
 11. CI check names confirmed on `3779ed8` are `backend-tests`, `secret-scan`, `compose-config`, `android-jvm`, and `android-assemble`. Action majors were updated after that commit. Run https://github.com/hamahasan441-png/ThanosAi/actions/runs/48101282376 on `228710e` succeeded for the same five checks.
 
+## Master plan v1 WP0: embedded without login + five-tab skeleton (CP-045)
+
+1. **Android NOT RUN here.** No Android SDK in the authoring container, so the embedded gate, the five-tab `ThanosApp` navigation, the auto sign-in and the 401 re-mint were not compiled or run on the JVM/Robolectric locally; CI builds and tests both flavours. NOT RUN on a phone: opening straight to THANOS Command with no login, and the two-factor fallback to the in-app sign-in.
+2. **The five tabs are a skeleton.** `Cmd | Data | Lab | Graph | Improve` point at existing screens for now (Cmd→Dashboard, Data/Lab→Quant Lab sections, Graph→Infinity Graph, Improve→Infinity Research); later work packages (WP2–WP8) fill the test bench, graph and improve loop. Every pre-WP0 route stays reachable from **More**.
+3. **Two-factor / multi-account owners keep a password sign-in.** When the embedded owner has MFA, or an imported install has more than one account, the in-process session is refused (`mfa_enabled` / `not_single_owner`) and the app falls back to the Security Center sign-in; this fallback was not exercised on a phone.
+4. **The local session depends on a single SQLite owner row.** A second connection opens briefly while the server runs; SQLite's 30 s busy timeout covers it. Not stress-tested under heavy concurrent writes on a device.
+
 ## Pillar 1: surviving Android, export and import (CP-044)
 
 1. **Not run on a real phone:** the sticky service restart after a kill, the notification's Stop action, export and import through the system file pickers, and the resource numbers. The 24-hour screen-off run is the owner's (`docs/NEXT_LEVEL_PLAN.md`). The service code has no automated test; it compiles.
