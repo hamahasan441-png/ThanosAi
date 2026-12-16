@@ -16,6 +16,7 @@ import ai.thanos.feature.command.ResearchCenterScreen
 import ai.thanos.feature.command.SecurityActions
 import ai.thanos.feature.command.SecurityCenterScreen
 import ai.thanos.feature.dashboard.DashboardScreen
+import ai.thanos.feature.infinity.InfinitySection
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
