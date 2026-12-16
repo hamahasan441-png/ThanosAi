@@ -3,6 +3,7 @@ package ai.thanos.app
 import ai.thanos.core.design.infinity.InfinityTheme
 import ai.thanos.embedded.EmbeddedRuntime
 import ai.thanos.feature.embedded.EmbeddedController
+import ai.thanos.feature.embedded.EmbeddedSettingsScreen
 import ai.thanos.feature.embedded.EmbeddedSetupScreen
 import ai.thanos.feature.embedded.SetupActions
 import android.app.Application
@@ -10,15 +11,21 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -26,10 +33,23 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.LocalDate
 
+/** Reaches the Hilt-provided token store from this plain AndroidViewModel. */
+@EntryPoint
+@InstallIn(SingletonComponent::class)
+interface TokenStoreEntryPoint {
+    fun tokenStore(): KeystoreTokenStore
+}
+
 class EmbeddedGateViewModel(app: Application) : AndroidViewModel(app) {
     val controller: EmbeddedController = EmbeddedRuntime.get(app)
 
     init {
+        // WP0: the in-process backend mints the owner's session; the token is
+        // stored in the Android Keystore, and a 401 re-mints through the bridge.
+        // No password is ever typed, and the token never reaches a log.
+        val tokens = EntryPointAccessors.fromApplication(app, TokenStoreEntryPoint::class.java).tokenStore()
+        controller.tokenSink = { tokens.save(it) }
+        tokens.refresher = { controller.refreshToken() }
         if (!controller.state.value.runtime.running) launch { controller.start() }
     }
 
@@ -121,9 +141,16 @@ class EmbeddedGateViewModel(app: Application) : AndroidViewModel(app) {
 }
 
 /**
- * The embedded flavor starts THANOS's own backend in this process and shows
- * the setup screen until it answers and has an owner. If the backend stops,
- * the setup screen comes back with the reason instead of a broken app.
+ * WP0: the embedded flavor starts THANOS's own backend in this process and signs
+ * the owner in automatically (no login). Once the backend answers and a session
+ * is minted the app opens straight to THANOS Command — no press. While it starts,
+ * the setup screen shows the backend status and any error with Retry. If the
+ * owner has two-factor sign-in (an imported older install), a manual "Open THANOS
+ * to sign in" button falls back to the in-app Security Center. If the backend
+ * stops, the setup screen comes back with the reason instead of a broken app.
+ *
+ * Provider keys, data export/import and backend status move into THANOS's own
+ * Settings route, provided here through [LocalEmbeddedSettings].
  */
 @Composable
 fun RuntimeGate(content: @Composable () -> Unit) {
@@ -134,36 +161,37 @@ fun RuntimeGate(content: @Composable () -> Unit) {
         vm.exportTo(it)
     }
     val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { vm.importFrom(it) }
-    if (opened && state.runtime.running) {
-        content()
-        return
-    }
-    // Pillar 1: measured memory, CPU, data size and free space while this screen shows.
+    // Pillar 1: measured memory, CPU, data size and free space while the backend runs.
     LaunchedEffect(state.runtime.running) {
         while (state.runtime.running) {
             vm.controller.measure()
             delay(5_000)
         }
     }
-    InfinityTheme {
-        EmbeddedSetupScreen(
-            state,
-            SetupActions(
-                onStart = { vm.launch { start() } },
-                onCreateOwner = { u, p, r -> vm.launch { createOwner(u, p, r) } },
-                onSaveKey = { k, v -> vm.launch { saveKey(k, v) } },
-                onClearKey = { k -> vm.launch { clearKey(k) } },
-                onContinue = { opened = true },
-                onDismissNotice = vm.controller::dismissNotice,
-                onExport = { p, r ->
-                    vm.holdForExport(p, r)
-                    exportPicker.launch("thanos-${LocalDate.now()}.thanosx")
-                },
-                onImport = { p ->
-                    vm.holdForImport(p)
-                    importPicker.launch(arrayOf("*/*"))
-                },
-            ),
+    val actions = remember(vm, exportPicker, importPicker) {
+        SetupActions(
+            onStart = { vm.launch { start() } },
+            onCreateOwner = { u, p, r -> vm.launch { createOwner(u, p, r) } },
+            onSaveKey = { k, v -> vm.launch { saveKey(k, v) } },
+            onClearKey = { k -> vm.launch { clearKey(k) } },
+            onContinue = { opened = true },
+            onDismissNotice = vm.controller::dismissNotice,
+            onExport = { p, r ->
+                vm.holdForExport(p, r)
+                exportPicker.launch("thanos-${LocalDate.now()}.thanosx")
+            },
+            onImport = { p ->
+                vm.holdForImport(p)
+                importPicker.launch(arrayOf("*/*"))
+            },
         )
     }
+    // Open automatically once signed in; the manual fallback keeps its press.
+    if (state.ready || (opened && state.runtime.running)) {
+        CompositionLocalProvider(
+            LocalEmbeddedSettings provides { InfinityTheme { EmbeddedSettingsScreen(state, actions) } },
+        ) { content() }
+        return
+    }
+    InfinityTheme { EmbeddedSetupScreen(state, actions) }
 }

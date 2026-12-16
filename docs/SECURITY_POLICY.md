@@ -155,6 +155,7 @@ SSRF refusal for `web.fetch` exists since Phase 06 (`docs/WEB_INTELLIGENCE.md`).
 - **Never logged:** passwords, API keys, access tokens, HMAC keys, recovery codes, full provider payloads. Redaction applies to logs, audit summaries, incident evidence and outbound prompts. A test asserts it.
 - **MT5 bridge.** Signature v2 with per-terminal keys, a nonce and a time window. v1 (`THANOS_MT5_LEGACY_V1`) is refused in production.
 - **Android.** No secret is stored in the APK. The session token is encrypted with an AndroidKeyStore key. Release builds allow no cleartext, backups are excluded, and `FLAG_SECURE` is set.
+- **Embedded local owner (Master plan v1 WP0, 0.30.0).** The phone app has no login, but authentication is not disabled. The single-user embedded backend bootstraps the sole owner with a random, unusable password (hashed and discarded) and mints a normal session **in process** through the Chaquopy bridge (`embedded.local_session` → `IdentityService.bootstrap_local_owner` / `issue_local_session`, which shares `login`'s session code). `auth_mode` stays `enforced`; there is **no** HTTP route that mints a session without credentials, so an unauthenticated call to loopback is still 401, and other apps on the phone cannot get a session. The local session is refused (and the in-app password sign-in is used) when the owner has MFA or when more than one account exists. The token is returned to the app once and never logged. Remote builds are unaffected.
 - **Self-healing.** Only allowlisted, idempotent, bounded actions can run (`docs/PHASE14_BACKUP_RECOVERY.md`). No action changes security, permissions, authentication, audit, code, installed software, trading rules or evidence, and none runs a shell.
 - **Incidents.** See `docs/PHASE14_INCIDENT_RESPONSE.md`. The notifier only writes to the log; connect a pager before relying on it.
 - **Threat model.** See `docs/PHASE14_THREAT_MODEL.md`.
@@ -168,3 +169,7 @@ SSRF refusal for `web.fetch` exists since Phase 06 (`docs/WEB_INTELLIGENCE.md`).
 ## Reporting
 
 Do not open a public issue that contains a live secret. Rotate first, then describe the location.
+
+## Master Plan v1 routes (CP-055)
+
+The 7 new quant routes and 3 new infinity routes have explicit route-policy entries (426 total) and the Phase 14 security matrix is regenerated: reads are `research:read`, writes are `research:write` with loopback-only / authenticated rules, and no route is exempt. Live trading remains hard-disabled; no order route exists. The embedded local-owner session is unchanged from WP0 (PR #55).

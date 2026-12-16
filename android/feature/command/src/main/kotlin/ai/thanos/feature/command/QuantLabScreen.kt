@@ -43,6 +43,10 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import ai.thanos.core.design.infinity.EquityChart
+import ai.thanos.core.design.infinity.PriceBar
+import ai.thanos.core.design.infinity.PriceEntriesChart
+import ai.thanos.core.design.infinity.PriceMark
 
 data class QuantCandle(val index: Int, val open: Double, val high: Double, val low: Double, val close: Double)
 
@@ -422,56 +426,19 @@ fun QuantLabScreen(
 
 @Composable
 private fun CandleChart(candles: List<QuantCandle>, trades: List<QuantTrade>, upto: Int) {
-    val visible = candles.filter { it.index <= upto }
-    Canvas(
-        modifier = Modifier.fillMaxWidth().height(260.dp).semantics {
-            contentDescription = "Candle chart with ${tradesUpTo(trades, upto).size} trades up to candle $upto"
-        },
-    ) {
-        if (visible.isEmpty()) return@Canvas
-        val lo = visible.minOf { it.low }
-        val hi = visible.maxOf { it.high }
-        val span = if (hi > lo) hi - lo else 1.0
-        val first = candles.first().index
-        val step = size.width / candles.size
-        fun x(i: Int) = (i - first + 0.5f) * step
-        fun y(p: Double) = (size.height * (1 - (p - lo) / span)).toFloat()
-        visible.forEach { c ->
-            val color = if (c.close >= c.open) Up else Down
-            drawLine(color, Offset(x(c.index), y(c.high)), Offset(x(c.index), y(c.low)), 1f)
-            val top = y(maxOf(c.open, c.close))
-            val bottom = y(minOf(c.open, c.close))
-            drawRect(color, Offset(x(c.index) - step * 0.35f, top), Size(step * 0.7f, maxOf(1f, bottom - top)))
-        }
-        val dash = PathEffect.dashPathEffect(floatArrayOf(8f, 6f))
+    // WP4: the shared Command charts are promoted to :core:design; this old call site uses them.
+    val bars = candles.filter { it.index <= upto }.map { PriceBar(it.index, it.open, it.high, it.low, it.close) }
+    val marks = buildList {
         tradesUpTo(trades, upto).forEach { (t, closed) ->
-            val end = if (closed) t.exitIndex else upto
-            drawLine(Down, Offset(x(t.entryIndex), y(t.stop)), Offset(x(end), y(t.stop)), 2f, pathEffect = dash)
-            drawLine(Up, Offset(x(t.entryIndex), y(t.target)), Offset(x(end), y(t.target)), 2f, pathEffect = dash)
-            drawCircle(if (t.long) Up else Down, 6f, Offset(x(t.entryIndex), y(t.entryPrice)))
-            if (closed) drawRect(Color.DarkGray, Offset(x(t.exitIndex) - 5f, y(t.exitPrice) - 5f), Size(10f, 10f))
+            add(PriceMark(t.entryIndex, t.entryPrice, entry = true, long = t.long))
+            if (closed) add(PriceMark(t.exitIndex, t.exitPrice, entry = false, long = t.long))
         }
     }
-}
-
-@Composable
-private fun EquityChart(points: List<Pair<Int, Double>>) {
-    Canvas(modifier = Modifier.fillMaxWidth().height(100.dp).semantics { contentDescription = "Equity curve" }) {
-        if (points.size < 2) return@Canvas
-        val lo = points.minOf { it.second }
-        val hi = points.maxOf { it.second }
-        val span = if (hi > lo) hi - lo else 1.0
-        val first = points.first().first
-        val width = (points.last().first - first).coerceAtLeast(1)
-        points.zipWithNext().forEach { (a, b) ->
-            drawLine(
-                Line,
-                Offset(size.width * (a.first - first) / width, (size.height * (1 - (a.second - lo) / span)).toFloat()),
-                Offset(size.width * (b.first - first) / width, (size.height * (1 - (b.second - lo) / span)).toFloat()),
-                2f,
-            )
-        }
-    }
+    PriceEntriesChart(
+        bars = bars,
+        marks = marks,
+        description = "Candle chart with ${tradesUpTo(trades, upto).size} trades up to candle $upto",
+    )
 }
 
 

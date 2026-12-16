@@ -63,6 +63,11 @@ updates:
       # serialization 1.8.0 is built with Kotlin 2.1. 1.13.0 failed with metadata 2.4.0.
       - dependency-name: "org.jetbrains.kotlinx:kotlinx-serialization-*"
         versions: [">= 1.8.0"]
+      # Robolectric's android-all-instrumented jars are pinned per SDK in
+      # libs.versions.toml to match Robolectric's DefaultSdkProvider. A bump to
+      # the newest runtime breaks @Config(sdk = [34]/[35]) tests; update them
+      # with the Robolectric bump instead.
+      - dependency-name: "org.robolectric:android-all-instrumented"
       # Retrofit 3.0.0 is already the pin. Do not block 3.x patches.
       - dependency-name: "com.squareup.retrofit2:retrofit"
         versions: [">= 4.0.0"]

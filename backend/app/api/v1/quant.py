@@ -26,7 +26,7 @@ from __future__ import annotations
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
@@ -48,13 +48,17 @@ from research.quant import (
     instruments,
     microstructure,
     multimarket,
+    ranker,
     reference,
+    strategy_ref,
 )
+from research.quant import report as qreport
 from research.quant.acquisition import AcquisitionError, provider_state
 from research.quant.engine import NEEDS, MarketDataEngine
 from research.quant.engine import EngineError as DataEngineError
 from research.quant.experiments import ExperimentError
 from research.quant.feeds import FeedError
+from research.quant.testbench import TestBenchError
 from research.trading import replay as rp
 
 router = APIRouter(prefix="/quant")
@@ -67,6 +71,8 @@ CONTROL = "quant acquisitions and experiment runs are"
 def _guard() -> Iterator[None]:
     try:
         yield
+    except ranker.RankerError as exc:
+        raise AppError(exc.code, str(exc), exc.status_code) from exc
     except (
         AcquisitionError, ExperimentError, FeedError, DataEngineError, compare.CompareError
     ) as exc:
@@ -87,6 +93,10 @@ def _guard() -> Iterator[None]:
         raise AppError(exc.code, str(exc), exc.status_code) from exc
     except StrategyError as exc:
         raise AppError("invalid_strategy", str(exc), 400) from exc
+    except strategy_ref.StrategyRefError as exc:
+        raise AppError(exc.code, str(exc), exc.status_code) from exc
+    except TestBenchError as exc:
+        raise AppError(exc.code, exc.message, exc.status_code, exc.details) from exc
     except EngineError as exc:
         raise AppError(exc.code, exc.message, exc.status_code, exc.details or None) from exc
 
@@ -217,6 +227,17 @@ class CostsIn(BaseModel):
 class ControlIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     actor: str = Field(default="api", min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_.@-]+$")
+
+
+class AcquireBestIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    instrument: str = Field(min_length=1, max_length=32)
+    timeframe: str = Field(min_length=2, max_length=4)
+    window: str | dict[str, Any] = Field(
+        default="1y", description='"1y" | "6m" | "30d" | {"from": ..., "to": ...}'
+    )
+    needs: list[str] = Field(default_factory=list, max_length=4)
+    follow: bool = False
 
 
 # ------------------------------------------------------------------ status
@@ -352,6 +373,170 @@ def provider_health(
         "state": view["state"],
         "live_tested": view["live_tested"],
         "history": rt.store.provider_history(provider_id, limit),
+    }
+
+
+# ------------------------------------------------------- source ranker (WP1)
+def _live_tested(rt: QuantRuntime) -> dict[str, bool]:
+    return {
+        pid: bool(rt.store.provider_summary(pid)["live_tested"]) for pid in rt.providers
+    }
+
+
+@router.post("/acquire-best", status_code=202)
+def acquire_best(request: Request, body: AcquireBestIn) -> dict[str, Any]:
+    """Rank the sources for a request (WP1) and start the best acquisition plan.
+
+    The plan names the chosen source, why, the alternatives, the caveats and
+    the separate tick sample when a long FX window uses Dukascopy candles.
+    Every acquisition is idempotent through the existing acquisition key.
+    """
+    actor = _trusted(request, CONTROL)
+    rt = _rt(request)
+    wf = _workflows(request)
+    with _guard():
+        inst = instruments.get(body.instrument)
+        tf = body.timeframe.upper()
+        focus_guard.require(request.app.state, [(inst.symbol, tf)], "this acquisition")
+        plan = ranker.rank(
+            inst.symbol,
+            tf,
+            needs=body.needs,
+            providers=rt.providers,
+            live_tested=_live_tested(rt),
+            clock=time.time,
+            window=body.window,
+        )
+    if plan.chosen is None:
+        raise AppError("no_source", plan.reason, 409, {"plan": plan.to_dict()})
+    acquisitions: list[dict[str, Any]] = []
+    for item in plan.acquisitions:
+        with _guard():
+            acq, created = rt.acquisitions.create(
+                provider_id=item["provider_id"],
+                instrument=inst.symbol,
+                timeframe=item["timeframe"],
+                start=item["start"],
+                end=item["end"],
+                requested_by=f"acquire_best:{actor}",
+            )
+        if created:
+            run_id = _start(
+                wf,
+                "quant.acquire",
+                {"acquisition_id": acq["acquisition_id"]},
+                f"quant-acquire:{acq['acquisition_id']}:0",
+                f"quant@{actor}",
+            )
+            rt.acquisitions.attach_workflow(acq["acquisition_id"], run_id)
+            acq = rt.acquisitions.get(acq["acquisition_id"])
+        acquisitions.append({
+            "role": item["role"],
+            "resample_to": item["resample_to"],
+            "created": created,
+            "acquisition_id": acq["acquisition_id"],
+            "workflow_run_id": acq.get("workflow_run_id"),
+            "acquisition": acq,
+        })
+    feed_out: dict[str, Any] | None = None
+    notes: list[str] = []
+    if body.follow:
+        src = _feed_source(rt, inst, tf)
+        if src is None:
+            notes.append(f"no followable keyless source for {inst.symbol}; no feed started")
+        else:
+            ftf = tf if tf in src.timeframes else src.timeframes[0]
+            with _guard():
+                feed, fcreated = rt.feeds.create(
+                    provider_id=src.provider_id,
+                    instrument=inst.symbol,
+                    timeframe=ftf,
+                    backfill_days=1.0,
+                    poll_s=max(900.0, float(timeframe_seconds(ftf))),
+                    snapshot_every_s=86_400.0,
+                    requested_by=f"acquire_best:{actor}",
+                )
+            if fcreated:
+                feed = _schedule_feed(rt, wf, feed, actor)
+            feed_out = {"created": fcreated, "feed": feed}
+    return {
+        "plan": plan.to_dict(),
+        "acquisitions": acquisitions,
+        "workflow_run_ids": [a["workflow_run_id"] for a in acquisitions
+                             if a["workflow_run_id"]],
+        "follow": feed_out,
+        "notes": notes,
+    }
+
+
+@router.get("/acquire-best/status")
+def acquire_best_status(
+    request: Request,
+    ids: str = Query(min_length=1, max_length=800, description="comma list of acquisition ids"),
+) -> dict[str, Any]:
+    """Aggregate an acquire-best plan: complete only when every acquisition is
+    completed and registered; partial names the failed chunks and offers resume."""
+    rt = _rt(request)
+    names = [p.strip() for p in ids.split(",") if p.strip()]
+    if not names or len(names) > 20:
+        raise AppError("invalid_request", "ids must list 1..20 acquisition ids", 400)
+    if len(set(names)) != len(names):
+        raise AppError("invalid_request", "ids must not repeat", 400)
+    rows: list[dict[str, Any]] = []
+    failed_chunks: list[dict[str, Any]] = []
+    resumable: list[str] = []
+    for aid in names:
+        with _guard():
+            d = rt.acquisitions.detail(aid)
+        registered = bool(d.get("dataset_version"))
+        complete = d["status"] == "completed" and registered
+        rows.append({
+            "acquisition_id": aid,
+            "provider_id": d["provider_id"],
+            "instrument": d["instrument"],
+            "timeframe": d["timeframe"],
+            "status": d["status"],
+            "registered": registered,
+            "complete": complete,
+            "dataset_id": d.get("dataset_id"),
+            "dataset_version": d.get("dataset_version"),
+            "workflow_run_id": d.get("workflow_run_id"),
+            "chunks_total": d.get("chunks_total"),
+            "chunks_done": d.get("chunks_done"),
+            "chunk_status": d.get("chunk_status", {}),
+            "progress": d.get("progress"),
+            "error": d.get("error"),
+        })
+        for c in d.get("problem_chunks", []):
+            failed_chunks.append({
+                "acquisition_id": aid,
+                "seq": c["seq"],
+                "start": c["start"],
+                "end": c["end"],
+                "status": c["status"],
+                "reason": c.get("reason", ""),
+                "attempts": c.get("attempts", 0),
+            })
+        if not complete and d["status"] in ("partial", "failed", "cancelled"):
+            resumable.append(aid)
+    if all(r["complete"] for r in rows):
+        state = "complete"
+    elif any(r["status"] in ("queued", "running") for r in rows):
+        state = "running"
+    elif resumable:
+        state = "partial"
+    else:
+        state = "failed"
+    return {
+        "state": state,
+        "complete": state == "complete",
+        "acquisitions": rows,
+        "failed_chunks": failed_chunks,
+        "resume": {
+            "available": bool(resumable),
+            "ids": resumable,
+            "endpoint": "/api/v1/quant/acquisitions/{id}/resume",
+        },
     }
 
 
@@ -1070,14 +1255,42 @@ def set_focus(request: Request, body: FocusIn) -> dict[str, Any]:
             "seq": rec["seq"]}
 
 
-def _history_source(inst: instruments.Instrument, timeframe: str) -> instruments.ProviderSymbol:
-    """Dukascopy minutes when the archive has the instrument (years of history),
-    otherwise the first source that serves the timeframe natively."""
-    for pid in ("dukascopy", "kraken", "binance"):
-        m = inst.provider(pid)
-        if m is not None and (pid == "dukascopy" or timeframe in m.timeframes):
-            return m
-    raise AppError("no_history_source", f"no keyless source holds {inst.symbol} history", 409)
+def _live_tested_optional(providers: dict[str, Any] | None) -> dict[str, bool]:
+    """Live-tested flags are display metadata for the ranker; absent store = False."""
+    return {pid: False for pid in (providers or {})}
+
+
+def _history_source(
+    inst: instruments.Instrument,
+    timeframe: str,
+    providers: dict[str, Any] | None = None,
+) -> instruments.ProviderSymbol:
+    """The history source chosen by the WP1 source ranker (a thin wrapper).
+
+    A 29-day probe window keeps Kraken's most recent 720 bars inside its limit;
+    the caller's requested range is checked and clamped by the acquisition
+    itself, as before.
+    """
+    now = int(time.time())
+    end = ranker.settled_end(inst.asset_class, now)
+    start = end - 29 * 86400
+    plan = ranker.rank(
+        inst.symbol,
+        timeframe,
+        start,
+        end,
+        needs=(),
+        providers=providers,
+        live_tested=_live_tested_optional(providers),
+        clock=time.time,
+    )
+    if plan.chosen is None:
+        raise AppError("no_history_source", f"no keyless source holds {inst.symbol} history: "
+                       + plan.reason, 409, {"plan": plan.to_dict()})
+    m = inst.provider(plan.chosen)
+    if m is None:
+        raise AppError("no_history_source", f"no mapping for {plan.chosen}", 409)
+    return m
 
 
 def _feed_source(rt: QuantRuntime, inst: instruments.Instrument,
@@ -1110,7 +1323,7 @@ def acquire_target(request: Request, symbol: str, body: FocusAcquireIn) -> dict[
                        f"{inst.symbol} is not in the research focus; set it as a target first",
                        409, {"targets": targets})
     tf = target["timeframe"]
-    hist = _history_source(inst, tf)
+    hist = _history_source(inst, tf, rt.providers)
     hist_tf = tf if tf in hist.timeframes else hist.timeframes[0]
     prov = rt.providers[hist.provider_id]
     now = int(time.time())
@@ -1233,3 +1446,165 @@ def cross_check(request: Request, body: CrossCheckIn) -> dict[str, Any]:
     if body.ecb and ecb is None:
         out["ecb_note"] = f"the ECB publishes no reference rate for {sym}"
     return jsonable({**out, "holdout_cuts": cuts})
+
+
+# ---------------------------------------------------- test bench (WP2/WP3/WP5)
+TEST_CONTROL = "quant test-bench requests and reproductions are"
+
+
+class TestIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    instrument: str = Field(min_length=1, max_length=32)
+    timeframe: str = Field(min_length=2, max_length=4)
+    window: str | dict[str, Any] | None = Field(default="30d")
+    needs: list[str] = Field(default_factory=list, max_length=4)
+    strategy_ref: dict[str, Any] | None = Field(default=None)
+    idea_candidate_id: str | None = Field(default=None, max_length=80)
+    risk_per_trade: float = Field(default=0.01, gt=0, le=0.05)
+    assumptions: dict[str, Any] = Field(default_factory=dict)
+    depth: Literal["quick", "full"] = "quick"
+    origin: Literal["human", "system"] = "human"
+
+
+def _resolve_strategy(request: Request, ref: dict[str, Any]) -> dict[str, Any]:
+    state = request.app.state
+    inf = getattr(state, "infinity", None)
+    amqi = getattr(state, "amqi", None)
+    knowledge = getattr(inf, "store", None) or getattr(amqi, "store", None)
+    research = getattr(inf, "research", None) or getattr(
+        getattr(state, "discovery", None), "store", None
+    )
+    with _guard():
+        return strategy_ref.resolve_strategy_ref(ref, knowledge=knowledge, research=research)
+
+
+@router.post("/tests", status_code=202)
+def create_test(request: Request, body: TestIn) -> dict[str, Any]:
+    """Create a test-bench request and start its workflow. Names one instrument,
+    timeframe, window and (optionally) a strategy; without a strategy the result
+    is a data report only. Obeys the research focus."""
+    actor = _trusted(request, TEST_CONTROL)
+    rt = _rt(request)
+    wf = _workflows(request)
+    raw = body.model_dump()
+    if raw.get("idea_candidate_id") and raw.get("strategy_ref") is None:
+        raw["strategy_ref"] = {"idea_candidate_id": raw["idea_candidate_id"]}
+    raw.pop("idea_candidate_id", None)
+    if not focus_guard.targets(request.app.state):
+        raise AppError(
+            "no_research_focus",
+            "a test needs a research focus; set at least one target first",
+            409,
+            {"cta": "set_focus"},
+        )
+    with _guard():
+        inst = instruments.get(body.instrument)
+    focus_guard.require(request.app.state, [(inst.symbol, body.timeframe.upper())], "this test")
+    resolver = (lambda ref: _resolve_strategy(request, ref)) if raw.get("strategy_ref") else None
+    with _guard():
+        out = rt.tests.create(raw, requested_by=actor, resolver=resolver)
+    test_id = out["test"]["test_id"]
+    run_id = _start(wf, "quant.test", {"test_id": test_id},
+                    f"quant-test:{test_id}:0", f"quant@{actor}")
+    updated = rt.store.update_test(test_id, workflow_run_id=run_id)
+    return {"created": True, "test": updated, "acquisitions": out["acquisitions"],
+            "workflow_run_id": run_id}
+
+
+@router.get("/tests")
+def list_tests(request: Request, limit: int = Query(default=50, ge=1, le=200)) -> dict[str, Any]:
+    rt = _rt(request)
+    return {"tests": rt.tests.list(limit=limit)}
+
+
+@router.get("/tests/{test_id}")
+def get_test(request: Request, test_id: str) -> dict[str, Any]:
+    rt = _rt(request)
+    with _guard():
+        return rt.tests.get(test_id)
+
+
+@router.get("/tests/{test_id}/report")
+def get_test_report(request: Request, test_id: str) -> dict[str, Any]:
+    rt = _rt(request)
+    with _guard():
+        t = rt.tests.get(test_id)
+        if not t.get("report_id"):
+            raise AppError("no_report", "this test has no report yet", 409)
+        stored = rt.store.test_report(t["report_id"])
+        if stored is None:
+            raise AppError("no_report", "the stored report is missing", 404)
+    body = dict(stored["body"])
+    return jsonable({
+        **body,
+        "test_id": test_id,
+        "report_id": stored["id"],
+        "report_hash": stored["report_hash"],
+        "deterministic_hash": stored["deterministic_hash"],
+    })
+
+
+@router.get("/tests/{test_id}/trades")
+def get_test_trades(
+    request: Request,
+    test_id: str,
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=100, ge=1, le=500),
+) -> dict[str, Any]:
+    rt = _rt(request)
+    with _guard():
+        t = rt.tests.get(test_id)
+        if not t.get("report_id"):
+            raise AppError("no_report", "this test has no report yet", 409)
+        stored = rt.store.test_report(t["report_id"])
+        if stored is None:
+            raise AppError("no_report", "the stored report is missing", 404)
+    return jsonable(qreport.trades_page(stored["body"], offset=offset, limit=limit))
+
+
+@router.post("/tests/{test_id}/reproduce")
+def reproduce_test(request: Request, test_id: str) -> dict[str, Any]:
+    """Replay the same request on the stored dataset and compare hashes."""
+    actor = _trusted(request, TEST_CONTROL)
+    rt = _rt(request)
+    with _guard():
+        out = rt.tests.reproduce(test_id)
+    out["requested_by"] = actor
+    return jsonable(out)
+
+
+@router.get("/command/summary")
+def command_summary(request: Request) -> dict[str, Any]:
+    """Cmd tab: focus, stored test counts (robust/rejected/running) and the
+    newest reports. Every number comes from stored records."""
+    rt = getattr(request.app.state, "quant", None)
+    if rt is None:
+        return {"status": "not_configured", "focus": [], "counts": {
+            "running": 0, "rejected": 0, "robust": 0, "reports": 0}, "reports": []}
+    current = rt.store.focus()
+    recent = rt.store.test_reports(limit=10)
+    return {
+        "status": "configured",
+        "focus": current["targets"] if current else [],
+        "focus_seq": current["seq"] if current else 0,
+        "counts": rt.store.test_counts(),
+        "reports": [
+            {
+                "test_id": r["test_id"],
+                "report_id": r["id"],
+                "instrument": r["instrument"],
+                "timeframe": r["timeframe"],
+                "kind": r["kind"],
+                "verdict": r["verdict"],
+                "outcome": r["outcome"],
+                "origin": r["origin"],
+                "report_hash": r["report_hash"],
+                "deterministic_hash": r["deterministic_hash"],
+                "created_at": r["created_at"],
+                "not_live": True,
+            }
+            for r in recent
+        ],
+        "latest_report_id": recent[0]["id"] if recent else None,
+        "not_live": True,
+    }

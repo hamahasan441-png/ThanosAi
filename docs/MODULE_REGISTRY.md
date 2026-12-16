@@ -423,3 +423,10 @@ Depends on: Module 03, Module 06, Module 13, human approval.
 Phase: 15
 
 The system must not rewrite its own production code or security policy. No self-modification loop exists.
+
+
+## Master Plan v1 (CP-055) — module notes
+
+- **Module 01 (Android):** the Command five-tab shell, Settings, report charts and share PNG, embedded local-session token source and SecureHttp retry are in source; Android compile/JVM tests were NOT RUN in the authoring container (no SDK/Gradle/JDK), so Module 01 stays SCAFFOLDED/IMPLEMENTED as before and nothing moves to VERIFIED.
+- **Quant Lab (Module 10 / research/quant):** adds the source ranker (WP1), test bench (`testbench.py`), immutable report builder (`report.py`) and strategy reference resolver (`strategy_ref.py`), reusing the existing acquisition, dataset, quality, Phase 08 backtester, trading risk and Phase 13 ladder code. Status: IMPLEMENTED, backend tests passed on SQLite; no VERIFIED status (Android, Docker, PostgreSQL, Redis and CI not run).
+- **THANOS Command surface:** knowledge kind `test_report`, filtered graph export and improve-loop summary extend the existing Infinity modules; migration `0013_test_reports` is the single Alembic head.

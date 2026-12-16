@@ -830,6 +830,15 @@ def create_program(request: Request, body: ProgramIn) -> dict[str, Any]:
     wf = _wf(request)
     from research.quant.feeds import FeedError
 
+    # WP6: a programme requires a research focus. Without one it is refused
+    # with a CTA to set the focus (a deliberate change from M27 rule 5).
+    if not focus_guard.targets(request.app.state):
+        raise AppError(
+            "no_research_focus",
+            "a research programme needs a research focus; set at least one target first",
+            409,
+            {"cta": "set_focus"},
+        )
     with _guard():
         feeds = rt.require_feeds()
         try:
@@ -939,3 +948,160 @@ def step_program(request: Request, program_id: str) -> dict[str, Any]:
     wf.kick()
     return {"created": created, "workflow_run_id": ex["id"], "status": ex["status"],
             "controls": _controls(ex["id"])}
+
+
+# ------------------------------------------------- WP6: one-tap focus run
+class FocusRunIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    window: str | dict[str, Any] = Field(default="30d")
+    follow: bool = True
+    start_programme: bool = True
+
+
+@router.post("/focus-run", status_code=202)
+def focus_run(request: Request, body: FocusRunIn | None = None) -> dict[str, Any]:
+    """One idempotent composite for the Cmd Run button: acquire-best for each
+    focus target, then follow its feed, then start a programme on that feed.
+    Requires a research focus (409 no_research_focus with cta set_focus)."""
+    from app.api.v1 import quant as qa
+    from app.services.quant_runtime import ensure_workflows as ensure_quant_workflows
+    from research.discovery.bars import timeframe_seconds
+    from research.quant import instruments, ranker
+
+    actor = _trusted(request, CONTROL)
+    rt = _rt(request)
+    wf = _wf(request)
+    rt_q = getattr(request.app.state, "quant", None)
+    if rt_q is None:
+        raise AppError(
+            "quant_not_configured", "The quant lab needs THANOS_RESEARCH_DATA_PATH.", 503
+        )
+    opts = body or FocusRunIn()
+    targets = focus_guard.targets(request.app.state)
+    if not targets:
+        raise AppError(
+            "no_research_focus",
+            "the focus run needs a research focus; set at least one target first",
+            409,
+            {"cta": "set_focus"},
+        )
+    ensure_workflows(wf.engine)
+    ensure_quant_workflows(wf.engine)
+    out_items: list[dict[str, Any]] = []
+    for target in targets:
+        notes: list[str] = []
+        with _guard():
+            inst = instruments.get(target["instrument"])
+        tf = target["timeframe"]
+        live = {pid: bool(rt_q.store.provider_summary(pid)["live_tested"])
+                for pid in rt_q.providers}
+        with _guard():
+            plan = ranker.rank(inst.symbol, tf, window=opts.window, needs=(),
+                               providers=rt_q.providers, live_tested=live)
+        if not plan.chosen:
+            out_items.append({"target": target, "chosen": None, "reason": plan.reason,
+                              "acquisitions": [], "feed": None, "programme": None,
+                              "notes": ["no source serves this target"]})
+            continue
+        acqs: list[dict[str, Any]] = []
+        for a in [x for x in plan.acquisitions if x.get("role") == "primary"]:
+            with _guard():
+                acq, created = rt_q.acquisitions.create(
+                    provider_id=a["provider_id"], instrument=inst.symbol,
+                    timeframe=a["timeframe"], start=a["start"], end=a["end"],
+                    requested_by=f"focus-run:{actor}")
+            if created:
+                run_id = qa._start(wf, "quant.acquire", {"acquisition_id": acq["acquisition_id"]},
+                                   f"quant-acquire:{acq['acquisition_id']}:0", f"quant@{actor}")
+                rt_q.acquisitions.attach_workflow(acq["acquisition_id"], run_id)
+                acq = rt_q.acquisitions.get(acq["acquisition_id"])
+            acqs.append({"created": created, "acquisition_id": acq["acquisition_id"],
+                         "status": acq["status"], "workflow_run_id": acq.get("workflow_run_id")})
+        feed_out: dict[str, Any] | None = None
+        feed_obj: dict[str, Any] | None = None
+        if opts.follow:
+            src = qa._feed_source(rt_q, inst, tf)
+            if src is None:
+                notes.append(f"no followable keyless source for {inst.symbol}; no feed started")
+            else:
+                ftf = tf if tf in src.timeframes else src.timeframes[0]
+                with _guard():
+                    feed, fcreated = rt_q.feeds.create(
+                        provider_id=src.provider_id, instrument=inst.symbol, timeframe=ftf,
+                        backfill_days=1.0, poll_s=max(900.0, float(timeframe_seconds(ftf))),
+                        snapshot_every_s=86_400.0, requested_by=f"focus-run:{actor}")
+                if fcreated:
+                    feed = qa._schedule_feed(rt_q, wf, feed, actor)
+                feed_obj = feed
+                feed_out = {"created": fcreated, "feed_id": feed["feed_id"],
+                            "status": feed["status"], "instrument": feed["instrument"],
+                            "timeframe": feed["timeframe"]}
+        programme_out: dict[str, Any] | None = None
+        if opts.start_programme and feed_obj is not None:
+            fid = feed_obj["feed_id"]
+            with _guard():
+                current = [p for p in rt.programs().list(limit=200)
+                           if (p.get("config") or {}).get("feed_id") == fid
+                           and p["status"] in ("active", "paused")]
+                if current:
+                    programme_out = {"created": False, "programme": current[0]}
+                else:
+                    cfg = pg.ProgramConfig(feed_id=fid).check()
+                    prog = rt.programs().create(cfg, feed_obj, actor)
+                    sub = wf.engine.create_subscription(
+                        name=f"infinity.program {prog['program_id']}",
+                        event_type="quant.feed.snapshot",
+                        workflow_id="infinity.program",
+                        filter={"payload.feed_id": fid},
+                        inputs={"program_id": prog["program_id"],
+                                "dataset": "$event.payload.dataset"},
+                        max_per_hour=12,
+                    )
+                    programme_out = {"created": True,
+                                     "programme": rt.programs().link(prog["program_id"], sub["id"])}
+        out_items.append({
+            "target": target,
+            "chosen": plan.chosen,
+            "reason": plan.reason,
+            "labels": plan.labels,
+            "single_source": plan.single_source,
+            "resample_to": plan.resample_to,
+            "acquisitions": acqs,
+            "feed": feed_out,
+            "programme": programme_out,
+            "notes": notes,
+        })
+    wf.kick()
+    return {"targets": out_items, "focus": targets, "not_live": True,
+            "research_started": False}
+
+
+# ------------------------------------------------- WP7: filtered graph view
+@router.get("/graph")
+def graph_view(
+    request: Request,
+    filter: str | None = Query(default=None, max_length=16),
+    limit: int = Query(default=200, ge=1, le=300),
+) -> dict[str, Any]:
+    from research.infinity.graph import GRAPH_FILTERS, export_graph
+
+    rt = _rt(request)
+    if filter is not None and filter not in GRAPH_FILTERS:
+        raise AppError("invalid_request", f"filter must be one of {list(GRAPH_FILTERS)}", 400)
+    with _guard():
+        out = export_graph(rt.store, filter=filter, limit=limit)
+    out["not_live"] = True
+    return out
+
+
+# ------------------------------------------------- WP8: improve loop summary
+@router.get("/improve/summary")
+def improve_summary(
+    request: Request, limit: int = Query(default=100, ge=1, le=200)
+) -> dict[str, Any]:
+    from research.infinity.improve_loop import improve_summary as build_summary
+
+    rt = _rt(request)
+    with _guard():
+        return build_summary(rt.store, limit=limit)
+

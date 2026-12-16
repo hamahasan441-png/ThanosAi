@@ -486,7 +486,17 @@ POLICY: dict[tuple[str, str], R] = {
     ("POST", "/quant/focus/{symbol}/acquire"): R(
         "authenticated", "research:write", "write", "heavy", True
     ),
+    ("POST", "/quant/acquire-best"): R("authenticated", "data:acquire", "write", "heavy", True),
+    ("GET", "/quant/acquire-best/status"): R("authenticated", "research:read", "read", "default", False),
     ("POST", "/quant/crosscheck"): R("authenticated", "research:read", "compute", "heavy", True),
+    # Master Plan v1 WP2/WP3: test bench requests and immutable hashed reports.
+    ("POST", "/quant/tests"): R("authenticated", "research:write", "write", "heavy", True),
+    ("GET", "/quant/tests"): R("authenticated", "research:read", "read", "default", False),
+    ("GET", "/quant/tests/{test_id}"): R("authenticated", "research:read", "read", "default", False),
+    ("GET", "/quant/tests/{test_id}/report"): R("authenticated", "research:read", "read", "default", False),
+    ("GET", "/quant/tests/{test_id}/trades"): R("authenticated", "research:read", "read", "default", False),
+    ("POST", "/quant/tests/{test_id}/reproduce"): R("authenticated", "research:write", "compute", "heavy", True),
+    ("GET", "/quant/command/summary"): R("authenticated", "research:read", "read", "default", False),
     ("GET", "/quant/datasets"): R("authenticated", "research:read", "read", "default", False),
     ("GET", "/quant/datasets/{dataset_id}/{version}"): R(
         "authenticated", "research:read", "read", "default", False
@@ -651,6 +661,10 @@ POLICY: dict[tuple[str, str], R] = {
     ("GET", "/infinity/strategies/{dna_id}/package"): R(
         "authenticated", "research:read", "read", "default", False
     ),
+    # Master Plan v1 WP6/WP7/WP8: focus run, filtered graph, improve summary.
+    ("POST", "/infinity/focus-run"): R("authenticated", "research:write", "write", "heavy", True),
+    ("GET", "/infinity/graph"): R("authenticated", "research:read", "read", "default", False),
+    ("GET", "/infinity/improve/summary"): R("authenticated", "research:read", "read", "default", False),
     # Infinity M16: self-improvement proposals. The gate runs in the Docker
     # sandbox (engineering:run); the decision is engineering:approve, admin
     # (Idempotency-Key), refused for the proposer, and applies nothing.

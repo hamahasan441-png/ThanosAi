@@ -2006,3 +2006,90 @@ Phase 01 stops here.
 - **CI on `ad5504e` (Redis fix), run https://github.com/hamahasan441-png/ThanosAi/actions/runs/49017543199:** 7/7 required jobs `success`; `backend-tests` installed Redis 8.0.5 and reported `860 passed, 1 skipped, 1 warning in 619.18s`, the only skip `tests/test_phase07.py:483: docker daemon or sandbox image unavailable`. CI and local runs now agree.
 - **NOT RUN:** Android Gradle builds locally (no Android SDK in this container; CI builds both flavours); the Docker sandbox test and Compose (no daemon); the APK on a real phone; MT5 terminal; any live AI provider call; the `android-release` job (needs the owner's secrets and a dispatch).
 - **Recovery:** revert the CP-043 commit(s). No migration was added and no data is rewritten; a phone database that gained columns through `create_and_upgrade` keeps them, and the earlier code ignores unknown nullable columns.
+
+## CP-045 — Master plan v1 WP0: embedded without login + five-tab skeleton (unreleased)
+
+- **Date:** 2026-12-13. **Parent:** `b030520` on branch `ccr-271fcf0c-6cx3xu` (the Master plan v1 docs commit, on CP-044). Directive: the owner's «دەست بکە ماستەر پلانی v1» (start Master plan v1), executed per `docs/MASTER_PLAN_V1_EXECUTION.md` §4 WP0. App 0.30.0 (versionCode 4); backend `APP_VERSION` 0.14.0; **no migration, no new dependency, no new route** (route policy unchanged). Embedded flavour only; remote unchanged.
+- **Changed:**
+  - `backend/app/security/identity.py`: `bootstrap_local_owner()` (sole owner, username `owner`, random `secrets.token_urlsafe(48)` password hashed and discarded; refused once any user exists) and `issue_local_session(device, client)` (refused unless exactly one active owner; refused for an owner with MFA → `IdentityError("mfa_enabled", …, 409)`); the session-creation code extracted into a private `_new_session`, called by both `login` (behaviour unchanged) and `issue_local_session`.
+  - `backend/app/embedded.py`: module `local_session(settings)` bootstraps the owner if none exists, mints the session, and audits `identity.bootstrap_local_owner` / `identity.local_session` (actor `embedded`); `Bridge.local_session(home)` returns `{ok, token, username, session_id, expires_at}` as JSON and returns `{ok:false, code, message}` on every failure. The token is never logged.
+  - Android: `TokenSource.refresh()` + `AuthInterceptor` re-mint once on a 401 and retry (remote returns null, unchanged); `KeystoreTokenStore` gains `refresher`/`refresh`; `EmbeddedController` auto-signs the owner in on a running start (`mintLocked`/`doMintLocked`/`refreshToken`, `tokenSink`), `sessionReady`/`needsManualSignIn` state; `Runtime.kt`/`ChaquopyBridge` `localSession` + redacting `LocalSessionReply`; `EmbeddedSetupScreen` becomes the no-login gate and `EmbeddedSettingsScreen` holds keys and export/import; `ThanosApp.kt` five-tab bar (`Cmd | Data | Lab | Graph | Improve`), a **More** sheet keeping every old route, and a Settings route fed by the embedded flavour (`LocalEmbeddedSettings`); embedded `RuntimeGate.kt` opens automatically when the session is minted and wires the token store through a Hilt entry point. `versionCode 4`, `versionName 0.30.0`.
+  - Tests: `backend/tests/test_wp0_local_owner.py` (7); `EmbeddedControllerTest`, `EmbeddedSetupScreenTest`, `DataPanelScreenTest`, `Fakes` updated to the no-login model; new `app/.../CommandTabsTest.kt`.
+  - Docs: `docs/INFINITY_PHONE.md`, `docs/SECURITY_POLICY.md`, `docs/PHASE14_SECURITY_ARCHITECTURE.md`, `docs/DEVELOPMENT_STATUS.md`, `KNOWN_ISSUES.md`, `CHANGELOG.md`, `DEVELOPMENT_JOURNAL.md`, `docs/EXECUTION_JOURNAL.json` (`MP1-WP0` → done, `latest_checkpoint` CP-045), `NEXT_ACTIONS.md`, `docs/NEXT_ACTIONS.md`.
+- **Executed (Python 3.13):**
+  - `ruff check backend ai scripts research`: All checks passed.
+  - `cd backend && pytest -q tests/test_wp0_local_owner.py`: `7 passed`. Related suites `test_embedded_m18.py test_phase14_security.py test_pillar1_phone_data.py test_pillar1_recovery.py`: `48 passed`.
+  - full backend suite (no `THANOS_TEST_POSTGRES_URL` in this container, so the PostgreSQL-only cases skip): `874 passed, 13 skipped in 582.43s` (Python 3.13.18).
+  - repository checks: `check_docs_consistency.py` → `docs consistent: head 0012_quant_focus, newest checkpoint CP-045`; `check_secrets.py` → clean; `check_module_registry.py` → 15 modules ok.
+- **NOT RUN:** Android Gradle build and JVM/Robolectric tests locally (no Android SDK in this container; CI builds and tests both flavours); the phone itself — opening straight to THANOS Command with no login, the 401 re-mint, and the two-factor fallback to the in-app sign-in. The embedded APK build (no NDK here).
+- **Recovery:** revert the CP-045 commit(s). No migration and no stored data format changed; an older build simply shows the previous owner-creation gate. The random owner password is never stored, so an existing install keeps its owner and the local session reuses it.
+
+## CP-046 — WP1 — Source ranker and acquire-best
+- Scope focus: `research/quant/ranker.py`; `research/quant/engine.py` plan/single-source resolve; `POST /quant/acquire-best` and `GET /quant/acquire-best/status` in `backend/app/api/v1/quant.py`; two route-policy entries; `backend/tests/test_wp1_ranker.py`.
+- Executed: Focused pytest 73 passed, 2 skipped (earlier run); route policy + security matrix regenerated.
+- CI run: NOT RUN (working tree is uncommitted).
+- NOT RUN: Android Gradle compile/JVM/Robolectric tests and UI viewing; real phone; Docker sandbox; PostgreSQL and Redis tests; MT5 and live providers.
+- Recovery: revert the working-tree changes; if migration `0013_test_reports` was applied, `alembic downgrade 0012_quant_focus` drops the two test tables (no existing table is changed).
+
+## CP-047 — WP2 — Test bench workflow and immutable hashed reports
+- Scope focus: `research/quant/testbench.py`; `QuantTestRow`/`QuantTestReportRow` in `research/quant/store.py`; migration `0013_test_reports`; `quant.test` workflow and `quant.test.run` task; `POST /quant/tests`, `GET /quant/tests`, `GET /quant/tests/{id}`, `GET /quant/tests/{id}/report`, `GET /quant/tests/{id}/trades`, `POST /quant/tests/{id}/reproduce`, `GET /quant/command/summary`; `backend/tests/test_master_plan_v1.py`.
+- Executed: Focused pytest `test_master_plan_v1.py`: 10 passed (SQLite, mock transport). Partial acquisition resumes at most three times and stops `data_partial` with no report; a second report for one test is refused.
+- CI run: NOT RUN (working tree is uncommitted).
+- NOT RUN: Android Gradle compile/JVM/Robolectric tests and UI viewing; real phone; Docker sandbox; PostgreSQL and Redis tests; MT5 and live providers.
+- Recovery: revert the working-tree changes; if migration `0013_test_reports` was applied, `alembic downgrade 0012_quant_focus` drops the two test tables (no existing table is changed).
+
+## CP-048 — WP3 — Full metrics, blotter, cost labels, risk limit hits and stress (report only)
+- Scope focus: `research/discovery/backtest.py` (spread cost per trade, extended metrics, optional `periods_per_year` with old default kept); `research/quant/report.py` (canonical body, `report_hash`, `deterministic_hash`, replay through `research.trading.risk.evaluate`, bootstrap stress, charts, `spread: unavailable` label, verdict from the Phase 13 ladder only).
+- Executed: Focused pytest `test_master_plan_v1.py` passed: extended metrics, default annualisation unchanged, unavailable-spread label, ladder-only verdict, reproduce hash match.
+- CI run: NOT RUN (working tree is uncommitted).
+- NOT RUN: Android Gradle compile/JVM/Robolectric tests and UI viewing; real phone; Docker sandbox; PostgreSQL and Redis tests; MT5 and live providers.
+- Recovery: revert the working-tree changes; if migration `0013_test_reports` was applied, `alembic downgrade 0012_quant_focus` drops the two test tables (no existing table is changed).
+
+## CP-049 — WP4 — Report charts, Command tokens and cards, Result UI and share PNG
+- Scope focus: Android source: `CommandApi`, `CommandViewModels`, `CommandHome`, `CommandComponents`, `CommandMotion`, `share_paths.xml`, FileProvider non-exported, `CommandContrastTest`, `CommandUiTest`.
+- Executed: NOT RUN: Android compile/JVM/Robolectric tests (no Android SDK/Gradle/JDK in this container). No UI was viewed or screenshotted.
+- CI run: NOT RUN (working tree is uncommitted).
+- NOT RUN: Android Gradle compile/JVM/Robolectric tests and UI viewing; real phone; Docker sandbox; PostgreSQL and Redis tests; MT5 and live providers.
+- Recovery: revert the working-tree changes; if migration `0013_test_reports` was applied, `alembic downgrade 0012_quant_focus` drops the two test tables (no existing table is changed).
+
+## CP-050 — WP5 — Idea Lab hypotheses into the test bench
+- Scope focus: `research/quant/strategy_ref.py` resolves a rule spec, a Strategy DNA survivor or a formalized Idea Lab candidate; `strategy_ref` and `idea_candidate_id` accepted by `POST /quant/tests`; tests in `backend/tests/test_master_plan_v1.py`.
+- Executed: Focused pytest passed: spec, DNA (`research.strategy(version)`), formalized candidate, unknown → 404, unformalized → 409 `formalize_first`, multiple keys → 400.
+- CI run: NOT RUN (working tree is uncommitted).
+- NOT RUN: Android Gradle compile/JVM/Robolectric tests and UI viewing; real phone; Docker sandbox; PostgreSQL and Redis tests; MT5 and live providers.
+- Recovery: revert the working-tree changes; if migration `0013_test_reports` was applied, `alembic downgrade 0012_quant_focus` drops the two test tables (no existing table is changed).
+
+## CP-051 — WP6 — Programmes require a focus; one-tap focus run; feed picker
+- Scope focus: `POST /infinity/programs` requires a focus (409 `no_research_focus`, `details.cta = set_focus`); `POST /infinity/focus-run` idempotent composite (acquire-best, feed and schedule, programme and subscription); `POST /quant/tests` also requires a focus; route-policy entries.
+- Executed: Focused pytest passed: no-focus refusal, one-tap run creates acquisition/feed/programme, second call reuses all three (idempotent). Android feed picker NOT RUN.
+- CI run: NOT RUN (working tree is uncommitted).
+- NOT RUN: Android Gradle compile/JVM/Robolectric tests and UI viewing; real phone; Docker sandbox; PostgreSQL and Redis tests; MT5 and live providers.
+- Recovery: revert the working-tree changes; if migration `0013_test_reports` was applied, `alembic downgrade 0012_quant_focus` drops the two test tables (no existing table is changed).
+
+## CP-052 — WP7 — Knowledge graph API and Graph tab
+- Scope focus: `test_report` added to `research/amqi_x/knowledge.py` `KINDS`; `export_graph` in `research/infinity/graph.py` (filter robust/rejected/user/system, deterministic nodes by created_at+id, typed edges, contradictions, limit ≤ 300); `GET /infinity/graph`; Android Graph tab source.
+- Executed: Focused pytest passed: filters, deterministic order, limit, contradiction nodes/edges, invalid filter → 400. Android NOT RUN.
+- CI run: NOT RUN (working tree is uncommitted).
+- NOT RUN: Android Gradle compile/JVM/Robolectric tests and UI viewing; real phone; Docker sandbox; PostgreSQL and Redis tests; MT5 and live providers.
+- Recovery: revert the working-tree changes; if migration `0013_test_reports` was applied, `alembic downgrade 0012_quant_focus` drops the two test tables (no existing table is changed).
+
+## CP-053 — WP8 — Improve loop
+- Scope focus: `research/infinity/improve_loop.py`: append-only `test_report` knowledge record per report, negative knowledge mirror for rejected reports (idempotent by deterministic hash); `GET /infinity/improve/summary` (failures, negative knowledge, eligible parents via the M15 gate, open M16 proposals, `mutation.allowed` only with a robust parent); `on_report` hook in `backend/app/main.py`; route-policy entry.
+- Executed: Focused pytest passed: record written once, rejected report mirrored to negative knowledge, summary shape, mutation disabled without a robust parent, no patch applied. M16 Docker sandbox gate NOT RUN (no Docker).
+- CI run: NOT RUN (working tree is uncommitted).
+- NOT RUN: Android Gradle compile/JVM/Robolectric tests and UI viewing; real phone; Docker sandbox; PostgreSQL and Redis tests; MT5 and live providers.
+- Recovery: revert the working-tree changes; if migration `0013_test_reports` was applied, `alembic downgrade 0012_quant_focus` drops the two test tables (no existing table is changed).
+
+## CP-054 — WP9 — Phone polish and one version source
+- Scope focus: App 0.33.0 (versionCode 7) and backend `APP_VERSION` 0.33.0; `scripts/check_docs_consistency.py` now fails unless both versions match; Android Settings/status source (`EmbeddedSettingsScreen` (PR #55), `CommandHome`, `CommandLabScreen`, `CommandImproveScreen`, `CommandOnboarding`, `QuantLabScreen`, `SecurityCenterScreen`).
+- Executed: Backend focused tests passed (`test_release_guards.py` checks docs consistency once docs are updated). Android compile/JVM tests NOT RUN.
+- CI run: NOT RUN (working tree is uncommitted).
+- NOT RUN: Android Gradle compile/JVM/Robolectric tests and UI viewing; real phone; Docker sandbox; PostgreSQL and Redis tests; MT5 and live providers.
+- Recovery: revert the working-tree changes; if migration `0013_test_reports` was applied, `alembic downgrade 0012_quant_focus` drops the two test tables (no existing table is changed).
+
+## CP-055 — WP10 — Motion, empty states, onboarding, final docs and CI (folded delivery)
+- Scope focus: Master Plan v1 WP1–WP10 changes on top of PR #55 WP0: backend WP1–WP3, WP5–WP9 and Android WP4/WP9/WP10 source; `docs/QUANT_LAB.md` §17–§18, `docs/INFINITY_PHONE.md`, `docs/API_CONTRACTS.md`, `docs/PHASE14_API_SECURITY_MATRIX.md` (426 entries), `docs/DEVELOPMENT_STATUS.md`, `KNOWN_ISSUES.md`, `CHANGELOG.md`, `DEVELOPMENT_JOURNAL.md`, `docs/EXECUTION_JOURNAL.json`, `NEXT_ACTIONS.md`, `PROJECT_MEMORY.md`, `docs/RELEASE_READINESS.md`, `docs/MODULE_REGISTRY.md`, `docs/SECURITY_POLICY.md`, `docs/PHASE14_SECURITY_ARCHITECTURE.md`.
+- Executed: On this branch (rebased onto PR #55 WP0): focused pytest `test_master_plan_v1.py`, `test_wp1_ranker.py`, `test_wp0_local_owner.py`, `test_infinity_m10.py`, `test_infinity_m20.py`, `test_infinity_m25_api.py`, `test_infinity_m27.py`, `test_release_guards.py`, `test_migrations.py` → 82 passed, 2 skipped; ruff clean; docs consistency, security matrix `--check` (426 entries), secret scan, module registry and Android structure checks passed. Earlier focused checks: `test_master_plan_v1.py` 10 passed, `test_infinity_m27.py` + `test_phase14_security.py` + PR #55 `test_wp0_local_owner.py` + `test_wp1_ranker.py` 50 passed; security matrix regenerated (426 entries). Full backend suite in this container (Python 3.12 `.venv`, SQLite, mock transport): `885 passed, 4 failed, 16 skipped in 772.99s`; the 4 failures were stale route-count/focus assertions in `test_infinity_m10.py`, `test_infinity_m20.py` and `test_infinity_m25_api.py`, updated and re-run (`4 passed` in 9.69s). Docs consistency, security matrix `--check`, secret scan, module registry, Android structure check and `ruff check backend ai scripts research` passed. NOT RUN: Android Gradle compile/JVM/Robolectric tests, a real phone, Docker sandbox, PostgreSQL, Redis, MT5, live providers, CI.
+- CI run: NOT RUN (working tree is uncommitted).
+- NOT RUN: Android Gradle compile/JVM/Robolectric tests and UI viewing; real phone; Docker sandbox; PostgreSQL and Redis tests; MT5 and live providers.
+- Recovery: revert the working-tree changes; if migration `0013_test_reports` was applied, `alembic downgrade 0012_quant_focus` drops the two test tables (no existing table is changed).

@@ -1,6 +1,6 @@
 # Next actions
 
-**Master plan v1.0 (THANOS Command, owner's directive 2026-12-12) is planned, not started.** Execute `docs/MASTER_PLAN_V1_EXECUTION.md` (WP0 → WP10, CP-045 … CP-055; tasks `MP1-WP*` in `docs/EXECUTION_JOURNAL.json`). The owner's original is `docs/MASTER_PLAN_V1.md`. The newest checkpoint is still CP-044.
+**Master Plan v1.0 (THANOS Command) WP1–WP10 is implemented in code on top of PR #55 WP0; the newest checkpoint is CP-055.** WP1–WP10 and their backend tests are in this branch; see CHECKPOINTS CP-045 … CP-055 and `docs/EXECUTION_JOURNAL.json` (`MP1-WP*`). **Next:** run the Android Gradle line and CI on a machine with the Android SDK (NOT RUN here), run the Docker/PostgreSQL/Redis tests, then try the app on a real phone. The owner's original is `docs/MASTER_PLAN_V1.md`.
 
 **CP-044 (Pillar 1: surviving Android, export and import, app 0.29.0) is done in code; the real-phone run is the owner's.** The plan after the release track is `docs/NEXT_LEVEL_PLAN.md`.
 

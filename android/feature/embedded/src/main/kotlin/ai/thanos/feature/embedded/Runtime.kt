@@ -16,6 +16,14 @@ interface PythonBridge {
     fun hasOwner(home: String): String
     fun createOwner(home: String, username: String, password: String): String
 
+    /**
+     * WP0: mint the embedded owner's session without a typed password. On first
+     * use the backend bootstraps the sole owner. The one-time token is returned
+     * in the reply; it is never logged. A failure (e.g. an MFA-protected owner)
+     * comes back as `ok: false` with a code.
+     */
+    fun localSession(home: String): String
+
     /** Pillar 1: the whole data directory to one passphrase-encrypted file, backend stopped. */
     fun exportData(home: String, dest: String, passphrase: String): String
 
@@ -82,6 +90,22 @@ data class DataReply(
     @SerialName("previous_kept_at") val previousKeptAt: String? = null,
 )
 
+@Serializable
+data class LocalSessionReply(
+    val ok: Boolean,
+    val token: String? = null,
+    val username: String? = null,
+    @SerialName("session_id") val sessionId: String? = null,
+    @SerialName("expires_at") val expiresAt: Double? = null,
+    val code: String? = null,
+    val message: String? = null,
+) {
+    // The bearer token must never reach a log through a generated toString().
+    override fun toString(): String =
+        "LocalSessionReply(ok=$ok, username=$username, sessionId=$sessionId, " +
+            "code=$code, message=$message, hasToken=${token != null})"
+}
+
 private val json = Json { ignoreUnknownKeys = true }
 
 /** A reply that cannot be read is a failure with that reason, never a success. */
@@ -93,3 +117,7 @@ fun decodeData(raw: String): DataReply = runCatching { json.decodeFromString<Dat
 
 fun decodeOwner(raw: String): OwnerReply = runCatching { json.decodeFromString<OwnerReply>(raw) }
     .getOrElse { OwnerReply(ok = false, code = "error", message = "unreadable runtime reply") }
+
+fun decodeLocalSession(raw: String): LocalSessionReply =
+    runCatching { json.decodeFromString<LocalSessionReply>(raw) }
+        .getOrElse { LocalSessionReply(ok = false, code = "error", message = "unreadable runtime reply") }

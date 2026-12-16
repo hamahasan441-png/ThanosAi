@@ -24,7 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,9 +45,10 @@ class SetupActions(
 )
 
 /**
- * First screen of the phone-only build: THANOS's own backend on this phone,
- * the owner account, and provider keys. Key values are typed here and never
- * shown again; the screen only knows which providers are configured.
+ * WP0 gate: shown only until THANOS's own backend is running and the owner is
+ * signed in (no password is ever typed — the backend mints the session in
+ * process). There is no login, username or owner form here. Provider keys and
+ * data export live in Settings, inside the app, once it is open.
  */
 @Composable
 fun EmbeddedSetupScreen(state: EmbeddedUiState, actions: SetupActions) {
@@ -60,19 +60,43 @@ fun EmbeddedSetupScreen(state: EmbeddedUiState, actions: SetupActions) {
         Text("THANOS on this phone", style = MaterialTheme.typography.headlineSmall, color = c.text)
         Text(
             "The backend, the research engines and the worker run inside this app. " +
-                "Nothing needs a server or a computer. The network is used only for provider calls and data you ask for.",
+                "Nothing needs a server, a computer or a sign-in. The network is used only for provider calls and data you ask for.",
             style = MaterialTheme.typography.bodySmall, color = c.textMuted,
         )
         state.notice?.let { NoticeRow(it, actions.onDismissNotice) }
         RuntimePanel(state, actions)
-        OwnerPanel(state, actions)
+        if (state.needsManualSignIn) {
+            Button(
+                onClick = actions.onContinue,
+                modifier = Modifier.fillMaxWidth().testTag("continue"),
+            ) { Text("Open THANOS to sign in") }
+        } else {
+            Button(
+                onClick = actions.onContinue,
+                enabled = state.ready,
+                modifier = Modifier.fillMaxWidth().testTag("continue"),
+            ) { Text(if (state.ready) "Open THANOS" else "Starting THANOS…") }
+        }
+    }
+}
+
+/**
+ * WP0 Settings (reached inside the app): the backend panel, provider keys and
+ * the encrypted data export/import. The same panels the gate used to show, now
+ * available any time rather than only on first run.
+ */
+@Composable
+fun EmbeddedSettingsScreen(state: EmbeddedUiState, actions: SetupActions) {
+    val c = Infinity.colors
+    Column(
+        Modifier.fillMaxSize().background(c.background).verticalScroll(rememberScrollState()).padding(Infinity.spacing.l),
+        verticalArrangement = Arrangement.spacedBy(Infinity.spacing.m),
+    ) {
+        Text("Settings", style = MaterialTheme.typography.headlineSmall, color = c.text)
+        state.notice?.let { NoticeRow(it, actions.onDismissNotice) }
+        RuntimePanel(state, actions)
         KeysPanel(state, actions)
         DataPanel(state.busy, actions)
-        Button(
-            onClick = actions.onContinue,
-            enabled = state.ready,
-            modifier = Modifier.fillMaxWidth().testTag("continue"),
-        ) { Text(if (state.ready) "Open THANOS" else "Waiting for the backend and an owner") }
     }
 }
 
@@ -107,50 +131,6 @@ private fun RuntimePanel(state: EmbeddedUiState, actions: SetupActions) {
                 Text(if (r.state == "failed") "Try again" else "Start")
             }
         }
-    }
-}
-
-@Composable
-private fun OwnerPanel(state: EmbeddedUiState, actions: SetupActions) {
-    val c = Infinity.colors
-    TerminalPanel(title = "Owner account") {
-        when (state.owner) {
-            OwnerState.Present -> Text("An owner exists. Sign in with it in the app.", color = c.text, modifier = Modifier.testTag("owner-present"))
-            OwnerState.Unknown -> Text("Not known until the backend starts.", color = c.textMuted)
-            OwnerState.Missing -> OwnerForm(state.busy, actions.onCreateOwner)
-        }
-    }
-}
-
-@Composable
-private fun OwnerForm(busy: Boolean, onCreate: (String, CharArray, CharArray) -> Unit) {
-    var user by rememberSaveable { mutableStateOf("") }
-    // Passwords are not saved across process death.
-    var pass by remember { mutableStateOf("") }
-    var again by remember { mutableStateOf("") }
-    Column(verticalArrangement = Arrangement.spacedBy(Infinity.spacing.s), modifier = Modifier.testTag("owner-form")) {
-        OutlinedTextField(user, { user = it }, label = { Text("Username") }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("owner-username"))
-        OutlinedTextField(
-            pass, { pass = it }, label = { Text("Password") }, singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            modifier = Modifier.fillMaxWidth().testTag("owner-password"),
-        )
-        OutlinedTextField(
-            again, { again = it }, label = { Text("Repeat password") }, singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            modifier = Modifier.fillMaxWidth().testTag("owner-repeat"),
-        )
-        Button(
-            onClick = {
-                onCreate(user, pass.toCharArray(), again.toCharArray())
-                pass = ""
-                again = ""
-            },
-            enabled = !busy,
-            modifier = Modifier.testTag("owner-create"),
-        ) { Text("Create owner") }
     }
 }
 

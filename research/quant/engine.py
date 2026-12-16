@@ -26,7 +26,7 @@ import numpy as np
 
 from research.discovery.bars import timeframe_seconds
 from research.discovery.datasets import DatasetStore
-from research.quant import instruments
+from research.quant import instruments, ranker
 from research.quant.feeds import FeedService
 from research.quant.providers import Provider
 from research.quant.store import QuantStore
@@ -218,23 +218,26 @@ class MarketDataEngine:
             elif not src["configured"]:
                 missing.append(f"is not configured: {src['configuration_note']}")
             candidates.append({**src, "ok": not missing, "missing": missing})
-        ok = [c for c in candidates if c["ok"]]
-        # Prefer a provider with a recorded live acquisition, then one that can follow,
-        # then the order of the instrument registry (stable, documented, not a quality score).
-        order = {c["provider_id"]: i for i, c in enumerate(candidates)}
-        ok.sort(key=lambda c: (not c["live_tested"], not c["capabilities"]["follow"],
-                               order[c["provider_id"]]))
-        chosen = ok[0] if ok else None
-        if chosen is None:
-            reason = "no source serves this: " + "; ".join(
-                f"{c['provider_id']} {', '.join(c['missing'])}" for c in candidates
+        live = {
+            pid: bool(self.store.provider_summary(pid)["live_tested"])
+            for pid in self.providers
+        }
+        try:
+            plan = ranker.rank(
+                inst.symbol,
+                tf,
+                start,
+                end,
+                list(needs),
+                self.providers,
+                live,
             )
-        else:
-            parts = [f"{chosen['provider_id']} serves {inst.symbol} {tf}"]
-            if needs:
-                parts.append("with " + ", ".join(_NEED_TEXT[n] for n in needs))
-            parts.append("live tested" if chosen["live_tested"] else "not yet live tested")
-            reason = "; ".join(parts)
+        except ranker.RankerError as exc:
+            raise EngineError(exc.code, str(exc), exc.status_code) from exc
+        except instruments.InstrumentError as exc:
+            raise EngineError("unknown_instrument", str(exc), 404) from exc
+        chosen = plan.chosen
+        reason = plan.reason
         covering = []
         entry = next(
             (e for e in self.catalogue(inst.symbol)["entries"] if e["timeframe"] == tf), None
@@ -256,8 +259,11 @@ class MarketDataEngine:
             "timeframe": tf,
             "needs": list(needs),
             "range": [start, end],
-            "chosen": chosen["provider_id"] if chosen else None,
+            "chosen": chosen,
             "reason": reason,
+            "single_source": plan.single_source,
+            "single_source_reason": plan.single_source_reason,
+            "plan": plan.to_dict(),
             "candidates": [
                 {k: c[k] for k in ("provider_id", "ok", "missing", "capabilities",
                                    "live_tested", "price_side")}

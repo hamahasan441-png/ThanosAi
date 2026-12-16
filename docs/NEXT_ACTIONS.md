@@ -1,4 +1,6 @@
-# Next actions — release track (CP-043, updated CP-044)
+# Next actions — release track (CP-043, updated CP-055)
+
+**Master plan v1.0 (THANOS Command):** the agent queue from 2026-12-12 is `docs/MASTER_PLAN_V1_EXECUTION.md`, work packages WP0 → WP10 (tasks `MP1-WP*`). **WP0 is done at CP-045 (PR #55); WP1–WP10 are implemented at CP-055, app 0.33.0.** Next: run the Android Gradle line and CI on a machine with the Android SDK, run the Docker/PostgreSQL/Redis tests, then try the app on a real phone. The owner actions below still apply.
 
 **Master plan v1.0 (THANOS Command):** the agent queue from 2026-12-12 is `docs/MASTER_PLAN_V1_EXECUTION.md`, work packages WP0 → WP10 (tasks `MP1-WP*`). The owner actions below still apply.
 

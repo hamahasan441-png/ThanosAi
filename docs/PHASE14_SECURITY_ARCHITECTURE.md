@@ -71,6 +71,7 @@ When no security database is configured, every enforced route answers 503. It ne
 | Lockout | After `THANOS_LOGIN_MAX_FAILURES` failures, the account locks for `THANOS_LOGIN_LOCKOUT_SECONDS`. A lockout raises an `account_locked` event. |
 | MFA | TOTP. The secret is encrypted with the SecretBox, and a used time step is refused. Enrolment issues 10 single-use recovery codes, stored hashed and shown once. |
 | First owner | `python -m app.security.cli bootstrap-owner --username NAME`. It is refused once any user exists. The password comes from the terminal or stdin, never from an argument or the environment. |
+| Embedded local owner (WP0, 0.30.0) | On the single-user phone, the in-process bridge (`embedded.local_session`) bootstraps the owner with a random, discarded password (`IdentityService.bootstrap_local_owner`) and mints a normal session (`issue_local_session`, sharing `login`'s `_new_session`). `auth_mode` stays `enforced`; no HTTP route mints a session without credentials, so loopback is still 401 unauthenticated. Refused — falling back to password sign-in — when the owner has MFA (`mfa_enabled`) or more than one account exists (`not_single_owner`). The token is never logged. |
 
 ## Secrets and cryptography
 
@@ -128,3 +129,7 @@ All three were tested on PostgreSQL 16 and SQLite.
 - `PHASE14_BACKUP_RECOVERY.md`
 - `PHASE14_ANDROID_SECURITY.md`
 - `PHASE14_VERIFICATION_REPORT.md`
+
+## Master Plan v1 routes (CP-055)
+
+The new Master Plan v1 routes are in `backend/app/security/route_policy.py`: `POST /quant/tests`, `POST /quant/tests/{id}/reproduce`, `POST /infinity/focus-run` require `research:write`; the reads (`GET /quant/tests*`, `GET /quant/command/summary`, `GET /infinity/graph`, `GET /infinity/improve/summary`) require `research:read`; the security matrix lists all 426 entries. The embedded local-owner session is unchanged from WP0 (PR #55).

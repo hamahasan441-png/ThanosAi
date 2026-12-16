@@ -53,6 +53,10 @@ def _run(app: Any, until: Any, n: int = 200) -> None:
 def test_a_feed_snapshot_starts_a_programme_step_in_the_worker(tmp_path: Path) -> None:
     app = _app(tmp_path)
     client = TestClient(app, client=LOCAL)
+    # Master Plan v1 WP6: a programme needs a research focus.
+    res = client.put("/api/v1/quant/focus",
+                     json={"targets": [{"instrument": "BTCUSDT", "timeframe": "M5"}]})
+    assert res.status_code == 200, res.text
     wf = app.state.workflows
     assert app.state.infinity.feeds is app.state.quant.feeds
     assert app.state.infinity.workflows is wf.engine
@@ -116,6 +120,9 @@ def test_a_feed_snapshot_starts_a_programme_step_in_the_worker(tmp_path: Path) -
 def test_programme_requests_are_checked(tmp_path: Path) -> None:
     app = _app(tmp_path)
     client = TestClient(app, client=LOCAL)
+    res = client.put("/api/v1/quant/focus",
+                     json={"targets": [{"instrument": "BTCUSDT", "timeframe": "M5"}]})
+    assert res.status_code == 200, res.text
     res = client.post(P, json={"feed_id": "fd_missing"})
     assert res.status_code == 404 and res.json()["error"]["code"] == "unknown_feed"
     res = client.post("/api/v1/quant/feeds", json={
