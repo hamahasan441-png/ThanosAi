@@ -129,5 +129,5 @@ def test_postgres_clean_install_reaches_head(monkeypatch: Any) -> None:
             )
         ).scalar()
     eng.dispose()
-    assert head == "0013_test_reports"  # M19 feeds, M20 extension columns, M27 focus, WP2 test bench
+    assert head == "0013_test_reports"  # M19 feeds, M20 columns, M27 focus, WP2 reports
     assert trig >= 2
