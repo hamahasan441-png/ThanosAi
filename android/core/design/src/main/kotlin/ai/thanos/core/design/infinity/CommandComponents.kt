@@ -16,13 +16,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -208,6 +211,7 @@ fun EquityChart(
 ) {
     val c = Infinity.colors
     var selectedIndex by remember(points) { mutableIntStateOf(points.lastIndex.coerceAtLeast(0)) }
+    var zoom by remember(points) { mutableFloatStateOf(1f) }
     val lo = points.minOfOrNull { it.second } ?: 0.0
     val hi = points.maxOfOrNull { it.second } ?: 1.0
     val latest = points.lastOrNull()?.second
@@ -217,15 +221,20 @@ fun EquityChart(
     Column(modifier) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("EQUITY CURVE", style = MaterialTheme.typography.titleSmall, color = c.cyan, modifier = Modifier.weight(1f))
-            Text("${points.size} samples", style = MaterialTheme.typography.labelSmall, color = c.textMuted)
+            TextButton(onClick = { zoom = (zoom / 1.25f).coerceAtLeast(1f) }, enabled = zoom > 1f) { Text("−") }
+            Text("${zoom.toInt()}×", style = MaterialTheme.typography.labelSmall, color = c.textMuted)
+            TextButton(onClick = { zoom = (zoom * 1.25f).coerceAtMost(4f) }, enabled = zoom < 4f) { Text("+") }
+            TextButton(onClick = { zoom = 1f; selectedIndex = points.lastIndex.coerceAtLeast(0) }, enabled = zoom > 1f) { Text("Reset") }
         }
         Canvas(
             Modifier.fillMaxWidth()
                 .height(218.dp)
-                .pointerInput(points) {
+                .clipToBounds()
+                .pointerInput(points, zoom) {
                     detectTapGestures { tap ->
                         if (points.isNotEmpty() && size.width > 0) {
-                            selectedIndex = ((tap.x / size.width) * (points.size - 1))
+                            val centered = (tap.x - size.width / 2f) / zoom + size.width / 2f
+                            selectedIndex = ((centered / size.width) * (points.size - 1))
                                 .roundToInt().coerceIn(0, points.lastIndex)
                         }
                     }
@@ -237,7 +246,10 @@ fun EquityChart(
             val insetTop = 14f
             val insetBottom = 14f
             val plotHeight = (size.height - insetTop - insetBottom).coerceAtLeast(1f)
-            fun x(index: Int) = size.width * index / (points.size - 1)
+            fun x(index: Int): Float {
+                val base = size.width * index / (points.size - 1)
+                return (base - size.width / 2f) * zoom + size.width / 2f
+            }
             fun y(value: Double) = insetTop + plotHeight * (1.0 - (value - lo) / span).toFloat()
 
             // Quiet grid and axis rails keep the data readable without competing with it.
@@ -252,44 +264,46 @@ fun EquityChart(
 
             val shown = (points.size * progress.coerceIn(0f, 1f)).toInt().coerceIn(2, points.size)
             val visible = points.take(shown)
-            val linePath = Path()
-            val fillPath = Path()
-            visible.forEachIndexed { index, point ->
-                val px = x(index)
-                val py = y(point.second)
-                if (index == 0) {
-                    linePath.moveTo(px, py)
-                    fillPath.moveTo(px, size.height - insetBottom)
-                    fillPath.lineTo(px, py)
-                } else {
-                    linePath.lineTo(px, py)
-                    fillPath.lineTo(px, py)
+            clipRect(left = 0f, top = insetTop, right = size.width, bottom = size.height - insetBottom) {
+                val linePath = Path()
+                val fillPath = Path()
+                visible.forEachIndexed { index, point ->
+                    val px = x(index)
+                    val py = y(point.second)
+                    if (index == 0) {
+                        linePath.moveTo(px, py)
+                        fillPath.moveTo(px, size.height - insetBottom)
+                        fillPath.lineTo(px, py)
+                    } else {
+                        linePath.lineTo(px, py)
+                        fillPath.lineTo(px, py)
+                    }
                 }
-            }
-            fillPath.lineTo(x(visible.lastIndex), size.height - insetBottom)
-            fillPath.close()
-            drawPath(
-                fillPath,
-                Brush.verticalGradient(
-                    colors = listOf(c.cyan.copy(alpha = 0.25f), c.cyan.copy(alpha = 0.015f)),
-                    startY = insetTop,
-                    endY = size.height - insetBottom,
-                ),
-            )
-            drawPath(linePath, c.cyan, style = Stroke(width = 2.6.dp.toPx()))
-
-            val cursorIndex = selectedIndex.coerceIn(0, points.lastIndex)
-            if (cursorIndex < shown) {
-                val cursor = Offset(x(cursorIndex), y(points[cursorIndex].second))
-                drawLine(
-                    c.amber.copy(alpha = 0.85f),
-                    Offset(cursor.x, insetTop),
-                    Offset(cursor.x, size.height - insetBottom),
-                    1.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 5f)),
+                fillPath.lineTo(x(visible.lastIndex), size.height - insetBottom)
+                fillPath.close()
+                drawPath(
+                    fillPath,
+                    Brush.verticalGradient(
+                        colors = listOf(c.cyan.copy(alpha = 0.25f), c.cyan.copy(alpha = 0.015f)),
+                        startY = insetTop,
+                        endY = size.height - insetBottom,
+                    ),
                 )
-                drawCircle(c.cyan.copy(alpha = 0.18f), 11.dp.toPx(), cursor)
-                drawCircle(c.cyan, 4.dp.toPx(), cursor)
+                drawPath(linePath, c.cyan, style = Stroke(width = 2.6.dp.toPx()))
+
+                val cursorIndex = selectedIndex.coerceIn(0, points.lastIndex)
+                if (cursorIndex < shown) {
+                    val cursor = Offset(x(cursorIndex), y(points[cursorIndex].second))
+                    drawLine(
+                        c.amber.copy(alpha = 0.85f),
+                        Offset(cursor.x, insetTop),
+                        Offset(cursor.x, size.height - insetBottom),
+                        1.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 5f)),
+                    )
+                    drawCircle(c.cyan.copy(alpha = 0.18f), 11.dp.toPx(), cursor)
+                    drawCircle(c.cyan, 4.dp.toPx(), cursor)
+                }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
