@@ -591,6 +591,43 @@ def _quant_experiment(caps: Capabilities) -> Callable[..., Any]:
     return step
 
 
+def _quant_test(caps: Capabilities) -> Callable[..., Any]:
+    def step(ctx: ExecutionContext, inputs: dict[str, Any], ref: Any = None) -> Any:
+        rt = caps.quant
+        assert rt is not None
+        from research.quant.testbench import TestBenchError
+
+        test_id = str(inputs["test_id"])
+        try:
+            out = rt.tests.step(test_id, budget_s=rt.batch_seconds)
+        except TestBenchError as exc:
+            raise TaskError("rejected", str(exc), code=exc.code) from exc
+        if not out.get("done"):
+            return Pending({"test_id": test_id, "stage": out.get("stage"),
+                            "progress": out.get("progress")}, 1.0)
+        summary = {
+            "test_id": test_id,
+            "status": out.get("status"),
+            "stage": out.get("stage"),
+            "report_id": out.get("report_id"),
+            "report_hash": out.get("report_hash"),
+        }
+        if out.get("status") == "failed":
+            raise TaskError(
+                "research_failed",
+                f"test {test_id} failed: {_clip(out.get('error'), 300)}",
+                code="test_failed",
+                details=summary,
+            )
+        if out.get("status") == "data_partial":
+            # Not a failure of the worker: the test stops with a Resume CTA.
+            return Completed({**summary, "resume_available": True},
+                             (("quant.test.data_partial", summary),))
+        return Completed(summary, (("quant.test.completed", summary),))
+
+    return step
+
+
 # ----------------------------------------------------------------- amqi
 def _amqi_program(caps: Capabilities) -> Callable[..., Any]:
     def step(ctx: ExecutionContext, inputs: dict[str, Any], ref: Any = None) -> Any:
@@ -1202,6 +1239,28 @@ def build_registry(caps: Capabilities) -> TaskRegistry:
             approval_required=False,
             external_access=(),
             run=_quant_validate(caps),
+        ),
+        quant,
+    )
+    test_step = _quant_test(caps)
+    add(
+        TaskSpec(
+            id="quant.test.run",
+            name="Run quant test bench",
+            description="Advance a Master Plan v1 test-bench request (acquire, quality, "
+            "Phase 08 backtest) and write one immutable, hashed report.",
+            version="1",
+            capability="quant",
+            input_schema={"test_id": _f("string", max_length=40)},
+            output_schema={"test_id": _f("string"), "status": _f("string")},
+            permissions=("network_read", "research_compute"),
+            timeout_s=12 * 3600,
+            retryable=True,
+            idempotent=True,
+            approval_required=False,
+            external_access=("data-api.binance.vision", "datafeed.dukascopy.com", "api.kraken.com"),
+            run=test_step,
+            poll=test_step,
         ),
         quant,
     )

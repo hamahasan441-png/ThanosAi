@@ -69,6 +69,8 @@ class Trade:
     mae_r: float = 0.0
     mfe_r: float = 0.0
     bars_held: int = 0
+    # WP3: spread paid on the round trip, in account currency (0 when unavailable).
+    spread_cost: float = 0.0
 
 
 @dataclass
@@ -156,6 +158,7 @@ class Simulator:
         equity = self.cash
         size = equity * self.risk / abs(entry - stop)
         commission = abs(entry * size) * self.costs.commission_rate
+        spread_cost = spread * size
         self.cash -= commission
         self.position = Trade(
             trade_id=f"T{len(self.trades) + 1:05d}",
@@ -168,6 +171,7 @@ class Simulator:
             target=float(target),
             size=float(size),
             commission=float(commission),
+            spread_cost=float(spread_cost),
         )
 
     def _close(self, i: int, price: float, reason: str) -> None:
@@ -293,6 +297,14 @@ class Simulator:
         )
         if self.bars.series == "synthetic":
             res.notes.append("synthetic series: not market evidence")
+        if self.costs.spread is None and (
+            self.bars.spread is None
+            or not bool(np.isfinite(self.bars.spread[self.start : self.end]).any())
+        ):
+            res.notes.append(
+                "spread: unavailable in the data column and no fixed spread was given; "
+                "0.0 was assumed for the simulated fills (spread_source=unavailable)"
+            )
         res.result_hash = result_hash(res)
         return res
 
@@ -323,14 +335,25 @@ def result_hash(res: BacktestResult) -> str:
 
 
 def metrics(
-    trades: list[Trade], equity: np.ndarray, initial: float, step_seconds: int
+    trades: list[Trade],
+    equity: np.ndarray,
+    initial: float,
+    step_seconds: int,
+    *,
+    periods_per_year: float | None = None,
 ) -> dict[str, float]:
     eq = equity[np.isfinite(equity)]
     if len(eq) == 0:
         eq = np.array([initial])
     rets = np.diff(eq) / eq[:-1] if len(eq) > 1 else np.array([0.0])
-    # 24x5 markets: about 260 trading days a year.
-    per_year = 260 * 86400 / step_seconds
+    # 24x5 markets: about 260 trading days a year. Unchanged by default so
+    # stored result hashes stay reproducible; a caller may pass the market's
+    # own count (365 for crypto 24x7).
+    per_year = (
+        float(periods_per_year)
+        if periods_per_year is not None
+        else 260 * 86400 / step_seconds
+    )
     r = np.array([t.r_multiple for t in trades])
     pnl = np.array([t.pnl for t in trades])
     wins = pnl[pnl > 0].sum()
@@ -340,12 +363,27 @@ def metrics(
         streak = streak + 1 if p < 0 else 0
         longest = max(longest, streak)
     var95, cvar95 = stats.var_cvar(rets, 0.95)
+    total_commission = float(sum(t.commission for t in trades))
+    spread_cost = float(sum(t.spread_cost for t in trades))
+    net_pnl = float(pnl.sum()) if len(pnl) else 0.0
+    curve = np.concatenate(([initial], eq))
+    peak = np.maximum.accumulate(curve)
+    under = peak > 0
+    drawdown = np.zeros_like(curve)
+    drawdown[under] = 1.0 - curve[under] / peak[under]
+    below = curve < peak - 1e-12
+    longest_dd = run = 0
+    for flag in below:
+        run = run + 1 if flag else 0
+        longest_dd = max(longest_dd, run)
+    wins_r = pnl[pnl > 0]
+    losses_r = pnl[pnl < 0]
     return {
         "trades": float(len(trades)),
         "total_return": float(eq[-1] / initial - 1),
         "sharpe": stats.sharpe(rets, per_year),
         "sortino": stats.sortino(rets, per_year),
-        "max_drawdown": stats.max_drawdown(np.concatenate(([initial], eq))),
+        "max_drawdown": stats.max_drawdown(curve),
         "profit_factor": float(wins / losses)
         if losses > 0
         else (float("inf") if wins > 0 else 0.0),
@@ -356,4 +394,14 @@ def metrics(
         "var95_per_bar": var95,
         "cvar95_per_bar": cvar95,
         "exposure": float(sum(t.bars_held for t in trades) / max(1, len(eq))),
+        # WP3 additive metrics (existing keys above are unchanged).
+        "gross_pnl": float(net_pnl + total_commission + spread_cost),
+        "net_pnl": net_pnl,
+        "total_commission": total_commission,
+        "spread_cost": spread_cost,
+        "avg_trade": float(pnl.mean()) if len(pnl) else 0.0,
+        "avg_win": float(wins_r.mean()) if len(wins_r) else 0.0,
+        "avg_loss": float(losses_r.mean()) if len(losses_r) else 0.0,
+        "max_drawdown_duration_bars": float(longest_dd),
+        "time_in_market": float(sum(t.bars_held for t in trades) / max(1, len(eq))),
     }

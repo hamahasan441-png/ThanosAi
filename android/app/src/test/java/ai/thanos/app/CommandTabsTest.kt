@@ -14,7 +14,7 @@ class CommandTabsTest {
             commandTabs.map { it.label },
         )
         assertEquals(
-            listOf("home", "quant", "lab", InfinitySection.Graph.route, InfinitySection.Research.route),
+            listOf("home", "quant", "lab", InfinitySection.Graph.route, "improve"),
             commandTabs.map { it.route },
         )
         // The app opens on the Command tab, whose route is the start destination.

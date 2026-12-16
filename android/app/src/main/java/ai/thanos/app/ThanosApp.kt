@@ -1,6 +1,16 @@
 package ai.thanos.app
 
 import ai.thanos.core.design.ThanosTheme
+import ai.thanos.feature.command.CommandHomeActions
+import ai.thanos.feature.command.CommandHomeScreen
+import ai.thanos.feature.command.CommandImproveActions
+import ai.thanos.feature.command.CommandImproveScreen
+import ai.thanos.feature.command.CommandLabActions
+import ai.thanos.feature.command.CommandLabScreen
+import ai.thanos.feature.command.CommandOnboardingOverlay
+import ai.thanos.feature.command.ResultDetailScreen
+import ai.thanos.feature.command.ResultShareCard
+import ai.thanos.feature.command.TestReportUiView
 import ai.thanos.feature.command.AgentCenterScreen
 import ai.thanos.feature.command.EngineeringCenterScreen
 import ai.thanos.feature.command.MarketIntelligenceScreen
@@ -17,7 +27,10 @@ import ai.thanos.feature.command.SecurityActions
 import ai.thanos.feature.command.SecurityCenterScreen
 import ai.thanos.feature.dashboard.DashboardScreen
 import ai.thanos.feature.infinity.InfinitySection
+import android.content.Intent
+import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,8 +48,21 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.ExperimentalGraphicsApi
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -48,6 +74,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
+import androidx.core.content.FileProvider
+import java.io.File
 import java.net.URLEncoder
 
 /**
@@ -65,7 +93,7 @@ internal val commandTabs = listOf(
     CommandTab("quant", "Data"),
     CommandTab("lab", "Lab"),
     CommandTab(InfinitySection.Graph.route, "Graph"),
-    CommandTab(InfinitySection.Research.route, "Improve"),
+    CommandTab("improve", "Improve"),
 )
 
 /**
@@ -260,6 +288,116 @@ fun DashboardRoute(onOpen: (String) -> Unit = {}, viewModel: DashboardViewModel 
     DashboardScreen(state, onOpen = onOpen)
 }
 
+@Composable
+fun CommandHomeRoute(
+    onMore: () -> Unit,
+    onSettings: () -> Unit,
+    onOpenReport: (String) -> Unit,
+    viewModel: CommandHomeViewModel = hiltViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    CommandHomeScreen(
+        state,
+        CommandHomeActions(
+            onRefresh = viewModel::refresh,
+            onRun = viewModel::runFocus,
+            onMore = onMore,
+            onSettings = onSettings,
+            onOpenModels = onMore,
+            onSetFocus = onMore,
+            onOpenReport = onOpenReport,
+        ),
+    )
+}
+
+@OptIn(ExperimentalGraphicsApi::class)
+@Composable
+private fun ShareCardCapture(view: TestReportUiView, request: Boolean, onCaptured: (ImageBitmap) -> Unit) {
+    val layer = rememberGraphicsLayer()
+    Box(
+        Modifier.drawWithContent {
+            layer.record { this@drawWithContent.drawContent() }
+            drawLayer(layer)
+        },
+    ) {
+        ResultShareCard(view)
+    }
+    LaunchedEffect(request) {
+        if (request) {
+            withFrameNanos { }
+            runCatching { layer.toImageBitmap() }.onSuccess(onCaptured)
+        }
+    }
+}
+
+private fun sharePng(context: android.content.Context, bitmap: ImageBitmap, hash: String) {
+    val dir = File(context.cacheDir, "share").apply { mkdirs() }
+    val name = "result-${hash.take(12).ifBlank { "card" }}.png"
+    val file = File(dir, name)
+    file.outputStream().use { out -> bitmap.asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, out) }
+    val uri = FileProvider.getUriForFile(context, "${BuildConfig.APPLICATION_ID}.share", file)
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "image/png"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    val chooser = Intent.createChooser(send, "Share result card").apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    context.startActivity(chooser)
+}
+
+@Composable
+fun CommandLabRoute(viewModel: CommandLabViewModel = hiltViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var shareRequest by remember { mutableStateOf<String?>(null) }
+    val actions = remember(viewModel) {
+        CommandLabActions(
+            onForm = viewModel::onForm,
+            onSubmit = viewModel::submit,
+            onOpenTest = viewModel::openTest,
+            onRefresh = viewModel::refresh,
+            onReproduce = viewModel::reproduce,
+            onBack = viewModel::closeReport,
+            onShare = { v -> shareRequest = v.reportHash.ifBlank { v.testId } },
+        )
+    }
+    val report = state.report
+    if (report != null && state.selectedTestId != null) {
+        ResultDetailScreen(
+            report.view,
+            actions,
+            onShareCard = { v ->
+                ShareCardCapture(
+                    v,
+                    request = shareRequest == v.reportHash.ifBlank { v.testId },
+                    onCaptured = { bmp ->
+                        shareRequest = null
+                        runCatching { sharePng(context, bmp, v.reportHash) }
+                    },
+                )
+            },
+        )
+    } else {
+        CommandLabScreen(state, actions)
+    }
+}
+
+@Composable
+fun CommandImproveRoute(viewModel: CommandImproveViewModel = hiltViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    CommandImproveScreen(
+        state,
+        CommandImproveActions(
+            onProposalText = viewModel::onProposalText,
+            onSubmitProposal = viewModel::submitProposal,
+            onMutate = viewModel::mutate,
+            onRefresh = viewModel::refresh,
+        ),
+    )
+}
+
 /** M26: the route a home-screen link opens; Quant Lab sections carry their name. */
 fun researchLinkRoute(link: String): String = when (link) {
     "Programmes" -> ProgrammesRoute
@@ -274,6 +412,7 @@ fun researchLinkRoute(link: String): String = when (link) {
 internal data class MoreEntry(val route: String, val label: String)
 
 internal val moreEntries = listOf(
+    MoreEntry("dashboard", "Dashboard"),
     MoreEntry("intelligence", "Market Intelligence"),
     MoreEntry("trading", "Trading"),
     MoreEntry("security", "Security Center"),
@@ -290,6 +429,7 @@ internal val moreEntries = listOf(
     MoreEntry(InfinitySection.Activity.route, "Activity"),
     MoreEntry(InfinitySection.Live.route, "Live"),
     MoreEntry(InfinitySection.Providers.route, "Providers"),
+    MoreEntry(InfinitySection.Research.route, "Research"),
     MoreEntry("settings", "Settings"),
 )
 
@@ -321,6 +461,10 @@ fun ThanosApp() {
     val backStack by navController.currentBackStackEntryAsState()
     val current = backStack?.destination?.route ?: "home"
     val title = commandTabs.firstOrNull { isSelected(current, it.route) }?.label ?: "THANOS"
+    val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("thanos_onboarding", android.content.Context.MODE_PRIVATE) }
+    var onboardingStep by rememberSaveable { mutableIntStateOf(0) }
+    var onboardingDone by rememberSaveable { mutableStateOf(prefs.getBoolean("done", false)) }
 
     ThanosTheme {
         Scaffold(
@@ -357,12 +501,20 @@ fun ThanosApp() {
                 }
             },
         ) { padding ->
+            Box(Modifier.padding(padding)) {
             NavHost(
                 navController = navController,
                 startDestination = StartDestination,
-                modifier = Modifier.padding(padding),
+                modifier = Modifier.fillMaxSize(),
             ) {
-                composable("home") { DashboardRoute(onOpen = { navController.navigate(researchLinkRoute(it)) }) }
+                composable("home") {
+                    CommandHomeRoute(
+                        onMore = { navController.navigate("more") { launchSingleTop = true } },
+                        onSettings = { navController.navigate("settings") { launchSingleTop = true } },
+                        onOpenReport = { navController.navigate("lab") { launchSingleTop = true } },
+                    )
+                }
+                composable("dashboard") { DashboardRoute(onOpen = { navController.navigate(researchLinkRoute(it)) }) }
                 composable("chat") { PendingScreen("chat") }
                 infinityGraph(navController)
                 composable("agents") { AgentCenterRoute() }
@@ -383,16 +535,8 @@ fun ThanosApp() {
                         section = e.arguments?.getString("section"),
                     )
                 }
-                // WP0: the Lab tab opens the experiment workspace directly; WP2–WP4
-                // turn it into the test bench. The section name is an existing
-                // QuantLab section (core/network QuantSections).
-                composable("lab") {
-                    QuantLabRoute(
-                        onOpenIntelligence = { navController.navigate("intelligence") },
-                        onOpenTrading = { navController.navigate("trading") },
-                        section = "Experiments",
-                    )
-                }
+                composable("lab") { CommandLabRoute() }
+                composable("improve") { CommandImproveRoute() }
                 composable("more") { MoreScreen(onOpen = { navController.navigate(it) { launchSingleTop = true } }) }
                 composable("intelligence") { MarketIntelligenceRoute() }
                 composable("trading") { TradingCenterRoute() }
@@ -408,6 +552,21 @@ fun ThanosApp() {
                 // WP0: the embedded flavour injects provider keys, data export/import
                 // and backend status here; remote shows a placeholder.
                 composable("settings") { LocalEmbeddedSettings.current?.invoke() ?: PendingScreen("settings") }
+            }
+            if (!onboardingDone) {
+                CommandOnboardingOverlay(
+                    step = onboardingStep,
+                    onNext = { onboardingStep += 1 },
+                    onSkip = {
+                        prefs.edit().putBoolean("done", true).apply()
+                        onboardingDone = true
+                    },
+                    onFinish = {
+                        prefs.edit().putBoolean("done", true).apply()
+                        onboardingDone = true
+                    },
+                )
+            }
             }
         }
     }

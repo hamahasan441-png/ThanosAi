@@ -322,7 +322,7 @@ def _ref(app: Any, dataset_id: str) -> str:
 def test_policy_holds_the_five_m27_routes():
     from app.security.route_policy import POLICY
 
-    assert len(POLICY) == 414
+    assert len(POLICY) == 426  # WP1 (2) + Master Plan v1 WP2/WP6/WP7/WP8 (10)
     want = {
         ("GET", "/quant/focus/options"): ("research:read", "read", False),
         ("GET", "/quant/focus"): ("research:read", "read", False),

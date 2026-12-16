@@ -6,9 +6,9 @@ This file is generated from `backend/app/security/route_policy.py`, the table th
 
 ## Totals
 
-- **414 policy entries:** 413 served routes under `/api/v1` plus `/docs/oauth2-redirect`.
-  - By auth: 407 `authenticated`, 6 `public`, 1 `bridge`.
-  - By kind: 227 `read`, 37 `compute`, 101 `write`, 49 `admin`.
+- **426 policy entries:** 425 served routes under `/api/v1` plus `/docs/oauth2-redirect`.
+  - By auth: 419 `authenticated`, 6 `public`, 1 `bridge`.
+  - By kind: 235 `read`, 38 `compute`, 104 `write`, 49 `admin`.
 - **Public routes:**
   - `GET /health` and `GET /ready`;
   - `POST /identity/login`, which is rate-limited in the `auth` bucket;
@@ -61,9 +61,9 @@ This file is generated from `backend/app/security/route_policy.py`, the table th
 | `/workflow-events` | 3 | 1 | 0 |
 | `/workflow-subscriptions` | 3 | 2 | 2 |
 | `/workflow-dead-letters` | 1 | 0 | 0 |
-| `/quant` | 49 | 16 | 0 |
+| `/quant` | 58 | 18 | 0 |
 | `/amqi` | 24 | 8 | 0 |
-| `/infinity` | 58 | 20 | 2 |
+| `/infinity` | 61 | 21 | 2 |
 | `/observatory` | 3 | 0 | 0 |
 | `/trading` | 46 | 14 | 9 |
 | `/identity` | 18 | 12 | 5 |
@@ -282,7 +282,16 @@ This file is generated from `backend/app/security/route_policy.py`, the table th
 | GET | `/quant/focus` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | PUT | `/quant/focus` | authenticated | research:write | write | default | yes | Res Adm Own, svc |
 | POST | `/quant/focus/{symbol}/acquire` | authenticated | research:write | write | heavy | yes | Res Adm Own, svc |
+| POST | `/quant/acquire-best` | authenticated | data:acquire | write | heavy | yes | Res Adm Own, svc |
+| GET | `/quant/acquire-best/status` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | POST | `/quant/crosscheck` | authenticated | research:read | compute | heavy | yes | Obs Res Op Adm Own, svc |
+| POST | `/quant/tests` | authenticated | research:write | write | heavy | yes | Res Adm Own, svc |
+| GET | `/quant/tests` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| GET | `/quant/tests/{test_id}` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| GET | `/quant/tests/{test_id}/report` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| GET | `/quant/tests/{test_id}/trades` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| POST | `/quant/tests/{test_id}/reproduce` | authenticated | research:write | compute | heavy | yes | Res Adm Own, svc |
+| GET | `/quant/command/summary` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | GET | `/quant/datasets` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | GET | `/quant/datasets/{dataset_id}/{version}` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | GET | `/quant/datasets/{dataset_id}/{version}/quality` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
@@ -359,6 +368,9 @@ This file is generated from `backend/app/security/route_policy.py`, the table th
 | GET | `/infinity/strategies` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | GET | `/infinity/strategies/{dna_id}` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | GET | `/infinity/strategies/{dna_id}/package` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| POST | `/infinity/focus-run` | authenticated | research:write | write | heavy | yes | Res Adm Own, svc |
+| GET | `/infinity/graph` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| GET | `/infinity/improve/summary` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | GET | `/observatory/snapshot` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | GET | `/observatory/feed` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | GET | `/observatory/stream` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |

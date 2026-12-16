@@ -263,6 +263,129 @@ class KnowledgeGraph:
         return {"records": len(rows), "by_kind": kinds, "by_epistemic_status": epistemic}
 
 
+GRAPH_FILTERS = ("robust", "rejected", "user", "system")
+ROBUST_GRADES = (
+    "statistically_supported",
+    "out_of_sample_validated",
+    "walk_forward_validated",
+    "robust_under_adversarial_testing",
+)
+
+
+def _node_origin(r: dict[str, Any]) -> str:
+    p = r.get("payload") or {}
+    origin = p.get("origin")
+    if origin in ("human", "system"):
+        return str(origin)
+    if p.get("idea") and isinstance(p["idea"], dict):
+        o = p["idea"].get("origin")
+        if o in ("human", "system"):
+            return str(o)
+    src = str(r.get("source") or "")
+    if src.startswith(("agent:", "system", "worker", "test_bench", "infinity")):
+        return "system"
+    return "human"
+
+
+def _node_verdict(r: dict[str, Any]) -> str:
+    p = r.get("payload") or {}
+    if p.get("verdict"):
+        return str(p["verdict"])
+    outcome = p.get("outcome")
+    if outcome:
+        return str(outcome)
+    return str(r.get("evidence_grade") or "not_graded")
+
+
+def _matches(r: dict[str, Any], wanted: str) -> bool:
+    p = r.get("payload") or {}
+    grade = str(r.get("evidence_grade") or "")
+    outcome = str(p.get("outcome") or "")
+    if wanted == "robust":
+        return outcome == "completed" or grade in ROBUST_GRADES
+    if wanted == "rejected":
+        return outcome == "rejected" or grade == "rejected"
+    if wanted == "user":
+        return _node_origin(r) == "human"
+    if wanted == "system":
+        return _node_origin(r) == "system"
+    return True
+
+
+def export_graph(store: KnowledgeStore, *, filter: str | None = None,
+                 limit: int = 200) -> dict[str, Any]:
+    """Filtered knowledge-graph view for the Android Graph tab (WP7).
+
+    Nodes are records, edges are typed lineage rows between selected nodes,
+    contradictions are included with their record ids. Deterministic order:
+    nodes by (created_at, record_id), edges by (source, target, relation)."""
+    if filter is not None and filter not in GRAPH_FILTERS:
+        raise GraphError(f"filter must be one of {list(GRAPH_FILTERS)}")
+    cap = max(1, min(int(limit), 300))
+    all_records = store.records(limit=500)
+    selected = [r for r in all_records if filter is None or _matches(r, filter)]
+    # Contradiction records are always included so a rejection never hides one.
+    contradictions = [r for r in store.records(kind="contradiction", limit=100)]
+    ids = {r["record_id"] for r in selected}
+    extra_edges: list[dict[str, str]] = []
+    for c in contradictions:
+        p = c.get("payload") or {}
+        earlier = ((p.get("earlier") or {}).get("record_id"))
+        later = ((p.get("later") or {}).get("record_id"))
+        if earlier in ids or later in ids or filter is None:
+            if c["record_id"] not in ids:
+                selected.append(c)
+                ids.add(c["record_id"])
+            if earlier:
+                extra_edges.append({"source": earlier, "target": c["record_id"],
+                                    "relation": "contradicts"})
+            if later:
+                extra_edges.append({"source": later, "target": c["record_id"],
+                                    "relation": "contradicts"})
+    selected.sort(key=lambda r: (r.get("created_at") or 0, r["record_id"]))
+    if len(selected) > cap:
+        selected = selected[-cap:]
+        ids = {r["record_id"] for r in selected}
+    nodes = [
+        {
+            "id": r["record_id"],
+            "kind": r["kind"],
+            "label": str(r.get("title") or r["kind"])[:160],
+            "verdict": _node_verdict(r),
+            "origin": _node_origin(r),
+            "evidence_grade": r.get("evidence_grade"),
+            "created_at": r.get("created_at"),
+        }
+        for r in selected
+    ]
+    seen: set[tuple[str, str, str]] = set()
+    edges: list[dict[str, str]] = []
+    for r in selected:
+        for parent in store.lineage(r["record_id"]).get("parents") or []:
+            if parent["id"] in ids:
+                key = (parent["id"], r["record_id"], parent["relation"])
+                if key not in seen:
+                    seen.add(key)
+                    edges.append({"source": key[0], "target": key[1], "relation": key[2]})
+    for e in extra_edges:
+        if e["source"] in ids and e["target"] in ids:
+            key = (e["source"], e["target"], e["relation"])
+            if key not in seen:
+                seen.add(key)
+                edges.append(e)
+    edges.sort(key=lambda e: (e["source"], e["target"], e["relation"]))
+    return {
+        "filter": filter,
+        "limit": cap,
+        "nodes": nodes,
+        "edges": edges,
+        "contradictions": [c["record_id"] for c in contradictions
+                           if c["record_id"] in ids],
+        "counts": {"nodes": len(nodes), "edges": len(edges),
+                   "contradictions": sum(1 for n in nodes if n["kind"] == "contradiction")},
+    }
+
+
 def conflict(a: dict[str, Any], b: dict[str, Any]) -> str | None:
     """Why two claims on one subject disagree, or None. Inconclusive results
     contradict nothing."""

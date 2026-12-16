@@ -69,7 +69,42 @@ data class InfinityColors(
     val amber: Color = Color(0xFFFBBF24),
     val red: Color = Color(0xFFF87171),
     val neutral: Color = Color(0xFFA7B4C4),
-)
+) {
+    companion object {
+        /**
+         * Master plan v1.0 Command Desk palette (WP4). Background, surface, card,
+         * border, cyan (AI / running), gold (CTA / focus), success, fail, text, muted.
+         * Every text/accent pair clears WCAG AA (see CommandContrastTest).
+         */
+        fun command(): InfinityColors = InfinityColors(
+            void = Color(0xFF070A10),
+            background = Color(0xFF0B0E14),
+            panel = Color(0xFF12161F),
+            panelRaised = Color(0xFF1A2030),
+            line = Color(0xFF2A3344),
+            lineStrong = Color(0xFF3A465C),
+            text = Color(0xFFE8EEF7),
+            textMuted = Color(0xFF8B97AB),
+            cyan = Color(0xFF3DE0FF),
+            blue = Color(0xFF5AA9FF),
+            violet = Color(0xFFB79CFF),
+            emerald = Color(0xFF3DDC97),
+            amber = Color(0xFFD4AF37),
+            red = Color(0xFFFF6B6B),
+            neutral = Color(0xFF8B97AB),
+        )
+    }
+}
+
+/** WP4: Command Desk spacing (dp): screen edge, card gap, section, card padding, radius, CTA height. */
+object CommandDimens {
+    val screen: Dp = 16.dp
+    val cardGap: Dp = 12.dp
+    val section: Dp = 24.dp
+    val cardPadding: Dp = 16.dp
+    val radius: Dp = 18.dp
+    val cta: Dp = 52.dp
+}
 
 @Immutable
 data class InfinitySpacing(
@@ -149,7 +184,8 @@ fun rememberReducedMotion(): Boolean {
 @Composable
 fun InfinityTheme(content: @Composable () -> Unit) {
     val reduced = rememberReducedMotion()
-    val tokens = remember(reduced) { InfinityTokens(motion = InfinityMotion(reduced = reduced)) }
+    // WP4: the Command palette applies through LocalInfinity, so every Infinity screen adopts it.
+    val tokens = remember(reduced) { InfinityTokens(colors = InfinityColors.command(), motion = InfinityMotion(reduced = reduced)) }
     val c = tokens.colors
     val scheme = darkColorScheme(
         primary = c.cyan,

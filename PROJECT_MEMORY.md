@@ -1,5 +1,7 @@
 # Project memory
 
+Current state (CP-055, 2026-12-16): Master Plan v1.0 (THANOS Command) WP0–WP10 code is in the working tree; app and backend version 0.33.0 (versionCode 7); migration head is `0013_test_reports`. Android compile/JVM tests, a real phone, Docker, PostgreSQL and Redis were NOT RUN in this container.
+
 THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 09 adds chart intelligence and market learning (`research/intelligence/`, `/api/v1/intelligence`, Android Market Intelligence). Phase 08 adds the offline discovery engine (`research/discovery/`, `/api/v1/discovery`, Android Quant Lab). Phase 07 adds the software engineering engine (`ai/engineering/`, `/api/v1/engineering`). Phase 06 is a public HTTP read path; Playwright is not installed. Phase 13 adds paper trading and the read-only MT5 bridge (`research/trading/`, `/api/v1/trading`, Android Trading Center). Phase 14 adds zero-trust security and governance (`backend/app/security/`, six security APIs, Android Security Center). THANOS Infinity adds bounded scientific-discovery cycles over the AMQI X knowledge store (`research/infinity/`, `/api/v1/infinity`); its directive was truncated in section 12. Do not start Phase 15 until the user sends that prompt.
 
 ## Identity
@@ -100,7 +102,7 @@ THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 09 adds chart int
   - **Boundaries:** no import of trading, broker, provider or security-policy code from `research/infinity/`.
 
 - Release hardening rules (CP-043, MASTER PROMPT 29):
-  - **Schema parity:** Migration head is `0012_quant_focus`. A server builds its schema from Alembic and the phone from the ORM models; `backend/tests/test_schema_integrity.py` fails if they disagree on a table, column or nullability. A new column needs both a migration and the model change in the same commit.
+  - **Schema parity:** Migration head is `0013_test_reports`. A server builds its schema from Alembic and the phone from the ORM models; `backend/tests/test_schema_integrity.py` fails if they disagree on a table, column or nullability. A new column needs both a migration and the model change in the same commit.
   - **Phone upgrades:** every SQLite store opens through `ai.core.schema_upgrade.create_and_upgrade`, which adds only new nullable columns. A required column, a type change or a drop is refused by design: ship a reviewed migration and a phone data export first.
   - **Docs gate:** `scripts/check_docs_consistency.py` (CI) checks the head claims, the newest checkpoint, the app version and `docs/EXECUTION_JOURNAL.json`. Update them in the same commit as a checkpoint.
   - **APK gate:** `scripts/verify_apk.py` runs on every CI APK before it is kept.

@@ -22,6 +22,7 @@ from research.quant.experiments import ExperimentLimits, ExperimentService
 from research.quant.feeds import FeedService
 from research.quant.providers import Provider, default_providers
 from research.quant.store import QuantStore
+from research.quant.testbench import TestBench
 
 # Each worker call does up to quant_batch_seconds of work, then returns
 # Pending; the step timeout below caps one call, the task timeout the total.
@@ -98,6 +99,33 @@ FOLLOW_WORKFLOW: dict[str, Any] = {
 }
 
 
+TEST_WORKFLOW: dict[str, Any] = {
+    "id": "quant.test",
+    "name": "Quant test bench",
+    "description": (
+        "Built in (Master Plan v1 WP2). Resolves the source, acquires and registers data, "
+        "runs the Phase 08 backtester on a named strategy and writes one immutable, hashed "
+        "test report. A data-only request writes a data report with no PnL."
+    ),
+    "input_schema": {"test_id": {"type": "string", "max_length": 40}},
+    "steps": [
+        {
+            "id": "test",
+            "type": "task",
+            "task": "quant.test.run",
+            "inputs": {"test_id": "$input.test_id"},
+            "timeout_s": STEP_TIMEOUT_S,
+            "retry": {
+                "max_attempts": 3,
+                "retry_on": ["connection", "timeout", "unavailable", "database", "worker_lost"],
+            },
+        }
+    ],
+    "outputs": {"test": "$steps.test.output"},
+    "timeout_s": STEP_TIMEOUT_S,
+}
+
+
 @dataclass
 class QuantRuntime:
     store: QuantStore
@@ -108,6 +136,7 @@ class QuantRuntime:
     batch_seconds: float
     import_configured: bool
     feeds: FeedService
+    tests: TestBench
 
 
 def build_quant(settings: Settings, discovery: DiscoveryRuntime | None) -> QuantRuntime | None:
@@ -141,6 +170,14 @@ def build_quant(settings: Settings, discovery: DiscoveryRuntime | None) -> Quant
         ),
         ledger=discovery.store,
     )
+    feeds = FeedService(store, discovery.datasets, acq)
+    tests = TestBench(
+        store,
+        discovery.datasets,
+        providers,
+        acq,
+        batch_seconds=settings.quant_batch_seconds,
+    )
     return QuantRuntime(
         store,
         discovery.datasets,
@@ -149,7 +186,8 @@ def build_quant(settings: Settings, discovery: DiscoveryRuntime | None) -> Quant
         exp,
         settings.quant_batch_seconds,
         bool(settings.quant_import_path),
-        FeedService(store, discovery.datasets, acq),
+        feeds,
+        tests,
     )
 
 
@@ -157,7 +195,7 @@ def ensure_workflows(engine: Any) -> None:
     """Create or update the built-in definitions; an unchanged one is left alone."""
     from ai.workflows.engine import EngineError
 
-    for spec in (ACQUIRE_WORKFLOW, EXPERIMENT_WORKFLOW, FOLLOW_WORKFLOW):
+    for spec in (ACQUIRE_WORKFLOW, EXPERIMENT_WORKFLOW, FOLLOW_WORKFLOW, TEST_WORKFLOW):
         try:
             engine.get_workflow(spec["id"])
         except EngineError:

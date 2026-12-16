@@ -349,8 +349,58 @@ class FocusRow(QuantBase):
     created_at: Mapped[float] = mapped_column(Float)
 
 
+class QuantTestRow(_Versioned, QuantBase):
+    """WP2: one test-bench request and its progress (mutable, optimistic lock)."""
+
+    __tablename__ = "quant_tests"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    request_hash: Mapped[str] = mapped_column(String(64), index=True)
+    instrument: Mapped[str] = mapped_column(String(32), index=True)
+    timeframe: Mapped[str] = mapped_column(String(8))
+    kind: Mapped[str] = mapped_column(String(16), index=True)  # strategy | data
+    origin: Mapped[str] = mapped_column(String(16), index=True)  # human | system
+    depth: Mapped[str] = mapped_column(String(16))
+    status: Mapped[str] = mapped_column(String(24), index=True)
+    stage: Mapped[str] = mapped_column(String(24))
+    progress: Mapped[float] = mapped_column(Float, default=0.0)
+    request: Mapped[str] = mapped_column(Text)
+    plan: Mapped[str] = mapped_column(Text, default="{}")
+    strategy: Mapped[str | None] = mapped_column(Text, nullable=True)
+    acquisition_ids: Mapped[str] = mapped_column(Text, default="[]")
+    dataset_refs: Mapped[str] = mapped_column(Text, default="[]")
+    state: Mapped[str] = mapped_column(Text, default="{}")
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    workflow_run_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    report_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    requested_by: Mapped[str] = mapped_column(String(80))
+    created_at: Mapped[float] = mapped_column(Float, index=True)
+    updated_at: Mapped[float] = mapped_column(Float)
+    finished_at: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+
+class QuantTestReportRow(QuantBase):
+    """WP2: one write-once, hashed test report. Never updated or deleted."""
+
+    __tablename__ = "quant_test_reports"
+    __table_args__ = (UniqueConstraint("test_id", name="uq_quant_test_report_test"),)
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    test_id: Mapped[str] = mapped_column(String(32), index=True)
+    request_hash: Mapped[str] = mapped_column(String(64), index=True)
+    report_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    deterministic_hash: Mapped[str] = mapped_column(String(64), index=True)
+    created_at: Mapped[float] = mapped_column(Float, index=True)
+    instrument: Mapped[str] = mapped_column(String(32), index=True)
+    timeframe: Mapped[str] = mapped_column(String(8))
+    kind: Mapped[str] = mapped_column(String(16))
+    verdict: Mapped[str] = mapped_column(String(32))
+    outcome: Mapped[str] = mapped_column(String(24), default="")
+    origin: Mapped[str] = mapped_column(String(16))
+    body: Mapped[str] = mapped_column(Text)
+
+
 IMMUTABLE = (
     FocusRow,
+    QuantTestReportRow,
     FeedSegmentRow,
     FeedGapRow,
     FeedSnapshotRow,
@@ -1074,6 +1124,164 @@ class QuantStore:
         with self.tx() as s:
             rows = s.scalars(select(FocusRow).order_by(FocusRow.seq.desc()).limit(limit))
             return [self._focus(r) for r in rows]
+
+    # test bench (WP2) ---------------------------------------------------------
+    @staticmethod
+    def _test_dict(r: QuantTestRow) -> dict[str, Any]:
+        return {
+            "test_id": r.id,
+            "request_hash": r.request_hash,
+            "instrument": r.instrument,
+            "timeframe": r.timeframe,
+            "kind": r.kind,
+            "origin": r.origin,
+            "depth": r.depth,
+            "status": r.status,
+            "stage": r.stage,
+            "progress": r.progress,
+            "request": loads(r.request) or {},
+            "plan": loads(r.plan) or {},
+            "strategy": loads(r.strategy) if r.strategy else None,
+            "acquisition_ids": loads(r.acquisition_ids) or [],
+            "dataset_refs": loads(r.dataset_refs) or [],
+            "state": loads(r.state) or {},
+            "error": r.error,
+            "workflow_run_id": r.workflow_run_id,
+            "report_id": r.report_id,
+            "requested_by": r.requested_by,
+            "created_at": r.created_at,
+            "updated_at": r.updated_at,
+            "finished_at": r.finished_at,
+        }
+
+    def create_test(self, row: dict[str, Any]) -> dict[str, Any]:
+        now = time.time()
+        values = {k: (dumps(v) if k in ("request", "plan", "strategy", "acquisition_ids",
+                                       "dataset_refs", "state") else v)
+                  for k, v in row.items()}
+        values.setdefault("progress", 0.0)
+        with self.tx() as s:
+            t = QuantTestRow(created_at=now, updated_at=now, **values)
+            s.add(t)
+            s.flush()
+            return self._test_dict(t)
+
+    def test(self, test_id: str) -> dict[str, Any] | None:
+        with self.tx() as s:
+            r = s.get(QuantTestRow, test_id)
+            return self._test_dict(r) if r is not None else None
+
+    def tests(self, limit: int = 50, status: str | None = None) -> list[dict[str, Any]]:
+        with self.tx() as s:
+            q = select(QuantTestRow).order_by(QuantTestRow.created_at.desc()).limit(min(limit, 200))
+            if status:
+                q = q.where(QuantTestRow.status == status)
+            return [self._test_dict(r) for r in s.scalars(q).all()]
+
+    def update_test(self, test_id: str, **fields: Any) -> dict[str, Any]:
+        json_fields = ("request", "plan", "strategy", "acquisition_ids", "dataset_refs", "state")
+        terminal = ("completed", "data_partial", "failed", "cancelled")
+
+        def op() -> dict[str, Any]:
+            with self.tx() as s:
+                r = s.get(QuantTestRow, test_id)
+                if r is None:
+                    raise QuantStoreError(f"test {test_id} not found")
+                for k, v in fields.items():
+                    if k not in self._test_dict(r) and k != "status":
+                        raise QuantStoreError(f"unknown test field {k}")
+                    setattr(r, k, dumps(v) if k in json_fields else v)
+                if fields.get("status") in terminal:
+                    r.finished_at = r.finished_at or time.time()
+                r.updated_at = time.time()
+                s.flush()
+                return self._test_dict(r)
+
+        return self.retry(op)
+
+    def add_test_report(
+        self, *, test_id: str, request_hash: str, report_hash: str,
+        deterministic_hash: str, instrument: str, timeframe: str, kind: str,
+        verdict: str, outcome: str, origin: str, body: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Write once. A second report for the same test, or the same report hash, is refused."""
+        rid = new_id("qr_")
+        with self.tx() as s:
+            existing = s.scalars(
+                select(QuantTestReportRow).where(QuantTestReportRow.test_id == test_id)
+            ).first()
+            if existing is not None:
+                raise QuantStoreError("a report already exists for this test")
+            dup = s.scalars(
+                select(QuantTestReportRow).where(QuantTestReportRow.report_hash == report_hash)
+            ).first()
+            if dup is not None:
+                raise QuantStoreError("an identical report already exists")
+            row = QuantTestReportRow(
+                id=rid, test_id=test_id, request_hash=request_hash, report_hash=report_hash,
+                deterministic_hash=deterministic_hash, created_at=time.time(),
+                instrument=instrument, timeframe=timeframe, kind=kind, verdict=verdict,
+                outcome=outcome, origin=origin, body=dumps(body),
+            )
+            s.add(row)
+            s.flush()
+            return self._report_dict(row)
+
+    @staticmethod
+    def _report_dict(r: QuantTestReportRow) -> dict[str, Any]:
+        return {
+            "id": r.id,
+            "test_id": r.test_id,
+            "request_hash": r.request_hash,
+            "report_hash": r.report_hash,
+            "deterministic_hash": r.deterministic_hash,
+            "created_at": r.created_at,
+            "instrument": r.instrument,
+            "timeframe": r.timeframe,
+            "kind": r.kind,
+            "verdict": r.verdict,
+            "outcome": r.outcome,
+            "origin": r.origin,
+            "body": loads(r.body),
+        }
+
+    def test_report(self, report_id: str) -> dict[str, Any] | None:
+        with self.tx() as s:
+            r = s.get(QuantTestReportRow, report_id)
+            return self._report_dict(r) if r is not None else None
+
+    def test_report_for_test(self, test_id: str) -> dict[str, Any] | None:
+        with self.tx() as s:
+            r = s.scalars(
+                select(QuantTestReportRow).where(QuantTestReportRow.test_id == test_id)
+            ).first()
+            return self._report_dict(r) if r is not None else None
+
+    def test_reports(self, limit: int = 50) -> list[dict[str, Any]]:
+        with self.tx() as s:
+            rows = s.scalars(
+                select(QuantTestReportRow).order_by(QuantTestReportRow.created_at.desc())
+                .limit(min(limit, 200))
+            ).all()
+            return [self._report_dict(r) for r in rows]
+
+    def test_counts(self) -> dict[str, int]:
+        with self.tx() as s:
+            running = s.scalar(
+                select(func.count()).select_from(QuantTestRow)
+                .where(QuantTestRow.status.in_(("queued", "running")))
+            ) or 0
+            rejected = s.scalar(
+                select(func.count()).select_from(QuantTestReportRow)
+                .where(QuantTestReportRow.outcome == "rejected")
+            ) or 0
+            robust = s.scalar(
+                select(func.count()).select_from(QuantTestReportRow)
+                .where(QuantTestReportRow.verdict.like("PAPER ELIGIBLE%"))
+            ) or 0
+            total = s.scalar(select(func.count()).select_from(QuantTestReportRow)) or 0
+            return {"running": int(running), "rejected": int(rejected),
+                    "robust": int(robust), "reports": int(total)}
 
     # chunk creation (used once per acquisition) ----------------------------------
     def create_acquisition(

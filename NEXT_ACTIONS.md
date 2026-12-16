@@ -1,6 +1,6 @@
 # Next actions
 
-**Master plan v1.0 (THANOS Command, owner's directive 2026-12-12) is in progress.** Execute `docs/MASTER_PLAN_V1_EXECUTION.md` (WP0 → WP10, CP-045 … CP-055; tasks `MP1-WP*` in `docs/EXECUTION_JOURNAL.json`). The owner's original is `docs/MASTER_PLAN_V1.md`. **WP0 is done (CP-045, the newest checkpoint):** the embedded phone app opens with no login (the backend signs the sole owner in through the in-process bridge; loopback stays 401 unauthenticated) and the five-tab `Cmd | Data | Lab | Graph | Improve` skeleton with a **More** sheet keeps every old screen. App 0.30.0 (versionCode 4). Next: WP1 (source ranker + `acquire-best`, CP-046), then draft PR A (WP0+WP1).
+**Master Plan v1.0 (THANOS Command) WP1–WP10 is implemented in code on top of PR #55 WP0; the newest checkpoint is CP-055.** WP1–WP10 and their backend tests are in this branch; see CHECKPOINTS CP-045 … CP-055 and `docs/EXECUTION_JOURNAL.json` (`MP1-WP*`). **Next:** run the Android Gradle line and CI on a machine with the Android SDK (NOT RUN here), run the Docker/PostgreSQL/Redis tests, then try the app on a real phone. The owner's original is `docs/MASTER_PLAN_V1.md`.
 
 **CP-044 (Pillar 1: surviving Android, export and import, app 0.29.0) is done in code; the real-phone run is the owner's.** The plan after the release track is `docs/NEXT_LEVEL_PLAN.md`.
 
