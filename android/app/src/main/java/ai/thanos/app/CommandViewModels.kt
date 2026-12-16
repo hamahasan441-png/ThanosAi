@@ -37,6 +37,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 private fun testItem(t: QuantTestRecordDto): QuantTestItem = QuantTestItem(
@@ -75,7 +76,11 @@ class CommandHomeViewModel @Inject constructor(
     private val _state = MutableStateFlow(CommandHomeState())
     val state: StateFlow<CommandHomeState> = _state.asStateFlow()
 
-    init { refresh() }
+    init {
+        refresh()
+        // CP-057: keep the shell's AI core and connection status on real state.
+        viewModelScope.launch { state.collect { ShellStatus.sync(it) } }
+    }
 
     fun refresh() {
         viewModelScope.launch {

@@ -1,11 +1,19 @@
 package ai.thanos.feature.command
 
+import ai.thanos.core.design.infinity.AiCoreBadge
+import ai.thanos.core.design.infinity.AiCoreState
+import ai.thanos.core.design.infinity.Infinity
+import ai.thanos.core.design.infinity.LoadingLine
+import ai.thanos.core.design.infinity.ScreenHeader
+import ai.thanos.core.design.infinity.TerminalPanel
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -61,71 +69,85 @@ fun EngineeringCenterScreen(
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val c = Infinity.colors
+    val core = when {
+        state.offline -> AiCoreState.Offline
+        state.submitting -> AiCoreState.Processing
+        else -> AiCoreState.Idle
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
+            .background(c.background)
             .verticalScroll(rememberScrollState())
-            .padding(24.dp),
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(text = "Software Engineering", style = MaterialTheme.typography.headlineMedium)
-        Text(
-            text = "Data comes from /api/v1/engineering. Unexecuted tests are shown as not run.",
-            style = MaterialTheme.typography.bodyMedium,
+        ScreenHeader(
+            title = "Software Engineering",
+            eyebrow = "THANOS · ENGINEERING WORKSPACE",
+            detail = "Data comes from /api/v1/engineering. Unexecuted tests are shown as not run.",
+            trailing = { AiCoreBadge(core) },
         )
         Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
             engineeringSections.forEach { name ->
-                TextButton(onClick = { onSection(name) }) {
-                    Text(if (name == state.section) "[$name]" else name)
+                TextButton(onClick = { onSection(name) }, modifier = Modifier.heightIn(min = Infinity.spacing.touch)) {
+                    Text(if (name == state.section) "[$name]" else name, color = if (name == state.section) c.cyan else c.textMuted)
                 }
             }
         }
         when {
-            state.loading -> Text("Requesting engineering status.")
-            state.offline -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            state.loading -> TerminalPanel { LoadingLine("Requesting engineering status.") }
+            state.offline -> TerminalPanel(accent = c.red) {
                 Text(
                     text = "Offline: the backend did not answer. Nothing below is current.",
-                    color = MaterialTheme.colorScheme.error,
+                    color = c.red,
                 )
-                OutlinedButton(onClick = onRefresh) { Text("Retry") }
+                OutlinedButton(onClick = onRefresh, modifier = Modifier.heightIn(min = Infinity.spacing.touch)) { Text("Retry") }
             }
-            state.error != null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(text = state.error, color = MaterialTheme.colorScheme.error)
-                OutlinedButton(onClick = onRefresh) { Text("Retry") }
+            state.error != null -> TerminalPanel(accent = c.red) {
+                Text(text = state.error, color = c.red)
+                OutlinedButton(onClick = onRefresh, modifier = Modifier.heightIn(min = Infinity.spacing.touch)) { Text("Retry") }
             }
             else -> Section(state, onRequest, onSubmit, onDebugInput, onAnalyze)
         }
         if (state.approvals.isNotEmpty() && !state.loading) {
-            Text("Waiting for approval", style = MaterialTheme.typography.titleMedium)
-            state.approvals.forEach { approval ->
-                Text(approval.label, style = MaterialTheme.typography.bodyMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { onDecide(approval.id, true) }) { Text("Approve") }
-                    OutlinedButton(onClick = { onDecide(approval.id, false) }) { Text("Reject") }
+            TerminalPanel(title = "Waiting for approval", accent = c.amber) {
+                state.approvals.forEach { approval ->
+                    Text(approval.label, style = MaterialTheme.typography.bodyMedium, color = c.text)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { onDecide(approval.id, true) }) { Text("Approve") }
+                        OutlinedButton(onClick = { onDecide(approval.id, false) }) { Text("Reject") }
+                    }
                 }
+                Text(
+                    text = "Approvals are not authenticated in this build.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = c.textMuted,
+                )
             }
-            Text(
-                text = "Approvals are not authenticated in this build.",
-                style = MaterialTheme.typography.bodySmall,
-            )
         }
         if (state.lastAction.isNotBlank()) {
-            Text(text = state.lastAction, style = MaterialTheme.typography.bodyMedium)
+            Text(text = state.lastAction, style = MaterialTheme.typography.bodyMedium, color = c.text)
         }
     }
 }
 
 @Composable
 private fun Lines(lines: List<String>, empty: String, mono: Boolean = false) {
-    if (lines.isEmpty()) {
-        Text(empty, style = MaterialTheme.typography.bodyMedium)
-    }
-    lines.forEach { line ->
-        Text(
-            text = line,
-            style = MaterialTheme.typography.bodyMedium,
-            fontFamily = if (mono) FontFamily.Monospace else null,
-        )
+    val c = Infinity.colors
+    TerminalPanel {
+        if (lines.isEmpty()) {
+            Text(empty, style = MaterialTheme.typography.bodyMedium, color = c.textMuted)
+        }
+        lines.forEach { line ->
+            Text(
+                text = line,
+                style = MaterialTheme.typography.bodyMedium,
+                color = c.text,
+                fontFamily = if (mono) FontFamily.Monospace else null,
+            )
+        }
     }
 }
 
@@ -137,15 +159,19 @@ private fun Section(
     onDebugInput: (String) -> Unit,
     onAnalyze: () -> Unit,
 ) {
+    val c = Infinity.colors
     when (state.section) {
         "Projects" -> {
-            Text(state.health, style = MaterialTheme.typography.bodyMedium)
+            TerminalPanel(title = "Projects") {
+                Text(state.health, style = MaterialTheme.typography.bodyMedium, color = c.text)
+            }
             Lines(state.projects, "No project is registered. Register one through the API.")
         }
-        "Code" -> {
+        "Code" -> TerminalPanel(title = "Engineering request") {
             Text(
                 text = "Project: ${state.selectedProject ?: "none registered"}",
                 style = MaterialTheme.typography.titleMedium,
+                color = c.text,
             )
             OutlinedTextField(
                 value = state.request,
@@ -163,18 +189,21 @@ private fun Section(
             Text(
                 text = "Runs work in a private clone. The source changes only after an approved apply.",
                 style = MaterialTheme.typography.bodySmall,
+                color = c.textMuted,
             )
         }
         "Debug" -> {
-            OutlinedTextField(
-                value = state.debugInput,
-                onValueChange = onDebugInput,
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Paste an error or test output") },
-                minLines = 4,
-            )
-            Button(onClick = onAnalyze, enabled = state.debugInput.isNotBlank()) {
-                Text("Analyze")
+            TerminalPanel(title = "Debug input") {
+                OutlinedTextField(
+                    value = state.debugInput,
+                    onValueChange = onDebugInput,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Paste an error or test output") },
+                    minLines = 4,
+                )
+                Button(onClick = onAnalyze, enabled = state.debugInput.isNotBlank()) {
+                    Text("Analyze")
+                }
             }
             Lines(state.debugResult, "No analysis yet.")
         }
@@ -182,18 +211,21 @@ private fun Section(
         "Review" -> {
             Lines(state.review, "No review for the latest run.")
             if (state.diff.isNotBlank()) {
-                Text("Diff", style = MaterialTheme.typography.titleMedium)
-                Text(state.diff.take(6000), fontFamily = FontFamily.Monospace)
+                TerminalPanel(title = "Diff") {
+                    Text(state.diff.take(6000), fontFamily = FontFamily.Monospace, color = c.text)
+                }
             }
         }
         "Test" -> Lines(state.evidence, "No test evidence for the latest run.")
         "Git" -> Lines(state.git, "No git data.", mono = true)
         "Sandbox" -> {
             state.sandboxBlocked?.let {
-                Text(
-                    text = "Blocked: $it. Tests are recorded as not run.",
-                    color = MaterialTheme.colorScheme.error,
-                )
+                TerminalPanel(accent = c.red) {
+                    Text(
+                        text = "Blocked: $it. Tests are recorded as not run.",
+                        color = c.red,
+                    )
+                }
             }
             Lines(state.workspaces, "No workspace.")
         }

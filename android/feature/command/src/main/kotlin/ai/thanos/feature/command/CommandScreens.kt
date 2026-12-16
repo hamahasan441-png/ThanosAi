@@ -1,9 +1,16 @@
 package ai.thanos.feature.command
 
+import ai.thanos.core.design.infinity.Infinity
+import ai.thanos.core.design.infinity.ScreenHeader
+import ai.thanos.core.design.infinity.StatusChip
+import ai.thanos.core.design.infinity.TerminalPanel
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -100,6 +107,7 @@ private val sections = mapOf(
 
 @Composable
 fun PendingScreen(route: String, modifier: Modifier = Modifier) {
+    val c = Infinity.colors
     val section = sections[route] ?: PendingSection(
         title = route,
         purpose = "Reserved destination.",
@@ -109,12 +117,24 @@ fun PendingScreen(route: String, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(24.dp),
+            .background(c.background)
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(text = section.title, style = MaterialTheme.typography.headlineMedium)
-        Text(text = section.purpose, style = MaterialTheme.typography.bodyLarge)
-        Text(text = section.status, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-        Text(text = section.missing, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        ScreenHeader(
+            title = section.title,
+            eyebrow = "THANOS · RESERVED DESTINATION",
+            detail = section.purpose,
+        )
+        TerminalPanel(accent = c.amber) {
+            StatusChip(section.status, c.amber)
+            Text(section.missing, style = MaterialTheme.typography.bodyMedium, color = c.text)
+            Text(
+                "No data is invented for this route.",
+                style = MaterialTheme.typography.bodySmall,
+                color = c.textMuted,
+            )
+        }
     }
 }

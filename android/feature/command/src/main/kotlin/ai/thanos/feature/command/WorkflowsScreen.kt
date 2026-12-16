@@ -1,10 +1,18 @@
 package ai.thanos.feature.command
 
+import ai.thanos.core.design.infinity.EmptyState
+import ai.thanos.core.design.infinity.Infinity
+import ai.thanos.core.design.infinity.LoadingLine
+import ai.thanos.core.design.infinity.ScreenHeader
+import ai.thanos.core.design.infinity.SectionTitle
+import ai.thanos.core.design.infinity.TerminalPanel
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -57,34 +65,37 @@ data class WorkflowsActions(
 
 @Composable
 fun WorkflowsScreen(state: WorkflowsUiState, actions: WorkflowsActions, modifier: Modifier = Modifier) {
+    val c = Infinity.colors
     Column(
         modifier = modifier
             .fillMaxSize()
+            .background(c.background)
             .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(text = "Workflows", style = MaterialTheme.typography.headlineMedium)
-        Text(
-            text = "Status comes from /api/v1/workflow-*. The API has no authentication yet: approval " +
+        ScreenHeader(
+            title = "Workflows",
+            eyebrow = "THANOS · AUTOMATION",
+            detail = "Status comes from /api/v1/workflow-*. The API has no authentication yet: approval " +
                 "decisions are accepted only from trusted networks, and the operator name below is " +
                 "recorded as unauthenticated. Workflows cannot trade, place orders, or run shell commands.",
-            style = MaterialTheme.typography.bodyMedium,
         )
-        OutlinedButton(onClick = actions.onRefresh, enabled = !state.busy) { Text("Refresh") }
+        OutlinedButton(
+            onClick = actions.onRefresh,
+            enabled = !state.busy,
+            modifier = Modifier.heightIn(min = Infinity.spacing.touch),
+        ) { Text("Refresh") }
         if (state.message.isNotBlank()) {
-            Text(text = state.message, style = MaterialTheme.typography.bodyMedium)
+            Text(text = state.message, style = MaterialTheme.typography.bodyMedium, color = c.text)
         }
         when {
-            state.loading -> Text(
-                text = "Requesting workflow status. Nothing is listed until the response arrives.",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            state.error != null -> Text(
-                text = state.error,
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            state.loading -> TerminalPanel {
+                LoadingLine("Requesting workflow status. Nothing is listed until the response arrives.")
+            }
+            state.error != null -> TerminalPanel(accent = c.red) {
+                Text(text = state.error, color = c.red, style = MaterialTheme.typography.bodyMedium)
+            }
             else -> Sections(state, actions)
         }
     }
@@ -92,70 +103,74 @@ fun WorkflowsScreen(state: WorkflowsUiState, actions: WorkflowsActions, modifier
 
 @Composable
 private fun Sections(state: WorkflowsUiState, actions: WorkflowsActions) {
-    Heading("System")
-    state.system.forEach { Line(it) }
-
-    OutlinedTextField(
-        value = state.operator,
-        onValueChange = actions.onOperator,
-        modifier = Modifier.fillMaxWidth(),
-        label = { Text("Operator name (required for controls)") },
-        singleLine = true,
-    )
+    val c = Infinity.colors
     val canAct = state.operator.isNotBlank() && !state.busy
-
-    Heading("Pending approvals")
+    TerminalPanel(title = "Operator") {
+        OutlinedTextField(
+            value = state.operator,
+            onValueChange = actions.onOperator,
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Operator name (required for controls)") },
+            singleLine = true,
+        )
+    }
+    TerminalPanel(title = "System") {
+        if (state.system.isEmpty()) Text("No system status was returned.", style = MaterialTheme.typography.bodyMedium, color = c.textMuted)
+        state.system.forEach { Line(it) }
+    }
+    SectionTitle("Pending approvals")
     if (state.approvals.isEmpty()) Line("No pending approvals.")
     state.approvals.forEach { item ->
-        Line(item.label)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { actions.onDecide(item.id, true) }, enabled = canAct) { Text("Approve") }
-            OutlinedButton(onClick = { actions.onDecide(item.id, false) }, enabled = canAct) { Text("Reject") }
+        TerminalPanel(accent = c.amber) {
+            Line(item.label)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { actions.onDecide(item.id, true) }, enabled = canAct) { Text("Approve") }
+                OutlinedButton(onClick = { actions.onDecide(item.id, false) }, enabled = canAct) { Text("Reject") }
+            }
         }
     }
 
-    Heading("Definitions")
+    SectionTitle("Definitions")
     if (state.workflows.isEmpty()) Line("No workflows are defined.")
     state.workflows.forEach { item ->
-        Line(item.label)
-        OutlinedButton(onClick = { actions.onExecute(item.id) }, enabled = item.enabled && !state.busy) {
-            Text("Run")
+        TerminalPanel {
+            Line(item.label)
+            OutlinedButton(onClick = { actions.onExecute(item.id) }, enabled = item.enabled && !state.busy) {
+                Text("Run")
+            }
         }
     }
 
-    Heading("Runs")
+    SectionTitle("Runs")
     if (state.runs.isEmpty()) Line("No runs.")
     state.runs.forEach { run ->
-        HorizontalDivider()
-        Line(run.label)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { actions.onSelectRun(run.id) }) { Text("Steps") }
-            if (run.canPause) {
-                OutlinedButton(onClick = { actions.onRunAction(run.id, "pause") }, enabled = canAct) { Text("Pause") }
+        TerminalPanel {
+            Line(run.label)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { actions.onSelectRun(run.id) }) { Text("Steps") }
+                if (run.canPause) {
+                    OutlinedButton(onClick = { actions.onRunAction(run.id, "pause") }, enabled = canAct) { Text("Pause") }
+                }
+                if (run.canResume) {
+                    OutlinedButton(onClick = { actions.onRunAction(run.id, "resume") }, enabled = canAct) { Text("Resume") }
+                }
+                if (run.canCancel) {
+                    OutlinedButton(onClick = { actions.onRunAction(run.id, "cancel") }, enabled = canAct) { Text("Cancel") }
+                }
             }
-            if (run.canResume) {
-                OutlinedButton(onClick = { actions.onRunAction(run.id, "resume") }, enabled = canAct) { Text("Resume") }
+            if (state.selectedRun == run.id) {
+                HorizontalDivider(color = c.line)
+                state.steps.forEach { Line("  $it") }
             }
-            if (run.canCancel) {
-                OutlinedButton(onClick = { actions.onRunAction(run.id, "cancel") }, enabled = canAct) { Text("Cancel") }
-            }
-        }
-        if (state.selectedRun == run.id) {
-            state.steps.forEach { Line("  $it") }
         }
     }
 
-    Heading("Schedules")
+    SectionTitle("Schedules")
     if (state.schedules.isEmpty()) Line("No schedules.")
-    state.schedules.forEach { Line(it) }
-}
-
-@Composable
-private fun Heading(text: String) {
-    Text(text = text, style = MaterialTheme.typography.titleMedium)
+    state.schedules.forEach { TerminalPanel { Line(it) } }
 }
 
 @Composable
 private fun Line(text: String) {
-    Text(text = text, style = MaterialTheme.typography.bodyMedium)
+    Text(text = text, style = MaterialTheme.typography.bodyMedium, color = Infinity.colors.text)
 }

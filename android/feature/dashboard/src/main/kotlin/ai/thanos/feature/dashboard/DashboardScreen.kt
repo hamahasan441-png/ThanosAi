@@ -1,62 +1,51 @@
 package ai.thanos.feature.dashboard
 
+import ai.thanos.core.design.infinity.ActionTile
+import ai.thanos.core.design.infinity.Infinity
+import ai.thanos.core.design.infinity.ScreenHeader
+import ai.thanos.core.design.infinity.StatusChip
+import ai.thanos.core.design.infinity.TerminalPanel
+import ai.thanos.core.design.infinity.ThanosGlyphKind
 import ai.thanos.domain.DashboardUiState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DashboardScreen(state: DashboardUiState, modifier: Modifier = Modifier, onOpen: (String) -> Unit = {}) {
+    val c = Infinity.colors
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .background(c.background)
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
-            text = state.title,
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        Text(
-            text = state.phase,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        Card {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(text = "Backend", style = MaterialTheme.typography.labelLarge)
-                Text(text = state.backendStatus, style = MaterialTheme.typography.titleLarge)
-                Text(text = state.detail, style = MaterialTheme.typography.bodyMedium)
-            }
+        ScreenHeader(title = state.title, eyebrow = "THANOS · DASHBOARD", detail = state.phase)
+        TerminalPanel(title = "Backend") {
+            StatusChip(state.backendStatus, if (state.backendStatus == "Reachable") c.emerald else c.amber)
+            Text(state.detail, style = MaterialTheme.typography.bodyMedium, color = c.text)
         }
-        Card {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(text = "Market research", style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ResearchLinks.forEach { link ->
-                        TextButton(onClick = { onOpen(link) }) { Text(link) }
-                    }
-                }
+        TerminalPanel(title = "Market research") {
+            ResearchLinks.forEach { link ->
+                ActionTile(
+                    title = link,
+                    detail = if (link == "Programmes") "Infinity programmes" else "Quant Lab section",
+                    icon = if (link == "Programmes") ThanosGlyphKind.Graph else ThanosGlyphKind.Data,
+                    onClick = { onOpen(link) },
+                    modifier = Modifier.testTag("research-link-$link"),
+                )
             }
         }
     }

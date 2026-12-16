@@ -1,6 +1,17 @@
 package ai.thanos.app
 
 import ai.thanos.core.design.ThanosTheme
+import ai.thanos.core.design.infinity.ActionTile
+import ai.thanos.core.design.infinity.AiCoreBadge
+import ai.thanos.core.design.infinity.CommandDimens
+import ai.thanos.core.design.infinity.Infinity
+import ai.thanos.core.design.infinity.ScreenHeader
+import ai.thanos.core.design.infinity.StatusChip
+import ai.thanos.core.design.infinity.ThanosGlyph
+import ai.thanos.core.design.infinity.ThanosGlyphKind
+import ai.thanos.core.design.infinity.deriveAiCoreState
+import ai.thanos.feature.command.AgentCenterScreen
+import ai.thanos.feature.command.CommandAccessSheet
 import ai.thanos.feature.command.CommandHomeActions
 import ai.thanos.feature.command.CommandHomeScreen
 import ai.thanos.feature.command.CommandImproveActions
@@ -8,43 +19,55 @@ import ai.thanos.feature.command.CommandImproveScreen
 import ai.thanos.feature.command.CommandLabActions
 import ai.thanos.feature.command.CommandLabScreen
 import ai.thanos.feature.command.CommandOnboardingOverlay
-import ai.thanos.feature.command.ResultDetailScreen
-import ai.thanos.feature.command.ResultShareCard
-import ai.thanos.feature.command.TestReportUiView
-import ai.thanos.feature.command.AgentCenterScreen
 import ai.thanos.feature.command.EngineeringCenterScreen
 import ai.thanos.feature.command.MarketIntelligenceScreen
 import ai.thanos.feature.command.MemoryCenterScreen
 import ai.thanos.feature.command.PendingScreen
-import ai.thanos.feature.command.WorkflowsActions
-import ai.thanos.feature.command.WorkflowsScreen
 import ai.thanos.feature.command.QuantLabScreen
 import ai.thanos.feature.command.QuantWorkspaceActions
-import ai.thanos.feature.command.TradingActions
-import ai.thanos.feature.command.TradingCenterScreen
 import ai.thanos.feature.command.ResearchCenterScreen
+import ai.thanos.feature.command.ResultDetailScreen
+import ai.thanos.feature.command.ResultShareCard
 import ai.thanos.feature.command.SecurityActions
 import ai.thanos.feature.command.SecurityCenterScreen
+import ai.thanos.feature.command.TestReportUiView
+import ai.thanos.feature.command.TradingActions
+import ai.thanos.feature.command.TradingCenterScreen
+import ai.thanos.feature.command.WorkflowsActions
+import ai.thanos.feature.command.WorkflowsScreen
 import ai.thanos.feature.dashboard.DashboardScreen
 import ai.thanos.feature.infinity.InfinitySection
 import android.content.Intent
 import android.graphics.Bitmap
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,8 +76,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.ExperimentalGraphicsApi
@@ -64,17 +88,20 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.NavType
 import androidx.navigation.navArgument
-import androidx.core.content.FileProvider
 import java.io.File
 import java.net.URLEncoder
 
@@ -293,6 +320,7 @@ fun CommandHomeRoute(
     onMore: () -> Unit,
     onSettings: () -> Unit,
     onOpenReport: (String) -> Unit,
+    onNavigate: (String) -> Unit = {},
     viewModel: CommandHomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -306,6 +334,11 @@ fun CommandHomeRoute(
             onOpenModels = onMore,
             onSetFocus = onMore,
             onOpenReport = onOpenReport,
+            onOpenQuant = { onNavigate("quant") },
+            onOpenLab = { onNavigate("lab") },
+            onOpenGraph = { onNavigate(InfinitySection.Graph.route) },
+            onOpenImprove = { onNavigate("improve") },
+            onOpenResearch = { onNavigate(InfinitySection.Research.route) },
         ),
     )
 }
@@ -433,23 +466,163 @@ internal val moreEntries = listOf(
     MoreEntry("settings", "Settings"),
 )
 
+/** Full workspace title for the top bar; the bottom bar keeps the short tab labels. */
+internal fun screenTitle(route: String): String = when {
+    route == "home" -> "Command Center"
+    route == "quant" || route.startsWith("quant/") -> "Quant Lab"
+    route == "lab" -> "Lab"
+    route == InfinitySection.Graph.route -> "Knowledge Galaxy"
+    route == "improve" -> "Improve"
+    route == "more" -> "All screens"
+    route == "dashboard" -> "Dashboard"
+    route == "intelligence" -> "Market Intelligence"
+    route == "trading" -> "Trading Center (paper only)"
+    route == "security" -> "Security Center"
+    route == "workflows" -> "Workflows"
+    route == "agents" -> "Agent Center"
+    route == "memory" -> "Memory Center"
+    route == "coding" -> "Engineering"
+    route == "research" -> "Research Center"
+    route == "amqi" -> "AMQI X"
+    route == "settings" -> "Settings"
+    route == "chat" -> "AI Chat"
+    route == "models" -> "Model Center"
+    route == "cognition" -> "Cognition Center"
+    route == "files" -> "Multimodal Center"
+    route == "system" -> "System Center"
+    route == InfinitySection.Overview.route -> "Infinity Overview"
+    route == InfinitySection.Discovery.route -> "Discovery"
+    route == InfinitySection.Evidence.route -> "Evidence"
+    route == InfinitySection.Activity.route -> "Activity"
+    route == InfinitySection.Live.route -> "Live Observatory"
+    route == InfinitySection.Providers.route -> "Providers"
+    route == InfinitySection.Research.route || route == ProgrammesRoute -> "Research"
+    route == InfinitySection.Ideas.route -> "Idea Lab"
+    route.startsWith("infinity/") -> "Infinity"
+    else -> "THANOS"
+}
+
+internal fun tabIcon(route: String): ThanosGlyphKind = when (route) {
+    "home" -> ThanosGlyphKind.Command
+    "quant" -> ThanosGlyphKind.Data
+    "lab" -> ThanosGlyphKind.Lab
+    InfinitySection.Graph.route -> ThanosGlyphKind.Graph
+    else -> ThanosGlyphKind.Improve
+}
+
+internal fun routeIcon(route: String): ThanosGlyphKind = when {
+    route == "dashboard" -> ThanosGlyphKind.Command
+    route == "intelligence" -> ThanosGlyphKind.Search
+    route == "trading" -> ThanosGlyphKind.Trading
+    route == "security" -> ThanosGlyphKind.Shield
+    route == "workflows" -> ThanosGlyphKind.Workflow
+    route == "agents" -> ThanosGlyphKind.Agents
+    route == "memory" -> ThanosGlyphKind.Memory
+    route == "coding" -> ThanosGlyphKind.Engineering
+    route == "research" -> ThanosGlyphKind.Research
+    route == "amqi" -> ThanosGlyphKind.Data
+    route == "settings" -> ThanosGlyphKind.Settings
+    route == "more" -> ThanosGlyphKind.More
+    route.startsWith("infinity/ideas") -> ThanosGlyphKind.Improve
+    route.startsWith("infinity/") -> ThanosGlyphKind.Graph
+    else -> ThanosGlyphKind.Command
+}
+
 @Composable
 private fun MoreScreen(onOpen: (String) -> Unit) {
+    val c = Infinity.colors
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(c.background)
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(CommandDimens.screen),
+        verticalArrangement = Arrangement.spacedBy(CommandDimens.cardGap),
     ) {
-        Text("More", modifier = Modifier.testTag("more-title"))
+        ScreenHeader(
+            title = "More",
+            eyebrow = "THANOS · ALL SCREENS",
+            detail = "Every destination stays reachable. Nothing here is a placeholder action.",
+            modifier = Modifier.testTag("more-title"),
+        )
         moreEntries.forEach { entry ->
-            OutlinedButton(
+            ActionTile(
+                title = entry.label,
+                detail = screenTitle(entry.route),
+                icon = routeIcon(entry.route),
                 onClick = { onOpen(entry.route) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("more-${entry.route}"),
-            ) { Text(entry.label) }
+                modifier = Modifier.testTag("more-${entry.route}"),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ConnectionChip(shell: ShellSnapshot) {
+    val c = Infinity.colors
+    val (label, color) = when {
+        shell.offline || shell.backend == "failed" -> "Offline" to c.red
+        shell.backend == "starting" -> "Connecting" to c.amber
+        shell.backend == "running" -> "Backend running" to c.emerald
+        else -> "Backend ${shell.backend}" to c.neutral
+    }
+    StatusChip(label, color, modifier = Modifier.testTag("shell-connection"))
+}
+
+@Composable
+private fun Freshness(shell: ShellSnapshot) {
+    val at = shell.updatedAt ?: return
+    val secs = ((System.currentTimeMillis() - at) / 1000).coerceAtLeast(0)
+    Text(
+        if (secs < 60) "Updated ${secs}s ago" else "Updated ${secs / 60} min ago",
+        style = MaterialTheme.typography.labelSmall,
+        color = Infinity.colors.textMuted,
+        modifier = Modifier.testTag("shell-freshness"),
+    )
+}
+
+@Composable
+private fun ThanosTopBar(
+    title: String,
+    core: ai.thanos.core.design.infinity.AiCoreState,
+    shell: ShellSnapshot,
+    onCommand: () -> Unit,
+    onAlerts: () -> Unit,
+    onMore: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = Infinity.colors
+    Column(
+        modifier.fillMaxWidth().background(c.void).statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ThanosGlyph(ThanosGlyphKind.Command, tint = c.cyan, modifier = Modifier.size(22.dp))
+            Column(Modifier.weight(1f)) {
+                Text("THANOS", style = MaterialTheme.typography.labelSmall, color = c.cyan)
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = c.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { heading() },
+                )
+            }
+            IconButton(onClick = onCommand, modifier = Modifier.size(Infinity.spacing.touch).testTag("command-access")) {
+                ThanosGlyph(ThanosGlyphKind.Search, tint = c.text, contentDescription = "Command access")
+            }
+            IconButton(onClick = onAlerts, modifier = Modifier.size(Infinity.spacing.touch).testTag("alerts-action")) {
+                val alert = shell.offline || shell.rateLimited || shell.message.isNotBlank()
+                ThanosGlyph(ThanosGlyphKind.Bell, tint = if (alert) c.amber else c.text, contentDescription = "Alerts")
+            }
+            TextButton(onClick = onMore, modifier = Modifier.heightIn(min = Infinity.spacing.touch).testTag("more-action")) { Text("More") }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AiCoreBadge(core, modifier = Modifier.testTag("ai-status"))
+            ConnectionChip(shell)
+            Spacer(Modifier.weight(1f))
+            Freshness(shell)
         }
     }
 }
@@ -460,98 +633,182 @@ fun ThanosApp() {
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
     val current = backStack?.destination?.route ?: "home"
-    val title = commandTabs.firstOrNull { isSelected(current, it.route) }?.label ?: "THANOS"
+    val title = screenTitle(current)
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("thanos_onboarding", android.content.Context.MODE_PRIVATE) }
     var onboardingStep by rememberSaveable { mutableIntStateOf(0) }
     var onboardingDone by rememberSaveable { mutableStateOf(prefs.getBoolean("done", false)) }
+    val shell by ShellStatus.state.collectAsStateWithLifecycle()
+    val core = deriveAiCoreState(shell.backend, shell.running, shell.offline, shell.rateLimited)
+    var commandOpen by rememberSaveable { mutableStateOf(false) }
+    var alertsOpen by rememberSaveable { mutableStateOf(false) }
+
+    val navigate: (String) -> Unit = { route ->
+        navController.navigate(route) {
+            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+    val openTop: (String) -> Unit = { route ->
+        navController.navigate(route) { launchSingleTop = true }
+    }
 
     ThanosTheme {
-        Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = { Text(title) },
-                    actions = {
-                        TextButton(
-                            onClick = { navController.navigate("more") { launchSingleTop = true } },
-                            modifier = Modifier.testTag("more-action"),
-                        ) { Text("More") }
-                    },
-                )
-            },
-            bottomBar = {
-                NavigationBar {
-                    commandTabs.forEach { tab ->
-                        NavigationBarItem(
-                            selected = isSelected(current, tab.route),
-                            onClick = {
-                                navController.navigate(tab.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            label = { Text(tab.label) },
-                            icon = {},
-                            modifier = Modifier.testTag("tab-${tab.route}"),
+        BoxWithConstraints(Modifier.fillMaxSize().background(Infinity.colors.background)) {
+            val expanded = maxWidth >= 600.dp
+            val content: @Composable () -> Unit = {
+                NavHost(
+                    navController = navController,
+                    startDestination = StartDestination,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    composable("home") {
+                        CommandHomeRoute(
+                            onMore = { openTop("more") },
+                            onSettings = { openTop("settings") },
+                            onOpenReport = { openTop("lab") },
+                            onNavigate = { openTop(it) },
                         )
                     }
+                    composable("dashboard") { DashboardRoute(onOpen = { navController.navigate(researchLinkRoute(it)) }) }
+                    composable("chat") { PendingScreen("chat") }
+                    infinityGraph(navController)
+                    composable("agents") { AgentCenterRoute() }
+                    composable("research") { ResearchCenterRoute() }
+                    composable("quant") {
+                        QuantLabRoute(
+                            onOpenIntelligence = { navController.navigate("intelligence") },
+                            onOpenTrading = { navController.navigate("trading") },
+                        )
+                    }
+                    composable(
+                        "quant/{section}",
+                        arguments = listOf(navArgument("section") { type = NavType.StringType }),
+                    ) { e ->
+                        QuantLabRoute(
+                            onOpenIntelligence = { navController.navigate("intelligence") },
+                            onOpenTrading = { navController.navigate("trading") },
+                            section = e.arguments?.getString("section"),
+                        )
+                    }
+                    composable("lab") { CommandLabRoute() }
+                    composable("improve") { CommandImproveRoute() }
+                    composable("more") { MoreScreen(onOpen = { openTop(it) }) }
+                    composable("intelligence") { MarketIntelligenceRoute() }
+                    composable("trading") { TradingCenterRoute() }
+                    composable("models") { PendingScreen("models") }
+                    composable("cognition") { PendingScreen("cognition") }
+                    composable("coding") { EngineeringCenterRoute() }
+                    composable("workflows") { WorkflowsRoute() }
+                    composable("memory") { MemoryCenterRoute() }
+                    composable("files") { PendingScreen("files") }
+                    composable("amqi") { QuantLabRoute(section = "AMQI X") }
+                    composable("security") { SecurityCenterRoute() }
+                    composable("system") { PendingScreen("system") }
+                    // WP0: the embedded flavour injects provider keys, data export/import
+                    // and backend status here; remote shows a placeholder.
+                    composable("settings") { LocalEmbeddedSettings.current?.invoke() ?: PendingScreen("settings") }
                 }
-            },
-        ) { padding ->
-            Box(Modifier.padding(padding)) {
-            NavHost(
-                navController = navController,
-                startDestination = StartDestination,
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                composable("home") {
-                    CommandHomeRoute(
-                        onMore = { navController.navigate("more") { launchSingleTop = true } },
-                        onSettings = { navController.navigate("settings") { launchSingleTop = true } },
-                        onOpenReport = { navController.navigate("lab") { launchSingleTop = true } },
-                    )
+            }
+            if (expanded) {
+                Row(Modifier.fillMaxSize()) {
+                    NavigationRail(containerColor = Infinity.colors.void) {
+                        commandTabs.forEach { tab ->
+                            NavigationRailItem(
+                                selected = isSelected(current, tab.route),
+                                onClick = { navigate(tab.route) },
+                                icon = { ThanosGlyph(tabIcon(tab.route), modifier = Modifier.size(22.dp)) },
+                                label = { Text(tab.label, style = MaterialTheme.typography.labelSmall) },
+                                colors = NavigationRailItemDefaults.colors(
+                                    selectedIconColor = Infinity.colors.cyan,
+                                    selectedTextColor = Infinity.colors.cyan,
+                                    indicatorColor = Infinity.colors.cyan.copy(alpha = 0.16f),
+                                    unselectedIconColor = Infinity.colors.textMuted,
+                                    unselectedTextColor = Infinity.colors.textMuted,
+                                ),
+                                modifier = Modifier.testTag("tab-${tab.route}"),
+                            )
+                        }
+                    }
+                    Column(Modifier.weight(1f).fillMaxSize().navigationBarsPadding()) {
+                        ThanosTopBar(
+                            title = title,
+                            core = core,
+                            shell = shell,
+                            onCommand = { commandOpen = true },
+                            onAlerts = { alertsOpen = true },
+                            onMore = { openTop("more") },
+                        )
+                        Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+                    }
                 }
-                composable("dashboard") { DashboardRoute(onOpen = { navController.navigate(researchLinkRoute(it)) }) }
-                composable("chat") { PendingScreen("chat") }
-                infinityGraph(navController)
-                composable("agents") { AgentCenterRoute() }
-                composable("research") { ResearchCenterRoute() }
-                composable("quant") {
-                    QuantLabRoute(
-                        onOpenIntelligence = { navController.navigate("intelligence") },
-                        onOpenTrading = { navController.navigate("trading") },
-                    )
+            } else {
+                Scaffold(
+                    containerColor = Infinity.colors.background,
+                    topBar = {
+                        ThanosTopBar(
+                            title = title,
+                            core = core,
+                            shell = shell,
+                            onCommand = { commandOpen = true },
+                            onAlerts = { alertsOpen = true },
+                            onMore = { openTop("more") },
+                        )
+                    },
+                    bottomBar = {
+                        NavigationBar(containerColor = Infinity.colors.void) {
+                            commandTabs.forEach { tab ->
+                                NavigationBarItem(
+                                    selected = isSelected(current, tab.route),
+                                    onClick = { navigate(tab.route) },
+                                    label = { Text(tab.label) },
+                                    icon = { ThanosGlyph(tabIcon(tab.route), modifier = Modifier.size(22.dp)) },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = Infinity.colors.cyan,
+                                        selectedTextColor = Infinity.colors.cyan,
+                                        indicatorColor = Infinity.colors.cyan.copy(alpha = 0.16f),
+                                        unselectedIconColor = Infinity.colors.textMuted,
+                                        unselectedTextColor = Infinity.colors.textMuted,
+                                    ),
+                                    modifier = Modifier.testTag("tab-${tab.route}"),
+                                )
+                            }
+                        }
+                    },
+                ) { padding ->
+                    Box(Modifier.padding(padding)) { content() }
                 }
-                composable(
-                    "quant/{section}",
-                    arguments = listOf(navArgument("section") { type = NavType.StringType }),
-                ) { e ->
-                    QuantLabRoute(
-                        onOpenIntelligence = { navController.navigate("intelligence") },
-                        onOpenTrading = { navController.navigate("trading") },
-                        section = e.arguments?.getString("section"),
-                    )
-                }
-                composable("lab") { CommandLabRoute() }
-                composable("improve") { CommandImproveRoute() }
-                composable("more") { MoreScreen(onOpen = { navController.navigate(it) { launchSingleTop = true } }) }
-                composable("intelligence") { MarketIntelligenceRoute() }
-                composable("trading") { TradingCenterRoute() }
-                composable("models") { PendingScreen("models") }
-                composable("cognition") { PendingScreen("cognition") }
-                composable("coding") { EngineeringCenterRoute() }
-                composable("workflows") { WorkflowsRoute() }
-                composable("memory") { MemoryCenterRoute() }
-                composable("files") { PendingScreen("files") }
-                composable("amqi") { QuantLabRoute(section = "AMQI X") }
-                composable("security") { SecurityCenterRoute() }
-                composable("system") { PendingScreen("system") }
-                // WP0: the embedded flavour injects provider keys, data export/import
-                // and backend status here; remote shows a placeholder.
-                composable("settings") { LocalEmbeddedSettings.current?.invoke() ?: PendingScreen("settings") }
+            }
+            if (commandOpen) {
+                val vm: CommandAccessViewModel = hiltViewModel()
+                val access by vm.state.collectAsStateWithLifecycle()
+                CommandAccessSheet(
+                    state = access,
+                    actions = vm.actions,
+                    onOpenRoute = { route -> openTop(route) },
+                    onClose = { commandOpen = false },
+                )
+            }
+            if (alertsOpen) {
+                val alerts = shellAlerts(shell)
+                AlertDialog(
+                    onDismissRequest = { alertsOpen = false },
+                    containerColor = Infinity.colors.panel,
+                    title = { Text("Alerts", color = Infinity.colors.text) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (alerts.isEmpty()) {
+                                Text(
+                                    "No alerts. No error or warning is reported by the Command screen.",
+                                    color = Infinity.colors.textMuted,
+                                )
+                            }
+                            alerts.forEach { Text("• $it", color = Infinity.colors.text) }
+                        }
+                    },
+                    confirmButton = { TextButton(onClick = { alertsOpen = false }) { Text("Close") } },
+                )
             }
             if (!onboardingDone) {
                 CommandOnboardingOverlay(
@@ -566,7 +823,6 @@ fun ThanosApp() {
                         onboardingDone = true
                     },
                 )
-            }
             }
         }
     }

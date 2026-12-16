@@ -1,5 +1,16 @@
 # Known issues
 
+## Visual Universe (CP-057)
+
+1. **Large screens keep raw styling.** Market Intelligence, Quant Lab, Trading Center and Security Center inherit the unified dark Command Desk theme and typography through `MaterialTheme`, but their bodies still carry raw layouts, hardcoded chart and banner colours from earlier phases. Their look is not reviewed as final.
+2. **Missing screens.** No Android screen exists for the AI Reasoning Center (`POST /reasoning/analyze`), Knowledge document management (`/knowledge/*`), standalone Risk Center, Walk-forward Lab, Experiment Archive/comparison, System Diagnostics, Market watchlist, Instrument detail, full-screen OHLCV chart with crosshair/pan/pinch zoom, or Splash. Remote Settings remain a pending card.
+3. **Dark theme only.** The old light theme was removed when `ThanosTheme` began delegating to `InfinityTheme`. There is no theme switch in Settings.
+4. **AI core triggers are conservative.** Only Idle, Processing, Researching, Backtesting, Walk-forward, Learning, Validating, Warning, Completed and Offline are selected automatically today. Observing, Receiving data, Reasoning and Error are defined but have no automatic trigger yet. Determinate rings require a real `progress` value; no screen passes one yet.
+5. **Command access is read-only and needs a provider.** Free text calls `POST /api/v1/ai/chat`; without a configured provider the backend refusal is shown and the input is kept. There is no streaming or voice input.
+6. **Layout and accessibility verification is partial.** Only the 411 × 915 dp compact layout was rendered (Robolectric native graphics, fixture states, not a device). The 600 dp+ rail layout was compiled but not viewed. TalkBack, large font scale, keyboard focus order and colour-blind checks were NOT RUN. The screenshots show the Robolectric test activity title bar at the top; it is not app UI.
+7. **NOT RUN:** real phone or emulator UI, Android instrumented tests, `assembleEmbeddedDebug`, backend suite (no backend change), Docker sandbox, PostgreSQL, Redis, MT5, live providers, CI. Screenshot rendering needed a workaround (`decorView.draw` into a Bitmap) because `captureToImage()` timed out under Robolectric.
+8. **Live trading stays hard-disabled.** No visual change added a broker or order path.
+
 ## Market science knowledge and reasoning (CP-056)
 
 1. **No fundamental, macro or behavioural data feed.** `research/knowledge/fundamentals.py` validates and time-gates observations that are supplied to it; no calendar, CPI, rate, yield, earnings, news or positioning provider is integrated. Behavioural explanations are catalogue hypotheses only.

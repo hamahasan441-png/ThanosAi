@@ -1,7 +1,11 @@
 package ai.thanos.feature.infinity
 
+import ai.thanos.core.design.infinity.AiCoreBadge
 import ai.thanos.core.design.infinity.Infinity
 import ai.thanos.core.design.infinity.StatusChip
+import ai.thanos.core.design.infinity.ThanosGlyph
+import ai.thanos.core.design.infinity.ThanosGlyphKind
+import ai.thanos.core.design.infinity.deriveAiCoreStateForRuns
 import ai.thanos.domain.infinity.IdentityView
 import ai.thanos.domain.infinity.InfinityState
 import ai.thanos.domain.infinity.Message
@@ -17,6 +21,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -51,6 +56,19 @@ enum class InfinitySection(val route: String, val label: String, val glyph: Stri
     Providers("infinity/providers", "Providers", "⇄"),
 }
 
+/** CP-057: one line-icon family replaces the mixed Unicode glyphs. */
+fun sectionIcon(s: InfinitySection): ThanosGlyphKind = when (s) {
+    InfinitySection.Overview -> ThanosGlyphKind.Command
+    InfinitySection.Ideas -> ThanosGlyphKind.Improve
+    InfinitySection.Discovery -> ThanosGlyphKind.Search
+    InfinitySection.Research -> ThanosGlyphKind.Research
+    InfinitySection.Evidence -> ThanosGlyphKind.Shield
+    InfinitySection.Graph -> ThanosGlyphKind.Graph
+    InfinitySection.Activity -> ThanosGlyphKind.Workflow
+    InfinitySection.Live -> ThanosGlyphKind.Data
+    InfinitySection.Providers -> ThanosGlyphKind.Agents
+}
+
 /** Navigation callbacks; the app module owns the NavController. */
 data class InfinityNav(
     val onSection: (InfinitySection) -> Unit,
@@ -71,7 +89,16 @@ fun InfinityShell(
     nav: InfinityNav,
     onDismissMessage: () -> Unit,
     content: LazyListScope.() -> Unit,
-) = InfinityShell(current, title, state.identity, state.message, nav, onDismissMessage, content)
+) = InfinityShell(
+    current = current,
+    title = title,
+    identity = state.identity,
+    message = state.message,
+    runs = state.runs.data.orEmpty().map { it.workflowId to it.state.name },
+    nav = nav,
+    onDismissMessage = onDismissMessage,
+    content = content,
+)
 
 /** The shell for screens with their own message line (the Idea Lab). */
 @Composable
@@ -80,6 +107,19 @@ fun InfinityShell(
     title: String,
     identity: Section<IdentityView>,
     message: Message?,
+    nav: InfinityNav,
+    onDismissMessage: () -> Unit,
+    content: LazyListScope.() -> Unit,
+) = InfinityShell(current, title, identity, message, emptyList(), nav, onDismissMessage, content)
+
+/** CP-057: [runs] feeds the AI core badge from real workflow states; empty means Idle. */
+@Composable
+fun InfinityShell(
+    current: InfinitySection?,
+    title: String,
+    identity: Section<IdentityView>,
+    message: Message?,
+    runs: List<Pair<String, String>>,
     nav: InfinityNav,
     onDismissMessage: () -> Unit,
     content: LazyListScope.() -> Unit,
@@ -94,7 +134,7 @@ fun InfinityShell(
                         NavigationRailItem(
                             selected = s == current,
                             onClick = { nav.onSection(s) },
-                            icon = { Text(s.glyph) },
+                            icon = { ThanosGlyph(sectionIcon(s), modifier = Modifier.size(22.dp)) },
                             label = { Text(s.label, style = MaterialTheme.typography.labelSmall) },
                             modifier = Modifier.testTag("section-${s.name}"),
                         )
@@ -102,7 +142,7 @@ fun InfinityShell(
                 }
             }
             Column(Modifier.fillMaxSize()) {
-                Header(title, identity, current == null, nav)
+                Header(title, identity, current == null, runs, nav)
                 if (!wide) {
                     ScrollableTabRow(
                         selectedTabIndex = current?.ordinal ?: 0,
@@ -136,23 +176,41 @@ fun InfinityShell(
 }
 
 @Composable
-private fun Header(title: String, id: Section<IdentityView>, detail: Boolean, nav: InfinityNav) {
+private fun Header(
+    title: String,
+    id: Section<IdentityView>,
+    detail: Boolean,
+    runs: List<Pair<String, String>>,
+    nav: InfinityNav,
+) {
     val c = Infinity.colors
-    Row(
+    Column(
         Modifier.fillMaxWidth().background(c.void).padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        if (detail) TextButton(onClick = nav.onBack) { Text("← Back") }
-        Column(Modifier.weight(1f)) {
-            Text("THANOS ∞ INFINITY", style = MaterialTheme.typography.labelSmall, color = c.cyan)
-            Text(title, style = MaterialTheme.typography.titleMedium, color = c.text, modifier = Modifier.semantics { heading() })
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (detail) TextButton(onClick = nav.onBack) { Text("← Back") }
+            Column(Modifier.weight(1f)) {
+                Text("THANOS · INFINITY", style = MaterialTheme.typography.labelSmall, color = c.cyan)
+                Text(title, style = MaterialTheme.typography.titleMedium, color = c.text, modifier = Modifier.semantics { heading() })
+            }
+            AiCoreBadge(deriveAiCoreStateForRuns(runs), modifier = Modifier.testTag("infinity-core"))
         }
-        when {
-            id.data != null -> StatusChip(id.data!!.name + (id.data!!.role?.let { " · $it" } ?: ""), c.blue)
-            id.problem != null -> StatusChip("signed out", c.amber)
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            when {
+                id.data != null -> StatusChip(id.data!!.name + (id.data!!.role?.let { " · $it" } ?: ""), c.blue)
+                id.problem != null -> StatusChip("signed out", c.amber)
+            }
+            StatusChip("research only", c.violet)
         }
-        StatusChip("research only", c.violet)
     }
 }
 
