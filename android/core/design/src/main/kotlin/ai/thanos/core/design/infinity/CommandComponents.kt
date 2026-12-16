@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,12 +17,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -32,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 // WP4: Command Desk cards and report charts. Every number shown comes from a
 // stored immutable report DTO; these composables compute nothing but layout.
@@ -186,7 +196,10 @@ private fun fmtAxis(v: Double): String = when {
     else -> String.format(java.util.Locale.ROOT, "%.2e", v)
 }
 
-/** One-shot draw of an equity line (0..1 progress), disabled under reduced motion. */
+/**
+ * Interactive, animated equity curve. The reveal uses the caller's reduced-motion-aware
+ * progress; tapping the plot selects the nearest stored sample without inventing values.
+ */
 @Composable
 fun EquityChart(
     points: List<Pair<Int, Double>>,
@@ -194,29 +207,118 @@ fun EquityChart(
     progress: Float = 1f,
 ) {
     val c = Infinity.colors
+    var selectedIndex by remember(points) { mutableIntStateOf(points.lastIndex.coerceAtLeast(0)) }
     val lo = points.minOfOrNull { it.second } ?: 0.0
     val hi = points.maxOfOrNull { it.second } ?: 1.0
+    val latest = points.lastOrNull()?.second
+    val selected = points.getOrNull(selectedIndex.coerceIn(0, points.lastIndex.coerceAtLeast(0)))
     val description = if (points.isEmpty()) "Equity curve: no points"
-    else "Equity curve: ${points.size} points, from ${fmtAxis(points.first().second)} to ${fmtAxis(points.last().second)}"
+    else "Equity curve: ${points.size} stored points, low ${fmtAxis(lo)}, high ${fmtAxis(hi)}, latest ${fmtAxis(points.last().second)}"
     Column(modifier) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("EQUITY CURVE", style = MaterialTheme.typography.titleSmall, color = c.cyan, modifier = Modifier.weight(1f))
+            Text("${points.size} samples", style = MaterialTheme.typography.labelSmall, color = c.textMuted)
+        }
         Canvas(
-            Modifier.fillMaxWidth().height(140.dp).semantics { contentDescription = description },
+            Modifier.fillMaxWidth()
+                .height(218.dp)
+                .pointerInput(points) {
+                    detectTapGestures { tap ->
+                        if (points.isNotEmpty() && size.width > 0) {
+                            selectedIndex = ((tap.x / size.width) * (points.size - 1))
+                                .roundToInt().coerceIn(0, points.lastIndex)
+                        }
+                    }
+                }
+                .semantics { contentDescription = description },
         ) {
             if (points.size < 2) return@Canvas
-            val span = ((hi - lo).takeIf { it > 0 }) ?: 1.0
-            val first = points.first().first
-            val width = (points.last().first - first).coerceAtLeast(1)
-            val shown = (points.size * progress.coerceIn(0f, 1f)).toInt().coerceAtLeast(2)
-            points.take(shown).zipWithNext().forEach { (a, b) ->
+            val span = (hi - lo).takeIf { it > 0.0 } ?: 1.0
+            val insetTop = 14f
+            val insetBottom = 14f
+            val plotHeight = (size.height - insetTop - insetBottom).coerceAtLeast(1f)
+            fun x(index: Int) = size.width * index / (points.size - 1)
+            fun y(value: Double) = insetTop + plotHeight * (1.0 - (value - lo) / span).toFloat()
+
+            // Quiet grid and axis rails keep the data readable without competing with it.
+            repeat(5) { index ->
+                val gy = insetTop + plotHeight * index / 4f
+                drawLine(c.line.copy(alpha = 0.9f), Offset(0f, gy), Offset(size.width, gy), 1.dp.toPx())
+            }
+            repeat(5) { index ->
+                val gx = size.width * index / 4f
+                drawLine(c.line.copy(alpha = 0.55f), Offset(gx, insetTop), Offset(gx, size.height - insetBottom), 1.dp.toPx())
+            }
+
+            val shown = (points.size * progress.coerceIn(0f, 1f)).toInt().coerceIn(2, points.size)
+            val visible = points.take(shown)
+            val linePath = Path()
+            val fillPath = Path()
+            visible.forEachIndexed { index, point ->
+                val px = x(index)
+                val py = y(point.second)
+                if (index == 0) {
+                    linePath.moveTo(px, py)
+                    fillPath.moveTo(px, size.height - insetBottom)
+                    fillPath.lineTo(px, py)
+                } else {
+                    linePath.lineTo(px, py)
+                    fillPath.lineTo(px, py)
+                }
+            }
+            fillPath.lineTo(x(visible.lastIndex), size.height - insetBottom)
+            fillPath.close()
+            drawPath(
+                fillPath,
+                Brush.verticalGradient(
+                    colors = listOf(c.cyan.copy(alpha = 0.25f), c.cyan.copy(alpha = 0.015f)),
+                    startY = insetTop,
+                    endY = size.height - insetBottom,
+                ),
+            )
+            drawPath(linePath, c.cyan, style = Stroke(width = 2.6.dp.toPx()))
+
+            val cursorIndex = selectedIndex.coerceIn(0, points.lastIndex)
+            if (cursorIndex < shown) {
+                val cursor = Offset(x(cursorIndex), y(points[cursorIndex].second))
                 drawLine(
-                    c.cyan,
-                    Offset(size.width * (a.first - first) / width, (size.height * (1 - (a.second - lo) / span)).toFloat()),
-                    Offset(size.width * (b.first - first) / width, (size.height * (1 - (b.second - lo) / span)).toFloat()),
-                    2.dp.toPx(),
+                    c.amber.copy(alpha = 0.85f),
+                    Offset(cursor.x, insetTop),
+                    Offset(cursor.x, size.height - insetBottom),
+                    1.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 5f)),
                 )
+                drawCircle(c.cyan.copy(alpha = 0.18f), 11.dp.toPx(), cursor)
+                drawCircle(c.cyan, 4.dp.toPx(), cursor)
             }
         }
-        Text("Equity · ${fmtAxis(lo)} to ${fmtAxis(hi)} · simulated", style = MaterialTheme.typography.labelSmall, color = c.textMuted)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("LOW ${fmtAxis(lo)}", style = MaterialTheme.typography.labelSmall, color = c.textMuted)
+            Text("HIGH ${fmtAxis(hi)}", style = MaterialTheme.typography.labelSmall, color = c.textMuted)
+        }
+        if (selected != null) {
+            Row(
+                Modifier.fillMaxWidth()
+                    .background(c.panel, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 12.dp, vertical = 9.dp)
+                    .semantics { contentDescription = "Selected sample ${selected.first}, equity ${fmtAxis(selected.second)}" },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("SELECTED SAMPLE", style = MaterialTheme.typography.labelSmall, color = c.textMuted)
+                    Text("#${selected.first}", style = MaterialTheme.typography.titleSmall, color = c.text)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("EQUITY", style = MaterialTheme.typography.labelSmall, color = c.textMuted)
+                    Text(fmtAxis(selected.second), style = MaterialTheme.typography.titleMedium, color = c.cyan)
+                }
+            }
+        }
+        Text(
+            "Tap the chart to inspect a stored point · latest ${latest?.let(::fmtAxis) ?: "n/a"} · simulated",
+            style = MaterialTheme.typography.labelSmall,
+            color = c.textMuted,
+        )
     }
 }
 
