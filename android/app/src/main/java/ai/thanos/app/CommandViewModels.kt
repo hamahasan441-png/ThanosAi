@@ -5,6 +5,8 @@ import ai.thanos.core.network.CommandApi
 import ai.thanos.core.network.CommandSummaryDto
 import ai.thanos.core.network.FocusRunDto
 import ai.thanos.core.network.ImproveSummaryDto
+import ai.thanos.core.network.IdeaRequestBody
+import ai.thanos.core.network.RetrofitIdeaLabApiFactory
 import ai.thanos.core.network.QuantTestRequestDto
 import ai.thanos.core.network.QuantTestRecordDto
 import ai.thanos.core.network.RetrofitCommandApiFactory
@@ -229,12 +231,13 @@ class CommandImproveViewModel @Inject constructor(
     private val tokens: KeystoreTokenStore,
 ) : ViewModel() {
     private val api: CommandApi = RetrofitCommandApiFactory().create(BuildConfig.API_BASE_URL)
+    private val ideaApi = RetrofitIdeaLabApiFactory().create(BuildConfig.API_BASE_URL)
     private val _state = MutableStateFlow(CommandImproveState())
     val state: StateFlow<CommandImproveState> = _state.asStateFlow()
 
     init { refresh() }
 
-    fun onProposalText(text: String) { _state.value = _state.value.copy(proposalText = text) }
+    fun onProposalText(text: String) { _state.value = _state.value.copy(proposalText = text.take(4000), message = "") }
 
     private fun lines(items: List<kotlinx.serialization.json.JsonElement>): List<String> = items.map { el ->
         val o = el as? kotlinx.serialization.json.JsonObject
@@ -267,17 +270,31 @@ class CommandImproveViewModel @Inject constructor(
 
     fun submitProposal() {
         val text = _state.value.proposalText.trim()
-        if (text.isEmpty()) return
+        if (text.isEmpty() || _state.value.submitting) return
         viewModelScope.launch {
-            _state.value = _state.value.copy(submitting = true)
+            _state.value = _state.value.copy(submitting = true, message = "")
             try {
-                // Idea Lab owns idea creation; this screen only points the owner there.
-                _state.value = _state.value.copy(
-                    submitting = false, proposalText = "",
-                    message = "Hypothesis kept on this screen. Formalize it in Idea Lab (Infinity → Ideas), then run it in Lab with the idea candidate id.",
+                // Preserve the user's complete wording as a real Idea Lab draft.
+                // The backend remains responsible for authorization and validation.
+                val title = text.lineSequence().first().trim().take(300).ifBlank { "Command hypothesis" }
+                val created = ideaApi.createIdea(
+                    IdeaRequestBody(
+                        title = title,
+                        description = text,
+                        submit = false,
+                    ),
                 )
+                _state.value = _state.value.copy(
+                    submitting = false,
+                    proposalText = "",
+                    message = "Saved in Idea Lab as a draft: ${created.title.ifBlank { title }} · ID ${created.ideaId}. Open Infinity → Ideas to formalize it; no test or approval was started.",
+                )
+                refresh()
             } catch (e: Exception) {
-                _state.value = _state.value.copy(submitting = false, message = e.message ?: "The proposal was refused")
+                _state.value = _state.value.copy(
+                    submitting = false,
+                    message = e.message ?: "Idea Lab refused the draft; the text was kept so you can retry.",
+                )
             }
         }
     }
