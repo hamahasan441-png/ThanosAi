@@ -19,7 +19,7 @@ import org.robolectric.annotation.Config
 
 /** WP0/WP4/WP9: five-tab shell, result cards, NOT LIVE and the share card text. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "w411dp-h2400dp")
+@Config(sdk = [35], qualifiers = "w411dp-h2400dp")
 class CommandUiTest {
     @get:Rule val rule = createComposeRule()
 
