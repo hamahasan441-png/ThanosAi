@@ -371,3 +371,19 @@ All are under `/api/v1`, authenticated by the route policy, and loopback-only by
 - `GET /infinity/graph?filter=robust|rejected|user|system&limit=200` — deterministic nodes/edges/contradictions.
 - `GET /infinity/improve/summary` — failures, negative knowledge, eligible parents, open proposals, mutation permission.
 - `POST /infinity/programs` now needs a research focus (409 `no_research_focus`, `details.cta = set_focus`).
+
+## Market science knowledge and reasoning routes (CP-056)
+
+All are under `/api/v1`, authenticated by the route policy and listed in `docs/PHASE14_API_SECURITY_MATRIX.md` (436 entries). No route places orders or enables live trading.
+
+- `GET /knowledge/catalog?domain=&data_source=&status=` — nine-domain catalogue (version `1.0`, 112 entries), `indicator_groups`, `data_sources`, `epistemic_statuses`, `catalog_hash`. Unknown domain → 400 `invalid_request`.
+- `GET /knowledge/catalog/{entry_id}` — `{version, entry}`; unknown id → 404 `unknown_entry`.
+- `GET /knowledge/documents?as_of=&domain=&kind=&evidence_quality=&q=&include_outdated=&include_superseded=&limit=` — point-in-time listing/search (`limit` 1–500). Needs `THANOS_KNOWLEDGE_PATH`; without it → 503 `knowledge_not_configured`.
+- `POST /knowledge/documents` — append a validated version of a document (same `doc_id` increments `version`). Returns `{document, contradictions, stored, notice}`. Errors: 400 `invalid_document`, `invalid_request`,   `source_required`, `available_before_published`, `unknown_superseded_document`; 500 `corrupt_log` (hash chain broken).
+- `GET /knowledge/documents/{doc_id}?as_of=` — active version at `as_of` plus `versions` count; 404 `unknown_document` when no version was available then.
+- `GET /knowledge/documents/{doc_id}/history` — all stored versions (including future-available ones); 404 `unknown_document`.
+- `GET /knowledge/contradictions?as_of=&doc_id=` — explicit `contradicts` relationships and conflicting claims among active non-superseded documents.
+- `GET /knowledge/outdated?as_of=` — documents superseded or past `review_after`.
+- `POST /knowledge/fundamentals/available` — body `{observations, decision_time}` only; returns schema `thanos.fundamentals_point_in_time.v1` with `available`, `excluded_not_yet_available`, `invalid`, `counts`. A usable observation has `available_at <= decision_time`.
+- `POST /reasoning/analyze` — body fields `observation` plus optional `context`, `evidence`, `hypotheses`, `probability`, `as_of`; returns schema `thanos.reasoning.v1` with the 11 sections in order, `autonomous_questions`, `excluded_lookahead_evidence`, `not_trading_advice: true`, `live_execution: "refused"`, `deterministic_hash` and `reasoning_hash`. Decisions are `observe_only`, `hypothesis_open`, `hypothesis_supported`, `hypothesis_rejected` or `insufficient_evidence`; `trading_instruction` is always false. Errors: 400 `invalid_input`, `invalid_observation`, `invalid_hypothesis`, `invalid_evidence`, `invalid_probability`, `future_calibration_evidence`, `validation_ref_required`.
+- `POST /quant/tests` reports and `GET /quant/tests/{test_id}/report` include the new metrics `annualized_return`, `calmar`, `max_consecutive_wins` and `slippage_cost` (plus `costs.slippage_cost` and per-trade `slippage_cost`).

@@ -80,6 +80,87 @@ def log_returns(close: np.ndarray) -> np.ndarray:
     return out
 
 
+def macd(
+    close: np.ndarray, fast: int = 12, slow: int = 26, signal: int = 9
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """MACD line, signal line and histogram. Causal: value i uses 0..i."""
+    line = ema(close, fast) - ema(close, slow)
+    sig = ema(line, signal)
+    return line, sig, line - sig
+
+
+def bollinger(
+    close: np.ndarray, n: int = 20, k: float = 2.0
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Middle, upper and lower Bollinger bands (rolling mean +/- k std)."""
+    mid = sma(close, n)
+    sd = rolling_std(close, n)
+    return mid, mid + k * sd, mid - k * sd
+
+
+def roc(close: np.ndarray, n: int = 10) -> np.ndarray:
+    """Rate of change in percent over n bars: close[i]/close[i-n] - 1."""
+    out = np.full(len(close), np.nan)
+    if len(close) > n:
+        with np.errstate(divide="ignore", invalid="ignore"):
+            out[n:] = (close[n:] / close[:-n] - 1.0) * 100.0
+    return out
+
+
+def obv(bars: Bars) -> np.ndarray:
+    """On-balance volume: cumulative signed volume from bar 0."""
+    out = np.zeros(len(bars))
+    for i in range(1, len(bars)):
+        step = 0.0
+        if bars.close[i] > bars.close[i - 1]:
+            step = bars.volume[i]
+        elif bars.close[i] < bars.close[i - 1]:
+            step = -bars.volume[i]
+        out[i] = out[i - 1] + step if np.isfinite(step) else out[i - 1]
+    return out
+
+
+def vwap(bars: Bars) -> np.ndarray:
+    """Session-anchored VWAP (UTC day reset); NaN until the day has volume."""
+    typical = (bars.high + bars.low + bars.close) / 3.0
+    days = bars.t // 86400
+    out = np.full(len(bars), np.nan)
+    num = 0.0
+    den = 0.0
+    day = None
+    for i in range(len(bars)):
+        if days[i] != day:
+            day = days[i]
+            num = 0.0
+            den = 0.0
+        v = float(bars.volume[i])
+        if np.isfinite(v) and v > 0 and np.isfinite(typical[i]):
+            num += float(typical[i]) * v
+            den += v
+        if den > 0:
+            out[i] = num / den
+    return out
+
+
+def _bb_width(bars: Bars) -> np.ndarray:
+    mid, upper, lower = bollinger(bars.close)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return np.where(mid > 0, (upper - lower) / mid, np.nan)
+
+
+def _bb_pctb(bars: Bars) -> np.ndarray:
+    _, upper, lower = bollinger(bars.close)
+    width = upper - lower
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return np.where(width > 0, (bars.close - lower) / width, np.nan)
+
+
+def _vwap_dev(bars: Bars) -> np.ndarray:
+    v = vwap(bars)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return np.where(v > 0, bars.close / v - 1.0, np.nan)
+
+
 def efficiency_ratio(close: np.ndarray, n: int = 20) -> np.ndarray:
     """Kaufman: |net move| / path length over n bars, in [0, 1]."""
     out = np.full(len(close), np.nan)
@@ -126,6 +207,12 @@ FEATURES: dict[str, Callable[[Bars], np.ndarray]] = {
     "er20": lambda b: efficiency_ratio(b.close, 20),
     "z20": lambda b: zscore(b.close, 20),
     "volume_z20": lambda b: zscore(b.volume, 20),
+    "macd_hist": lambda b: macd(b.close)[2],
+    "bb_width": _bb_width,
+    "bb_pctb": _bb_pctb,
+    "vwap_dev": _vwap_dev,
+    "obv_z20": lambda b: zscore(obv(b), 20),
+    "roc10": lambda b: roc(b.close, 10),
     "range_atr": lambda b: (b.high - b.low) / atr(b, 14),
     "body_ratio": lambda b: np.where(
         b.high > b.low, np.abs(b.close - b.open) / np.where(b.high > b.low, b.high - b.low, 1), 0.0

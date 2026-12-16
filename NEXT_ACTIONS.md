@@ -1,6 +1,8 @@
 # Next actions
 
-**Master Plan v1.0 (THANOS Command) WP1–WP10 is implemented in code on top of PR #55 WP0; the newest checkpoint is CP-055.** WP1–WP10 and their backend tests are in this branch; see CHECKPOINTS CP-045 … CP-055 and `docs/EXECUTION_JOURNAL.json` (`MP1-WP*`). **Next:** run the Android Gradle line and CI on a machine with the Android SDK (NOT RUN here), run the Docker/PostgreSQL/Redis tests, then try the app on a real phone. The owner's original is `docs/MASTER_PLAN_V1.md`.
+**CP-056 (market-science knowledge, point-in-time fundamentals gate, 11-section reasoning engine, extended indicators and backtest metrics) is done in code; the newest checkpoint is CP-056.** Scope and limits are in CHECKPOINTS CP-056, `docs/MARKET_SCIENCE_KNOWLEDGE.md` and `docs/MASTER_INTELLIGENCE_GAP_REPORT.md` (`MI-*` tasks in `docs/EXECUTION_JOURNAL.json`). **Next:** Android screens for AI reasoning, learning, risk, walk-forward and data health; fundamental/macro and behavioural data feeds; connecting the file-backed knowledge base to AMQI X, Infinity memory and Android; running the Android Gradle line, CI, Docker/PostgreSQL/Redis tests and a real-phone run (NOT RUN here).
+
+**Master Plan v1.0 (THANOS Command) WP1–WP10 is implemented in code on top of PR #55 WP0; checkpoint CP-055.** WP1–WP10 and their backend tests are in this branch; see CHECKPOINTS CP-045 … CP-055 and `docs/EXECUTION_JOURNAL.json` (`MP1-WP*`). **Next:** run the Android Gradle line and CI on a machine with the Android SDK (NOT RUN here), run the Docker/PostgreSQL/Redis tests, then try the app on a real phone. The owner's original is `docs/MASTER_PLAN_V1.md`.
 
 **CP-044 (Pillar 1: surviving Android, export and import, app 0.29.0) is done in code; the real-phone run is the owner's.** The plan after the release track is `docs/NEXT_LEVEL_PLAN.md`.
 

@@ -1,348 +1,413 @@
 {
-  "schema": "thanos.execution_journal.v1",
-  "directive": "MASTER PROMPT 29: full repository audit, autonomous hardening and verified release candidate",
-  "starting_commit": "1165f10",
-  "branch": "master-plan-v1-wp1-wp10",
-  "latest_checkpoint": "CP-055",
-  "verdict": "PARTIALLY_VERIFIED",
-  "resume_rule": "Resume at the first task whose status is not done. Never redo a done task; re-run its verification command only if its files changed.",
-  "tasks": [
-    {
-      "id": "T01-baseline",
-      "title": "Inspect git state, CI runs, pull requests; run lint, repository checks, bandit, pip-audit and the full backend suite at the starting commit",
-      "status": "done",
-      "files": [],
-      "verification": "829 passed, 13 skipped in 624.17s (no PostgreSQL); PostgreSQL-only tests 12 passed on local PostgreSQL 16; ruff, security matrix, secret scan, registry, bandit clean; isolated pip-audit: no known vulnerabilities"
-    },
-    {
-      "id": "T02-sqlite-additive-upgrade",
-      "title": "Additive SQLite schema upgrade for all seven stores (phone databases survive an update that adds a nullable column)",
-      "status": "done",
-      "files": [
-        "ai/core/schema_upgrade.py",
-        "research/quant/store.py",
-        "research/amqi_x/knowledge.py",
-        "research/trading/store.py",
-        "research/discovery/store.py",
-        "backend/app/security/store.py",
-        "ai/workflows/storage.py",
-        "ai/memory/engine.py"
-      ],
-      "verification": "backend/tests/test_schema_integrity.py: 10 passed; the trading case fails on the original store.py"
-    },
-    {
-      "id": "T03-schema-parity",
-      "title": "Test that the Alembic head schema equals every ORM model (tables, columns, nullability)",
-      "status": "done",
-      "files": [
-        "backend/tests/test_schema_integrity.py"
-      ],
-      "verification": "test_alembic_head_matches_every_orm_model passed"
-    },
-    {
-      "id": "T04-docs-consistency-gate",
-      "title": "scripts/check_docs_consistency.py in CI: migration head, newest checkpoint, app version, journal, release documents",
-      "status": "done",
-      "files": [
-        "scripts/check_docs_consistency.py",
-        ".github/workflows/ci.yml",
-        "backend/tests/test_release_guards.py"
-      ],
-      "verification": "Reported the stale 0009_security head claims on the original tree; passes after the documentation fix; 4 tests"
-    },
-    {
-      "id": "T05-apk-verification",
-      "title": "scripts/verify_apk.py and CI steps after each assemble and in android-release",
-      "status": "done",
-      "files": [
-        "scripts/verify_apk.py",
-        ".github/workflows/ci.yml",
-        "backend/tests/test_release_guards.py"
-      ],
-      "verification": "5 tests locally; the aapt2 and embedded-runtime checks on real APKs run only in CI (see CP-043)"
-    },
-    {
-      "id": "T06-docs-sync",
-      "title": "Audit, verification matrix, release readiness, next actions; correct README, development status, project memory, module registry; checkpoint CP-043",
-      "status": "done",
-      "files": [
-        "docs/MASTER_AUDIT_2026.md",
-        "docs/VERIFICATION_MATRIX.md",
-        "docs/RELEASE_READINESS.md",
-        "docs/NEXT_ACTIONS.md",
-        "docs/EXECUTION_JOURNAL.json",
-        "docs/DEVELOPMENT_STATUS.md",
-        "docs/MODULE_REGISTRY.md",
-        "README.md",
-        "PROJECT_MEMORY.md",
-        "NEXT_ACTIONS.md",
-        "KNOWN_ISSUES.md",
-        "CHANGELOG.md",
-        "DEVELOPMENT_JOURNAL.md",
-        "CHECKPOINTS.md"
-      ],
-      "verification": "python scripts/check_docs_consistency.py exits 0"
-    },
-    {
-      "id": "T07-ci-on-pr",
-      "title": "All seven PR jobs green on the CP-043 pull request",
-      "status": "done",
-      "files": [],
-      "verification": "0bcc0cc: 7/7 success, https://github.com/hamahasan441-png/ThanosAi/actions/runs/49016112179; backend 857 passed, 4 skipped"
-    },
-    {
-      "id": "T07b-ci-redis-skips",
-      "title": "Install redis-server in backend-tests so the 3 Redis Streams tests run in CI; print skip reasons",
-      "status": "done",
-      "files": [
-        ".github/workflows/ci.yml"
-      ],
-      "verification": "ad5504e: 7/7 success, https://github.com/hamahasan441-png/ThanosAi/actions/runs/49017543199; backend 860 passed, 1 skipped (Docker sandbox only)"
-    },
-    {
-      "id": "T08-real-phone-run",
-      "title": "Signed APK on a real phone: setup, target, acquisition, cycle, process death and resume",
-      "status": "blocked",
-      "files": [],
-      "verification": "Blocked: needs the owner's phone"
-    },
-    {
-      "id": "T09-ci-release-job",
-      "title": "android-release CI job with repository signing secrets",
-      "status": "blocked",
-      "files": [],
-      "verification": "Blocked: needs four repository secrets and a manual dispatch by the owner"
-    },
-    {
-      "id": "T10-mt5-demo",
-      "title": "Compile the EA and connect a demo terminal read-only",
-      "status": "blocked",
-      "files": [],
-      "verification": "Blocked: needs MetaTrader 5 and a demo account"
-    },
-    {
-      "id": "T11-phone-data-export",
-      "title": "Export and import of the phone's data directory",
-      "status": "done",
-      "files": [
-        "backend/app/phone_data.py",
-        "backend/app/embedded.py",
-        "backend/tests/test_pillar1_phone_data.py",
-        "android/feature/embedded/src/main/kotlin/ai/thanos/feature/embedded/EmbeddedSetupScreen.kt",
-        "android/app/src/embedded/java/ai/thanos/app/RuntimeGate.kt"
-      ],
-      "verification": "CP-044: backend test_pillar1_phone_data.py 15 passed; Android PhoneDataControllerTest and DataPanelScreenTest passed locally. Real phone NOT RUN."
-    },
-    {
-      "id": "T12-second-crypto-source",
-      "title": "Second keyless crypto source with history and an explicit USD/USDT normalisation",
-      "status": "pending",
-      "files": [],
-      "verification": "Not started"
-    },
-    {
-      "id": "T13-risk-stress",
-      "title": "Monte Carlo and scenario stress reports against the immutable risk profile",
-      "status": "pending",
-      "files": [],
-      "verification": "Not started"
-    },
-    {
-      "id": "P1-dead-process-leases",
-      "title": "Pillar 1: hand a killed process's leased steps back on the next start",
-      "status": "done",
-      "files": [
-        "ai/workflows/engine.py",
-        "backend/app/embedded.py",
-        "backend/tests/test_pillar1_recovery.py"
-      ],
-      "verification": "CP-044: test_pillar1_recovery.py passed, including a real SIGKILL mid-step and resume as attempt 2"
-    },
-    {
-      "id": "P1-sticky-service",
-      "title": "Pillar 1: sticky foreground service that restarts the backend, with a Stop action",
-      "status": "done",
-      "files": [
-        "android/embedded/src/main/kotlin/ai/thanos/embedded/EmbeddedService.kt"
-      ],
-      "verification": "CP-044: compiles (:app:compileEmbeddedDebugKotlin, Python packaging skipped); no automated test; real phone NOT RUN"
-    },
-    {
-      "id": "P1-resources",
-      "title": "Pillar 1: measured memory, CPU, data size and free space on the setup screen",
-      "status": "done",
-      "files": [
-        "backend/app/embedded.py",
-        "android/feature/embedded/src/main/kotlin/ai/thanos/feature/embedded/Runtime.kt"
-      ],
-      "verification": "CP-044: backend and Android tests passed; numbers on a real phone NOT RUN"
-    },
-    {
-      "id": "P1-phone-24h",
-      "title": "Pillar 1: 24-hour screen-off run and a forced stop mid-cycle on the owner's phone",
-      "status": "blocked",
-      "files": [],
-      "verification": "Owner action; needs the real phone"
-    },
-    {
-      "id": "MP1-WP0",
-      "title": "Master plan v1 WP0: embedded without login (local owner, in-process session) and the five-tab skeleton",
-      "status": "done",
-      "files": [
-        "backend/app/security/identity.py",
-        "backend/app/embedded.py",
-        "android/core/network/src/main/kotlin/ai/thanos/core/network/SecureHttp.kt",
-        "android/app/src/embedded/java/ai/thanos/app/RuntimeGate.kt",
-        "android/app/src/main/java/ai/thanos/app/ThanosApp.kt",
-        "android/feature/embedded/src/main/kotlin/ai/thanos/feature/embedded/EmbeddedController.kt",
-        "android/feature/embedded/src/main/kotlin/ai/thanos/feature/embedded/EmbeddedSetupScreen.kt",
-        "backend/tests/test_wp0_local_owner.py",
-        "android/app/src/test/java/ai/thanos/app/CommandTabsTest.kt"
-      ],
-      "verification": "CP-045: backend ruff clean; tests/test_wp0_local_owner.py 7 passed; full backend suite recorded in CHECKPOINTS CP-045. Android JVM NOT RUN here (no SDK) \u2014 CI builds both flavours. Owner auto-signed-in in process; no HTTP route mints a session; loopback stays 401 unauthenticated."
-    },
-    {
-      "id": "MP1-WP1",
-      "title": "Master plan v1 WP1: source ranker and acquire-best for any registry instrument",
-      "status": "done",
-      "files": [
-        "backend/app/api/v1/quant.py",
-        "backend/tests/test_wp1_ranker.py",
-        "research/quant/engine.py",
-        "research/quant/ranker.py"
-      ],
-      "verification": "research/quant/ranker.py, backend/app/api/v1/quant.py, backend/tests/test_wp1_ranker.py; focused pytest 73 passed, 2 skipped earlier; route policy + matrix regenerated. Android UI NOT RUN."
-    },
-    {
-      "id": "MP1-WP2",
-      "title": "Master plan v1 WP2: test bench workflow and immutable hashed test reports (migration 0013_test_reports)",
-      "status": "done",
-      "files": [
-        "backend/app/api/v1/quant.py",
-        "backend/migrations/versions/",
-        "backend/tests/test_master_plan_v1.py",
-        "research/quant/report.py",
-        "research/quant/store.py",
-        "research/quant/testbench.py"
-      ],
-      "verification": "research/quant/testbench.py, research/quant/store.py, backend/migrations/versions/0013_test_reports.py, backend/app/services/quant_runtime.py, ai/workflows/adapters.py, quant routes; backend/tests/test_master_plan_v1.py passed (10 passed); migration single head updated to 0013_test_reports."
-    },
-    {
-      "id": "MP1-WP3",
-      "title": "Master plan v1 WP3: full metrics, blotter, cost labels, risk limit hits and stress (report only)",
-      "status": "done",
-      "files": [
-        "backend/app/api/v1/quant.py",
-        "backend/tests/test_master_plan_v1.py",
-        "research/discovery/backtest.py",
-        "research/quant/report.py",
-        "research/quant/store.py",
-        "research/quant/testbench.py"
-      ],
-      "verification": "research/discovery/backtest.py, research/quant/report.py; report metrics/cost/risk/stress tests in test_master_plan_v1.py passed. Android Result UI NOT RUN."
-    },
-    {
-      "id": "MP1-WP4",
-      "title": "Master plan v1 WP4: report charts, Command tokens and cards, Result UI and share PNG",
-      "status": "in_progress",
-      "files": [
-        "android/app/src/main/AndroidManifest.xml",
-        "android/core/design/",
-        "android/feature/command/"
-      ],
-      "verification": "Android CommandViewModels/CommandApi/CommandHome/CommandComponents/CommandMotion/share_paths source written; Android compile/JVM tests and real device NOT RUN (no Android SDK/Gradle/JDK)."
-    },
-    {
-      "id": "MP1-WP5",
-      "title": "Master plan v1 WP5: Idea Lab hypotheses into the test bench and the same ladder",
-      "status": "done",
-      "files": [
-        "backend/app/api/v1/idealab.py",
-        "backend/app/api/v1/infinity.py",
-        "backend/tests/test_master_plan_v1.py",
-        "research/infinity/graph.py",
-        "research/infinity/improve_loop.py",
-        "research/quant/report.py",
-        "research/quant/strategy_ref.py",
-        "research/quant/testbench.py"
-      ],
-      "verification": "research/quant/strategy_ref.py + tests in test_master_plan_v1.py passed; formalized candidate without Phase 08 spec refused formalize_first."
-    },
-    {
-      "id": "MP1-WP6",
-      "title": "Master plan v1 WP6: programmes require a focus; one-tap focus run; feed picker",
-      "status": "done",
-      "files": [
-        "backend/app/api/v1/infinity.py",
-        "backend/app/services/focus_guard.py",
-        "backend/tests/test_master_plan_v1.py",
-        "research/infinity/graph.py",
-        "research/infinity/improve_loop.py",
-        "research/infinity/program.py",
-        "research/quant/report.py",
-        "research/quant/strategy_ref.py"
-      ],
-      "verification": "backend/app/api/v1/infinity.py programme focus check and POST /infinity/focus-run + tests passed; Android feed picker NOT RUN."
-    },
-    {
-      "id": "MP1-WP7",
-      "title": "Master plan v1 WP7: filtered knowledge graph route and Graph tab",
-      "status": "done",
-      "files": [
-        "backend/app/api/v1/infinity.py",
-        "backend/tests/test_master_plan_v1.py",
-        "research/infinity/graph.py",
-        "research/infinity/improve_loop.py",
-        "research/quant/report.py",
-        "research/quant/strategy_ref.py"
-      ],
-      "verification": "research/infinity/graph.py export_graph, test_report kind in research/amqi_x/knowledge.py, GET /infinity/graph + tests passed; Android Graph tab NOT RUN."
-    },
-    {
-      "id": "MP1-WP8",
-      "title": "Master plan v1 WP8: improve loop (negative knowledge from failures, mutation from robust parents only, M16 proposals only)",
-      "status": "done",
-      "files": [
-        "backend/app/api/v1/infinity.py",
-        "backend/tests/test_master_plan_v1.py",
-        "research/infinity/graph.py",
-        "research/infinity/improve.py",
-        "research/infinity/improve_loop.py",
-        "research/infinity/strategy_dna.py",
-        "research/quant/report.py",
-        "research/quant/strategy_ref.py"
-      ],
-      "verification": "research/infinity/improve_loop.py, on_report hook in backend/app/main.py, GET /infinity/improve/summary + tests passed; M16 sandbox gate NOT RUN (no Docker)."
-    },
-    {
-      "id": "MP1-WP9",
-      "title": "Master plan v1 WP9: phone polish (backend status, models CTA, rate limits, Settings with export/import, one version source)",
-      "status": "in_progress",
-      "files": [
-        "android/app/",
-        "android/app/src/main/AndroidManifest.xml",
-        "android/core/design/",
-        "android/feature/command/",
-        "backend/app/core/version.py",
-        "scripts/check_docs_consistency.py"
-      ],
-      "verification": "App 0.33.0 (versionCode 7) and backend APP_VERSION 0.33.0; scripts/check_docs_consistency.py enforces equality; focused backend test_release_guards + schema + migrations: 20 passed. Android Settings/status source written; Android compile/JVM tests NOT RUN."
-    },
-    {
-      "id": "MP1-WP10",
-      "title": "Master plan v1 WP10: motion, empty states, onboarding, final docs and CI green",
-      "status": "in_progress",
-      "files": [
-        "CHANGELOG.md",
-        "CHECKPOINTS.md",
-        "DEVELOPMENT_JOURNAL.md",
-        "KNOWN_ISSUES.md",
-        "android/core/design/",
-        "docs/",
-        "docs/DEVELOPMENT_STATUS.md",
-        "docs/EXECUTION_JOURNAL.json"
-      ],
-      "verification": "Full backend suite in this container (Python 3.12 .venv, SQLite, mock transport): 885 passed, 4 failed, 16 skipped in 772.99s; the 4 failures were stale route-count/focus assertions (m10, m20, two m25 API tests), updated and re-run: 4 passed. ruff check backend ai scripts research clean; check_docs_consistency, generate_security_matrix --check (426 entries), check_secrets, check_module_registry, check_android_structure passed. NOT RUN: Android Gradle compile/JVM/Robolectric tests (no SDK/Gradle/JDK), real phone, Docker, PostgreSQL, Redis, MT5, live providers, CI."
-    }
-  ]
+ "schema": "thanos.execution_journal.v1",
+ "directive": "MASTER PROMPT 29: full repository audit, autonomous hardening and verified release candidate",
+ "starting_commit": "1165f10",
+ "branch": "master-plan-v1-wp1-wp10",
+ "latest_checkpoint": "CP-056",
+ "verdict": "PARTIALLY_VERIFIED",
+ "resume_rule": "Resume at the first task whose status is not done. Never redo a done task; re-run its verification command only if its files changed.",
+ "tasks": [
+  {
+   "id": "T01-baseline",
+   "title": "Inspect git state, CI runs, pull requests; run lint, repository checks, bandit, pip-audit and the full backend suite at the starting commit",
+   "status": "done",
+   "files": [],
+   "verification": "829 passed, 13 skipped in 624.17s (no PostgreSQL); PostgreSQL-only tests 12 passed on local PostgreSQL 16; ruff, security matrix, secret scan, registry, bandit clean; isolated pip-audit: no known vulnerabilities"
+  },
+  {
+   "id": "T02-sqlite-additive-upgrade",
+   "title": "Additive SQLite schema upgrade for all seven stores (phone databases survive an update that adds a nullable column)",
+   "status": "done",
+   "files": [
+    "ai/core/schema_upgrade.py",
+    "research/quant/store.py",
+    "research/amqi_x/knowledge.py",
+    "research/trading/store.py",
+    "research/discovery/store.py",
+    "backend/app/security/store.py",
+    "ai/workflows/storage.py",
+    "ai/memory/engine.py"
+   ],
+   "verification": "backend/tests/test_schema_integrity.py: 10 passed; the trading case fails on the original store.py"
+  },
+  {
+   "id": "T03-schema-parity",
+   "title": "Test that the Alembic head schema equals every ORM model (tables, columns, nullability)",
+   "status": "done",
+   "files": [
+    "backend/tests/test_schema_integrity.py"
+   ],
+   "verification": "test_alembic_head_matches_every_orm_model passed"
+  },
+  {
+   "id": "T04-docs-consistency-gate",
+   "title": "scripts/check_docs_consistency.py in CI: migration head, newest checkpoint, app version, journal, release documents",
+   "status": "done",
+   "files": [
+    "scripts/check_docs_consistency.py",
+    ".github/workflows/ci.yml",
+    "backend/tests/test_release_guards.py"
+   ],
+   "verification": "Reported the stale 0009_security head claims on the original tree; passes after the documentation fix; 4 tests"
+  },
+  {
+   "id": "T05-apk-verification",
+   "title": "scripts/verify_apk.py and CI steps after each assemble and in android-release",
+   "status": "done",
+   "files": [
+    "scripts/verify_apk.py",
+    ".github/workflows/ci.yml",
+    "backend/tests/test_release_guards.py"
+   ],
+   "verification": "5 tests locally; the aapt2 and embedded-runtime checks on real APKs run only in CI (see CP-043)"
+  },
+  {
+   "id": "T06-docs-sync",
+   "title": "Audit, verification matrix, release readiness, next actions; correct README, development status, project memory, module registry; checkpoint CP-043",
+   "status": "done",
+   "files": [
+    "docs/MASTER_AUDIT_2026.md",
+    "docs/VERIFICATION_MATRIX.md",
+    "docs/RELEASE_READINESS.md",
+    "docs/NEXT_ACTIONS.md",
+    "docs/EXECUTION_JOURNAL.json",
+    "docs/DEVELOPMENT_STATUS.md",
+    "docs/MODULE_REGISTRY.md",
+    "README.md",
+    "PROJECT_MEMORY.md",
+    "NEXT_ACTIONS.md",
+    "KNOWN_ISSUES.md",
+    "CHANGELOG.md",
+    "DEVELOPMENT_JOURNAL.md",
+    "CHECKPOINTS.md"
+   ],
+   "verification": "python scripts/check_docs_consistency.py exits 0"
+  },
+  {
+   "id": "T07-ci-on-pr",
+   "title": "All seven PR jobs green on the CP-043 pull request",
+   "status": "done",
+   "files": [],
+   "verification": "0bcc0cc: 7/7 success, https://github.com/hamahasan441-png/ThanosAi/actions/runs/49016112179; backend 857 passed, 4 skipped"
+  },
+  {
+   "id": "T07b-ci-redis-skips",
+   "title": "Install redis-server in backend-tests so the 3 Redis Streams tests run in CI; print skip reasons",
+   "status": "done",
+   "files": [
+    ".github/workflows/ci.yml"
+   ],
+   "verification": "ad5504e: 7/7 success, https://github.com/hamahasan441-png/ThanosAi/actions/runs/49017543199; backend 860 passed, 1 skipped (Docker sandbox only)"
+  },
+  {
+   "id": "T08-real-phone-run",
+   "title": "Signed APK on a real phone: setup, target, acquisition, cycle, process death and resume",
+   "status": "blocked",
+   "files": [],
+   "verification": "Blocked: needs the owner's phone"
+  },
+  {
+   "id": "T09-ci-release-job",
+   "title": "android-release CI job with repository signing secrets",
+   "status": "blocked",
+   "files": [],
+   "verification": "Blocked: needs four repository secrets and a manual dispatch by the owner"
+  },
+  {
+   "id": "T10-mt5-demo",
+   "title": "Compile the EA and connect a demo terminal read-only",
+   "status": "blocked",
+   "files": [],
+   "verification": "Blocked: needs MetaTrader 5 and a demo account"
+  },
+  {
+   "id": "T11-phone-data-export",
+   "title": "Export and import of the phone's data directory",
+   "status": "done",
+   "files": [
+    "backend/app/phone_data.py",
+    "backend/app/embedded.py",
+    "backend/tests/test_pillar1_phone_data.py",
+    "android/feature/embedded/src/main/kotlin/ai/thanos/feature/embedded/EmbeddedSetupScreen.kt",
+    "android/app/src/embedded/java/ai/thanos/app/RuntimeGate.kt"
+   ],
+   "verification": "CP-044: backend test_pillar1_phone_data.py 15 passed; Android PhoneDataControllerTest and DataPanelScreenTest passed locally. Real phone NOT RUN."
+  },
+  {
+   "id": "T12-second-crypto-source",
+   "title": "Second keyless crypto source with history and an explicit USD/USDT normalisation",
+   "status": "pending",
+   "files": [],
+   "verification": "Not started"
+  },
+  {
+   "id": "T13-risk-stress",
+   "title": "Monte Carlo and scenario stress reports against the immutable risk profile",
+   "status": "pending",
+   "files": [],
+   "verification": "Not started"
+  },
+  {
+   "id": "P1-dead-process-leases",
+   "title": "Pillar 1: hand a killed process's leased steps back on the next start",
+   "status": "done",
+   "files": [
+    "ai/workflows/engine.py",
+    "backend/app/embedded.py",
+    "backend/tests/test_pillar1_recovery.py"
+   ],
+   "verification": "CP-044: test_pillar1_recovery.py passed, including a real SIGKILL mid-step and resume as attempt 2"
+  },
+  {
+   "id": "P1-sticky-service",
+   "title": "Pillar 1: sticky foreground service that restarts the backend, with a Stop action",
+   "status": "done",
+   "files": [
+    "android/embedded/src/main/kotlin/ai/thanos/embedded/EmbeddedService.kt"
+   ],
+   "verification": "CP-044: compiles (:app:compileEmbeddedDebugKotlin, Python packaging skipped); no automated test; real phone NOT RUN"
+  },
+  {
+   "id": "P1-resources",
+   "title": "Pillar 1: measured memory, CPU, data size and free space on the setup screen",
+   "status": "done",
+   "files": [
+    "backend/app/embedded.py",
+    "android/feature/embedded/src/main/kotlin/ai/thanos/feature/embedded/Runtime.kt"
+   ],
+   "verification": "CP-044: backend and Android tests passed; numbers on a real phone NOT RUN"
+  },
+  {
+   "id": "P1-phone-24h",
+   "title": "Pillar 1: 24-hour screen-off run and a forced stop mid-cycle on the owner's phone",
+   "status": "blocked",
+   "files": [],
+   "verification": "Owner action; needs the real phone"
+  },
+  {
+   "id": "MP1-WP0",
+   "title": "Master plan v1 WP0: embedded without login (local owner, in-process session) and the five-tab skeleton",
+   "status": "done",
+   "files": [
+    "backend/app/security/identity.py",
+    "backend/app/embedded.py",
+    "android/core/network/src/main/kotlin/ai/thanos/core/network/SecureHttp.kt",
+    "android/app/src/embedded/java/ai/thanos/app/RuntimeGate.kt",
+    "android/app/src/main/java/ai/thanos/app/ThanosApp.kt",
+    "android/feature/embedded/src/main/kotlin/ai/thanos/feature/embedded/EmbeddedController.kt",
+    "android/feature/embedded/src/main/kotlin/ai/thanos/feature/embedded/EmbeddedSetupScreen.kt",
+    "backend/tests/test_wp0_local_owner.py",
+    "android/app/src/test/java/ai/thanos/app/CommandTabsTest.kt"
+   ],
+   "verification": "CP-045: backend ruff clean; tests/test_wp0_local_owner.py 7 passed; full backend suite recorded in CHECKPOINTS CP-045. Android JVM NOT RUN here (no SDK) — CI builds both flavours. Owner auto-signed-in in process; no HTTP route mints a session; loopback stays 401 unauthenticated."
+  },
+  {
+   "id": "MP1-WP1",
+   "title": "Master plan v1 WP1: source ranker and acquire-best for any registry instrument",
+   "status": "done",
+   "files": [
+    "backend/app/api/v1/quant.py",
+    "backend/tests/test_wp1_ranker.py",
+    "research/quant/engine.py",
+    "research/quant/ranker.py"
+   ],
+   "verification": "research/quant/ranker.py, backend/app/api/v1/quant.py, backend/tests/test_wp1_ranker.py; focused pytest 73 passed, 2 skipped earlier; route policy + matrix regenerated. Android UI NOT RUN."
+  },
+  {
+   "id": "MP1-WP2",
+   "title": "Master plan v1 WP2: test bench workflow and immutable hashed test reports (migration 0013_test_reports)",
+   "status": "done",
+   "files": [
+    "backend/app/api/v1/quant.py",
+    "backend/migrations/versions/",
+    "backend/tests/test_master_plan_v1.py",
+    "research/quant/report.py",
+    "research/quant/store.py",
+    "research/quant/testbench.py"
+   ],
+   "verification": "research/quant/testbench.py, research/quant/store.py, backend/migrations/versions/0013_test_reports.py, backend/app/services/quant_runtime.py, ai/workflows/adapters.py, quant routes; backend/tests/test_master_plan_v1.py passed (10 passed); migration single head updated to 0013_test_reports."
+  },
+  {
+   "id": "MP1-WP3",
+   "title": "Master plan v1 WP3: full metrics, blotter, cost labels, risk limit hits and stress (report only)",
+   "status": "done",
+   "files": [
+    "backend/app/api/v1/quant.py",
+    "backend/tests/test_master_plan_v1.py",
+    "research/discovery/backtest.py",
+    "research/quant/report.py",
+    "research/quant/store.py",
+    "research/quant/testbench.py"
+   ],
+   "verification": "research/discovery/backtest.py, research/quant/report.py; report metrics/cost/risk/stress tests in test_master_plan_v1.py passed. Android Result UI NOT RUN."
+  },
+  {
+   "id": "MP1-WP4",
+   "title": "Master plan v1 WP4: report charts, Command tokens and cards, Result UI and share PNG",
+   "status": "in_progress",
+   "files": [
+    "android/app/src/main/AndroidManifest.xml",
+    "android/core/design/",
+    "android/feature/command/"
+   ],
+   "verification": "Android CommandViewModels/CommandApi/CommandHome/CommandComponents/CommandMotion/share_paths source written; Android compile/JVM tests and real device NOT RUN (no Android SDK/Gradle/JDK)."
+  },
+  {
+   "id": "MP1-WP5",
+   "title": "Master plan v1 WP5: Idea Lab hypotheses into the test bench and the same ladder",
+   "status": "done",
+   "files": [
+    "backend/app/api/v1/idealab.py",
+    "backend/app/api/v1/infinity.py",
+    "backend/tests/test_master_plan_v1.py",
+    "research/infinity/graph.py",
+    "research/infinity/improve_loop.py",
+    "research/quant/report.py",
+    "research/quant/strategy_ref.py",
+    "research/quant/testbench.py"
+   ],
+   "verification": "research/quant/strategy_ref.py + tests in test_master_plan_v1.py passed; formalized candidate without Phase 08 spec refused formalize_first."
+  },
+  {
+   "id": "MP1-WP6",
+   "title": "Master plan v1 WP6: programmes require a focus; one-tap focus run; feed picker",
+   "status": "done",
+   "files": [
+    "backend/app/api/v1/infinity.py",
+    "backend/app/services/focus_guard.py",
+    "backend/tests/test_master_plan_v1.py",
+    "research/infinity/graph.py",
+    "research/infinity/improve_loop.py",
+    "research/infinity/program.py",
+    "research/quant/report.py",
+    "research/quant/strategy_ref.py"
+   ],
+   "verification": "backend/app/api/v1/infinity.py programme focus check and POST /infinity/focus-run + tests passed; Android feed picker NOT RUN."
+  },
+  {
+   "id": "MP1-WP7",
+   "title": "Master plan v1 WP7: filtered knowledge graph route and Graph tab",
+   "status": "done",
+   "files": [
+    "backend/app/api/v1/infinity.py",
+    "backend/tests/test_master_plan_v1.py",
+    "research/infinity/graph.py",
+    "research/infinity/improve_loop.py",
+    "research/quant/report.py",
+    "research/quant/strategy_ref.py"
+   ],
+   "verification": "research/infinity/graph.py export_graph, test_report kind in research/amqi_x/knowledge.py, GET /infinity/graph + tests passed; Android Graph tab NOT RUN."
+  },
+  {
+   "id": "MP1-WP8",
+   "title": "Master plan v1 WP8: improve loop (negative knowledge from failures, mutation from robust parents only, M16 proposals only)",
+   "status": "done",
+   "files": [
+    "backend/app/api/v1/infinity.py",
+    "backend/tests/test_master_plan_v1.py",
+    "research/infinity/graph.py",
+    "research/infinity/improve.py",
+    "research/infinity/improve_loop.py",
+    "research/infinity/strategy_dna.py",
+    "research/quant/report.py",
+    "research/quant/strategy_ref.py"
+   ],
+   "verification": "research/infinity/improve_loop.py, on_report hook in backend/app/main.py, GET /infinity/improve/summary + tests passed; M16 sandbox gate NOT RUN (no Docker)."
+  },
+  {
+   "id": "MP1-WP9",
+   "title": "Master plan v1 WP9: phone polish (backend status, models CTA, rate limits, Settings with export/import, one version source)",
+   "status": "in_progress",
+   "files": [
+    "android/app/",
+    "android/app/src/main/AndroidManifest.xml",
+    "android/core/design/",
+    "android/feature/command/",
+    "backend/app/core/version.py",
+    "scripts/check_docs_consistency.py"
+   ],
+   "verification": "App 0.33.0 (versionCode 7) and backend APP_VERSION 0.33.0; scripts/check_docs_consistency.py enforces equality; focused backend test_release_guards + schema + migrations: 20 passed. Android Settings/status source written; Android compile/JVM tests NOT RUN."
+  },
+  {
+   "id": "MP1-WP10",
+   "title": "Master plan v1 WP10: motion, empty states, onboarding, final docs and CI green",
+   "status": "in_progress",
+   "files": [
+    "CHANGELOG.md",
+    "CHECKPOINTS.md",
+    "DEVELOPMENT_JOURNAL.md",
+    "KNOWN_ISSUES.md",
+    "android/core/design/",
+    "docs/",
+    "docs/DEVELOPMENT_STATUS.md",
+    "docs/EXECUTION_JOURNAL.json"
+   ],
+   "verification": "Full backend suite in this container (Python 3.12 .venv, SQLite, mock transport): 885 passed, 4 failed, 16 skipped in 772.99s; the 4 failures were stale route-count/focus assertions (m10, m20, two m25 API tests), updated and re-run: 4 passed. ruff check backend ai scripts research clean; check_docs_consistency, generate_security_matrix --check (426 entries), check_secrets, check_module_registry, check_android_structure passed. NOT RUN: Android Gradle compile/JVM/Robolectric tests (no SDK/Gradle/JDK), real phone, Docker, PostgreSQL, Redis, MT5, live providers, CI."
+  },
+  {
+   "id": "MI-01-discovery",
+   "title": "Phase 1 repository discovery and evidence-based master-intelligence gap report",
+   "status": "done",
+   "files": [
+    "docs/MASTER_INTELLIGENCE_GAP_REPORT.md"
+   ],
+   "verification": "Inspected tree at main 63db6bf in a separate worktree (root worktree untouched); gap report maps prompt sections 3A-16 to modules and statuses; baseline pytest test_phase08.py + test_release_guards.py 50 passed in 23.38s"
+  },
+  {
+   "id": "MI-02-knowledge",
+   "title": "Market science catalogue, versioned knowledge base and fundamentals point-in-time gate",
+   "status": "done",
+   "files": [
+    "research/knowledge/__init__.py",
+    "research/knowledge/catalog.py",
+    "research/knowledge/documents.py",
+    "research/knowledge/fundamentals.py",
+    "backend/app/services/knowledge_runtime.py",
+    "backend/app/api/v1/knowledge.py",
+    "backend/app/config/settings.py",
+    "backend/app/security/route_policy.py"
+   ],
+   "verification": "tests/test_knowledge_system.py 15 passed in 4.73s; security matrix regenerated (436 entries) and --check passed; ruff clean. NOT RUN: Android, Docker, PostgreSQL, Redis, live providers"
+  },
+  {
+   "id": "MI-03-reasoning",
+   "title": "Eleven-section structured reasoning engine, observation-derived questions and causal indicators",
+   "status": "done",
+   "files": [
+    "research/knowledge/reasoning.py",
+    "backend/app/api/v1/reasoning.py",
+    "research/discovery/features.py"
+   ],
+   "verification": "tests/test_knowledge_system.py 15 passed in 4.73s (sections, questions, look-ahead exclusion, validation_ref_required, synthetic refusal, causal prefix check for macd_hist/bb_width/bb_pctb/vwap_dev/obv_z20/roc10)"
+  },
+  {
+   "id": "MI-04-metrics",
+   "title": "Backtest metrics: annualized return, Calmar, consecutive wins and slippage cost",
+   "status": "done",
+   "files": [
+    "research/discovery/backtest.py",
+    "research/quant/report.py"
+   ],
+   "verification": "tests/test_knowledge_system.py + test_phase08.py + test_master_plan_v1.py 66 passed in 27.88s; existing metric keys unchanged"
+  },
+  {
+   "id": "MI-05-verify",
+   "title": "Full backend suite, repository checks and recovery documents",
+   "status": "done",
+   "files": [
+    "CHECKPOINTS.md",
+    "CHANGELOG.md",
+    "KNOWN_ISSUES.md",
+    "DEVELOPMENT_JOURNAL.md",
+    "NEXT_ACTIONS.md",
+    "PROJECT_MEMORY.md",
+    "docs/DEVELOPMENT_STATUS.md",
+    "docs/API_CONTRACTS.md",
+    "docs/MASTER_INTELLIGENCE_GAP_REPORT.md",
+    "docs/MARKET_SCIENCE_KNOWLEDGE.md",
+    "docs/EXECUTION_JOURNAL.json"
+   ],
+   "verification": "Full backend suite (Python 3.12 .venv, SQLite, mock transport): 1 failed, 903 passed, 16 skipped in 745.62s; the failure was the stale M10 policy-count assertion, fixed and re-run 1 passed in 3.62s. ruff, docs consistency, security matrix --check (436), secret scan, module registry, Android structure passed. NOT RUN: Android Gradle/JVM/UI, real phone, Docker, PostgreSQL, Redis, MT5, live providers, CI"
+  }
+ ]
 }

@@ -56,6 +56,9 @@ class Settings(BaseSettings):
     # research_data_path.
     research_data_path: str | None = None
     research_url: str | None = None
+    # Market-science knowledge base (append-only JSON lines). Unset leaves
+    # document storage not_configured; the catalogue and reasoning stay pure.
+    knowledge_path: str | None = None
     research_parallel: int = Field(default=4, ge=1, le=32)
     research_max_bars: int = Field(default=200_000, ge=1_000, le=5_000_000)
     # Chart intelligence (Phase 09): research jobs share the discovery store.
@@ -209,6 +212,7 @@ class Settings(BaseSettings):
         "improvement_source_path",
         "research_data_path",
         "research_url",
+        "knowledge_path",
         "workflow_url",
         "quant_import_path",
         "amqi_provider",

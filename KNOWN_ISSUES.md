@@ -1,5 +1,14 @@
 # Known issues
 
+## Market science knowledge and reasoning (CP-056)
+
+1. **No fundamental, macro or behavioural data feed.** `research/knowledge/fundamentals.py` validates and time-gates observations that are supplied to it; no calendar, CPI, rate, yield, earnings, news or positioning provider is integrated. Behavioural explanations are catalogue hypotheses only.
+2. **The knowledge base is a local JSON-lines file with one writer.** `THANOS_KNOWLEDGE_PATH` enables it. The hash chain detects tampering after the fact, but there is no locking for concurrent writers, no database index and no encryption at rest. It is not connected to the AMQI X store, Infinity learning memory, workflows or Android.
+3. **Reasoning is stateless.** `POST /reasoning/analyze` stores nothing and does not verify that a `validation_ref` exists. Probability stays `not_calibrated` unless sourced likelihood ratios are supplied by the caller; the engine does not fit a calibration model.
+4. **No Android screen for the new API.** Dedicated AI Reasoning, Walk-Forward Lab, Learning Center, Risk Center, Experiment History, Data Sources and Health, and Detailed Results screens do not exist. Android was not compiled or run here (no SDK/Gradle/JDK).
+5. **Annualised return can be very large on short samples.** `annualized_return` uses the market's periods per year with a capped exponent and is only meaningful over long samples; `calmar` inherits that limit. Target exits and the end-of-data close do not pay slippage, so `slippage_cost` covers entry, stop, gap-stop and time exits only.
+6. **NOT RUN:** Android Gradle/JVM/Robolectric tests and UI viewing, a real phone, Docker sandbox, PostgreSQL, Redis, MT5, live providers, CI.
+
 1. Android SDK and Gradle were not installed where Phase 01 was authored locally, so the first local report could not compile the app. GitHub Actions later passed `:domain:test`, `:core:network:test`, and `:app:assembleDebug` on commit `e3da94b`. The Android client is still a shell plus pending screens. Phase 03 adds catalog DTOs only.
 2. Docker was not installed locally. `docker compose config` was not run on the authoring machine. The `compose-config` job passed on `e3da94b`.
 3. Pytest emits two dependency warnings (FastAPI OpenTelemetry import path, Starlette `httpx` versus `httpx2`). The suite still passed. They are not product defects, and they were not suppressed.

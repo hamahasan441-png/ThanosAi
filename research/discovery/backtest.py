@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -71,6 +72,8 @@ class Trade:
     bars_held: int = 0
     # WP3: spread paid on the round trip, in account currency (0 when unavailable).
     spread_cost: float = 0.0
+    # Slippage paid on entry and on stop/time exits, in account currency.
+    slippage_cost: float = 0.0
 
 
 @dataclass
@@ -159,6 +162,7 @@ class Simulator:
         size = equity * self.risk / abs(entry - stop)
         commission = abs(entry * size) * self.costs.commission_rate
         spread_cost = spread * size
+        slippage_cost = self.costs.slippage * size
         self.cash -= commission
         self.position = Trade(
             trade_id=f"T{len(self.trades) + 1:05d}",
@@ -172,9 +176,10 @@ class Simulator:
             size=float(size),
             commission=float(commission),
             spread_cost=float(spread_cost),
+            slippage_cost=float(slippage_cost),
         )
 
-    def _close(self, i: int, price: float, reason: str) -> None:
+    def _close(self, i: int, price: float, reason: str, *, slip: float = 0.0) -> None:
         tr = self.position
         assert tr is not None
         commission = abs(price * tr.size) * self.costs.commission_rate
@@ -186,6 +191,7 @@ class Simulator:
         tr.exit_price = float(price)
         tr.exit_reason = reason
         tr.commission += commission
+        tr.slippage_cost += float(slip * tr.size)
         tr.pnl = float(pnl)
         tr.r_multiple = float(pnl / risk_cash) if risk_cash else 0.0
         tr.bars_held = i - tr.entry_index + 1
@@ -212,16 +218,16 @@ class Simulator:
         if i > tr.entry_index:
             gapped = op <= tr.stop if d == 1 else op >= tr.stop
             if gapped:
-                self._close(i, op - d * slip, "stop_gap")
+                self._close(i, op - d * slip, "stop_gap", slip=slip)
                 return
         stop_hit = lo <= tr.stop if d == 1 else hi >= tr.stop
         target_hit = hi >= tr.target if d == 1 else lo <= tr.target
         if stop_hit:
-            self._close(i, tr.stop - d * slip, "stop")
+            self._close(i, tr.stop - d * slip, "stop", slip=slip)
         elif target_hit:
             self._close(i, tr.target, "target")
         elif i - tr.entry_index + 1 >= self.max_bars:
-            self._close(i, cl - d * slip, "time")
+            self._close(i, cl - d * slip, "time", slip=slip)
 
     def mark(self, i: int) -> float:
         tr = self.position
@@ -359,12 +365,16 @@ def metrics(
     wins = pnl[pnl > 0].sum()
     losses = -pnl[pnl < 0].sum()
     streak = longest = 0
+    win_streak = longest_win = 0
     for p in pnl:
         streak = streak + 1 if p < 0 else 0
         longest = max(longest, streak)
+        win_streak = win_streak + 1 if p > 0 else 0
+        longest_win = max(longest_win, win_streak)
     var95, cvar95 = stats.var_cvar(rets, 0.95)
     total_commission = float(sum(t.commission for t in trades))
     spread_cost = float(sum(t.spread_cost for t in trades))
+    slippage_cost = float(sum(t.slippage_cost for t in trades))
     net_pnl = float(pnl.sum()) if len(pnl) else 0.0
     curve = np.concatenate(([initial], eq))
     peak = np.maximum.accumulate(curve)
@@ -378,12 +388,30 @@ def metrics(
         longest_dd = max(longest_dd, run)
     wins_r = pnl[pnl > 0]
     losses_r = pnl[pnl < 0]
+    # Annualised return uses the market's periods per year and is capped at a
+    # finite exponent so very short samples do not overflow. Calmar is that
+    # annualised return over the maximum drawdown (0 when there is no drawdown
+    # and no positive annualised return).
+    final_ratio = float(eq[-1] / initial) if initial > 0 else 0.0
+    if final_ratio <= 0:
+        annualized = -1.0
+    elif len(eq) > 1:
+        exponent = (per_year / len(eq)) * math.log(final_ratio)
+        annualized = float(math.expm1(max(-700.0, min(50.0, exponent))))
+    else:
+        annualized = 0.0
+    max_dd = stats.max_drawdown(curve)
+    calmar = (
+        float(annualized / max_dd)
+        if max_dd > 1e-12
+        else (float("inf") if annualized > 0 else 0.0)
+    )
     return {
         "trades": float(len(trades)),
         "total_return": float(eq[-1] / initial - 1),
         "sharpe": stats.sharpe(rets, per_year),
         "sortino": stats.sortino(rets, per_year),
-        "max_drawdown": stats.max_drawdown(curve),
+        "max_drawdown": max_dd,
         "profit_factor": float(wins / losses)
         if losses > 0
         else (float("inf") if wins > 0 else 0.0),
@@ -394,14 +422,18 @@ def metrics(
         "var95_per_bar": var95,
         "cvar95_per_bar": cvar95,
         "exposure": float(sum(t.bars_held for t in trades) / max(1, len(eq))),
-        # WP3 additive metrics (existing keys above are unchanged).
-        "gross_pnl": float(net_pnl + total_commission + spread_cost),
+        # Additive metrics (existing keys above are unchanged).
+        "gross_pnl": float(net_pnl + total_commission + spread_cost + slippage_cost),
         "net_pnl": net_pnl,
         "total_commission": total_commission,
         "spread_cost": spread_cost,
+        "slippage_cost": slippage_cost,
         "avg_trade": float(pnl.mean()) if len(pnl) else 0.0,
         "avg_win": float(wins_r.mean()) if len(wins_r) else 0.0,
         "avg_loss": float(losses_r.mean()) if len(losses_r) else 0.0,
         "max_drawdown_duration_bars": float(longest_dd),
         "time_in_market": float(sum(t.bars_held for t in trades) / max(1, len(eq))),
+        "max_consecutive_wins": float(longest_win),
+        "annualized_return": annualized,
+        "calmar": calmar,
     }

@@ -359,6 +359,9 @@ def _costs_section(
         "total_commission": (
             round(float(result.metrics.get("total_commission", 0.0)), 6) if result else None
         ),
+        "slippage_cost": (
+            round(float(result.metrics.get("slippage_cost", 0.0)), 6) if result else None
+        ),
         "labels": labels,
         "caveat": (
             "spread is unavailable: the simulated fills assumed 0.0 spread; the result "
@@ -541,6 +544,7 @@ def build_report(
                 "r_multiple": round(float(t.r_multiple), 6),
                 "commission": round(float(t.commission), 6),
                 "spread_cost": round(float(t.spread_cost), 6),
+                "slippage_cost": round(float(t.slippage_cost), 6),
                 "mae_r": round(float(t.mae_r), 6),
                 "mfe_r": round(float(t.mfe_r), 6),
                 "bars_held": int(t.bars_held),

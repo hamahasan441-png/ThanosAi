@@ -6,9 +6,9 @@ This file is generated from `backend/app/security/route_policy.py`, the table th
 
 ## Totals
 
-- **426 policy entries:** 425 served routes under `/api/v1` plus `/docs/oauth2-redirect`.
-  - By auth: 419 `authenticated`, 6 `public`, 1 `bridge`.
-  - By kind: 235 `read`, 38 `compute`, 104 `write`, 49 `admin`.
+- **436 policy entries:** 435 served routes under `/api/v1` plus `/docs/oauth2-redirect`.
+  - By auth: 429 `authenticated`, 6 `public`, 1 `bridge`.
+  - By kind: 242 `read`, 40 `compute`, 105 `write`, 49 `admin`.
 - **Public routes:**
   - `GET /health` and `GET /ready`;
   - `POST /identity/login`, which is rate-limited in the `auth` bucket;
@@ -63,6 +63,8 @@ This file is generated from `backend/app/security/route_policy.py`, the table th
 | `/workflow-dead-letters` | 1 | 0 | 0 |
 | `/quant` | 58 | 18 | 0 |
 | `/amqi` | 24 | 8 | 0 |
+| `/knowledge` | 9 | 1 | 0 |
+| `/reasoning` | 1 | 0 | 0 |
 | `/infinity` | 61 | 21 | 2 |
 | `/observatory` | 3 | 0 | 0 |
 | `/trading` | 46 | 14 | 9 |
@@ -318,6 +320,16 @@ This file is generated from `backend/app/security/route_policy.py`, the table th
 | POST | `/amqi/programs/{program_id}/pause` | authenticated | research:write | write | heavy | yes | Res Adm Own, svc |
 | POST | `/amqi/programs/{program_id}/resume` | authenticated | research:write | write | heavy | yes | Res Adm Own, svc |
 | POST | `/amqi/programs/{program_id}/cancel` | authenticated | research:write | write | heavy | yes | Res Adm Own, svc |
+| GET | `/knowledge/catalog` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| GET | `/knowledge/catalog/{entry_id}` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| GET | `/knowledge/documents` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| POST | `/knowledge/documents` | authenticated | research:write | write | default | yes | Res Adm Own, svc |
+| GET | `/knowledge/documents/{doc_id}` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| GET | `/knowledge/documents/{doc_id}/history` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| GET | `/knowledge/contradictions` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| GET | `/knowledge/outdated` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
+| POST | `/knowledge/fundamentals/available` | authenticated | research:read | compute | default | yes | Obs Res Op Adm Own, svc |
+| POST | `/reasoning/analyze` | authenticated | research:read | compute | default | yes | Obs Res Op Adm Own, svc |
 | GET | `/amqi/knowledge` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | GET | `/amqi/knowledge/{record_id}` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
 | GET | `/amqi/hypotheses/{hypothesis_id}/transitions` | authenticated | research:read | read | default | denials | Obs Res Op Adm Own, svc |
