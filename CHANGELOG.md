@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — Master plan v1 WP0: embedded without login + five-tab skeleton (CP-045)
+
+App 0.30.0 (versionCode 4). Backend `APP_VERSION` stays 0.14.0. No migration, no new dependency, no new route. Plan: `docs/MASTER_PLAN_V1_EXECUTION.md` (§4 WP0). Embedded flavour only; the remote flavour is unchanged.
+
+- **No login on the phone:** the in-process backend bootstraps the sole owner with a random, unusable password (generated, hashed, never stored or shown) and mints a normal session through the Chaquopy bridge — `identity.bootstrap_local_owner`, `issue_local_session` (shares the private `_new_session` with `login`, whose behaviour is unchanged), `embedded.local_session`, and `Bridge.local_session` which returns JSON on every failure and never logs the token. The settings validator is **not** weakened (`auth_mode` stays `enforced`); there is no HTTP route that mints a session without credentials, so an unauthenticated call to loopback is still 401. The live-trading flag still aborts startup.
+- **Automatic sign-in and 401 recovery:** `KeystoreTokenStore` stores the minted token; `TokenSource.refresh()` + `AuthInterceptor` re-mint once through the bridge on a 401 and retry (remote flavour returns null, unchanged). The embedded gate opens straight to THANOS once the session is minted — no "Open THANOS" press. An owner with two-factor sign-in, or more than one account (an imported older install), falls back to the in-app Security Center sign-in.
+- **Five-tab THANOS Command skeleton:** the bottom bar is `Cmd | Data | Lab | Graph | Improve`, start destination the Command tab. Every pre-WP0 NavHost route stays registered and is reachable from a **More** sheet (nothing deleted). Provider keys and encrypted export/import move from the first-run gate into the app's own Settings route.
+- **Tests:** backend `test_wp0_local_owner.py` (7: single-owner bootstrap, token resolves to the owner, loopback still 401, MFA and multi-owner refused as JSON, token never logged, live flag still aborts); `EmbeddedControllerTest`, `EmbeddedSetupScreenTest`, `DataPanelScreenTest` and `Fakes` updated to the no-login model; new `CommandTabsTest`.
+
 ## Unreleased — Pillar 1: THANOS survives Android, and the phone's data can leave it (CP-044)
 
 App 0.29.0 (versionCode 3). Backend `APP_VERSION` stays 0.14.0. No migration, no new dependency, no route change. Plan: `docs/NEXT_LEVEL_PLAN.md`.

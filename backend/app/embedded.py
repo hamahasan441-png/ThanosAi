@@ -125,6 +125,34 @@ def create_owner(settings: Settings, username: str, password: str) -> dict[str, 
         _release(rt)
 
 
+def local_session(settings: Settings, *, device: str = "phone",
+                  client: str = "embedded") -> dict[str, Any]:
+    """The embedded owner's session, minted without a typed password (WP0).
+
+    On first use it bootstraps the sole owner (random, discarded password),
+    then issues a session for it. The settings are the same enforced-auth
+    production settings as a server: this removes only the typed password on a
+    single-user phone, never the session. The token is returned to the caller
+    and never written to a log."""
+    from app.security.runtime import build_security
+
+    rt = build_security(settings)
+    try:
+        if rt.store is None or rt.identity is None:
+            raise EmbeddedError(f"security store not configured: {rt.error}")
+        if not rt.identity.user_count():
+            user = rt.identity.bootstrap_local_owner()
+            rt.audit(actor="embedded", actor_type="operator",
+                     action="identity.bootstrap_local_owner",
+                     resource=f"user:{user['id']}", decision="allow")
+        bundle = rt.identity.issue_local_session(device=device, client=client)
+        rt.audit(actor="embedded", actor_type="operator", action="identity.local_session",
+                 resource=f"session:{bundle['session_id']}", decision="allow")
+        return bundle
+    finally:
+        _release(rt)
+
+
 def _release(rt: Any) -> None:
     # A one-off security runtime: close its database connections now rather
     # than leaving them to the garbage collector.
@@ -393,6 +421,28 @@ class Bridge:
         try:
             made = create_owner(build_settings(home), username, password)
             return json.dumps({"ok": True, "username": made["created"]})
+        except IdentityError as exc:
+            return json.dumps({"ok": False, "code": exc.code, "message": exc.message})
+        except Exception as exc:
+            return json.dumps({"ok": False, "code": "error", "message": _safe(exc)})
+
+    def local_session(self, home: str) -> str:
+        """WP0: the owner's session for the embedded app, with no typed password.
+        The token is returned once; it is never logged. Any failure (including an
+        MFA-protected owner) comes back as ``ok: false`` with a code."""
+        import json
+
+        from app.security.identity import IdentityError
+
+        try:
+            bundle = local_session(build_settings(home))
+            return json.dumps({
+                "ok": True,
+                "token": bundle["token"],
+                "username": bundle["user"]["username"],
+                "session_id": bundle["session_id"],
+                "expires_at": bundle["expires_at"],
+            })
         except IdentityError as exc:
             return json.dumps({"ok": False, "code": exc.code, "message": exc.message})
         except Exception as exc:

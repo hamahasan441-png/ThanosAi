@@ -16,6 +16,14 @@ interface TokenSource {
 
     /** The backend answered 401 to a request that carried a token: forget it. */
     fun onUnauthorized() {}
+
+    /**
+     * WP0: mint a fresh token after a 401, or null if none can be minted. The
+     * embedded flavour re-signs the owner in through its in-process backend; the
+     * remote flavour returns null (the user signs in again), so its behaviour is
+     * unchanged.
+     */
+    fun refresh(): String? = null
 }
 
 /** Process-wide holder set once by the application at start-up. */
@@ -48,7 +56,16 @@ class AuthInterceptor(private val source: () -> TokenSource? = { AuthTokens.sour
         val src = source()
         val token = src?.token()
         val response = chain.proceed(authorizeRequest(chain.request(), token))
-        if (response.code == 401 && !token.isNullOrBlank()) src?.onUnauthorized()
+        if (response.code != 401) return response
+        // WP0: a 401 on a request that carried a token may be a stale session.
+        // Mint a fresh one once (embedded re-signs the owner in process) and retry
+        // the request with it; if none can be minted, forget the token as before.
+        val fresh = src?.refresh()
+        if (!fresh.isNullOrBlank() && fresh != token) {
+            response.close()
+            return chain.proceed(authorizeRequest(chain.request(), fresh))
+        }
+        if (!token.isNullOrBlank()) src?.onUnauthorized()
         return response
     }
 }

@@ -49,6 +49,17 @@ class FakeBridge : PythonBridge {
         return """{"ok":true,"username":"$username"}"""
     }
 
+    /** WP0: how many sessions were minted, and the scripted reply. A fresh token
+     * each time, so a 401 refresh returns a token that differs from the stale one. */
+    var localSessions = 0
+    var localSessionReply: ((Int) -> String)? = null
+    override fun localSession(home: String): String {
+        calls += "localSession"; localSessions += 1
+        localSessionReply?.let { return it(localSessions) }
+        if (!owner) owner = true // the backend bootstraps the sole owner on first use
+        return """{"ok":true,"token":"tok-$localSessions","username":"owner","session_id":"s$localSessions","expires_at":1.0}"""
+    }
+
     /** Running state at each data call: the Python side refuses while running. */
     val runningAtDataCall = mutableListOf<Boolean>()
     var dataReply: String = """{"ok":true,"files":4,"bytes":2500000,"previous_kept_at":"/data/thanos.before-import"}"""

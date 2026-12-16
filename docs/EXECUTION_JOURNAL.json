@@ -3,7 +3,7 @@
   "directive": "MASTER PROMPT 29: full repository audit, autonomous hardening and verified release candidate",
   "starting_commit": "652ead05798217e94db10576148f649baec0434f",
   "branch": "ccr-a0119e11-r3txzz",
-  "latest_checkpoint": "CP-044",
+  "latest_checkpoint": "CP-045",
   "verdict": "PARTIALLY_VERIFIED",
   "resume_rule": "Resume at the first task whose status is not done. Never redo a done task; re-run its verification command only if its files changed.",
   "tasks": [
@@ -187,15 +187,19 @@
     {
       "id": "MP1-WP0",
       "title": "Master plan v1 WP0: embedded without login (local owner, in-process session) and the five-tab skeleton",
-      "status": "pending",
+      "status": "done",
       "files": [
         "backend/app/security/identity.py",
         "backend/app/embedded.py",
         "android/core/network/src/main/kotlin/ai/thanos/core/network/SecureHttp.kt",
         "android/app/src/embedded/java/ai/thanos/app/RuntimeGate.kt",
-        "android/app/src/main/java/ai/thanos/app/ThanosApp.kt"
+        "android/app/src/main/java/ai/thanos/app/ThanosApp.kt",
+        "android/feature/embedded/src/main/kotlin/ai/thanos/feature/embedded/EmbeddedController.kt",
+        "android/feature/embedded/src/main/kotlin/ai/thanos/feature/embedded/EmbeddedSetupScreen.kt",
+        "backend/tests/test_wp0_local_owner.py",
+        "android/app/src/test/java/ai/thanos/app/CommandTabsTest.kt"
       ],
-      "verification": "Not started; plan in docs/MASTER_PLAN_V1_EXECUTION.md §4 (definition of done §3)"
+      "verification": "CP-045: backend ruff clean; tests/test_wp0_local_owner.py 7 passed; full backend suite recorded in CHECKPOINTS CP-045. Android JVM NOT RUN here (no SDK) — CI builds both flavours. Owner auto-signed-in in process; no HTTP route mints a session; loopback stays 401 unauthenticated."
     },
     {
       "id": "MP1-WP1",

@@ -32,6 +32,15 @@ class KeystoreTokenStore(context: Context) : TokenSource {
     private val _signedIn = MutableStateFlow(prefs.contains(ENTRY))
     val signedIn: StateFlow<Boolean> = _signedIn.asStateFlow()
 
+    /**
+     * WP0 (embedded only): mints and stores a fresh owner session after a 401.
+     * The embedded flavour sets this to the in-process backend; the remote
+     * flavour leaves it null, so `refresh()` returns null and the user signs in
+     * again, exactly as before.
+     */
+    @Volatile
+    var refresher: (() -> String?)? = null
+
     override fun token(): String? {
         cached?.let { return it }
         val stored = prefs.getString(ENTRY, null) ?: return null
@@ -54,6 +63,9 @@ class KeystoreTokenStore(context: Context) : TokenSource {
     }
 
     override fun onUnauthorized() = clear()
+
+    /** The embedded backend mints a new session; it is stored by [refresher] via [save]. */
+    override fun refresh(): String? = refresher?.invoke()
 
     private fun key(): SecretKey {
         val ks = KeyStore.getInstance(KEYSTORE).apply { load(null) }

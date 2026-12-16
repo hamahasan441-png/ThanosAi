@@ -15,7 +15,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Pillar 1 (CP-044): the export and import controls on the setup screen. */
+/** Pillar 1 (CP-044): the export and import controls, now on the Settings screen (WP0). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h2400dp")
 class DataPanelScreenTest {
@@ -27,7 +27,7 @@ class DataPanelScreenTest {
     private fun show(state: EmbeddedUiState = EmbeddedUiState()) {
         rule.setContent {
             InfinityTheme {
-                EmbeddedSetupScreen(
+                EmbeddedSettingsScreen(
                     state,
                     SetupActions(
                         onStart = {}, onCreateOwner = { _, _, _ -> }, onSaveKey = { _, _ -> }, onClearKey = {},

@@ -123,6 +123,39 @@ class IdentityService:
             raise IdentityError("already_bootstrapped", "users already exist", 409)
         return self._create(username, password, "owner", "bootstrap", "")
 
+    def bootstrap_local_owner(self) -> dict[str, Any]:
+        """Create the sole owner of an embedded (single-user) install with a
+        random, unusable password that is never stored or returned. Refused
+        once any user exists, exactly like ``bootstrap_owner``. The embedded app
+        then signs in through ``issue_local_session``; no password is ever typed
+        and no HTTP route can do this."""
+        if self.user_count():
+            raise IdentityError("already_bootstrapped", "users already exist", 409)
+        password = secrets.token_urlsafe(48)
+        return self._create("owner", password, "owner", "local_bootstrap", "THANOS owner")
+
+    def issue_local_session(self, *, device: str = "", client: str = "") -> dict[str, Any]:
+        """Mint a session for the embedded owner without a password. Only for a
+        single-owner embedded install: refused unless there is exactly one active
+        owner, and refused if that owner has MFA (then a password sign-in is
+        required). It never bypasses MFA, and there is no HTTP route that reaches
+        it: the embedded runtime calls it in process."""
+        now = self.clock()
+        with self.store.tx() as s:
+            owners = s.scalars(
+                select(SecUser).where(SecUser.role == "owner", SecUser.status == "active")
+            ).all()
+            if len(owners) != 1:
+                raise IdentityError(
+                    "not_single_owner", "a local session needs exactly one active owner", 409
+                )
+            u = owners[0]
+            if u.mfa_enabled:
+                raise IdentityError(
+                    "mfa_enabled", "this owner has MFA; sign in with the password", 409
+                )
+            return self._new_session(s, u, now, mfa=False, device=device, client=client)
+
     def create_user(
         self, actor: Principal, username: str, password: str, role: str, display_name: str = ""
     ) -> dict[str, Any]:
@@ -242,6 +275,34 @@ class IdentityService:
             raise IdentityError("not_a_user", "this operation needs a user session", 403)
         return principal.id.split(":", 1)[1]
 
+    def _new_session(
+        self, s: Any, u: SecUser, now: float, *, mfa: bool, device: str, client: str
+    ) -> dict[str, Any]:
+        """Create a session row for an already-authorised user inside the open
+        transaction ``s`` and return its one-time token bundle. The caller has
+        decided the user may sign in and owns the transaction."""
+        raw = SESSION_PREFIX + crypto.token(32)
+        sess = SecSession(
+            user_id=u.id,
+            token_hash=crypto.sha256_hex(raw),
+            device=device[:120],
+            client=client[:64],
+            mfa=mfa,
+            created_at=now,
+            last_seen_at=now,
+            expires_at=now + self.session_ttl_s,
+        )
+        s.add(sess)
+        s.flush()
+        return {
+            "token": raw,
+            "token_type": "bearer",
+            "session_id": sess.id,
+            "expires_at": sess.expires_at,
+            "idle_timeout_s": self.idle_timeout_s,
+            "user": _user_dict(u),
+        }
+
     # ------------------------------------------------------------ login
     def login(
         self,
@@ -295,27 +356,9 @@ class IdentityService:
                 if error is None:
                     u.failed_logins = 0
                     u.locked_until = None
-                    raw = SESSION_PREFIX + crypto.token(32)
-                    sess = SecSession(
-                        user_id=u.id,
-                        token_hash=crypto.sha256_hex(raw),
-                        device=device[:120],
-                        client=client[:64],
-                        mfa=mfa_ok,
-                        created_at=now,
-                        last_seen_at=now,
-                        expires_at=now + self.session_ttl_s,
+                    result = self._new_session(
+                        s, u, now, mfa=mfa_ok, device=device, client=client
                     )
-                    s.add(sess)
-                    s.flush()
-                    result = {
-                        "token": raw,
-                        "token_type": "bearer",
-                        "session_id": sess.id,
-                        "expires_at": sess.expires_at,
-                        "idle_timeout_s": self.idle_timeout_s,
-                        "user": _user_dict(u),
-                    }
         if error is not None:
             raise error
         assert result is not None
