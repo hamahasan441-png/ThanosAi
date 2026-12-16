@@ -223,7 +223,7 @@ fun EquityChart(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("EQUITY CURVE", style = MaterialTheme.typography.titleSmall, color = c.cyan, modifier = Modifier.weight(1f))
             TextButton(onClick = { zoom = (zoom / 1.25f).coerceAtLeast(1f) }, enabled = zoom > 1f) { Text("−") }
-            Text("${zoom.toInt()}×", style = MaterialTheme.typography.labelSmall, color = c.textMuted)
+            Text("${(zoom * 10f).roundToInt() / 10f}×", style = MaterialTheme.typography.labelSmall, color = c.textMuted)
             TextButton(onClick = { zoom = (zoom * 1.25f).coerceAtMost(4f) }, enabled = zoom < 4f) { Text("+") }
             TextButton(onClick = { zoom = 1f; selectedIndex = points.lastIndex.coerceAtLeast(0) }, enabled = zoom > 1f) { Text("Reset") }
         }
