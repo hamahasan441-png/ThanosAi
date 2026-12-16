@@ -27,13 +27,14 @@ class CommandContrastTest {
         assertEquals(Color(0xFFFF6B6B), c.red)
         assertEquals(Color(0xFFE8EEF7), c.text)
         assertEquals(Color(0xFF8B97AB), c.textMuted)
+        assertEquals(Color(0xFF2DD4BF), c.teal)
     }
 
     @Test
     fun textAndStateColoursMeetWcagAaOnCardAndBackground() {
         val c = InfinityColors.command()
         for (bg in listOf(c.background, c.panel, c.panelRaised)) {
-            for (fg in listOf(c.text, c.textMuted, c.cyan, c.amber, c.emerald, c.red)) {
+            for (fg in listOf(c.text, c.textMuted, c.cyan, c.amber, c.emerald, c.red, c.teal, c.violet, c.blue)) {
                 val r = ratio(fg, bg)
                 assertTrue("contrast ${"%.2f".format(r)} is below 4.5 for $fg on $bg", r >= 4.5)
             }

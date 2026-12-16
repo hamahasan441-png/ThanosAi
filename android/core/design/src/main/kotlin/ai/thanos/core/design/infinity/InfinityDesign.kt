@@ -21,8 +21,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -65,6 +67,7 @@ data class InfinityColors(
     val cyan: Color = Color(0xFF22D3EE),
     val blue: Color = Color(0xFF60A5FA),
     val violet: Color = Color(0xFFB79CFF),
+    val teal: Color = Color(0xFF2DD4BF),
     val emerald: Color = Color(0xFF34D399),
     val amber: Color = Color(0xFFFBBF24),
     val red: Color = Color(0xFFF87171),
@@ -88,6 +91,7 @@ data class InfinityColors(
             cyan = Color(0xFF3DE0FF),
             blue = Color(0xFF5AA9FF),
             violet = Color(0xFFB79CFF),
+            teal = Color(0xFF2DD4BF),
             emerald = Color(0xFF3DDC97),
             amber = Color(0xFFD4AF37),
             red = Color(0xFFFF6B6B),
@@ -118,8 +122,9 @@ data class InfinitySpacing(
 
 @Immutable
 data class InfinityShapes(
-    val chip: RoundedCornerShape = RoundedCornerShape(4.dp),
-    val panel: RoundedCornerShape = RoundedCornerShape(8.dp),
+    val chip: RoundedCornerShape = RoundedCornerShape(8.dp),
+    val control: RoundedCornerShape = RoundedCornerShape(12.dp),
+    val panel: RoundedCornerShape = RoundedCornerShape(18.dp),
 )
 
 @Immutable
@@ -134,7 +139,13 @@ data class InfinityChartStyle(
 )
 
 @Immutable
-data class InfinityMotion(val reduced: Boolean, val shortMs: Int = 150, val pulseMs: Int = 1200)
+data class InfinityMotion(
+    val reduced: Boolean,
+    val shortMs: Int = 150,
+    val mediumMs: Int = 220,
+    val longMs: Int = 480,
+    val pulseMs: Int = 1200,
+)
 
 @Immutable
 data class InfinityTokens(
@@ -158,17 +169,35 @@ private val Mono = FontFamily.Monospace
 private fun infinityTypography(): Typography {
     val base = Typography()
     return base.copy(
-        headlineSmall = base.headlineSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.5.sp),
-        titleMedium = base.titleMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.3.sp),
-        titleSmall = base.titleSmall.copy(fontFamily = Mono, fontWeight = FontWeight.Medium, letterSpacing = 1.sp),
-        labelSmall = base.labelSmall.copy(fontFamily = Mono, letterSpacing = 0.6.sp),
+        displaySmall = base.displaySmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.4).sp),
+        headlineSmall = base.headlineSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.2.sp),
+        titleMedium = base.titleMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.2.sp),
+        titleSmall = base.titleSmall.copy(fontFamily = Mono, fontWeight = FontWeight.Medium, letterSpacing = 0.8.sp),
+        labelSmall = base.labelSmall.copy(fontFamily = Mono, letterSpacing = 0.5.sp),
         labelMedium = base.labelMedium.copy(fontFamily = Mono),
         bodySmall = base.bodySmall.copy(lineHeight = 18.sp),
+        bodyMedium = base.bodyMedium.copy(lineHeight = 22.sp),
     )
 }
 
+/** Shared Material shapes: larger radii for panels, smaller for controls. */
+private val ThanosShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(28.dp),
+)
+
 /** Data values (ids, hashes, numbers) use monospace so columns line up. */
-val DataStyle: TextStyle @Composable get() = MaterialTheme.typography.bodySmall.copy(fontFamily = Mono)
+val DataStyle: TextStyle @Composable get() = MaterialTheme.typography.bodySmall.copy(fontFamily = Mono, fontFeatureSettings = "tnum")
+
+/** Large metric values use tabular numerals so digits do not jump. */
+val MetricStyle: TextStyle @Composable get() = MaterialTheme.typography.headlineSmall.copy(
+    fontFamily = Mono,
+    fontWeight = FontWeight.SemiBold,
+    fontFeatureSettings = "tnum",
+)
 
 /** True when the system animator scale is off: pulses and transitions are skipped. */
 @Composable
@@ -190,25 +219,43 @@ fun InfinityTheme(content: @Composable () -> Unit) {
     val scheme = darkColorScheme(
         primary = c.cyan,
         onPrimary = c.void,
+        primaryContainer = c.panelRaised,
+        onPrimaryContainer = c.text,
         secondary = c.blue,
         onSecondary = c.void,
+        secondaryContainer = c.panelRaised,
+        onSecondaryContainer = c.text,
         tertiary = c.violet,
         onTertiary = c.void,
+        tertiaryContainer = c.panelRaised,
+        onTertiaryContainer = c.text,
         background = c.background,
         onBackground = c.text,
         surface = c.panel,
         onSurface = c.text,
         surfaceVariant = c.panelRaised,
         onSurfaceVariant = c.textMuted,
+        surfaceTint = c.cyan,
+        surfaceContainerLowest = c.void,
+        surfaceContainerLow = c.panel,
         surfaceContainer = c.panel,
         surfaceContainerHigh = c.panelRaised,
+        surfaceContainerHighest = c.panelRaised,
         outline = c.lineStrong,
         outlineVariant = c.line,
         error = c.red,
         onError = c.void,
+        errorContainer = c.panelRaised,
+        onErrorContainer = c.red,
     )
-    CompositionLocalProvider(LocalInfinity provides tokens) {
-        MaterialTheme(colorScheme = scheme, typography = infinityTypography(), content = content)
+    // CP-057: light content is the default outside a Surface (icon buttons, sheets, previews).
+    CompositionLocalProvider(LocalInfinity provides tokens, LocalContentColor provides c.text) {
+        MaterialTheme(
+            colorScheme = scheme,
+            typography = infinityTypography(),
+            shapes = ThanosShapes,
+            content = content,
+        )
     }
 }
 
@@ -216,6 +263,8 @@ fun InfinityTheme(content: @Composable () -> Unit) {
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: @Composable (() -> Unit)? = null) {
     Row(modifier.fillMaxWidth().padding(top = Infinity.spacing.s), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(3.dp).heightIn(min = 14.dp).background(Infinity.colors.cyan, RoundedCornerShape(2.dp)))
+        Spacer(Modifier.width(8.dp))
         Text(
             text.uppercase(),
             style = MaterialTheme.typography.titleSmall,
@@ -241,7 +290,7 @@ fun TerminalPanel(
             .fillMaxWidth()
             .background(c.panel, shape)
             .border(1.dp, accent?.copy(alpha = 0.55f) ?: c.line, shape)
-            .padding(Infinity.spacing.m),
+            .padding(Infinity.spacing.l),
         verticalArrangement = Arrangement.spacedBy(Infinity.spacing.s),
     ) {
         if (title != null) {
@@ -256,9 +305,9 @@ fun StatusChip(text: String, color: Color, modifier: Modifier = Modifier, pulsin
     val shape = Infinity.tokens.shapes.chip
     Row(
         modifier
-            .background(color.copy(alpha = 0.12f), shape)
-            .border(1.dp, color.copy(alpha = 0.6f), shape)
-            .padding(horizontal = 8.dp, vertical = 3.dp)
+            .background(color.copy(alpha = 0.14f), shape)
+            .border(1.dp, color.copy(alpha = 0.5f), shape)
+            .padding(horizontal = 10.dp, vertical = 4.dp)
             .semantics(mergeDescendants = true) { contentDescription = text },
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -298,7 +347,7 @@ fun MetricTile(label: String, value: String, color: Color, modifier: Modifier = 
             .padding(Infinity.spacing.m)
             .semantics(mergeDescendants = true) {},
     ) {
-        Text(value, style = MaterialTheme.typography.headlineSmall.copy(fontFamily = Mono), color = color)
+        Text(value, style = MetricStyle, color = color)
         Text(label, style = MaterialTheme.typography.labelSmall, color = c.textMuted)
     }
 }
@@ -318,7 +367,7 @@ fun LoadingLine(text: String) {
 @Composable
 fun EmptyState(title: String, detail: String) {
     TerminalPanel {
-        Text(title, style = MaterialTheme.typography.titleSmall, color = Infinity.colors.textMuted)
+        Text(title, style = MaterialTheme.typography.titleMedium, color = Infinity.colors.text)
         Text(detail, style = MaterialTheme.typography.bodySmall, color = Infinity.colors.textMuted)
     }
 }

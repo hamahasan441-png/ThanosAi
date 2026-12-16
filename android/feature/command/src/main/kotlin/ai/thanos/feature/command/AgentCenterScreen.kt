@@ -1,5 +1,11 @@
 package ai.thanos.feature.command
 
+import ai.thanos.core.design.infinity.AiCoreBadge
+import ai.thanos.core.design.infinity.AiCoreState
+import ai.thanos.core.design.infinity.Infinity
+import ai.thanos.core.design.infinity.ScreenHeader
+import ai.thanos.core.design.infinity.TerminalPanel
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,6 +19,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 
 data class AgentCenterUiState(
@@ -35,49 +42,60 @@ fun AgentCenterScreen(
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val c = Infinity.colors
     Column(
         modifier = modifier
             .fillMaxSize()
+            .background(c.background)
             .verticalScroll(rememberScrollState())
-            .padding(24.dp),
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(text = "Agent Center", style = MaterialTheme.typography.headlineMedium)
-        Text(
-            text = "Definitions come from GET /api/v1/agents. A failed request is shown as a failure.",
-            style = MaterialTheme.typography.bodyLarge,
+        ScreenHeader(
+            title = "Agent Center",
+            eyebrow = "THANOS · AGENTS",
+            detail = "Definitions come from GET /api/v1/agents. A failed request is shown as a failure.",
+            trailing = { AiCoreBadge(if (state.submitting) AiCoreState.Processing else AiCoreState.Idle) },
         )
-        when {
-            state.loading -> Text(
-                text = "Requesting the agent catalog. No agents are listed until the response arrives.",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            state.error != null -> Text(
-                text = state.error,
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            else -> {
-                Text(text = "LangGraph: ${state.langgraph}", style = MaterialTheme.typography.titleMedium)
-                Text(text = state.health, style = MaterialTheme.typography.bodyMedium)
-                state.agents.forEach { line ->
-                    Text(text = line, style = MaterialTheme.typography.bodyMedium)
+        TerminalPanel(title = "Catalog") {
+            when {
+                state.loading -> Text(
+                    "Requesting the agent catalog. No agents are listed until the response arrives.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = c.textMuted,
+                )
+                state.error != null -> Text(
+                    text = state.error,
+                    color = c.red,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.testTag("agents-error"),
+                )
+                else -> {
+                    Text("LangGraph: ${state.langgraph}", style = MaterialTheme.typography.titleMedium, color = c.text)
+                    Text(state.health, style = MaterialTheme.typography.bodyMedium, color = c.textMuted)
+                    state.agents.forEach { line -> Text(line, style = MaterialTheme.typography.bodyMedium, color = c.text) }
+                    Text(state.runs, style = MaterialTheme.typography.bodyMedium, color = c.text)
+                    Text(state.approvals, style = MaterialTheme.typography.bodyMedium, color = c.text)
                 }
-                Text(text = state.runs, style = MaterialTheme.typography.bodyMedium)
-                Text(text = state.approvals, style = MaterialTheme.typography.bodyMedium)
             }
         }
-        OutlinedTextField(
-            value = state.objective,
-            onValueChange = onObjective,
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Objective") },
-        )
-        Button(onClick = onSubmit, enabled = state.objective.isNotBlank() && !state.submitting) {
-            Text(if (state.submitting) "Submitting" else "Submit run")
-        }
-        if (state.lastRun.isNotBlank()) {
-            Text(text = state.lastRun, style = MaterialTheme.typography.bodyMedium)
+        TerminalPanel(title = "New run") {
+            OutlinedTextField(
+                value = state.objective,
+                onValueChange = onObjective,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Objective") },
+            )
+            Button(
+                onClick = onSubmit,
+                enabled = state.objective.isNotBlank() && !state.submitting,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(if (state.submitting) "Submitting" else "Submit run")
+            }
+            if (state.lastRun.isNotBlank()) {
+                Text(state.lastRun, style = MaterialTheme.typography.bodyMedium, color = c.text)
+            }
         }
     }
 }

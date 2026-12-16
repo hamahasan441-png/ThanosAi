@@ -1,10 +1,18 @@
 package ai.thanos.feature.command
 
+import ai.thanos.core.design.infinity.ActionTile
+import ai.thanos.core.design.infinity.AiCoreBadge
+import ai.thanos.core.design.infinity.AiCoreState
 import ai.thanos.core.design.infinity.CommandDimens
+import ai.thanos.core.design.infinity.ScreenHeader
+import ai.thanos.core.design.infinity.ThanosCore
+import ai.thanos.core.design.infinity.ThanosGlyphKind
+import ai.thanos.core.design.infinity.aiCoreColor
 import ai.thanos.core.design.infinity.commandBadgeScale
 import ai.thanos.core.design.infinity.commandCardRise
 import ai.thanos.core.design.infinity.commandRateLimitShake
 import ai.thanos.core.design.infinity.commandTabEnter
+import ai.thanos.core.design.infinity.deriveAiCoreState
 import ai.thanos.core.design.infinity.rememberEquityDrawProgress
 import ai.thanos.core.design.infinity.EquityChart
 import ai.thanos.core.design.infinity.Infinity
@@ -37,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -83,6 +92,11 @@ class CommandHomeActions(
     val onOpenModels: () -> Unit = {},
     val onOpenReport: (String) -> Unit = {},
     val onSetFocus: () -> Unit = {},
+    val onOpenQuant: () -> Unit = {},
+    val onOpenLab: () -> Unit = {},
+    val onOpenGraph: () -> Unit = {},
+    val onOpenImprove: () -> Unit = {},
+    val onOpenResearch: () -> Unit = {},
 )
 
 /** One retry-aware line for a rate limit: it always names the provider and the wait. */
@@ -121,11 +135,26 @@ fun CommandHomeScreen(state: CommandHomeState, actions: CommandHomeActions, modi
             .padding(CommandDimens.screen),
         verticalArrangement = Arrangement.spacedBy(CommandDimens.cardGap),
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("THANOS Command", style = MaterialTheme.typography.headlineSmall, color = c.text,
-                modifier = Modifier.weight(1f).semantics { heading() })
-            TextButton(onClick = actions.onMore, modifier = Modifier.heightIn(min = Infinity.spacing.touch).testTag("more-button")) { Text("More") }
-            TextButton(onClick = actions.onSettings, modifier = Modifier.heightIn(min = Infinity.spacing.touch).testTag("settings-button")) { Text("Settings") }
+        val core = deriveAiCoreState(state.backend, state.running, state.offline, state.rateLimited != null)
+        TerminalPanel(accent = aiCoreColor(core), modifier = Modifier.testTag("command-core")) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(CommandDimens.cardGap),
+            ) {
+                ThanosCore(core, size = 84.dp, showLabel = false, modifier = Modifier.testTag("command-core-visual"))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("THANOS Command", style = MaterialTheme.typography.headlineSmall, color = c.text,
+                        modifier = Modifier.semantics { heading() })
+                    Text(core.label, style = MaterialTheme.typography.titleSmall, color = aiCoreColor(core),
+                        modifier = Modifier.testTag("command-core-label"))
+                    Text(core.description, style = MaterialTheme.typography.bodySmall, color = c.textMuted)
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = actions.onMore, modifier = Modifier.heightIn(min = Infinity.spacing.touch).testTag("more-button")) { Text("More") }
+                TextButton(onClick = actions.onSettings, modifier = Modifier.heightIn(min = Infinity.spacing.touch).testTag("settings-button")) { Text("Settings") }
+            }
         }
         CommandStatusChip(state.backend, state.backendDetail)
         // Focus chip (gold = CTA / focus).
@@ -169,6 +198,13 @@ fun CommandHomeScreen(state: CommandHomeState, actions: CommandHomeActions, modi
         ) { Text("Run focus: acquire, follow, programme") }
         Text("NOT LIVE · historical research only. Live trading is hard-disabled.", style = MaterialTheme.typography.labelSmall, color = c.amber,
             modifier = Modifier.testTag("not-live"))
+        TerminalPanel(title = "Shortcuts") {
+            ActionTile("Quant Lab", "Backtests, datasets, feeds and AMQI X", ThanosGlyphKind.Data, actions.onOpenQuant, Modifier.testTag("shortcut-quant"))
+            ActionTile("Lab", "Run one historical test", ThanosGlyphKind.Lab, actions.onOpenLab, Modifier.testTag("shortcut-lab"))
+            ActionTile("Research", "Infinity research and programmes", ThanosGlyphKind.Research, actions.onOpenResearch, Modifier.testTag("shortcut-research"))
+            ActionTile("Strategy experiments", "Hypotheses, failures and proposals", ThanosGlyphKind.Improve, actions.onOpenImprove, Modifier.testTag("shortcut-improve"))
+            ActionTile("Knowledge Galaxy", "Explore the knowledge graph", ThanosGlyphKind.Graph, actions.onOpenGraph, Modifier.testTag("shortcut-graph"))
+        }
         state.latest?.let { r ->
             Text("Latest report", style = MaterialTheme.typography.titleSmall, color = c.text)
             val tone = when {
@@ -292,9 +328,17 @@ fun CommandLabScreen(state: CommandLabState, actions: CommandLabActions, modifie
             .padding(CommandDimens.screen),
         verticalArrangement = Arrangement.spacedBy(CommandDimens.cardGap),
     ) {
-        Text("Lab", style = MaterialTheme.typography.headlineSmall, color = c.text, modifier = Modifier.semantics { heading() })
-        Text("Test one instrument, timeframe and window. The report is immutable and hashed; live trading stays off.",
-            style = MaterialTheme.typography.bodySmall, color = c.textMuted)
+        val labCore = when {
+            state.offline -> AiCoreState.Offline
+            state.submitting || state.tests.any { it.state == "running" || it.state == "processing" } -> AiCoreState.Processing
+            else -> AiCoreState.Idle
+        }
+        ScreenHeader(
+            title = "Lab",
+            eyebrow = "THANOS · TEST BENCH",
+            detail = "Test one instrument, timeframe and window. The report is immutable and hashed; live trading stays off.",
+            trailing = { AiCoreBadge(labCore, modifier = Modifier.testTag("lab-core")) },
+        )
         if (state.message.isNotBlank()) Text(state.message, color = c.textMuted, modifier = Modifier.testTag("lab-message"))
         if (state.offline) {
             TerminalPanel(accent = c.red) {
@@ -514,7 +558,12 @@ fun CommandImproveScreen(state: CommandImproveState, actions: CommandImproveActi
             .padding(CommandDimens.screen),
         verticalArrangement = Arrangement.spacedBy(CommandDimens.cardGap),
     ) {
-        Text("Improve", style = MaterialTheme.typography.headlineSmall, color = c.text, modifier = Modifier.semantics { heading() })
+        ScreenHeader(
+            title = "Improve",
+            eyebrow = "THANOS · STRATEGY EVOLUTION",
+            detail = "Hypotheses, failures and controlled experiments. The system never applies a patch.",
+            trailing = { AiCoreBadge(AiCoreState.Idle, modifier = Modifier.testTag("improve-core")) },
+        )
         Text("NOT LIVE · the system never applies a patch. Approval is a person's decision.", color = c.amber,
             style = MaterialTheme.typography.titleSmall, modifier = Modifier.testTag("improve-not-live"))
         if (state.message.isNotBlank()) Text(state.message, color = c.textMuted, modifier = Modifier.testTag("improve-message"))

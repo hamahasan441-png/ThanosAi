@@ -1,5 +1,10 @@
 package ai.thanos.feature.command
 
+import ai.thanos.core.design.infinity.Infinity
+import ai.thanos.core.design.infinity.LoadingLine
+import ai.thanos.core.design.infinity.ScreenHeader
+import ai.thanos.core.design.infinity.TerminalPanel
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,29 +25,28 @@ data class ResearchCenterUiState(
 
 @Composable
 fun ResearchCenterScreen(state: ResearchCenterUiState, modifier: Modifier = Modifier) {
+    val c = Infinity.colors
     Column(
         modifier = modifier
             .fillMaxSize()
+            .background(c.background)
             .verticalScroll(rememberScrollState())
-            .padding(24.dp),
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(text = "Research", style = MaterialTheme.typography.headlineMedium)
-        Text(
-            text = "No sample sources are shown. A missing provider means no search hits.",
-            style = MaterialTheme.typography.bodyLarge,
+        ScreenHeader(
+            title = "Research",
+            eyebrow = "THANOS · WEB INTELLIGENCE",
+            detail = "No sample sources are shown. A missing provider means no search hits.",
         )
         when {
-            state.loading -> Text(
-                text = "Requesting web health.",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            state.error != null -> Text(
-                text = state.error,
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            else -> Text(text = state.health, style = MaterialTheme.typography.bodyMedium)
+            state.loading -> TerminalPanel { LoadingLine("Requesting web health.") }
+            state.error != null -> TerminalPanel(accent = c.red) {
+                Text(state.error, color = c.red, style = MaterialTheme.typography.bodyMedium)
+            }
+            else -> TerminalPanel(title = "Web health") {
+                Text(state.health, style = MaterialTheme.typography.bodyMedium, color = c.text)
+            }
         }
     }
 }

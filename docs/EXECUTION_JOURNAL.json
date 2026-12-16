@@ -3,7 +3,7 @@
  "directive": "MASTER PROMPT 29: full repository audit, autonomous hardening and verified release candidate",
  "starting_commit": "1165f10",
  "branch": "master-plan-v1-wp1-wp10",
- "latest_checkpoint": "CP-056",
+ "latest_checkpoint": "CP-057",
  "verdict": "PARTIALLY_VERIFIED",
  "resume_rule": "Resume at the first task whose status is not done. Never redo a done task; re-run its verification command only if its files changed.",
  "tasks": [
@@ -408,6 +408,85 @@
     "docs/EXECUTION_JOURNAL.json"
    ],
    "verification": "Full backend suite (Python 3.12 .venv, SQLite, mock transport): 1 failed, 903 passed, 16 skipped in 745.62s; the failure was the stale M10 policy-count assertion, fixed and re-run 1 passed in 3.62s. ruff, docs consistency, security matrix --check (436), secret scan, module registry, Android structure passed. NOT RUN: Android Gradle/JVM/UI, real phone, Docker, PostgreSQL, Redis, MT5, live providers, CI"
+  },
+  {
+   "id": "VU-01-theme-tokens",
+   "title": "One dark Command Desk theme, tokens, typography, shapes and motion through ThanosTheme -> InfinityTheme",
+   "status": "done",
+   "files": [
+    "android/core/design/src/main/kotlin/ai/thanos/core/design/Theme.kt",
+    "android/core/design/src/main/kotlin/ai/thanos/core/design/infinity/InfinityDesign.kt",
+    "android/core/design/src/main/kotlin/ai/thanos/core/design/infinity/CommandComponents.kt"
+   ],
+   "verification": "CommandContrastTest (3) incl. teal hex and AA contrast across background/panel/panelRaised; core:design tests passed"
+  },
+  {
+   "id": "VU-02-primitives",
+   "title": "AI core (14 states), real-state mapping, line-icon set, ScreenHeader and ActionTile",
+   "status": "done",
+   "files": [
+    "android/core/design/src/main/kotlin/ai/thanos/core/design/infinity/VisualUniverse.kt",
+    "android/core/design/src/test/kotlin/ai/thanos/core/design/infinity/VisualUniverseTokensTest.kt"
+   ],
+   "verification": "VisualUniverseTokensTest 4 passed; VisualUniverseUiTest core label/description and real-state hero checks passed"
+  },
+  {
+   "id": "VU-03-command-access",
+   "title": "Command access sheet and ViewModel: open 17 real screens; free text to existing POST /api/v1/ai/chat with busy, cancel, error and read-only answer states",
+   "status": "done",
+   "files": [
+    "android/core/network/src/main/kotlin/ai/thanos/core/network/AiChatApi.kt",
+    "android/core/network/src/test/kotlin/ai/thanos/core/network/AiChatApiTest.kt",
+    "android/feature/command/src/main/kotlin/ai/thanos/feature/command/CommandAccess.kt",
+    "android/app/src/main/java/ai/thanos/app/CommandAccessViewModel.kt"
+   ],
+   "verification": "AiChatApiTest 3 passed; VisualUniverseUiTest 8 passed (filter, open route, busy/cancel, error keeps input, answer provider/model/read-only)"
+  },
+  {
+   "id": "VU-04-shell-screens",
+   "title": "Adaptive shell, top bar, status row, alerts, onboarding; Command Center hero/shortcuts; restyle small raw screens and Infinity shell",
+   "status": "done",
+   "files": [
+    "android/app/src/main/java/ai/thanos/app/ThanosApp.kt",
+    "android/app/src/main/java/ai/thanos/app/ShellStatus.kt",
+    "android/app/src/main/java/ai/thanos/app/CommandViewModels.kt",
+    "android/app/src/test/java/ai/thanos/app/ShellStatusTest.kt",
+    "android/feature/command/src/main/kotlin/ai/thanos/feature/command/CommandHome.kt",
+    "android/feature/command/src/main/kotlin/ai/thanos/feature/command/CommandScreens.kt",
+    "android/feature/command/src/main/kotlin/ai/thanos/feature/command/AgentCenterScreen.kt",
+    "android/feature/command/src/main/kotlin/ai/thanos/feature/command/MemoryCenterScreen.kt",
+    "android/feature/command/src/main/kotlin/ai/thanos/feature/command/ResearchCenterScreen.kt",
+    "android/feature/command/src/main/kotlin/ai/thanos/feature/command/WorkflowsScreen.kt",
+    "android/feature/command/src/main/kotlin/ai/thanos/feature/command/EngineeringCenterScreen.kt",
+    "android/feature/dashboard/src/main/kotlin/ai/thanos/feature/dashboard/DashboardScreen.kt",
+    "android/feature/infinity/src/main/kotlin/ai/thanos/feature/infinity/InfinityShell.kt"
+   ],
+   "verification": "ShellStatusTest 4 passed; CommandUiTest 6, InfinityScreensTest 25, IdeaLabScreensTest 13, LiveScreenTest 5, QuantLabScreensTest 5, Embedded* 32 passed in the combined run; :app:assembleRemoteDebug built"
+  },
+  {
+   "id": "VU-05-audit-screenshots-docs",
+   "title": "30-screen audit, Robolectric screenshot renders, recovery docs and repository checks",
+   "status": "done",
+   "files": [
+    "docs/VISUAL_UNIVERSE_AUDIT.md",
+    "android/feature/command/src/test/kotlin/ai/thanos/feature/command/VisualUniverseScreenshotTest.kt",
+    "docs/visual/command-center.png",
+    "docs/visual/ai-core-states.png",
+    "docs/visual/command-access.png",
+    "docs/visual/workflows.png",
+    "docs/visual/engineering-center.png",
+    "CHECKPOINTS.md",
+    "CHANGELOG.md",
+    "KNOWN_ISSUES.md",
+    "DEVELOPMENT_JOURNAL.md",
+    "NEXT_ACTIONS.md",
+    "PROJECT_MEMORY.md",
+    "docs/DEVELOPMENT_STATUS.md",
+    "docs/android/UI_DESIGN_SYSTEM.md",
+    "docs/android/SCREEN_REGISTRY.md",
+    "docs/android/NAVIGATION_MAP.md"
+   ],
+   "verification": "VisualUniverseScreenshotTest 5 passed and wrote 5 PNGs (411x915dp xhdpi, fixture state); combined Gradle run BUILD SUCCESSFUL with 325 tests and assembleRemoteDebug; docs consistency, secret scan, module registry and Android structure checks passed; NOT RUN: real phone/emulator, instrumented tests, assembleEmbeddedDebug, TalkBack/font-scale, expanded layout view, backend/Docker/PostgreSQL/Redis/MT5/live providers, CI"
   }
  ]
 }

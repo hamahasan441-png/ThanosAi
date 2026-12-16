@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — Visual Universe: one theme, AI core, adaptive shell, command access (CP-057)
+
+Date: 2026-12-16. App and backend `APP_VERSION` stay 0.33.0. No migration, no backend change, no new dependency. Android only; live trading stays hard-disabled.
+
+- **One theme:** `ThanosTheme` delegates to `InfinityTheme`. Dark Command Desk palette, typography, shapes and motion tokens apply everywhere; `teal` added; `LocalContentColor` defaults to the light text colour. The old brass/light theme is removed.
+- **Shared primitives:** `AiCoreState` (14 states), `deriveAiCoreState` / `deriveAiCoreStateForRuns` (real backend/job/workflow state only; history returns Idle), `ThanosCore` (animation only when active, lifecycle STARTED and reduced motion off; one-shot Completed; determinate rings need real progress), `AiCoreBadge`, 25 `ThanosGlyph` Canvas line icons, `ScreenHeader`, `ActionTile`.
+- **Adaptive shell:** top bar (THANOS mark, title, command access, alerts, More), status row (AI core badge, connection, freshness), `NavigationRail` at 600 dp and wider or bottom bar below, alerts dialog and onboarding root. All existing routes and testTags kept.
+- **Command access:** global sheet opens 17 real screens by name; free text calls the existing `POST /api/v1/ai/chat` and shows busy, cancel, backend error with input kept, and a read-only answer with provider/model. No trading, settings change or shell action.
+- **Screens:** Command Center hero with real-state AI core and Shortcuts; restyled More, Lab, Improve, Pending destinations, Dashboard, Agent Center, Memory Center, Research Center, Workflows, Engineering Center; Infinity shell header and rail use line icons and the AI core badge.
+- **Tests:** `VisualUniverseTokensTest` (4), `VisualUniverseUiTest` (8), `VisualUniverseScreenshotTest` (5), `ShellStatusTest` (4), `AiChatApiTest` (3), `CommandContrastTest` extended with teal. Local run (JDK 17, Gradle 8.11.1, SDK 35): 325 tests passed; `:app:assembleRemoteDebug` built (13,939,775 bytes). Screenshots in `docs/visual/`.
+- **Docs:** `docs/VISUAL_UNIVERSE_AUDIT.md` (30-screen audit, gaps, evidence), CP-057.
+- **Not done:** Market Intelligence, Quant Lab, Trading Center and Security Center screen bodies keep raw styling; no Android screens for AI Reasoning Center, Knowledge documents, Risk Center, Walk-forward Lab, Experiment Archive, System Diagnostics, watchlist, instrument detail or full OHLCV chart; no light theme; no splash. **NOT RUN:** real phone/emulator, instrumented tests, `assembleEmbeddedDebug`, TalkBack/font-scale, expanded layout view, backend suite, Docker, PostgreSQL, Redis, MT5, live providers, CI.
+
 ## Unreleased — Market science knowledge, point-in-time fundamentals, reasoning engine (CP-056)
 
 Date: 2026-12-16. App and backend `APP_VERSION` stay 0.33.0. No migration, no new dependency.

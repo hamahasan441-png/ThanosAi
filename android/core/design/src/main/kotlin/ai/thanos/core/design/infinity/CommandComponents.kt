@@ -76,7 +76,7 @@ fun MetricCard(
 ) {
     val c = Infinity.colors
     CommandCard(modifier.semantics(mergeDescendants = true) { contentDescription = "$label: $value. $caveat" }) {
-        Text(value, style = MaterialTheme.typography.headlineSmall.copy(fontFamily = FontFamily.Monospace), color = color ?: c.text)
+        Text(value, style = MetricStyle, color = color ?: c.text)
         Text(label, style = MaterialTheme.typography.labelSmall, color = c.textMuted)
         if (caveat.isNotBlank()) Text(caveat, style = MaterialTheme.typography.bodySmall, color = c.textMuted)
     }
@@ -135,7 +135,7 @@ fun ResultCard(
 private fun SmallStat(label: String, value: String, color: Color) {
     val c = Infinity.colors
     Column {
-        Text(value, style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace), color = color)
+        Text(value, style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace, fontFeatureSettings = "tnum"), color = color)
         Text(label, style = MaterialTheme.typography.labelSmall, color = c.textMuted)
     }
 }
@@ -387,6 +387,10 @@ fun PriceEntriesChart(
     Column(modifier) {
         Canvas(Modifier.fillMaxWidth().height(180.dp).semantics { contentDescription = description }) {
             if (bars.isEmpty()) return@Canvas
+            for (i in 1..3) {
+                val gy = this.size.height * i / 4f
+                drawLine(c.line.copy(alpha = 0.4f), Offset(0f, gy), Offset(this.size.width, gy), 1f)
+            }
             val lo = bars.minOf { it.low }
             val hi = bars.maxOf { it.high }
             val span = ((hi - lo).takeIf { it > 0 }) ?: 1.0
