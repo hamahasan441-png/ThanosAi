@@ -2,6 +2,8 @@
 
 **Master plan v1.0 (THANOS Command):** the agent queue from 2026-12-12 is `docs/MASTER_PLAN_V1_EXECUTION.md`, work packages WP0 → WP10 (tasks `MP1-WP*`). **WP0 (embedded without login + five-tab skeleton) is done at CP-045, app 0.30.0.** Next is WP1 (source ranker + `acquire-best`), then draft PR A (WP0+WP1). The owner actions below still apply.
 
+**Master plan v1.0 (THANOS Command):** the agent queue from 2026-12-12 is `docs/MASTER_PLAN_V1_EXECUTION.md`, work packages WP0 → WP10 (tasks `MP1-WP*`). The owner actions below still apply.
+
 The authoritative, prioritised queue toward a verified release candidate. The root `NEXT_ACTIONS.md` keeps the full per-milestone history and follow-ups; this file is the short list. Machine-readable progress is in `docs/EXECUTION_JOURNAL.json`. Do not repeat a task the journal marks `done`.
 
 ## Owner actions (cannot be done by an agent)
