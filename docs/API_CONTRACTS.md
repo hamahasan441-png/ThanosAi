@@ -357,3 +357,17 @@ Prefix `/api/v1/trading` (46 routes). Details are in `docs/TRADING.md`; the brid
 Before Phase 06, `GET /api/v1/web/health` returned `search=not_implemented` and there was no search route. Phase 06 replaced that; see the Phase 06 section above.
 
 
+
+
+## Master Plan v1 routes (CP-055)
+
+All are under `/api/v1`, authenticated by the route policy, and loopback-only by existing policy where applicable:
+
+- `POST /quant/acquire-best` (202), `GET /quant/acquire-best/status` — source ranker plan/acquisition.
+- `POST /quant/tests` (202; body `instrument`, `timeframe`, `window`, optional `strategy_ref` or `idea_candidate_id`, `risk_per_trade`, `assumptions`, `depth`, `origin`) — requires a research focus; errors: 409 `no_research_focus` (`details.cta = set_focus`), 409 `outside_research_focus`, 400 `invalid_strategy`, 409 `formalize_first`, 409 `no_source`.
+- `GET /quant/tests`, `GET /quant/tests/{test_id}`, `GET /quant/tests/{test_id}/report` (report body at top level plus `test_id`, `report_id`), `GET /quant/tests/{test_id}/trades`, `POST /quant/tests/{test_id}/reproduce` — report is write-once; reproduce returns `{same, deterministic_hash, original_deterministic_hash, ...}`.
+- `GET /quant/command/summary` — focus, stored counts, newest reports, `not_live = true`.
+- `POST /infinity/focus-run` (202) — idempotent composite for focus targets.
+- `GET /infinity/graph?filter=robust|rejected|user|system&limit=200` — deterministic nodes/edges/contradictions.
+- `GET /infinity/improve/summary` — failures, negative knowledge, eligible parents, open proposals, mutation permission.
+- `POST /infinity/programs` now needs a research focus (409 `no_research_focus`, `details.cta = set_focus`).

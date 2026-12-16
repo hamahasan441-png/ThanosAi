@@ -1,9 +1,9 @@
 {
   "schema": "thanos.execution_journal.v1",
   "directive": "MASTER PROMPT 29: full repository audit, autonomous hardening and verified release candidate",
-  "starting_commit": "652ead05798217e94db10576148f649baec0434f",
-  "branch": "ccr-a0119e11-r3txzz",
-  "latest_checkpoint": "CP-045",
+  "starting_commit": "1165f10",
+  "branch": "master-plan-v1-wp1-wp10",
+  "latest_checkpoint": "CP-055",
   "verdict": "PARTIALLY_VERIFIED",
   "resume_rule": "Resume at the first task whose status is not done. Never redo a done task; re-run its verification command only if its files changed.",
   "tasks": [
@@ -199,113 +199,150 @@
         "backend/tests/test_wp0_local_owner.py",
         "android/app/src/test/java/ai/thanos/app/CommandTabsTest.kt"
       ],
-      "verification": "CP-045: backend ruff clean; tests/test_wp0_local_owner.py 7 passed; full backend suite recorded in CHECKPOINTS CP-045. Android JVM NOT RUN here (no SDK) — CI builds both flavours. Owner auto-signed-in in process; no HTTP route mints a session; loopback stays 401 unauthenticated."
+      "verification": "CP-045: backend ruff clean; tests/test_wp0_local_owner.py 7 passed; full backend suite recorded in CHECKPOINTS CP-045. Android JVM NOT RUN here (no SDK) \u2014 CI builds both flavours. Owner auto-signed-in in process; no HTTP route mints a session; loopback stays 401 unauthenticated."
     },
     {
       "id": "MP1-WP1",
       "title": "Master plan v1 WP1: source ranker and acquire-best for any registry instrument",
-      "status": "pending",
+      "status": "done",
       "files": [
-        "research/quant/ranker.py",
+        "backend/app/api/v1/quant.py",
+        "backend/tests/test_wp1_ranker.py",
         "research/quant/engine.py",
-        "backend/app/api/v1/quant.py"
+        "research/quant/ranker.py"
       ],
-      "verification": "Not started; plan in docs/MASTER_PLAN_V1_EXECUTION.md §4 (definition of done §3)"
+      "verification": "research/quant/ranker.py, backend/app/api/v1/quant.py, backend/tests/test_wp1_ranker.py; focused pytest 73 passed, 2 skipped earlier; route policy + matrix regenerated. Android UI NOT RUN."
     },
     {
       "id": "MP1-WP2",
       "title": "Master plan v1 WP2: test bench workflow and immutable hashed test reports (migration 0013_test_reports)",
-      "status": "pending",
+      "status": "done",
       "files": [
-        "research/quant/testbench.py",
+        "backend/app/api/v1/quant.py",
+        "backend/migrations/versions/",
+        "backend/tests/test_master_plan_v1.py",
         "research/quant/report.py",
         "research/quant/store.py",
-        "backend/migrations/versions/"
+        "research/quant/testbench.py"
       ],
-      "verification": "Not started; plan in docs/MASTER_PLAN_V1_EXECUTION.md §4 (definition of done §3)"
+      "verification": "research/quant/testbench.py, research/quant/store.py, backend/migrations/versions/0013_test_reports.py, backend/app/services/quant_runtime.py, ai/workflows/adapters.py, quant routes; backend/tests/test_master_plan_v1.py passed (10 passed); migration single head updated to 0013_test_reports."
     },
     {
       "id": "MP1-WP3",
       "title": "Master plan v1 WP3: full metrics, blotter, cost labels, risk limit hits and stress (report only)",
-      "status": "pending",
+      "status": "done",
       "files": [
+        "backend/app/api/v1/quant.py",
+        "backend/tests/test_master_plan_v1.py",
         "research/discovery/backtest.py",
-        "research/quant/report.py"
+        "research/quant/report.py",
+        "research/quant/store.py",
+        "research/quant/testbench.py"
       ],
-      "verification": "Not started; plan in docs/MASTER_PLAN_V1_EXECUTION.md §4 (definition of done §3)"
+      "verification": "research/discovery/backtest.py, research/quant/report.py; report metrics/cost/risk/stress tests in test_master_plan_v1.py passed. Android Result UI NOT RUN."
     },
     {
       "id": "MP1-WP4",
       "title": "Master plan v1 WP4: report charts, Command tokens and cards, Result UI and share PNG",
-      "status": "pending",
+      "status": "in_progress",
       "files": [
+        "android/app/src/main/AndroidManifest.xml",
         "android/core/design/",
         "android/feature/command/"
       ],
-      "verification": "Not started; plan in docs/MASTER_PLAN_V1_EXECUTION.md §4 (definition of done §3)"
+      "verification": "Android CommandViewModels/CommandApi/CommandHome/CommandComponents/CommandMotion/share_paths source written; Android compile/JVM tests and real device NOT RUN (no Android SDK/Gradle/JDK)."
     },
     {
       "id": "MP1-WP5",
       "title": "Master plan v1 WP5: Idea Lab hypotheses into the test bench and the same ladder",
-      "status": "pending",
+      "status": "done",
       "files": [
         "backend/app/api/v1/idealab.py",
+        "backend/app/api/v1/infinity.py",
+        "backend/tests/test_master_plan_v1.py",
+        "research/infinity/graph.py",
+        "research/infinity/improve_loop.py",
+        "research/quant/report.py",
+        "research/quant/strategy_ref.py",
         "research/quant/testbench.py"
       ],
-      "verification": "Not started; plan in docs/MASTER_PLAN_V1_EXECUTION.md §4 (definition of done §3)"
+      "verification": "research/quant/strategy_ref.py + tests in test_master_plan_v1.py passed; formalized candidate without Phase 08 spec refused formalize_first."
     },
     {
       "id": "MP1-WP6",
       "title": "Master plan v1 WP6: programmes require a focus; one-tap focus run; feed picker",
-      "status": "pending",
+      "status": "done",
       "files": [
-        "research/infinity/program.py",
         "backend/app/api/v1/infinity.py",
-        "backend/app/services/focus_guard.py"
+        "backend/app/services/focus_guard.py",
+        "backend/tests/test_master_plan_v1.py",
+        "research/infinity/graph.py",
+        "research/infinity/improve_loop.py",
+        "research/infinity/program.py",
+        "research/quant/report.py",
+        "research/quant/strategy_ref.py"
       ],
-      "verification": "Not started; plan in docs/MASTER_PLAN_V1_EXECUTION.md §4 (definition of done §3)"
+      "verification": "backend/app/api/v1/infinity.py programme focus check and POST /infinity/focus-run + tests passed; Android feed picker NOT RUN."
     },
     {
       "id": "MP1-WP7",
       "title": "Master plan v1 WP7: filtered knowledge graph route and Graph tab",
-      "status": "pending",
+      "status": "done",
       "files": [
-        "research/infinity/graph.py",
         "backend/app/api/v1/infinity.py",
-        "android/feature/infinity/src/main/kotlin/ai/thanos/feature/infinity/GraphScreen.kt"
+        "backend/tests/test_master_plan_v1.py",
+        "research/infinity/graph.py",
+        "research/infinity/improve_loop.py",
+        "research/quant/report.py",
+        "research/quant/strategy_ref.py"
       ],
-      "verification": "Not started; plan in docs/MASTER_PLAN_V1_EXECUTION.md §4 (definition of done §3)"
+      "verification": "research/infinity/graph.py export_graph, test_report kind in research/amqi_x/knowledge.py, GET /infinity/graph + tests passed; Android Graph tab NOT RUN."
     },
     {
       "id": "MP1-WP8",
       "title": "Master plan v1 WP8: improve loop (negative knowledge from failures, mutation from robust parents only, M16 proposals only)",
-      "status": "pending",
+      "status": "done",
       "files": [
+        "backend/app/api/v1/infinity.py",
+        "backend/tests/test_master_plan_v1.py",
+        "research/infinity/graph.py",
+        "research/infinity/improve.py",
+        "research/infinity/improve_loop.py",
         "research/infinity/strategy_dna.py",
-        "research/infinity/improve.py"
+        "research/quant/report.py",
+        "research/quant/strategy_ref.py"
       ],
-      "verification": "Not started; plan in docs/MASTER_PLAN_V1_EXECUTION.md §4 (definition of done §3)"
+      "verification": "research/infinity/improve_loop.py, on_report hook in backend/app/main.py, GET /infinity/improve/summary + tests passed; M16 sandbox gate NOT RUN (no Docker)."
     },
     {
       "id": "MP1-WP9",
       "title": "Master plan v1 WP9: phone polish (backend status, models CTA, rate limits, Settings with export/import, one version source)",
-      "status": "pending",
+      "status": "in_progress",
       "files": [
         "android/app/",
-        "scripts/check_docs_consistency.py",
-        "backend/app/core/version.py"
+        "android/app/src/main/AndroidManifest.xml",
+        "android/core/design/",
+        "android/feature/command/",
+        "backend/app/core/version.py",
+        "scripts/check_docs_consistency.py"
       ],
-      "verification": "Not started; plan in docs/MASTER_PLAN_V1_EXECUTION.md §4 (definition of done §3)"
+      "verification": "App 0.33.0 (versionCode 7) and backend APP_VERSION 0.33.0; scripts/check_docs_consistency.py enforces equality; focused backend test_release_guards + schema + migrations: 20 passed. Android Settings/status source written; Android compile/JVM tests NOT RUN."
     },
     {
       "id": "MP1-WP10",
       "title": "Master plan v1 WP10: motion, empty states, onboarding, final docs and CI green",
-      "status": "pending",
+      "status": "in_progress",
       "files": [
+        "CHANGELOG.md",
+        "CHECKPOINTS.md",
+        "DEVELOPMENT_JOURNAL.md",
+        "KNOWN_ISSUES.md",
         "android/core/design/",
-        "docs/"
+        "docs/",
+        "docs/DEVELOPMENT_STATUS.md",
+        "docs/EXECUTION_JOURNAL.json"
       ],
-      "verification": "Not started; plan in docs/MASTER_PLAN_V1_EXECUTION.md §4 (definition of done §3)"
+      "verification": "Full backend suite in this container (Python 3.12 .venv, SQLite, mock transport): 885 passed, 4 failed, 16 skipped in 772.99s; the 4 failures were stale route-count/focus assertions (m10, m20, two m25 API tests), updated and re-run: 4 passed. ruff check backend ai scripts research clean; check_docs_consistency, generate_security_matrix --check (426 entries), check_secrets, check_module_registry, check_android_structure passed. NOT RUN: Android Gradle compile/JVM/Robolectric tests (no SDK/Gradle/JDK), real phone, Docker, PostgreSQL, Redis, MT5, live providers, CI."
     }
   ]
 }

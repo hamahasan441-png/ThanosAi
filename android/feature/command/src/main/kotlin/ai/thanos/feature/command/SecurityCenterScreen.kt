@@ -116,7 +116,7 @@ private val NeedsReason = setOf("revoke", "engage global", "release global", "re
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SecurityCenterScreen(state: SecurityUiState, actions: SecurityActions) {
+fun SecurityCenterScreen(state: SecurityUiState, actions: SecurityActions, localOwner: Boolean = false) {
     Column(
         modifier = Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -128,7 +128,13 @@ fun SecurityCenterScreen(state: SecurityUiState, actions: SecurityActions) {
             modifier = Modifier.fillMaxWidth().background(Banner).padding(8.dp),
         )
         if (state.view == "signed_out") {
-            LoginSection(state, actions)
+            // WP0: the embedded local owner has no sign-in form; the session is minted in-process.
+            if (localOwner) {
+                Text("The local owner session is starting. The backend mints it in this app; there is no sign-in form.", style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(onClick = actions.onRefresh) { Text("Retry") }
+            } else {
+                LoginSection(state, actions)
+            }
             return@Column
         }
         Text(

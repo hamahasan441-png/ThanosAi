@@ -7,23 +7,31 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-private val Graphite = Color(0xFF12110E)
-private val Surface = Color(0xFF1C1A16)
-private val OnSurface = Color(0xFFF3EADC)
-private val Muted = Color(0xFFA39888)
-private val Brass = Color(0xFFC6A15A)
-private val OnBrass = Color(0xFF1A1408)
+// Master plan v1.0 Command Desk palette (WP4). same values as InfinityColors.command().
+private val Graphite = Color(0xFF0B0E14)
+private val Surface = Color(0xFF12161F)
+private val OnSurface = Color(0xFFE8EEF7)
+private val Muted = Color(0xFF8B97AB)
+private val Brass = Color(0xFFD4AF37)
+private val OnBrass = Color(0xFF0B0E14)
+private val Card = Color(0xFF1A2030)
+private val Border = Color(0xFF2A3344)
+private val Cyan = Color(0xFF3DE0FF)
 
 private val DarkColors = darkColorScheme(
-    primary = Brass,
-    onPrimary = OnBrass,
+    primary = Cyan,
+    onPrimary = Graphite,
+    secondary = Brass,
+    onSecondary = Graphite,
     background = Graphite,
     onBackground = OnSurface,
     surface = Surface,
     onSurface = OnSurface,
-    surfaceVariant = Color(0xFF2A251E),
+    surfaceVariant = Card,
     onSurfaceVariant = Muted,
-    outline = Color(0xFF3D362C),
+    outline = Border,
+    error = Color(0xFFFF6B6B),
+    onError = Graphite,
 )
 
 private val LightColors = lightColorScheme(

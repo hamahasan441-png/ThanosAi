@@ -116,6 +116,39 @@ def _govern(application: FastAPI, security: object) -> None:
                 sec.record("governance_block", subject=d["subject"], actor=actor, detail=d)  # type: ignore[attr-defined]
 
         state.trading.governance.on_decision = on_decision
+    # Master Plan v1 WP2/WP7/WP8: test bench hooks over stored records only.
+    quant = getattr(state, "quant", None)
+    tests = getattr(quant, "tests", None) if quant is not None else None
+    trading = getattr(state, "trading", None)
+    infinity = getattr(state, "infinity", None)
+    if tests is not None:
+        if trading is not None:
+            def _risk_profile() -> dict[str, Any] | None:
+                try:
+                    profiles = trading.store.risk_profiles()
+                except Exception:
+                    return None
+                if not profiles:
+                    return None
+                latest = max(profiles, key=lambda p: p.get("created_at") or 0)
+                limits = dict(latest.get("limits") or {})
+                return limits or None
+
+            def _ladder_state(version: str) -> str | None:
+                try:
+                    state_name = trading.store.eligibility_state(version)
+                except Exception:
+                    return None
+                return state_name or None
+
+            tests.risk_profile_provider = _risk_profile
+            tests.ladder_state_provider = _ladder_state
+        if infinity is not None:
+            from research.infinity.improve_loop import record_test_report
+
+            tests.on_report = lambda test, report: record_test_report(
+                infinity.store, test, report
+            )
     register_runtime_actions(sec, state)  # type: ignore[arg-type]
 
 

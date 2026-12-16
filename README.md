@@ -1,5 +1,7 @@
 # THANOS AI
 
+THANOS Command (Master Plan v1.0, CP-055) adds the five-tab Android shell, embedded local-owner session, source-ranker acquire-best, the test bench with immutable hashed reports, focus-required programmes with a one-tap focus run, the filtered knowledge graph and the improve loop; app and backend version 0.33.0.
+
 THANOS AI is a modular AI and quantitative-research platform: a FastAPI backend with zero-trust security, provider-independent AI contracts, a workflow engine, offline market research (discovery, chart intelligence, the quant lab, AMQI X and THANOS Infinity), paper trading with a read-only MT5 bridge, and an Android client in two flavours: **Remote** (talks to a backend elsewhere) and **Embedded** (the whole backend runs inside the APK on the phone, SQLite, loopback only).
 
 **Current state (CP-044, 2026-12-12):** app 0.29.0 (Pillar 1: jobs resume after Android kills the app; encrypted export and import of the phone's data — `docs/NEXT_LEVEL_PLAN.md`), backend `APP_VERSION` 0.14.0, Alembic head `0012_quant_focus`. Status is **PARTIALLY VERIFIED**, not a verified release candidate: see `docs/RELEASE_READINESS.md`. The single authoritative status table is `docs/DEVELOPMENT_STATUS.md`; the audit is `docs/MASTER_AUDIT_2026.md`. Live trading is hard-disabled. No research result is a claim of profitability.

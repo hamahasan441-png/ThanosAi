@@ -94,6 +94,8 @@ KINDS = (
     # append-only protocol events (pre-registration, holdout, verdicts).
     "research_program",
     "program_event",
+    # Master Plan v1 WP7: one append-only knowledge record per test-bench report.
+    "test_report",
 )
 # Evidence grades reuse the Phase 09 ladder; descriptive records are not graded.
 GRADES = (

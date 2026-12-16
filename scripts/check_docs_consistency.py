@@ -38,6 +38,7 @@ DOWN = re.compile(r'^down_revision: str \| None = (?:"([^"]+)"|None)', re.MULTIL
 HEAD_CLAIM = re.compile(r"[Hh]ead is `([0-9A-Za-z_]+)`")
 CHECKPOINT = re.compile(r"^## (CP-(\d{3}))\b", re.MULTILINE)
 VERSION_NAME = re.compile(r'versionName = "([^"]+)"')
+APP_VERSION = re.compile(r'APP_VERSION = "([^"]+)"')
 
 
 def alembic_head(root: Path) -> str:
@@ -86,6 +87,17 @@ def check(root: Path) -> list[str]:
         problems.append(
             f"docs/DEVELOPMENT_STATUS.md does not name the app version {version.group(1)}"
         )
+    # Master Plan v1 D6/WP9: app version and backend APP_VERSION must match.
+    version_py = root / "backend/app/core/version.py"
+    if version_py.is_file():
+        backend_version = APP_VERSION.search(version_py.read_text(encoding="utf-8"))
+        if backend_version is None:
+            problems.append("backend/app/core/version.py has no APP_VERSION")
+        elif version is not None and backend_version.group(1) != version.group(1):
+            problems.append(
+                f"backend APP_VERSION {backend_version.group(1)} != Android versionName "
+                f"{version.group(1)}"
+            )
 
     for rel in RELEASE_DOCS:
         if not (root / rel).is_file():

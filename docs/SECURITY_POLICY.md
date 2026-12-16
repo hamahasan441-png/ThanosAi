@@ -169,3 +169,7 @@ SSRF refusal for `web.fetch` exists since Phase 06 (`docs/WEB_INTELLIGENCE.md`).
 ## Reporting
 
 Do not open a public issue that contains a live secret. Rotate first, then describe the location.
+
+## Master Plan v1 routes (CP-055)
+
+The 7 new quant routes and 3 new infinity routes have explicit route-policy entries (426 total) and the Phase 14 security matrix is regenerated: reads are `research:read`, writes are `research:write` with loopback-only / authenticated rules, and no route is exempt. Live trading remains hard-disabled; no order route exists. The embedded local-owner session is unchanged from WP0 (PR #55).

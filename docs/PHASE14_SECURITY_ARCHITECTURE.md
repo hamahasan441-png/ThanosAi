@@ -129,3 +129,7 @@ All three were tested on PostgreSQL 16 and SQLite.
 - `PHASE14_BACKUP_RECOVERY.md`
 - `PHASE14_ANDROID_SECURITY.md`
 - `PHASE14_VERIFICATION_REPORT.md`
+
+## Master Plan v1 routes (CP-055)
+
+The new Master Plan v1 routes are in `backend/app/security/route_policy.py`: `POST /quant/tests`, `POST /quant/tests/{id}/reproduce`, `POST /infinity/focus-run` require `research:write`; the reads (`GET /quant/tests*`, `GET /quant/command/summary`, `GET /infinity/graph`, `GET /infinity/improve/summary`) require `research:read`; the security matrix lists all 426 entries. The embedded local-owner session is unchanged from WP0 (PR #55).

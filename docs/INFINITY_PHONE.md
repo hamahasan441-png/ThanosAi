@@ -130,3 +130,9 @@ The signed release APK 0.28.0 on the same emulator, x86_64 build of the same cod
 - installing a rebuilt APK over it with the same key **kept the owner, the session and the targets**.
 
 Not yet run on Android: data acquisition (the emulator here has no internet: the acquisition failed honestly, "3 consecutive chunk failures", nothing registered), an Infinity cycle, the Live screen, provider keys through the Keystore, and anything on a real phone.
+
+## THANOS Command WP1–WP10 (CP-055, Master Plan v1)
+
+- **Five-tab Command shell (PR #55 WP0, extended here):** Cmd, Data, Lab, Graph, Improve; start tab Cmd (route `home`). `CommandApi`/`CommandViewModels` call the real routes; the report screen renders server-computed charts and trades; Share PNG uses the non-exported FileProvider (`share_paths.xml`).
+- **Settings and embedded panels:** provider keys, backend status and export/import stay in PR #55 `EmbeddedSettingsScreen` behind the Settings route; the Command home screen adds focus, counts and the one-tap focus run; models CTA and rate-limit retry reuse CP-038 components.
+- **NOT RUN here:** no Android SDK/Gradle/JDK in the container, so the APK was not compiled and Android tests did not run. The assumed JSON shapes are listed in `KNOWN_ISSUES.md` under "Master Plan v1 (CP-055)".

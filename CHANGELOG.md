@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased — Master Plan v1.0 WP1–WP10: test bench, graph, improve, phone polish (CP-046 … CP-055)
+
+App 0.33.0 (versionCode 7); backend `APP_VERSION` 0.33.0. Migration `0013_test_reports` adds `quant_test` and `quant_test_report`. Plan: `docs/MASTER_PLAN_V1_EXECUTION.md`.
+
+Builds on WP0 in PR #55 (CP-045): the embedded local-owner session, token refresh and five-tab skeleton are unchanged; no WP0 code is duplicated here.
+
+- **WP1 source ranker:** `research/quant/ranker.py`; `POST /quant/acquire-best` and `GET /quant/acquire-best/status`; extended engine resolve with a plan and single-source label.
+- **WP2 test bench:** `research/quant/testbench.py`, store rows, migration `0013_test_reports`, workflow `quant.test` (`quant.test.run` task); `POST /quant/tests`, `GET /quant/tests`, `GET /quant/tests/{id}`, `/report`, `/trades`, `POST /quant/tests/{id}/reproduce`, `GET /quant/command/summary`. Partial acquisitions resume at most three times, then stop `data_partial` with no report.
+- **WP3 report and metrics:** `research/quant/report.py` builds the immutable canonical report with `report_hash` and `deterministic_hash`, new metrics (gross/net PnL, commission, spread cost, average trade/win/loss, drawdown duration, time in market), cost labels (`spread: unavailable` when no spread), Phase 13 risk replay `limit_hits`, report-only bootstrap stress, chart series. Trade spread cost added to the Phase 08 backtester.
+- **WP5 references:** `research/quant/strategy_ref.py` resolves a rule spec, a Strategy DNA survivor (`research.strategy(version)`) or a formalized Idea Lab candidate; unformalized candidates answer 409 `formalize_first`.
+- **WP6 focus:** programmes require a focus (409 `no_research_focus`, CTA `set_focus`); `POST /infinity/focus-run` is one idempotent composite (acquire-best, feed, programme).
+- **WP7 graph:** `test_report` knowledge kind; `GET /infinity/graph?filter=robust|rejected|user|system&limit=...` returns deterministic nodes, typed edges and contradictions.
+- **WP8 improve loop:** `research/infinity/improve_loop.py` writes append-only `test_report` records, mirrors rejected reports into Phase 08 negative knowledge, and `GET /infinity/improve/summary` reports failures, negative knowledge, eligible parents, open M16 proposals and whether mutation is allowed (only from robust parents).
+- **WP9/WP10 phone polish and docs:** Settings/export/import and status wiring in Android source, version equality check in `scripts/check_docs_consistency.py`, docs and security matrix updated. Android compile/JVM tests, real phone, Docker, PostgreSQL and Redis NOT RUN here.
+
 ## Unreleased — Master plan v1 WP0: embedded without login + five-tab skeleton (CP-045)
 
 App 0.30.0 (versionCode 4). Backend `APP_VERSION` stays 0.14.0. No migration, no new dependency, no new route. Plan: `docs/MASTER_PLAN_V1_EXECUTION.md` (§4 WP0). Embedded flavour only; the remote flavour is unchanged.

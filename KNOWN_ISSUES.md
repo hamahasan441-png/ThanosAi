@@ -424,3 +424,13 @@ The archive rate-limits. A 429 is returned to the client as `market_data_unavail
   - Record payloads, model token streams, market data and orders are not in the feed.
   See `docs/INFINITY_OBSERVATORY.md`.
 
+## Master Plan v1 WP1–WP10 (CP-055)
+
+1. **Android compile and Android tests NOT RUN here.** The container has no Android SDK, Gradle or JDK. The Command UI, motion, CommandApi/ViewModels, FileProvider share PNG and the new screen wiring were written but not compiled or run; PR #55 WP0 token refresh/SecureHttp retry and Settings screen are unchanged. CI must run the WP10 Gradle line (`:domain:test :core:network:test :data:test :feature:infinity:testDebugUnitTest :feature:command:testDebugUnitTest :feature:embedded:testDebugUnitTest :app:testRemoteDebugUnitTest :app:assembleRemoteDebug :app:compileEmbeddedDebugKotlin -x :embedded:installDebugPythonRequirements`).
+2. **Real phone, Docker sandbox, PostgreSQL and Redis NOT RUN here.** Backend tests were executed on SQLite only with the mock transport; the Docker sandbox test stays skipped and PostgreSQL/Redis-specific tests were not run on this machine.
+3. **Android API assumptions are unverified by a build:** the report endpoint returns the report body at top level (with `test_id`/`report_id`), the improve summary returns the summary object, and the bridge `local_session` returns `{ok, token, ...}`. If a field name differs when compiled, fix the Android DTO, not the gate.
+4. **Programmes now require a research focus.** Deliberate change from M27 rule 5: `POST /infinity/programs` without any focus answers 409 `no_research_focus` with `details.cta = set_focus`; `POST /quant/tests` and `POST /infinity/focus-run` do the same.
+5. **Idea Lab candidates still need a Phase 08 rule.** `strategy_ref.idea_candidate_id` is refused with 409 `formalize_first` until the candidate is formalized to a hypothesis that carries a Phase 08 rule spec; the test bench never invents a strategy.
+6. **No live or paper promotion.** Every report verdict is read from the Phase 13 ladder only; without a ladder record it is `HISTORICAL ONLY` and the report is always `NOT LIVE`. No order path was added; `THANOS_LIVE_TRADING_ENABLED=true` still aborts startup.
+7. **Android UI was not viewed.** Layout, contrast and motion tests exist in source but did not run; check them on a device or CI.
+8. **WP5–WP8 reuse the existing engines.** The test bench calls the Phase 08 `run_backtest` and existing acquisition/dataset/quality/risk/Phase 13/Infinity modules; no second backtester, ranker or knowledge store was added.

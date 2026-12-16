@@ -15,8 +15,8 @@ android {
         applicationId = "ai.thanos.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.30.0"
+        versionCode = 7
+        versionName = "0.33.0"
     }
     // M28: release signing. The key comes from environment variables (CI secrets) or from
     // an ignored android/keystore.properties; neither is ever committed. Without either,

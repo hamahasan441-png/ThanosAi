@@ -624,3 +624,27 @@ Refusals (`no_research_focus`, `outside_research_focus`, `no_focus_data`) are sh
 - The scan with the focus researched EURUSD H1 only, and reported USDJPY H1 as a target without data. GBPUSD was refused with `outside_research_focus`, both for the scan and for target acquisition, as was a cycle on EURUSD once the focus moved to USDJPY.
 - Dukascopy answered slowly and with 503s. The 30-day target acquisitions first ended `partial` and were not registered; three `resume` passes completed both (43,200 M1 rows each).
 - Dukascopy against Kraken, EURUSD H1: `agree` — 705 common bars, median 3.89 bp, p95 32.1 bp, return correlation 0.948. Dukascopy against the ECB: EURUSD median 6.29 bp, USDJPY 1.46 bp, both consistent.
+
+
+## 17. THANOS Command test bench (Master Plan v1 WP2/WP3/WP5)
+
+The test bench reuses the existing pipeline; it adds no second backtester. One request names an instrument, timeframe, window (`1y | 6m | 30d` or `{"from", "to"}`) and optionally a strategy reference:
+
+- `{"spec": <Phase 08 rule>}` — validated by `research.discovery.strategy.validate`;
+- `{"dna_id": "kr_..."}` — a Strategy DNA record with a survivor; its Phase 08 rule is loaded by `research.strategy(version)` from the discovery store;
+- `{"idea_candidate_id": "kr_..."}` — an Idea Lab candidate formalized to a hypothesis that carries a Phase 08 spec; otherwise 409 `formalize_first`. The bench never invents a strategy.
+
+Flow: source ranker (`research/quant/ranker.py`) -> `AcquisitionService` (partial acquisitions resume at most 3 times, then the test ends `data_partial` with no report) -> derived dataset/resample if needed -> quality view -> Phase 08 `run_backtest` -> canonical immutable report. A request with no strategy writes a **data report** (`kind = "data"`, `outcome = "data"`) with no PnL keys.
+
+Routes: `POST /quant/tests` (202; requires a research focus), `GET /quant/tests`, `GET /quant/tests/{id}`, `GET /quant/tests/{id}/report`, `GET /quant/tests/{id}/trades?offset&limit`, `POST /quant/tests/{id}/reproduce`, `GET /quant/command/summary` (focus, stored counts `running/rejected/robust/reports`, newest reports). Workflow `quant.test` / task `quant.test.run` advances a test in the worker.
+
+Report (`schema = thanos.test_report.v1`): request and strategy hashes, data section (sources, datasets, quality, lineage, raw hashes, single-source label, crosscheck when a second stored source exists), costs (measured / fixed assumption / unavailable), performance metrics (gross and net PnL, total commission, spread cost, average trade/win/loss, max drawdown duration, time in market, plus existing keys), Phase 13 risk replay `limit_hits` (report only), report-only bootstrap stress, chart series computed by the server, trades, and the verdict. The verdict is read from the Phase 13 ladder only: `HISTORICAL ONLY` unless a ladder record says paper eligible or above; `NOT LIVE` is always present. Reports are write-once in `quant_test_report`.
+
+Metrics extension (WP3): `metrics(..., periods_per_year=None)` keeps the old default annualisation; new optional argument changes only annualised keys. Trade `spread_cost` is 0.0 when spread is unavailable and the report labels `spread: unavailable` instead of inventing a spread.
+
+## 18. Command counts, graph and improve loop (WP6/WP7/WP8)
+
+- Programmes require a focus: `POST /infinity/programs` answers 409 `no_research_focus` with `details.cta = set_focus` when no focus is set (deliberate change from M27 rule 5). `POST /infinity/focus-run` is one idempotent composite for all focus targets: source ranker (acquire-best, same engine as WP1), feed creation/scheduling from the existing feed service, and programme creation on the new feed. Repeated calls reuse the same acquisitions, feed and programme; it starts no research immediately (`research_started = false`).
+- `test_report` is a knowledge kind. Each finished report writes one append-only record linked to a Strategy DNA or hypothesis parent when the reference has one; identical `deterministic_hash` is idempotent (no duplicate record). A rejected report is also mirrored into Phase 08 negative knowledge (`kind = test_bench`).
+- `GET /infinity/graph?filter=robust|rejected|user|system&limit=…` (limit ≤ 300): deterministic order (nodes by `created_at`, `record_id`; edges by source/target/relation), nodes include `id/kind/label/verdict/origin`, edges carry `relation`, contradiction records are included with their edges. `robust` = completed test report or robust evidence grade; `rejected` = rejected outcome or grade; `user`/`system` by origin.
+- `GET /infinity/improve/summary`: failures with reasons, negative knowledge, eligible parents (M15 `robust_under_stress` gate; honest empty list when none), open M16 proposals, and `mutation = {allowed, reason}` — allowed only with an eligible parent. It applies no patch and promotes nothing.
