@@ -348,7 +348,7 @@ fun CommandLabScreen(state: CommandLabState, actions: CommandLabActions, modifie
         state.tests.forEach { t ->
             JobCard(
                 title = t.title, stage = t.stage, detail = t.detail.ifBlank { t.id }, state = t.state,
-                fraction = t.progress, modifier = Modifier.testTag("test-${t.id}"),
+                fraction = t.progress?.toFloat(), modifier = Modifier.testTag("test-${t.id}"),
             )
             OutlinedButton(onClick = { actions.onOpenTest(t.id) }, modifier = Modifier.heightIn(min = Infinity.spacing.touch)) {
                 Text("Open report")
