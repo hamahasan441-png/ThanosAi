@@ -10,10 +10,12 @@ from app.api.v1.idealab import router as idealab_router
 from app.api.v1.improvements import router as improvements_router
 from app.api.v1.infinity import router as infinity_router
 from app.api.v1.intelligence import router as intelligence_router
+from app.api.v1.knowledge import router as knowledge_router
 from app.api.v1.market import router as market_router
 from app.api.v1.memory import router as memory_router
 from app.api.v1.observatory import router as observatory_router
 from app.api.v1.quant import router as quant_router
+from app.api.v1.reasoning import router as reasoning_router
 from app.api.v1.security import ROUTERS as security_routers
 from app.api.v1.trading import router as trading_router
 from app.api.v1.web import router as web_router
@@ -31,6 +33,8 @@ api_router.include_router(discovery_router, tags=["discovery"])
 api_router.include_router(intelligence_router, tags=["intelligence"])
 api_router.include_router(workflows_router, tags=["workflows"])
 api_router.include_router(quant_router, tags=["quant"])
+api_router.include_router(knowledge_router, tags=["knowledge"])
+api_router.include_router(reasoning_router, tags=["reasoning"])
 api_router.include_router(amqi_router, tags=["amqi"])
 api_router.include_router(infinity_router, tags=["infinity"])
 api_router.include_router(idealab_router, tags=["idealab"])

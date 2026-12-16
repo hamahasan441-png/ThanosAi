@@ -1,6 +1,6 @@
 # Project memory
 
-Current state (CP-055, 2026-12-16): Master Plan v1.0 (THANOS Command) WP0–WP10 code is in the working tree; app and backend version 0.33.0 (versionCode 7); migration head is `0013_test_reports`. Android compile/JVM tests, a real phone, Docker, PostgreSQL and Redis were NOT RUN in this container.
+Current state (CP-056, 2026-12-16): Master Plan v1.0 (THANOS Command) WP0–WP10 plus market-science knowledge, fundamentals gate and reasoning code (CP-056) are in the working tree; app and backend version 0.33.0 (versionCode 7); migration head is `0013_test_reports`. Android compile/JVM tests, a real phone, Docker, PostgreSQL and Redis were NOT RUN in this container.
 
 THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 09 adds chart intelligence and market learning (`research/intelligence/`, `/api/v1/intelligence`, Android Market Intelligence). Phase 08 adds the offline discovery engine (`research/discovery/`, `/api/v1/discovery`, Android Quant Lab). Phase 07 adds the software engineering engine (`ai/engineering/`, `/api/v1/engineering`). Phase 06 is a public HTTP read path; Playwright is not installed. Phase 13 adds paper trading and the read-only MT5 bridge (`research/trading/`, `/api/v1/trading`, Android Trading Center). Phase 14 adds zero-trust security and governance (`backend/app/security/`, six security APIs, Android Security Center). THANOS Infinity adds bounded scientific-discovery cycles over the AMQI X knowledge store (`research/infinity/`, `/api/v1/infinity`); its directive was truncated in section 12. Do not start Phase 15 until the user sends that prompt.
 
@@ -16,6 +16,10 @@ THANOS AI is the product in `hamahasan441-png/ThanosAi`. Phase 09 adds chart int
 
 - FastAPI settings use the `THANOS_` environment prefix and do not open a dotenv file.
 - `live_trading_enabled` cannot be true in this build. Removing that check requires the risk and authorization design, not a flag flip.
+- Market-science catalogue entries state their required data source and never mark order-book/order-flow or macro analysis as inferable from OHLCV. Behavioural entries are hypotheses only. Correlated indicators share a `correlation_group` and are not independent evidence.
+- Knowledge documents (`research/knowledge/documents.py`) are append-only; a correction is a new version of the same `doc_id`. Storage is the JSONL file at `THANOS_KNOWLEDGE_PATH`; without it document routes answer 503 `knowledge_not_configured`.
+- A fundamental observation is usable only when `available_at <= decision_time`; publication time alone is not enough.
+- Structured reasoning (`POST /api/v1/reasoning/analyze`) is stateless. Its decisions are research states, never BUY/SELL/HOLD; `trading_instruction` is false and `live_execution` is `"refused"`. A calibrated probability needs a prior and sourced likelihood ratios; evidence known after the cut is excluded.
 - AI calls go through the Phase 03 gateway. `IMPLEMENTED_PROVIDERS` is `openai_compatible` only. That adapter is not live-tested. Do not add a fake success client.
 - Qdrant is the planned vector store. It is not deployed. Keyword memory does not replace it.
 - Chat streaming uses SSE on `POST /api/v1/ai/chat/stream`. It is not verified against a live provider. WebSockets are not used for tokens.

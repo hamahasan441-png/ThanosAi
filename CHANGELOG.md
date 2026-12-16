@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased — Market science knowledge, point-in-time fundamentals, reasoning engine (CP-056)
+
+Date: 2026-12-16. App and backend `APP_VERSION` stay 0.33.0. No migration, no new dependency.
+
+- **Market science catalogue:** `research/knowledge/catalog.py` — versioned nine-domain catalogue (112 entries) with data requirements, OHLCV-inferability, epistemic status, limitations, failure conditions, implementation links and indicator correlation groups.
+- **Versioned knowledge base:** `research/knowledge/documents.py` — append-only hash-chained JSONL documents (source, publication/availability, evidence quality and basis, kinds separating fact/assumption/hypothesis, supersedes, review-after, claims, relationships), point-in-time reads, search, contradictions and outdated detection. Enabled by `THANOS_KNOWLEDGE_PATH`; document routes answer 503 without it.
+- **Point-in-time fundamentals:** `research/knowledge/fundamentals.py` — validation and `available_at <= decision_time` gate; no feed, no fill.
+- **Reasoning engine:** `research/knowledge/reasoning.py` — 11 required sections, observation-derived questions, excluded look-ahead evidence, explicit causal limits, calibrated probability only from supplied sourced likelihood ratios, `validation_ref` requirement, research-state decisions only (`trading_instruction` false, live execution refused).
+- **Indicators:** `research/discovery/features.py` — causal MACD, Bollinger Bands, ROC, OBV and UTC-day VWAP; new `FEATURES` keys `macd_hist`, `bb_width`, `bb_pctb`, `vwap_dev`, `obv_z20`, `roc10`.
+- **Backtest metrics:** `research/discovery/backtest.py`, `research/quant/report.py` — `annualized_return`, `calmar`, `max_consecutive_wins`, per-trade and total `slippage_cost`; `gross_pnl` includes slippage; existing keys unchanged.
+- **API:** `GET /api/v1/knowledge/catalog`, `/catalog/{entry_id}`, `/documents`, `/documents/{doc_id}`, `/documents/{doc_id}/history`, `/contradictions`, `/outdated`; `POST /knowledge/documents`, `/knowledge/fundamentals/available`, `/reasoning/analyze`; route-policy entries and regenerated security matrix (436 entries).
+- **Tests:** `backend/tests/test_knowledge_system.py` (15 tests); route-count tests in `test_infinity_m20.py` and `test_infinity_m27.py` updated for the 10 new policy entries.
+- **Docs:** `docs/MARKET_SCIENCE_KNOWLEDGE.md`, `docs/MASTER_INTELLIGENCE_GAP_REPORT.md`, CP-056.
+- **NOT RUN:** Android Gradle/JVM/Robolectric tests and UI viewing, real phone, Docker, PostgreSQL, Redis, MT5, live providers, CI.
+
 ## Unreleased — Master Plan v1.0 WP1–WP10: test bench, graph, improve, phone polish (CP-046 … CP-055)
 
 App 0.33.0 (versionCode 7); backend `APP_VERSION` 0.33.0. Migration `0013_test_reports` adds `quant_test` and `quant_test_report`. Plan: `docs/MASTER_PLAN_V1_EXECUTION.md`.

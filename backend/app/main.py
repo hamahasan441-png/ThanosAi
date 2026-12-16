@@ -21,6 +21,7 @@ from app.services.amqi_runtime import build_amqi
 from app.services.discovery_runtime import build_discovery
 from app.services.engineering_runtime import build_engineering
 from app.services.infinity_runtime import build_infinity
+from app.services.knowledge_runtime import build_knowledge
 from app.services.memory_runtime import build_memory
 from app.services.quant_runtime import build_quant
 from app.services.trading_runtime import build_trading
@@ -46,6 +47,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.agents = build_orchestrator(resolved)
     application.state.memory = build_memory(resolved)
     application.state.web = build_research(resolved)
+    application.state.knowledge = build_knowledge(resolved)
     application.state.engineering = build_engineering(resolved, application.state.memory)
     application.state.discovery = build_discovery(resolved)
     application.state.quant = build_quant(resolved, application.state.discovery)

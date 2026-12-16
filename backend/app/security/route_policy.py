@@ -553,6 +553,16 @@ POLICY: dict[tuple[str, str], R] = {
     ("POST", "/amqi/programs/{program_id}/cancel"): R(
         "authenticated", "research:write", "write", "heavy", True
     ),
+    ("GET", "/knowledge/catalog"): R("authenticated", "research:read", "read", "default", False),
+    ("GET", "/knowledge/catalog/{entry_id}"): R("authenticated", "research:read", "read", "default", False),
+    ("GET", "/knowledge/documents"): R("authenticated", "research:read", "read", "default", False),
+    ("POST", "/knowledge/documents"): R("authenticated", "research:write", "write", "default", True),
+    ("GET", "/knowledge/documents/{doc_id}"): R("authenticated", "research:read", "read", "default", False),
+    ("GET", "/knowledge/documents/{doc_id}/history"): R("authenticated", "research:read", "read", "default", False),
+    ("GET", "/knowledge/contradictions"): R("authenticated", "research:read", "read", "default", False),
+    ("GET", "/knowledge/outdated"): R("authenticated", "research:read", "read", "default", False),
+    ("POST", "/knowledge/fundamentals/available"): R("authenticated", "research:read", "compute", "default", True),
+    ("POST", "/reasoning/analyze"): R("authenticated", "research:read", "compute", "default", True),
     ("GET", "/amqi/knowledge"): R("authenticated", "research:read", "read", "default", False),
     ("GET", "/amqi/knowledge/{record_id}"): R(
         "authenticated", "research:read", "read", "default", False
