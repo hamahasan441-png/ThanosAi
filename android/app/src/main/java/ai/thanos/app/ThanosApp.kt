@@ -26,6 +26,7 @@ import ai.thanos.feature.command.ResearchCenterScreen
 import ai.thanos.feature.command.SecurityActions
 import ai.thanos.feature.command.SecurityCenterScreen
 import ai.thanos.feature.dashboard.DashboardScreen
+import ai.thanos.feature.infinity.InfinitySection
 import android.content.Intent
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Arrangement
