@@ -68,7 +68,7 @@ class CommandUiTest {
         val actions = mutableListOf<String>()
         show {
             CommandHomeScreen(
-                CommandHomeState(modelsConfigured = false, rateLimited = "OpenAI" to "30 s"),
+                CommandHomeState(backend = "running", modelsConfigured = false, rateLimited = "OpenAI" to "30 s"),
                 CommandHomeActions(onOpenModels = { actions += "models" }),
             )
         }
