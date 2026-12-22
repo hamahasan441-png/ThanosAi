@@ -12,7 +12,7 @@ navigation = "2.8.5"
 hilt-navigation = "1.2.0"
 retrofit = "3.0.0"
 okhttp = "4.12.1"
-core-ktx = "1.15.0"
+core-ktx = "1.20.0"
 junit = "4.13.2"
 robolectric = "4.18.1"
 # Infinity M18: Python inside the embedded APK.
